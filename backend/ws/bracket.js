@@ -215,11 +215,9 @@ const handlers = {
         const result = await syncStartGgSet(setId);
         if (result && result.superseded) { sendWs(ws, { type: 'event-result', data: { ok: false, message: 'A newer match was picked while this one loaded; it stands.' } }); return; }
 
-        // New matchup → start a fresh series unless told to keep it
-        if (msg.data?.keepSeries !== true) {
-          state.series = { blue: 0, orange: 0 };
-          state.game.number = 1;
-        }
+        // syncStartGgSet already closes out and resets the series when this is a DIFFERENT set, and
+        // keeps the score when the same set is picked again. Zeroing here as well wiped a live score
+        // on a re-pick and left the stats match open.
         saveAppState();
         broadcastFullState();
 

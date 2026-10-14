@@ -17986,7 +17986,10 @@ const ONAIR_SCENES = [
   { key: 'standings', label: 'Standings',         msg: 'set_standings',         path: 'standings.visible' },
   { key: 'ticker',    label: 'Ticker',            msg: 'set_ticker',            path: 'ticker.visible' },
   { key: 'spotlight', label: 'Player Spotlight',  msg: 'set_spotlight',         path: 'spotlight.visible' },
-  { key: 'watchlist', label: 'Teams to Watch',    msg: 'set_watchlist',         path: 'watchlist.visible' },
+  // Teams to Watch is gfx.html's 'spotlight' layer; its own .visible can outlive it (the server leaves the
+  // spotlight family out of its exclusive mirroring), so what is on screen is the truth.
+  { key: 'watchlist', label: 'Teams to Watch',    msg: 'set_watchlist',         path: 'watchlist.visible',
+    check: (s) => !!(s && s.gfxActive === 'spotlight') },
   { key: 'teamspot',  label: 'Team Spotlight',    msg: 'set_team_spotlight',    path: 'teamSpotlight.visible' },
   { key: 'banner',    label: 'Sponsor Banner',    msg: 'set_banner_visibility', path: 'banner.visible' },
   { key: 'credits',   label: 'Stream Credits',    msg: 'set_credits',          path: 'credits.visible' }
@@ -18969,13 +18972,19 @@ const GOLIVE_TRIGGERS = [
 ];
 GOLIVE_TRIGGERS.forEach((t) => {
   el(t.toggle)?.addEventListener('click', () => {
-    const gfxLive = !!(currentState && currentState.gfxActive === t.sceneKey);
+    const active = currentState && currentState.gfxActive;
+    const gfxLive = !!active && (active === t.sceneKey || (t.sceneKey === 'upcoming' && active === 'schedule'));
     const overlayLive = !!(currentState && currentState[t.state] && currentState[t.state].visible);
-    const live = gfxLive || overlayLive;
+    // A graphic's own .visible can outlive it on screen (another graphic replaced it): it only counts
+    // while nothing else is on air, and taking it off only clears the layer when it is ours. Clearing
+    // unconditionally took the Winner (or whatever had replaced it) off air.
+    const live = gfxLive || (overlayLive && !active);
     if (live) {
       if (!t.pushOnly) send(t.msg, { visible: false });
-      send('set_gfx_active', { scene: '' });
-      if (currentState) currentState.gfxActive = '';
+      if (gfxLive) {
+        send('set_gfx_active', { scene: '' });
+        if (currentState) currentState.gfxActive = '';
+      }
       if (window._gfxRefreshTopBar) window._gfxRefreshTopBar();
     } else {
       // Clear whichever GFX scene is currently active before pushing ours.
@@ -19013,7 +19022,11 @@ function renderGoLive(data) {
   let liveCount = 0;
   GOLIVE_TRIGGERS.forEach((t) => {
     const btn = el(t.toggle); if (!btn) return;
-    const live = !!(data[t.state] && data[t.state].visible) || data.gfxActive === t.sceneKey;
+    // Same rule as the click handler: the layer on screen first; a leftover .visible only counts while
+    // nothing else is on air.
+    const active = data.gfxActive;
+    const live = (!!active && (active === t.sceneKey || (t.sceneKey === 'upcoming' && active === 'schedule')))
+      || (!active && !!(data[t.state] && data[t.state].visible));
     if (live) liveCount++;
     const row = btn.closest('.gl-row');
     if (row) row.classList.toggle('live', live);
@@ -28922,7 +28935,10 @@ function gfxSetPathVal(obj, dotted, val) {
   for (let i = 0; i < parts.length - 1; i++) { if (o[parts[i]] == null) o[parts[i]] = {}; o = o[parts[i]]; }
   o[parts[parts.length - 1]] = val;
 }
-const GFX_KEY2TRIG = { break: 'breakScreen', winner: 'winner', intro: 'intro', veto: 'veto', spotlight: 'watchlist' };
+// On-air tile key -> its Go Live trigger. Teams to Watch is the full-screen board on gfx.html's 'spotlight'
+// layer; the Player Spotlight tile is the in-game HUD's own overlay (set_spotlight) and must never map here:
+// it put the full-screen board over everything and then could not take it down.
+const GFX_KEY2TRIG = { break: 'breakScreen', winner: 'winner', intro: 'intro', veto: 'veto', watchlist: 'watchlist' };
 
 el('credits-pull-shifts')?.addEventListener('click', () => {
   const chosen = el('credits-shift-event')?.value || '';
@@ -28991,14 +29007,15 @@ function syncCreditsShiftEventSelect() {
   if (prev && (slugs.includes(prev) || prev === '__none__')) sel.value = prev;   // keep the producer's choice
   else if (activeSlug) sel.value = activeSlug;                                    // default to the linked event
 }
-// Punch-up graphics: only one of these can be live at a time — showing one auto-hides whichever
-// other one is live. Casters, Ticker, Sponsor Banner and Teams to Watch are NOT in this set — they
-// run as independent, persistent overlays alongside whatever punch-up graphic is showing.
-const GFX_ONAIR_EXCLUSIVE = new Set(['break', 'winner', 'intro', 'matchup', 'veto', 'draft', 'bracket', 'upcoming', 'standings', 'spotlight', 'teamspot', 'credits']);
+// Punch-up graphics: the layers of gfx.html, only one live at a time — showing one auto-hides whichever
+// other one is live. Casters, Ticker, Sponsor Banner, Player Spotlight and Team Spotlight are NOT in this
+// set: they are their own overlays and run alongside whatever punch-up graphic is showing. (Team
+// Spotlight used to be here: gfx.html has no layer for it, so it blanked the whole source.)
+const GFX_ONAIR_EXCLUSIVE = new Set(['break', 'winner', 'intro', 'matchup', 'veto', 'draft', 'bracket', 'upcoming', 'standings', 'watchlist', 'credits']);
 // overlay/gfx.html's internal LAYER_MAP names "Upcoming Matches" scene as 'schedule', not
 // 'upcoming' — set_gfx_active needs the LAYER_MAP name or gfx.html shows nothing at all even
 // though this board (correctly) thinks the graphic is live.
-const GFX_ONAIR_SCENE_KEY = { upcoming: 'schedule' };
+const GFX_ONAIR_SCENE_KEY = { upcoming: 'schedule', watchlist: 'spotlight' };
 function onairTrig(key) { return (typeof GOLIVE_TRIGGERS !== 'undefined' ? GOLIVE_TRIGGERS : []).find((t) => t.state === GFX_KEY2TRIG[key]); }
 function onairHide(s) { const trig = onairTrig(s.key); if (trig) send(trig.msg, { visible: false }); else send(s.msg, s.hideData || { visible: false }); }
 function onairShow(s) { const trig = onairTrig(s.key); if (trig) send(trig.msg, trig.show()); else send(s.msg, s.showData || { visible: true }); }
@@ -29031,7 +29048,7 @@ function onairPut(s, on) {
       if (onairIsOn(other, currentState)) { onairHide(other); if (!other.check) gfxSetPathVal(currentState, other.path, false); }
     });
     const liveScene = currentState && currentState.gfxActive;
-    if (liveScene && liveScene !== key) {
+    if (liveScene && liveScene !== key && liveScene !== (GFX_ONAIR_SCENE_KEY[key] || key)) {
       const sm = (typeof window._gfxSceneMeta !== 'undefined') ? window._gfxSceneMeta : {};
       if (sm[liveScene]) gfxHide(liveScene);
     }

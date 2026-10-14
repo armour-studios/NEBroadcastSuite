@@ -4170,7 +4170,9 @@ function loadState() {
       }
       if (saved.breakScreen && typeof saved.breakScreen === 'object') {
         state.breakScreen = {
-          visible: !!saved.breakScreen.visible,
+          // Never on air at boot, like every other graphic: gfxActive isn't saved, so a restored visible
+          // break read as live in the panel while gfx.html showed nothing (and its countdown is dropped too).
+          visible: false,
           title: saved.breakScreen.title || 'STARTING SOON',
           message: saved.breakScreen.message || '',
           finalMessage: saved.breakScreen.finalMessage || "WE'RE LIVE!",
@@ -7590,6 +7592,19 @@ function finalizeAndResetSeries() {
   // A recording running across the change keeps the finished series' label, final score included.
   if (_recLabel && _recLabel.epoch === _seriesEpoch) _recLabel.fields = currentMatchFields();
   _seriesEpoch++;
+  // A Winner graphic still on air shows the series that just finished: freeze that result into it.
+  // Fired by side (Stream Deck, auto), winner.html reads the teams and score live, so after a hand-off
+  // it crowned the NEXT match's team "def." the next opponent, under the new round label.
+  if (state.winner && state.winner.visible && (state.winner.side === 'blue' || state.winner.side === 'orange')) {
+    const side = state.winner.side, other = side === 'blue' ? 'orange' : 'blue';
+    const t = (state.teams && state.teams[side]) || {};
+    const mine = Number(state.series[side]) || 0, theirs = Number(state.series[other]) || 0;
+    state.winner = { ...state.winner,
+      name: state.winner.name || t.name || '',
+      logo: state.winner.logo || t.logo || null,
+      color: state.winner.color || t.color || '',
+      frozen: { loser: ((state.teams && state.teams[other]) || {}).name || '', score: mine + theirs > 0 ? mine + ' | ' + theirs : '', round: state.roundLabel || '' } };
+  }
   if (statsCurrentMatchId) {
     stats.endMatch(statsCurrentMatchId, {
       scoreA: state.series.blue,
@@ -10696,7 +10711,7 @@ const { flowBus, _flowFireLog, initFlowEngine, _executeFlowAction, armSceneDwell
   get bridgeClients() { return bridgeClients; },
   get RL_SCENE_FAIL_MESSAGES() { return RL_SCENE_FAIL_MESSAGES; },
   get chatManager() { return chatManager; },
-  axios, powerMonitor, EventEmitter, matchTitle, tl, state, saveAppState, broadcast, aiShielded, tagObsSwitch, syncReplayBufferAvailability, replayBufferErrorMessage, logAuto, setGfxActive, vmixDo, switcherIsVmix, switcherAutoCut, vmixMarkReplay, currentMatchFields, clearBreakAutoSwitch, scheduleBreakAutoSwitch, broadcastFullState
+  axios, powerMonitor, EventEmitter, matchTitle, tl, state, saveAppState, broadcast, aiShielded, tagObsSwitch, syncReplayBufferAvailability, replayBufferErrorMessage, logAuto, setGfxActive, vmixDo, switcherIsVmix, switcherAutoCut, vmixMarkReplay, currentMatchFields, clearBreakAutoSwitch, scheduleBreakAutoSwitch, broadcastFullState, setExclusiveGfxVisible, finalizeAndResetSeries
 });
 // ─── OBS WebSocket integration ──────────────────────────────────────────────
 // Telemetry attribution for scene_change records (AI Producer training data). OBS WebSocket only
@@ -11192,11 +11207,12 @@ const GFX_EXCLUSIVE_VISIBLE = {
   // Battle-royale graphics. These live UNDER state.br rather than at the top level (they're part
   // of the BR series model, not standalone scenes), hence the dotted paths — gfxObj() below
   // resolves both forms so every existing flat entry above keeps working untouched.
-  brdrop: 'br.dropmap', brcompare: 'br.compare', brvictory: 'br.victory'
+  brdrop: 'br.dropmap', brcompare: 'br.compare', brvictory: 'br.victory',
+  // gfx.html's 'spotlight' layer is the Teams to Watch board (watchlist.html), and every surface now
+  // means that by it (the on-air board's Player Spotlight tile used to push this layer by mistake).
+  // Player Spotlight (state.spotlight) and Team Spotlight are their own overlays, not layers.
+  spotlight: 'watchlist'
   // matchup has no independent .visible flag (it's active purely via gfxActive) — nothing to clear.
-  // The spotlight/watchlist/teamSpotlight family is deliberately left out: the gfx key 'spotlight'
-  // is wired to watchlist.visible in one surface and spotlight.visible in another, so auto-clearing
-  // by key could hide the one that's actually live. They're niche and stay independent.
 };
 // Resolve a GFX_EXCLUSIVE_VISIBLE value to the state object holding the .visible flag.
 // Accepts a plain top-level key ('winner') or a dotted path ('br.dropmap').
@@ -11232,7 +11248,11 @@ function setGfxActive(scene) {
 // gets the exclusivity dance right instead of reimplementing it inline.
 function setExclusiveGfxVisible(key, visible) {
   if (visible) { setGfxActive(key); return; }
-  if (state.gfxActive === key) { setGfxActive(null); return; }
+  // Same graphic under either name ('schedule' / 'upcoming'): hiding Schedule pushed as 'schedule'
+  // compared unequal to 'upcoming' and left the board on screen.
+  const same = state.gfxActive === key
+    || (!!GFX_EXCLUSIVE_VISIBLE[key] && GFX_EXCLUSIVE_VISIBLE[state.gfxActive] === GFX_EXCLUSIVE_VISIBLE[key]);
+  if (same) { setGfxActive(null); return; }
   const o = gfxObj(GFX_EXCLUSIVE_VISIBLE[key]);
   if (o) o.visible = false;
 }
@@ -13934,6 +13954,10 @@ registerWsHandlers({
     })) : cur.maps;
     const vetoVisible = ('visible' in v) ? !!v.visible : !!cur.visible;
     state.veto = {
+      // Showing / hiding (or retitling) keeps a guided veto's pool, sequence and progress: every
+      // Push Live / Clear sends set_veto {visible} and rebuilding from three fields wiped a veto in
+      // progress (veto_action / undo then did nothing). Sending new maps still starts over by hand.
+      ...(Array.isArray(v.maps) ? {} : cur),
       visible: vetoVisible,
       title: typeof v.title === 'string' ? v.title : (cur.title ?? ''),
       maps
@@ -14742,6 +14766,9 @@ registerWsHandlers({
     const p = msg.data || {};
     const w = state.watchlist;
     if (typeof p.visible === 'boolean') w.visible = p.visible;
+    // Drives gfx.html's 'spotlight' layer like every other punch-up graphic: hiding the board used to
+    // leave it on screen, and showing another graphic left watchlist.visible stuck on.
+    if (typeof p.visible === 'boolean') setExclusiveGfxVisible('spotlight', p.visible);
     if (typeof p.title === 'string') w.title = p.title.slice(0, 80);
     if (typeof p.subtitle === 'string') w.subtitle = p.subtitle.slice(0, 120);
     if (typeof p.logo === 'string') w.logo = p.logo.slice(0, 600000);

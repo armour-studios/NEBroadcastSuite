@@ -16,7 +16,7 @@ module.exports = {
   'riot.platform': ENUM, 'faceit.competitionType': ENUM, 'obs.app': ENUM, 'switcher.target': ENUM,
   csgoProLayout: ENUM, 'clips.captureMode': ENUM, dateFormat: ENUM, 'background.type': ENUM, 'preshow.predictions': 'each pick is "", "blue" or "orange"',
   'observedPlayer.playerId': 'only kept with a valid side',
-  'credits.visible': HIDDEN, 'watchlist.visible': HIDDEN, 'teamSpotlight.visible': HIDDEN,
+  'credits.visible': HIDDEN, 'breakScreen.visible': HIDDEN, 'watchlist.visible': HIDDEN, 'teamSpotlight.visible': HIDDEN,
   'upcoming.visible': HIDDEN, 'standings.visible': HIDDEN, 'br.dropmap.visible': HIDDEN,
   'intro.showFooter': 'always reset to off (opt-in each show)',
   'clips.autoCapture': 'derived from captureMode',

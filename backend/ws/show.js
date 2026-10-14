@@ -12,6 +12,7 @@ let ctx;
 
 const handlers = {
   set_event_name(msg, ws) {
+    if (!msg.data) return;   // no payload (Stream Deck / API): nothing to set
     state.eventName = msg.data.name || '';
     // Stamp the title as belonging to the event that's loaded right now, so re-activating that
     // same event (a refresh, a re-paste of its link) leaves the producer's wording alone.
@@ -250,12 +251,14 @@ const handlers = {
   },
 
   set_clock_format(msg, ws) {
+    if (!msg.data) return;   // no payload (Stream Deck / API): nothing to set
     state.clock24h = !!msg.data.clock24h;
     saveAppState();
     broadcastFullState();
   },
 
   set_show_series(msg, ws) {
+    if (!msg.data) return;   // no payload (Stream Deck / API): nothing to set
     state.showSeries = msg.data.show !== false;
     saveAppState();
     broadcastFullState();

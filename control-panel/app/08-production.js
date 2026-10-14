@@ -1389,7 +1389,10 @@ const ONAIR_SCENES = [
   { key: 'standings', label: 'Standings',         msg: 'set_standings',         path: 'standings.visible' },
   { key: 'ticker',    label: 'Ticker',            msg: 'set_ticker',            path: 'ticker.visible' },
   { key: 'spotlight', label: 'Player Spotlight',  msg: 'set_spotlight',         path: 'spotlight.visible' },
-  { key: 'watchlist', label: 'Teams to Watch',    msg: 'set_watchlist',         path: 'watchlist.visible' },
+  // Teams to Watch is gfx.html's 'spotlight' layer; its own .visible can outlive it (the server leaves the
+  // spotlight family out of its exclusive mirroring), so what is on screen is the truth.
+  { key: 'watchlist', label: 'Teams to Watch',    msg: 'set_watchlist',         path: 'watchlist.visible',
+    check: (s) => !!(s && s.gfxActive === 'spotlight') },
   { key: 'teamspot',  label: 'Team Spotlight',    msg: 'set_team_spotlight',    path: 'teamSpotlight.visible' },
   { key: 'banner',    label: 'Sponsor Banner',    msg: 'set_banner_visibility', path: 'banner.visible' },
   { key: 'credits',   label: 'Stream Credits',    msg: 'set_credits',          path: 'credits.visible' }
@@ -2372,13 +2375,19 @@ const GOLIVE_TRIGGERS = [
 ];
 GOLIVE_TRIGGERS.forEach((t) => {
   el(t.toggle)?.addEventListener('click', () => {
-    const gfxLive = !!(currentState && currentState.gfxActive === t.sceneKey);
+    const active = currentState && currentState.gfxActive;
+    const gfxLive = !!active && (active === t.sceneKey || (t.sceneKey === 'upcoming' && active === 'schedule'));
     const overlayLive = !!(currentState && currentState[t.state] && currentState[t.state].visible);
-    const live = gfxLive || overlayLive;
+    // A graphic's own .visible can outlive it on screen (another graphic replaced it): it only counts
+    // while nothing else is on air, and taking it off only clears the layer when it is ours. Clearing
+    // unconditionally took the Winner (or whatever had replaced it) off air.
+    const live = gfxLive || (overlayLive && !active);
     if (live) {
       if (!t.pushOnly) send(t.msg, { visible: false });
-      send('set_gfx_active', { scene: '' });
-      if (currentState) currentState.gfxActive = '';
+      if (gfxLive) {
+        send('set_gfx_active', { scene: '' });
+        if (currentState) currentState.gfxActive = '';
+      }
       if (window._gfxRefreshTopBar) window._gfxRefreshTopBar();
     } else {
       // Clear whichever GFX scene is currently active before pushing ours.
@@ -2416,7 +2425,11 @@ function renderGoLive(data) {
   let liveCount = 0;
   GOLIVE_TRIGGERS.forEach((t) => {
     const btn = el(t.toggle); if (!btn) return;
-    const live = !!(data[t.state] && data[t.state].visible) || data.gfxActive === t.sceneKey;
+    // Same rule as the click handler: the layer on screen first; a leftover .visible only counts while
+    // nothing else is on air.
+    const active = data.gfxActive;
+    const live = (!!active && (active === t.sceneKey || (t.sceneKey === 'upcoming' && active === 'schedule')))
+      || (!active && !!(data[t.state] && data[t.state].visible));
     if (live) liveCount++;
     const row = btn.closest('.gl-row');
     if (row) row.classList.toggle('live', live);
