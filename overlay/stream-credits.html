@@ -201,6 +201,7 @@
   <div class="end-card" id="end-card"><div class="end-card-text" id="end-card-text">Thanks For Watching</div></div>
 
 <script src="preflight-core.js"></script>
+<script src="bridge-rider.js"></script>
 <script>
 /* ────────────────────────────────────────────────────────────────
    Stream Credits Overlay
@@ -646,6 +647,27 @@ async function loadLog() {
    drawing the last talent bar it built, so a desk that has since been cleared still credits people
    by name on air. 'close' alone is not enough to recover — a rejected or half-open socket can sit in
    CONNECTING and never fire it — so a poll rebuilds the connection whenever it is not OPEN. */
+// One frame from the bridge: this page's own socket or the wrapper's shared one (bridge-rider.js).
+function onWsFrame(raw) {
+  let msg; try { msg = JSON.parse(raw); } catch { return; }
+  if (msg.type === 'twitch_activity') { activityLog.push({ ...msg.data, timestamp: msg.data.timestamp || Date.now() }); if (activityLog.length > 500) activityLog.splice(0, activityLog.length - 500); maybeRender(); return; }
+  if (msg.type === 'twitch_activity_log_cleared') { activityLog = []; maybeRender(); return; }
+  if (msg.type === 'full_state' && msg.data) {
+    const d = msg.data;
+    // teams/casters/crew ride every broadcast; bracket/savedTeams/brand ride the on-change library
+    // payload; credits is live. Only update keys this message actually carries (backfill).
+    ['teams', 'casters', 'crew', 'bracket', 'savedTeams', 'startgg', 'playerProfiles', 'brand', 'credits', 'standings'].forEach((k) => { if (d[k] !== undefined) fullState[k] = d[k]; });
+    // Restart the roll from the top every time the scene is (re)triggered — without
+    // this it sat wherever it last ended ('Thanks for watching') on the next push.
+    const nowOn = !!((d.credits && d.credits.visible) || d.gfxActive === 'credits');
+    if (nowOn && !window._wasOn) { _scrollY = 0; _scrollDir = 1; _pauseUntil = Date.now() + PAUSE_MS; if (typeof track !== 'undefined' && track) track.style.transform = 'translateY(0)'; if (typeof hideEndCard === 'function') hideEndCard(); else document.querySelectorAll('.end-card, #end-card, .cr-endcard').forEach((e2) => e2.classList.remove('show')); }
+    if (d.credits !== undefined || d.gfxActive !== undefined) window._wasOn = nowOn;
+    const title = d.twitch?.channelInfo?.title || d.event?.title || d.eventName;
+    if (title) { const _ht = document.getElementById('header-title'); _ht.textContent = title; fitHeaderTitle(_ht); }
+    maybeRender();
+  }
+}
+
 let _ws = null, _wsSince = 0, _dialing = false;
 async function connectWS() {
   // Safe to call from both the close handler and the watchdog: bail if a socket is already up or dialling.
@@ -663,25 +685,7 @@ async function connectWS() {
   const ws = new WebSocket(`ws://${location.hostname && location.protocol.startsWith('http') ? location.hostname.replace(/^(localhost|\[?::1\]?)$/, '127.0.0.1') : '127.0.0.1'}:${WS_PORT}` + (wsToken ? ('?token=' + encodeURIComponent(wsToken)) : ''));
   _ws = ws; _wsSince = Date.now();
   ws.addEventListener('open', () => { try { ws.send(JSON.stringify({ type: 'request_state' })); } catch (e) {} });
-  ws.addEventListener('message', (e) => {
-    let msg; try { msg = JSON.parse(e.data); } catch { return; }
-    if (msg.type === 'twitch_activity') { activityLog.push({ ...msg.data, timestamp: msg.data.timestamp || Date.now() }); if (activityLog.length > 500) activityLog.splice(0, activityLog.length - 500); maybeRender(); return; }
-    if (msg.type === 'twitch_activity_log_cleared') { activityLog = []; maybeRender(); return; }
-    if (msg.type === 'full_state' && msg.data) {
-      const d = msg.data;
-      // teams/casters/crew ride every broadcast; bracket/savedTeams/brand ride the on-change library
-      // payload; credits is live. Only update keys this message actually carries (backfill).
-      ['teams', 'casters', 'crew', 'bracket', 'savedTeams', 'startgg', 'playerProfiles', 'brand', 'credits', 'standings'].forEach((k) => { if (d[k] !== undefined) fullState[k] = d[k]; });
-      // Restart the roll from the top every time the scene is (re)triggered — without
-      // this it sat wherever it last ended ('Thanks for watching') on the next push.
-      const nowOn = !!((d.credits && d.credits.visible) || d.gfxActive === 'credits');
-      if (nowOn && !window._wasOn) { _scrollY = 0; _scrollDir = 1; _pauseUntil = Date.now() + PAUSE_MS; if (typeof track !== 'undefined' && track) track.style.transform = 'translateY(0)'; if (typeof hideEndCard === 'function') hideEndCard(); else document.querySelectorAll('.end-card, #end-card, .cr-endcard').forEach((e2) => e2.classList.remove('show')); }
-      if (d.credits !== undefined || d.gfxActive !== undefined) window._wasOn = nowOn;
-      const title = d.twitch?.channelInfo?.title || d.event?.title || d.eventName;
-      if (title) { const _ht = document.getElementById('header-title'); _ht.textContent = title; fitHeaderTitle(_ht); }
-      maybeRender();
-    }
-  });
+  ws.addEventListener('message', (e) => onWsFrame(e.data));
   ws.addEventListener('close', () => { if (_ws === ws) _ws = null; setTimeout(connectWS, 3000); });
   ws.onerror = () => { try { ws.close(); } catch {} };
 }
@@ -689,6 +693,7 @@ async function connectWS() {
 // Watchdog: rebuild the socket whenever it is not OPEN. The 8s grace lets a genuine dial finish
 // before we tear it down; without it a slow connect would be killed and retried forever.
 setInterval(() => {
+  if (window.__neBridgeRide) return;   // riding gfx.html's shared socket (or about to): it reconnects itself
   if (_ws && _ws.readyState === WebSocket.OPEN) return;
   if (_ws && _ws.readyState === WebSocket.CONNECTING && Date.now() - _wsSince < 8000) return;
   try { if (_ws) _ws.close(); } catch (e) {}
@@ -735,7 +740,8 @@ function _previewActivity() {
 
 /* ── Boot ───────────────────────────────────────────────────── */
 loadLog();
-connectWS();
+// Inside gfx.html: ride its one shared socket (bridge-rider.js); standalone: open our own.
+NeBridgeRide({ onOpen: (send) => send({ type: 'request_state' }), onMessage: onWsFrame, fallback: connectWS });
 requestAnimationFrame(animFrame);
 </script>
 </body>
