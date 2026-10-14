@@ -1326,7 +1326,9 @@ function renderTeamBlocks(v) {
       phaseEl.textContent = `OT · ROUND ${roundNum}`;
       phaseEl.className = 'roundlbl ot';
     } else {
-      phaseEl.textContent = `ROUND ${roundNum}`;
+      // While the spike is down, name the site (the relay reports where it was planted).
+      const site = (isPlanted || isDefusing) && v && /^[ABC]$/.test(v.spikeSite || '') ? ` · SPIKE ${v.spikeSite}` : '';
+      phaseEl.textContent = `ROUND ${roundNum}${site}`;
       phaseEl.className = 'roundlbl' + (isDefusing ? ' defusing' : isPlanted ? ' planted' : '');
     }
   }

@@ -9031,13 +9031,14 @@
       <div class="gh-pane" data-gtab="connection">
         <p class="gh-lead">Live data comes from the NE Broadcast Suite Relay (Overwolf) running on the PC that is in the match. Valorant has no first-party live feed, so the relay is required — nothing arrives without it.</p>
         <span id="val-conn" class="prod-chip gh-legacy-chip">Valorant: waiting</span>
+        <div class="relay-slot"></div>
         <details class="gh-guide"><summary>Setup guide</summary><div class="gh-guide-body">
       <div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:14px 16px; font-size:12px; color:var(--muted); line-height:1.8;">
         <strong style="color:#e0e0e0; display:block; margin-bottom:6px;">Setup steps</strong>
         <ol style="margin:0; padding-left:18px;">
           <li>Install <strong>Overwolf</strong> on the PC that will be in the Valorant match (an observer seat counts).</li>
-          <li>Load the <strong>NE Broadcast Suite Relay</strong> from <code>companion-overwolf/</code>: Overwolf settings &rsaquo; About &rsaquo; Development options &rsaquo; Load unpacked extension.</li>
-          <li>If that PC is not this one, set <code>SUITE_BASE</code> in the relay's <code>background.html</code> to this machine's LAN address.</li>
+          <li>Install the <strong>NE Broadcast Suite Relay</strong> on that PC (Overwolf store, or for testing: Overwolf settings &rsaquo; About &rsaquo; Development options &rsaquo; Load unpacked extension &rsaquo; <code>companion-overwolf/</code>).</li>
+          <li>Open the relay from the Overwolf dock. Same PC: choose <strong>On this PC</strong>. Another PC: turn on <strong>Accept relays from other PCs</strong> above, then choose <strong>On another PC</strong> in the relay and type in the address, port and pairing code shown here.</li>
           <li>Set the active game to <strong>Valorant</strong> on the Dashboard and join the match. The relay starts with the game.</li>
         </ol>
         <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.07);">
@@ -9448,6 +9449,7 @@ PacketSendRate=10</pre>
         <span class="field-hint" id="r6-conn-status" style="margin:0;">Relay not connected.</span>
       </div>
       <div id="r6-live-readout" class="field-hint" style="max-width:760px; margin-top:12px;"></div>
+      <div class="relay-slot"></div>
       </div>
       <div class="gh-pane" data-gtab="automation">
       <div class="field-row" style="align-items:center; gap:10px; margin-top:12px;">

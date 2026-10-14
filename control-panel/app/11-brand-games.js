@@ -1043,7 +1043,72 @@ el('btn-rl-copy-ini')?.addEventListener('click', async () => {
   }
 });
 
+// ── Overwolf relay (companion-overwolf/) ─────────────────────────────────────────────────────────
+// One block, drawn into every .relay-slot (the Valorant and Rainbow Six connection panes): which
+// relays are reporting, and the opt-in listener for a relay on another PC (address, port, code).
+// Built once per slot and then only updated, so typing in the port field survives every broadcast.
+const RELAY_GAME_NAMES = { ow: 'Overwatch', mr: 'Marvel Rivals', val: 'Valorant', r6: 'Rainbow Six' };
+function relayAgo(ts) {
+  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  return s < 2 ? 'just now' : s < 60 ? s + 's ago' : s < 3600 ? Math.round(s / 60) + 'm ago' : Math.round(s / 3600) + 'h ago';
+}
+function buildRelayBlock(slot) {
+  slot.innerHTML =
+    '<div class="relay-block" style="margin-top:14px; max-width:760px;">'
+    + '<div class="field-label" style="margin-bottom:6px;">Overwolf relay</div>'
+    + '<div class="relay-list field-hint" style="margin:0 0 10px;"></div>'
+    + '<div class="field-row" style="align-items:center; gap:10px;">'
+    +   '<label class="switch"><input type="checkbox" class="relay-lan-on"><span class="slider"></span></label>'
+    +   '<span class="field-label" style="margin:0;">Accept relays from other PCs</span>'
+    + '</div>'
+    + '<p class="gh-hint" style="margin:6px 0 0;">For a relay on an observer PC. Only relay data is accepted on this port, and only with the pairing code. The rest of the app stays private to this PC.</p>'
+    + '<div class="relay-lan" style="margin-top:10px;" hidden>'
+    +   '<div class="field-row" style="gap:18px; flex-wrap:wrap; align-items:flex-end;">'
+    +     '<div><div class="field-hint" style="margin:0 0 3px;">Address</div><b class="relay-addr" style="user-select:text;"></b></div>'
+    +     '<div><div class="field-hint" style="margin:0 0 3px;">Port</div><input type="number" class="input-text relay-port" min="1024" max="65535" style="width:90px;"></div>'
+    +     '<div><div class="field-hint" style="margin:0 0 3px;">Pairing code</div><b class="relay-code" style="font-family:monospace; font-size:15px; letter-spacing:1px; user-select:text;"></b></div>'
+    +     '<button type="button" class="btn btn-ghost btn-sm relay-newcode" title="Relays paired with the old code stop until they get the new one">New code</button>'
+    +   '</div>'
+    +   '<div class="relay-err field-hint" style="color:#f56565; margin-top:6px;"></div>'
+    + '</div></div>';
+  slot.querySelector('.relay-lan-on').addEventListener('change', (e) => send('set_game_relay', { enabled: e.target.checked }));
+  slot.querySelector('.relay-port').addEventListener('change', (e) => send('set_game_relay', { port: Number(e.target.value) }));
+  slot.querySelector('.relay-newcode').addEventListener('click', () => {
+    if (confirm('Make a new pairing code? Relays on other PCs stop sending until you type the new code into them.')) send('set_game_relay', { newCode: true });
+  });
+}
+function renderGameRelay(data) {
+  const g = data.gameRelay || {};
+  document.querySelectorAll('.relay-slot').forEach((slot) => {
+    if (!slot.querySelector('.relay-block')) buildRelayBlock(slot);
+    const relays = Object.values(g.relays || {}).sort((a, b) => b.lastSeen - a.lastSeen);
+    const list = slot.querySelector('.relay-list');
+    list.innerHTML = relays.length ? relays.map((r) => {
+      const live = Date.now() - r.lastSeen < 30000;
+      return '<div style="display:flex; gap:8px; align-items:center; padding:2px 0;">'
+        + '<span class="conn-dot' + (live ? ' ok' : '') + '" style="flex:none;"></span>'
+        + '<b>' + escHtml(r.name || (r.via === 'lan' ? 'Another PC' : 'This PC')) + '</b>'
+        + '<span>' + escHtml(RELAY_GAME_NAMES[r.game] || 'no game running') + '</span>'
+        + '<span>' + (r.via === 'lan' ? 'over the network' : 'on this PC') + (r.version ? ' · v' + escHtml(r.version) : '') + '</span>'
+        + '<span style="margin-left:auto;">' + (live ? 'live' : 'last seen ' + relayAgo(r.lastSeen)) + '</span></div>';
+    }).join('') : 'No relay has reported yet. Start the game on the PC with the relay.';
+    const on = slot.querySelector('.relay-lan-on');
+    if (on && document.activeElement !== on) on.checked = !!g.enabled;
+    const lan = slot.querySelector('.relay-lan');
+    if (lan) lan.hidden = !g.enabled;
+    const addr = slot.querySelector('.relay-addr');
+    if (addr) addr.textContent = (g.addresses && g.addresses.length) ? g.addresses.join('  or  ') : 'No network address found';
+    const port = slot.querySelector('.relay-port');
+    if (port && document.activeElement !== port) port.value = g.port || 3006;
+    const code = slot.querySelector('.relay-code');
+    if (code) code.textContent = g.code || '…';
+    const err = slot.querySelector('.relay-err');
+    if (err) err.textContent = g.error || '';
+  });
+}
+
 function applyValorantState(data) {
+  renderGameRelay(data);
   const val = data.valorant || {};
   const conn = el('val-conn');
   if (conn) {

@@ -50,6 +50,7 @@ const STATE_SCHEMA = {
   facecamsEnabled: S('live', 'plain', 'custom'),
   replayCams: S('live', 'plain', 'custom'),
   lanSeats: S('live', 'custom', 'custom'),
+  gameRelay: S('live', 'custom', 'custom'),
   activeBrandKitId: S('live', 'plain', 'custom'),
   useBrandColors: S('live', 'plain', 'custom'),
   colorMode: S('live', 'plain', 'custom'),

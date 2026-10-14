@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<!-- NE Broadcast Suite Relay — the one window: where to send game data, and whether it is arriving.
+     Everything it does goes through the background page (window.relay in background.html). -->
+<head>
+<meta charset="utf-8">
+<title>NE Broadcast Suite Relay</title>
+<style>
+  :root { --bg: #111318; --panel: #181b22; --line: #2a2f3a; --text: #e6e9f0; --muted: #8b93a7; --accent: #5865f2; --ok: #22c55e; --bad: #ef4444; --warn: #f59e0b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.45 "Segoe UI", system-ui, sans-serif; user-select: none; }
+  header { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 8px 0 14px; background: #0b0c0f; border-bottom: 1px solid var(--line); }
+  header b { font-size: 13px; letter-spacing: .02em; }
+  header button { background: none; border: 0; color: var(--muted); width: 32px; height: 28px; font-size: 16px; cursor: pointer; border-radius: 6px; }
+  header button:hover { background: #222632; color: var(--text); }
+  main { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .lbl { color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 6px; }
+  .seg { display: flex; background: #0f1116; border: 1px solid var(--line); border-radius: 8px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; background: none; border: 0; color: var(--muted); padding: 7px 6px; border-radius: 6px; cursor: pointer; font: inherit; font-weight: 600; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .row { display: flex; gap: 8px; margin-top: 8px; }
+  .field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+  .field span { color: var(--muted); font-size: 11px; }
+  input { background: #0f1116; border: 1px solid var(--line); color: var(--text); border-radius: 7px; padding: 8px 9px; font: inherit; width: 100%; user-select: text; }
+  input:focus { outline: none; border-color: var(--accent); }
+  .hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+  .actions { display: flex; gap: 8px; margin-top: 12px; }
+  .btn { flex: 1; border: 1px solid var(--line); background: #222632; color: var(--text); border-radius: 8px; padding: 8px; font: inherit; font-weight: 600; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn:hover { filter: brightness(1.1); }
+  .result { margin-top: 8px; font-size: 12px; min-height: 18px; }
+  .result.ok { color: var(--ok); } .result.bad { color: var(--bad); }
+  .stat { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid #20242d; }
+  .stat:first-of-type { border-top: 0; }
+  .stat span { color: var(--muted); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--muted); vertical-align: 1px; }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.warn { background: var(--warn); }
+  .err { color: var(--bad); font-size: 12px; margin-top: 6px; min-height: 16px; }
+  footer { color: #5d6474; font-size: 11px; text-align: center; padding: 0 14px 12px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header><b>NE Broadcast Suite Relay</b><span><button id="min" title="Minimise">&#8211;</button><button id="close" title="Close (the relay keeps running)">&#215;</button></span></header>
+<main>
+  <section class="card">
+    <p class="lbl">Where is NE Broadcast Suite running?</p>
+    <div class="seg" id="mode">
+      <button data-mode="local">On this PC</button>
+      <button data-mode="lan">On another PC</button>
+    </div>
+    <div id="lan-fields" hidden>
+      <div class="row">
+        <label class="field"><span>That PC's address</span><input id="host" placeholder="192.168.1.20" spellcheck="false"></label>
+        <label class="field" style="max-width:90px"><span>Port</span><input id="port" placeholder="3006" inputmode="numeric"></label>
+      </div>
+      <div class="row">
+        <label class="field"><span>Pairing code</span><input id="code" placeholder="ABCD-EFGH" spellcheck="false" maxlength="9"></label>
+      </div>
+      <p class="hint">In NE Broadcast Suite: Games &rsaquo; Valorant (or Rainbow Six) &rsaquo; Overwolf relay. Turn on "Accept relays from other PCs" and copy the address, port and code shown there.</p>
+    </div>
+    <p class="hint" id="local-hint">Game data goes straight to NE Broadcast Suite on this PC. Nothing to fill in.</p>
+    <div class="row">
+      <label class="field"><span>Name for this PC (shown in the app)</span><input id="name" placeholder="Observer PC" maxlength="40"></label>
+    </div>
+    <div class="actions">
+      <button class="btn" id="test">Test connection</button>
+      <button class="btn primary" id="save">Save</button>
+    </div>
+    <div class="result" id="result"></div>
+  </section>
+
+  <section class="card">
+    <p class="lbl">Live status</p>
+    <div class="stat"><span>NE Broadcast Suite</span><b id="st-suite"><i class="dot"></i>Checking…</b></div>
+    <div class="stat"><span>Game</span><b id="st-game">No supported game running</b></div>
+    <div class="stat"><span>Game data</span><b id="st-feed">–</b></div>
+    <div class="stat"><span>Updates sent</span><b id="st-posts">0</b></div>
+    <div class="err" id="st-err"></div>
+  </section>
+</main>
+<footer>Supports Overwatch 2, Marvel Rivals, Valorant and Rainbow Six Siege. <span id="ver"></span></footer>
+
+<script>
+'use strict';
+var bg = null, mode = 'local';
+var $ = function (id) { return document.getElementById(id); };
+
+function setMode(m) {
+  mode = m === 'lan' ? 'lan' : 'local';
+  Array.prototype.forEach.call(document.querySelectorAll('#mode button'), function (b) { b.classList.toggle('on', b.dataset.mode === mode); });
+  $('lan-fields').hidden = mode !== 'lan';
+  $('local-hint').hidden = mode === 'lan';
+}
+function readForm() {
+  return { mode: mode, host: $('host').value, port: $('port').value || 3006, code: $('code').value, name: $('name').value.trim() };
+}
+function showResult(ok, text) { var r = $('result'); r.className = 'result ' + (ok ? 'ok' : 'bad'); r.textContent = text; }
+
+function ago(ts) {
+  if (!ts) return 'never';
+  var s = Math.round((Date.now() - ts) / 1000);
+  return s < 2 ? 'just now' : s < 60 ? s + 's ago' : Math.round(s / 60) + 'm ago';
+}
+function render() {
+  if (!bg) return;
+  var s = bg.relay.getStatus();
+  var suite = $('st-suite');
+  suite.innerHTML = s.suite === 'connected' ? '<i class="dot ok"></i>Connected' + (s.suiteVersion ? ' (v' + s.suiteVersion + ')' : '')
+    : s.suite === 'unreachable' ? '<i class="dot bad"></i>Not reachable' : '<i class="dot"></i>Checking…';
+  $('st-game').textContent = s.gameName || 'No supported game running';
+  var feed = $('st-feed');
+  if (!s.game) feed.innerHTML = '–';
+  else if (s.lastOkAt && Date.now() - s.lastOkAt < 15000) feed.innerHTML = '<i class="dot ok"></i>Sending, last ' + ago(s.lastOkAt);
+  else if (s.features === 'waiting') feed.innerHTML = '<i class="dot warn"></i>Waiting for the match to load';
+  else feed.innerHTML = '<i class="dot warn"></i>Waiting for game data';
+  $('st-posts').textContent = s.posts + (s.fails ? ' (' + s.fails + ' failed)' : '');
+  $('st-err').textContent = s.lastError || '';
+}
+
+overwolf.windows.getMainWindow && (bg = overwolf.windows.getMainWindow());
+if (bg && bg.relay) {
+  var c = bg.relay.getConfig();
+  setMode(c.mode); $('host').value = c.host || ''; $('port').value = c.port || 3006; $('code').value = c.code || ''; $('name').value = c.name || '';
+  $('ver').textContent = 'Relay v' + bg.relay.version;
+} else setMode('local');
+
+Array.prototype.forEach.call(document.querySelectorAll('#mode button'), function (b) { b.addEventListener('click', function () { setMode(b.dataset.mode); }); });
+$('code').addEventListener('input', function () {
+  var v = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  this.value = v.length > 4 ? v.slice(0, 4) + '-' + v.slice(4) : v;
+});
+$('test').addEventListener('click', function () {
+  if (!bg) return;
+  showResult(true, 'Testing…');
+  bg.relay.test(readForm()).then(function (r) {
+    showResult(r.ok, r.ok ? 'Connected to ' + r.app + (r.version ? ' v' + r.version : '') + '.' : r.error);
+  });
+});
+$('save').addEventListener('click', function () {
+  if (!bg) return;
+  var f = readForm();
+  if (f.mode === 'lan' && (!f.host.trim() || f.code.replace(/-/g, '').length !== 8)) { showResult(false, 'Fill in the address and the 8-character pairing code.'); return; }
+  bg.relay.setConfig(f);
+  showResult(true, 'Saved.');
+  setTimeout(render, 1200);
+});
+function win(fn) { overwolf.windows.getCurrentWindow(function (r) { if (r && r.window) fn(r.window.id); }); }
+$('min').addEventListener('click', function () { win(function (id) { overwolf.windows.minimize(id); }); });
+$('close').addEventListener('click', function () { win(function (id) { overwolf.windows.close(id); }); });
+(function drag() { var h = document.querySelector('header'); h.addEventListener('mousedown', function (e) { if (e.target.tagName !== 'BUTTON') win(function (id) { overwolf.windows.dragMove(id); }); }); })();
+
+render();
+setInterval(render, 1000);
+</script>
+</body>
+</html>

@@ -28,7 +28,8 @@ const { resolveGameId } = require('./backend/game-match');
 const matchTitle = require('./backend/match-title');
 const obsPlace = require('./backend/obs-overlay-place');
 const vmixPlace = require('./backend/vmix-place');
-const lanSeats = require('./backend/lan-seats');   // LAN seat cameras: permanent per-seat links, players assigned per match
+const lanSeats = require('./backend/lan-seats');
+const gameRelayLib = require('./backend/game-relay');   // Overwolf companion relay: LAN listener + pairing (companion-overwolf/)   // LAN seat cameras: permanent per-seat links, players assigned per match
 const GAME_CONFIG_VERSION_CAP = 20;   // saved custom-content versions kept per game
 const { frameJson } = require('./backend/rl-framing');
 const { obsPreviewRedirect } = require('./backend/obs-preview-guard');
@@ -744,6 +745,7 @@ let state = {
   defaultBestOf: 3,
   facecamsEnabled: true,
   replayCams: true,         // show all player cams + cards during replays (RL React HUD)
+  gameRelay: gameRelayLib.defaults(),   // Overwolf relay: LAN listener + pairing code; relays{} is runtime only
   lanSeats: lanSeats.normalize({}),   // LAN seat cams (backend/lan-seats.js); seats[] is derived, never saved
   activeBrandKitId: null,   // selected client brand kit (recolors overlays + drives sponsor rail)
   useBrandColors: false,    // legacy mirror of (colorMode === 'brand') — kept for back-compat
@@ -4037,6 +4039,7 @@ function loadState() {
       }
       if (saved.facecamsEnabled !== undefined) state.facecamsEnabled = saved.facecamsEnabled;
       if (saved.lanSeats && typeof saved.lanSeats === 'object') state.lanSeats = lanSeats.normalize(saved.lanSeats);
+      if (saved.gameRelay && typeof saved.gameRelay === 'object') state.gameRelay = gameRelayLib.normalize(saved.gameRelay);
       if (saved.replayCams !== undefined) state.replayCams = saved.replayCams;
       if (saved.sceneBg && typeof saved.sceneBg === 'object') state.sceneBg = { ...saved.sceneBg };
       if (saved.scenePresets && typeof saved.scenePresets === 'object') {
@@ -4932,6 +4935,7 @@ function buildSaveSnapshot() {
     // Settings only — the vault's records live in team-db.json (see backend/team-db.js).
     teamVault: (function () { const v = state.teamVault || {}; return { enabled: v.enabled !== false, autoLink: v.autoLink !== false, autoEnrich: v.autoEnrich !== false }; })(),
     lanSeats: (() => { const { seats, seen, agentError, ...keep } = state.lanSeats || {}; return keep; })(),
+    gameRelay: gameRelayLib.forSave(state.gameRelay),
     draftAuto: { enabled: !!(state.draft && state.draft.auto && state.draft.auto.enabled), lockfilePath: (state.draft && state.draft.auto && state.draft.auto.lockfilePath) || '' },
     draftLook: { ...draftLookPrefs(state.draft), owBanCount: (state.draft && state.draft.owBanCount) || 2, banCounts: (state.draft && state.draft.banCounts) || {} },
     dota: { cfgPath: state.dota.cfgPath || '', autoDraft: state.dota.autoDraft !== false, radiantSide: state.dota.radiantSide === 'b' ? 'b' : 'a' },
@@ -13874,6 +13878,9 @@ function lanAgentApply() {
   _lanAgentServer = srv; _lanAgentPort = ag.port;
 }
 
+// Overwolf relay: an opt-in LAN listener for a relay on another PC (backend/game-relay.js).
+const gameRelay = gameRelayLib({ state, saveAppState, broadcastFullState, httpPort: () => HTTP_PORT, appVersion: () => appVersion });
+
 const WS_HANDLERS = Object.create(null);
 function registerWsHandlers(map) {
   for (const k of Object.keys(map)) {
@@ -15480,7 +15487,7 @@ function startHttpServer(baseDir) {
 
   require('./backend/http/game-feeds')({
     apexLive, app, applyValorantGep, broadcastFullState, express, flowBus, path,
-    startValorantWatchdog, state,
+    startValorantWatchdog, state, gameRelay,
     get _apexServer() { return _apexServer; }, set _apexServer(v) { _apexServer = v; },
     get bedwarsToken() { return bedwarsToken; }, set bedwarsToken(v) { bedwarsToken = v; }
   });
@@ -15844,6 +15851,7 @@ module.exports.start = function(baseDir) {
   loadState();
   bootMark('loadState');
   try { lanSeatsSync(); lanAgentApply(); } catch (e) { console.warn('[lan seats] init failed:', e.message); }
+  try { gameRelay.apply(); } catch (e) { console.warn('[game relay] init failed:', e.message); }
   try { refreshCompetitionFeed(); } catch (e) { console.warn('[competition] initial feed build failed:', e.message); }
   startCompetitionSyncLoop();
   // Self-heal placeholder side colours against the active game's palette (see the function's note).
@@ -16116,6 +16124,7 @@ module.exports.shutdown = function () {
   if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
   if (rlReconnectTimer) { clearTimeout(rlReconnectTimer); rlReconnectTimer = null; }
   if (rlSocket) { try { rlSocket.destroy(); } catch (e) { /* ignore */ } rlSocket = null; }
+  try { gameRelay.stop(); } catch (e) { /* ignore */ }
 
   for (const client of bridgeClients) {
     try { client.terminate(); } catch (e) { /* ignore */ }
@@ -16233,6 +16242,7 @@ registerWsHandlers(require('./backend/ws/fgc')({
   get _bhGameClosed() { return _bhGameClosed; }, set _bhGameClosed(v) { _bhGameClosed = v; },
   get _smashGameClosed() { return _smashGameClosed; }, set _smashGameClosed(v) { _smashGameClosed = v; }
 }));
+registerWsHandlers(require('./backend/ws/game-relay')({ state, saveAppState, broadcastFullState, gameRelay }));
 registerWsHandlers(require('./backend/ws/other-games')({
   broadcastFullState, saveAppState, state,
   get bedwarsToken() { return bedwarsToken; }, set bedwarsToken(v) { bedwarsToken = v; }
