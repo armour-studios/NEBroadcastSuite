@@ -2,7 +2,10 @@
 // with createFlowEngine(ctx). ctx carries stable references plus live getters (ctx.<name>) for values
 // server.js replaces at runtime, and set_<name>(v) for the ones this code writes.
 module.exports = function createFlowEngine(ctx) {
-  const { axios, powerMonitor, EventEmitter, matchTitle, tl, state, saveAppState, broadcast, aiShielded, tagObsSwitch, syncReplayBufferAvailability, replayBufferErrorMessage, logAuto, setGfxActive, vmixDo, switcherIsVmix, switcherAutoCut, vmixMarkReplay, currentMatchFields, clearBreakAutoSwitch, scheduleBreakAutoSwitch, broadcastFullState } = ctx;
+  // The server's live handles. Flow actions get the TRIGGER's data as their own `ctx` parameter, which
+  // shadowed this one: ctx.obsClient there was undefined, so every Flow scene cut said "OBS not connected".
+  const env = ctx;
+  const { axios, powerMonitor, EventEmitter, matchTitle, tl, state, saveAppState, broadcast, aiShielded, tagObsSwitch, syncReplayBufferAvailability, replayBufferErrorMessage, logAuto, setGfxActive, vmixDo, switcherIsVmix, switcherAutoCut, vmixMarkReplay, currentMatchFields, clearBreakAutoSwitch, scheduleBreakAutoSwitch, broadcastFullState, setExclusiveGfxVisible, finalizeAndResetSeries } = ctx;
 
 // ─── Flow Automation Engine ────────────────────────────────────────────────
 // Named automation rules: one or more triggers → ordered action list.
@@ -629,13 +632,13 @@ async function _executeFlowAction(action, ctx) {
       if (!p.scene) { logAuto('flow', 'Flow "Cut to scene" action has no scene selected — skipped'); break; }
       if (switcherIsVmix()) {
         const r = switcherAutoCut(p.scene);
-        logAuto('flow', r.ok ? `Flow cut to "${p.scene.trim()}" (vMix)` : `Flow cut to "${p.scene.trim()}" skipped — ${ctx.RL_SCENE_FAIL_MESSAGES[r.reason] || r.reason}`);
+        logAuto('flow', r.ok ? `Flow cut to "${p.scene.trim()}" (vMix)` : `Flow cut to "${p.scene.trim()}" skipped — ${env.RL_SCENE_FAIL_MESSAGES[r.reason] || r.reason}`);
         break;
       }
-      if (ctx.obsClient && ctx.obsClient.isConnected()) {
+      if (env.obsClient && env.obsClient.isConnected()) {
         logAuto('flow', `Flow cut to "${p.scene.trim()}"`);
         tagObsSwitch(p.scene, 'auto');
-        ctx.obsClient.switchScene(p.scene.trim());
+        env.obsClient.switchScene(p.scene.trim());
       } else {
         logAuto('flow', `Flow cut to "${p.scene.trim()}" skipped — OBS not connected`);
       }
@@ -647,16 +650,16 @@ async function _executeFlowAction(action, ctx) {
         if (state.vmix.previousTitle) { logAuto('flow', `Flow cut back to previous input "${state.vmix.previousTitle}"`); switcherAutoCut(state.vmix.previousTitle); }
         break;
       }
-      if (ctx.obsClient && ctx.obsClient.isConnected() && state.obs.previousScene) {
+      if (env.obsClient && env.obsClient.isConnected() && state.obs.previousScene) {
         logAuto('flow', `Flow cut back to previous scene "${state.obs.previousScene}"`);
         tagObsSwitch(state.obs.previousScene, 'auto');
-        ctx.obsClient.switchScene(state.obs.previousScene);
+        env.obsClient.switchScene(state.obs.previousScene);
       }
       break;
     case 'obs_save_replay':
       if (switcherIsVmix()) { await vmixMarkReplay(); break; }
-      if (ctx.obsClient && ctx.obsClient.isConnected())
-        try { await ctx.obsClient.call('SaveReplayBuffer'); } catch(e){}
+      if (env.obsClient && env.obsClient.isConnected())
+        try { await env.obsClient.call('SaveReplayBuffer'); } catch(e){}
       break;
 
     // ── vMix flow actions (fire vMix HTTP functions) ──────────────────────────
@@ -721,12 +724,17 @@ async function _executeFlowAction(action, ctx) {
       }
       break;
     }
+    // Break / countdown / winner go through setExclusiveGfxVisible like the panel's handlers: gfx.html
+    // shows only state.gfxActive, so setting .visible alone put nothing on screen, and hiding that way
+    // left the graphic covering the screen (the Stream Deck Break key then read it as off).
     case 'overlay_break_show':
       state.breakScreen = { ...state.breakScreen, visible: true };
+      setExclusiveGfxVisible('break', true);
       broadcastFullState();
       break;
     case 'overlay_break_hide':
       state.breakScreen = { ...state.breakScreen, visible: false };
+      setExclusiveGfxVisible('break', false);
       clearBreakAutoSwitch();
       broadcastFullState();
       break;
@@ -742,6 +750,7 @@ async function _executeFlowAction(action, ctx) {
         frozenSeconds: null,
         thenScene: typeof p.thenScene === 'string' ? p.thenScene : (state.breakScreen.thenScene || '')
       };
+      setExclusiveGfxVisible('break', true);
       scheduleBreakAutoSwitch();
       saveAppState();
       broadcastFullState();
@@ -788,11 +797,14 @@ async function _executeFlowAction(action, ctx) {
         logo:  p.name ? state.winner.logo : (team.logo || state.winner.logo || null),
         color: team.color || state.winner.color || '',
       };
+      delete state.winner.frozen;   // a fresh result, not the one frozen at the last series change
+      setExclusiveGfxVisible('winner', true);
       broadcastFullState();
       break;
     }
     case 'overlay_winner_hide':
       state.winner = { ...state.winner, visible: false };
+      setExclusiveGfxVisible('winner', false);
       broadcastFullState();
       break;
     case 'gfx_trigger': {
@@ -814,114 +826,113 @@ async function _executeFlowAction(action, ctx) {
       logAuto('flow', 'Flow hid the on-air graphic');
       break;
     case 'overlay_reload':
-      broadcast(ctx.bridgeClients, { type: 'reload' });
+      broadcast(env.bridgeClients, { type: 'reload' });
       break;
     case 'match_advance_game':
       state.game.number = Math.min(state.bestOf, state.game.number + 1);
       broadcastFullState();
       break;
     case 'match_reset_series':
-      state.series = { blue: 0, orange: 0 };
-      state.game.number = 1;
-      // Fresh series = fresh stat sheet (matches finalizeAndResetSeries) — don't carry the last
-      // series' per-game player stats into the new one.
-      if (state.seriesStats) { state.seriesStats.games = []; state.seriesStats.liveBanked = false; }
+      // The same close-out as Reset series in the panel: ends the stats match (the next series' games
+      // were recorded under the old one), clears game score, map results, bans and series stats.
+      finalizeAndResetSeries();
+      saveAppState();
       broadcastFullState();
       break;
     case 'twitch_prediction_create':
-      if (ctx.predictionManager) try {
+      if (env.predictionManager) try {
         const title = p.title || 'Who will win?';
         const outcomes = [p.outcome1 || 'Team Blue', p.outcome2 || 'Team Orange'];
-        await ctx.predictionManager.createPrediction(title, outcomes, Number(p.duration) || 120);
+        await env.predictionManager.createPrediction(title, outcomes, Number(p.duration) || 120);
       } catch(e){ console.warn('[Flow] prediction create:', e.message); }
       break;
     case 'twitch_prediction_lock':
-      if (ctx.predictionManager) try { await ctx.predictionManager.lockPrediction(); } catch(e){}
+      if (env.predictionManager) try { await env.predictionManager.lockPrediction(); } catch(e){}
       break;
     case 'twitch_prediction_resolve':
-      if (ctx.predictionManager) try {
-        const _cur = ctx.predictionManager.currentPrediction || state.twitch.predictions.current;
+      if (env.predictionManager) try {
+        const _cur = env.predictionManager.currentPrediction || state.twitch.predictions.current;
         const _outcomes = _cur?.outcomes || [];
         const idx = Number(p.outcomeIndex) || 0;
         const _outcomeId = _outcomes[idx]?.id;
         const _predId = _cur?.id;
-        if (_outcomeId && _predId) await ctx.predictionManager.resolvePrediction(_outcomeId, _predId);
+        if (_outcomeId && _predId) await env.predictionManager.resolvePrediction(_outcomeId, _predId);
       } catch(e){ console.warn('[Flow] prediction resolve:', e.message); }
       break;
     case 'twitch_prediction_cancel':
-      if (ctx.predictionManager) try { await ctx.predictionManager.cancelPrediction(); } catch(e){}
+      if (env.predictionManager) try { await env.predictionManager.cancelPrediction(); } catch(e){}
       break;
     case 'twitch_announcement': {
       const _cid = state.twitch.channelId;
-      if (ctx.twitchClient && _cid && p.message) try {
-        await ctx.twitchClient.postAnnouncement(_cid, _cid, p.message, p.color || 'PRIMARY');
+      if (env.twitchClient && _cid && p.message) try {
+        await env.twitchClient.postAnnouncement(_cid, _cid, p.message, p.color || 'PRIMARY');
       } catch(e){ console.warn('[Flow] announcement:', e.message); }
       break;
     }
     case 'twitch_clip': {
       const _cid = state.twitch.channelId;
-      if (ctx.twitchClient && _cid) try {
-        await ctx.twitchClient.createClip(_cid);
+      if (env.twitchClient && _cid) try {
+        await env.twitchClient.createClip(_cid);
       } catch(e){ console.warn('[Flow] clip:', e.message); }
       break;
     }
     case 'twitch_channel_title': {
       const _cid = state.twitch.channelId;
-      if (ctx.twitchClient && _cid && p.title) try {
+      if (env.twitchClient && _cid && p.title) try {
         // The same {placeholders} as the auto-title, so a flow can say "{team1} vs {team2}".
         const _t = /\{\w+\}/.test(p.title) ? matchTitle.buildTitle(p.title, currentMatchFields(), matchTitle.TWITCH_TITLE_MAX) : p.title;
-        await ctx.twitchClient.updateChannel(_cid, { title: _t });
+        await env.twitchClient.updateChannel(_cid, { title: _t });
       } catch(e){ console.warn('[Flow] channel title:', e.message); }
       break;
     }
     case 'twitch_create_poll': {
       const _cid = state.twitch.channelId;
-      if (ctx.twitchClient && _cid && p.title) try {
+      if (env.twitchClient && _cid && p.title) try {
         const choices = [p.choice1 || 'Yes', p.choice2 || 'No'];
-        await ctx.twitchClient.createPoll(_cid, p.title, choices, Number(p.duration) || 60);
+        await env.twitchClient.createPoll(_cid, p.title, choices, Number(p.duration) || 60);
       } catch(e){ console.warn('[Flow] poll create:', e.message); }
       break;
     }
     case 'twitch_shoutout': {
       const _cid = state.twitch.channelId;
-      if (ctx.twitchClient && _cid && p.toLogin) try {
-        const toUser = await ctx.twitchClient.getUserByLogin(p.toLogin);
-        if (toUser) await ctx.twitchClient.sendShoutout(_cid, toUser.id, _cid);
+      if (env.twitchClient && _cid && p.toLogin) try {
+        const toUser = await env.twitchClient.getUserByLogin(p.toLogin);
+        if (toUser) await env.twitchClient.sendShoutout(_cid, toUser.id, _cid);
       } catch(e){ console.warn('[Flow] shoutout:', e.message); }
       break;
     }
     case 'obs_start_stream':
-      if (ctx.obsClient && ctx.obsClient.isConnected()) try { await ctx.obsClient.call('StartStream'); } catch(e){}
+      if (env.obsClient && env.obsClient.isConnected()) try { await env.obsClient.call('StartStream'); } catch(e){}
       break;
     case 'obs_stop_stream':
-      if (ctx.obsClient && ctx.obsClient.isConnected()) try { await ctx.obsClient.call('StopStream'); } catch(e){}
+      if (env.obsClient && env.obsClient.isConnected()) try { await env.obsClient.call('StopStream'); } catch(e){}
       break;
     case 'obs_start_record':
-      if (ctx.obsClient && ctx.obsClient.isConnected()) try { await ctx.obsClient.call('StartRecord'); } catch(e){}
+      if (env.obsClient && env.obsClient.isConnected()) try { await env.obsClient.call('StartRecord'); } catch(e){}
       break;
     case 'obs_stop_record':
-      if (ctx.obsClient && ctx.obsClient.isConnected()) try { await ctx.obsClient.call('StopRecord'); } catch(e){}
+      if (env.obsClient && env.obsClient.isConnected()) try { await env.obsClient.call('StopRecord'); } catch(e){}
       break;
     case 'obs_start_replay_buf':
-      if (ctx.obsClient) try {
-        const ok = await ctx.obsClient.startReplayBuffer();
+      if (env.obsClient) try {
+        const ok = await env.obsClient.startReplayBuffer();
         if (syncReplayBufferAvailability()) broadcastFullState();
         // A flow has no requesting socket — tell every panel (a bare `ws` here was a ReferenceError
         // the catch swallowed, so a failed start was silent).
         if (!ok) {
           const message = replayBufferErrorMessage('Could not start the Replay Buffer.');
           logAuto('flow', message);
-          broadcast(ctx.bridgeClients, { type: 'obs-result', data: { toast: true, ok: false, message } });
+          broadcast(env.bridgeClients, { type: 'obs-result', data: { toast: true, ok: false, message } });
         }
       } catch(e){}
       break;
     case 'obs_stop_replay_buf':
-      if (ctx.obsClient) try { await ctx.obsClient.stopReplayBuffer(); } catch(e){}
+      if (env.obsClient) try { await env.obsClient.stopReplayBuffer(); } catch(e){}
       break;
     case 'obs_stream_marker': {
       const _cid = state.twitch.channelId;
-      if (ctx.twitchClient && _cid) try {
-        await ctx.twitchClient.createStreamMarker(_cid, p.description || '');
+      if (env.twitchClient && _cid) try {
+        await env.twitchClient.createStreamMarker(_cid, p.description || '');
       } catch(e){ console.warn('[Flow] stream marker:', e.message); }
       break;
     }
@@ -953,41 +964,41 @@ async function _executeFlowAction(action, ctx) {
       break;
     }
     case 'obs_source_show':
-      if (ctx.obsClient && ctx.obsClient.isConnected() && p.scene && p.source)
-        await ctx.obsClient.setSceneItemEnabled(p.scene.trim(), p.source.trim(), true).catch(() => {});
+      if (env.obsClient && env.obsClient.isConnected() && p.scene && p.source)
+        await env.obsClient.setSceneItemEnabled(p.scene.trim(), p.source.trim(), true).catch(() => {});
       break;
     case 'obs_source_hide':
-      if (ctx.obsClient && ctx.obsClient.isConnected() && p.scene && p.source)
-        await ctx.obsClient.setSceneItemEnabled(p.scene.trim(), p.source.trim(), false).catch(() => {});
+      if (env.obsClient && env.obsClient.isConnected() && p.scene && p.source)
+        await env.obsClient.setSceneItemEnabled(p.scene.trim(), p.source.trim(), false).catch(() => {});
       break;
     case 'obs_input_mute':
-      if (ctx.obsClient && ctx.obsClient.isConnected() && p.inputName)
-        await ctx.obsClient.setInputMute(p.inputName.trim(), true).catch(() => {});
+      if (env.obsClient && env.obsClient.isConnected() && p.inputName)
+        await env.obsClient.setInputMute(p.inputName.trim(), true).catch(() => {});
       break;
     case 'obs_input_unmute':
-      if (ctx.obsClient && ctx.obsClient.isConnected() && p.inputName)
-        await ctx.obsClient.setInputMute(p.inputName.trim(), false).catch(() => {});
+      if (env.obsClient && env.obsClient.isConnected() && p.inputName)
+        await env.obsClient.setInputMute(p.inputName.trim(), false).catch(() => {});
       break;
     case 'obs_set_volume': {
-      if (ctx.obsClient && ctx.obsClient.isConnected() && p.inputName) {
+      if (env.obsClient && env.obsClient.isConnected() && p.inputName) {
         const db = parseFloat(p.volumeDb);
-        if (!isNaN(db)) await ctx.obsClient.setInputVolume(p.inputName.trim(), Math.max(-100, Math.min(26, db))).catch(() => {});
+        if (!isNaN(db)) await env.obsClient.setInputVolume(p.inputName.trim(), Math.max(-100, Math.min(26, db))).catch(() => {});
       }
       break;
     }
     case 'obs_filter_enable':
-      if (ctx.obsClient && ctx.obsClient.isConnected() && p.sourceName && p.filterName)
-        await ctx.obsClient.setSourceFilterEnabled(p.sourceName.trim(), p.filterName.trim(), true).catch(() => {});
+      if (env.obsClient && env.obsClient.isConnected() && p.sourceName && p.filterName)
+        await env.obsClient.setSourceFilterEnabled(p.sourceName.trim(), p.filterName.trim(), true).catch(() => {});
       break;
     case 'obs_filter_disable':
-      if (ctx.obsClient && ctx.obsClient.isConnected() && p.sourceName && p.filterName)
-        await ctx.obsClient.setSourceFilterEnabled(p.sourceName.trim(), p.filterName.trim(), false).catch(() => {});
+      if (env.obsClient && env.obsClient.isConnected() && p.sourceName && p.filterName)
+        await env.obsClient.setSourceFilterEnabled(p.sourceName.trim(), p.filterName.trim(), false).catch(() => {});
       break;
     case 'obs_set_transition':
-      if (ctx.obsClient && ctx.obsClient.isConnected()) {
+      if (env.obsClient && env.obsClient.isConnected()) {
         try {
-          if (p.transitionName) await ctx.obsClient.call('SetCurrentSceneTransition', { transitionName: p.transitionName });
-          if (p.durationMs != null) await ctx.obsClient.call('SetCurrentSceneTransitionDuration', { transitionDuration: Number(p.durationMs) || 300 });
+          if (p.transitionName) await env.obsClient.call('SetCurrentSceneTransition', { transitionName: p.transitionName });
+          if (p.durationMs != null) await env.obsClient.call('SetCurrentSceneTransitionDuration', { transitionDuration: Number(p.durationMs) || 300 });
         } catch(e) { console.warn('[Flow] set transition:', e.message); }
       }
       break;
@@ -1032,8 +1043,8 @@ async function _executeFlowAction(action, ctx) {
       break;
     }
     case 'twitch_send_chat': {
-      if (p.message && ctx.chatManager && ctx.chatManager.isConnected) {
-        ctx.chatManager.sendMessage(p.message);
+      if (p.message && env.chatManager && env.chatManager.isConnected) {
+        env.chatManager.sendMessage(p.message);
       }
       break;
     }
@@ -1075,18 +1086,18 @@ async function _executeFlowAction(action, ctx) {
       break;
     }
     case 'obs_playback_start':
-      if (ctx.obsClient && ctx.obsClient.isConnected() && p.inputName) {
-        try { await ctx.obsClient.call('TriggerMediaInputAction', { inputName: p.inputName.trim(), mediaAction: 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART' }); } catch(e){}
+      if (env.obsClient && env.obsClient.isConnected() && p.inputName) {
+        try { await env.obsClient.call('TriggerMediaInputAction', { inputName: p.inputName.trim(), mediaAction: 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART' }); } catch(e){}
       }
       break;
     case 'obs_playback_stop':
-      if (ctx.obsClient && ctx.obsClient.isConnected() && p.inputName) {
-        try { await ctx.obsClient.call('TriggerMediaInputAction', { inputName: p.inputName.trim(), mediaAction: 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_STOP' }); } catch(e){}
+      if (env.obsClient && env.obsClient.isConnected() && p.inputName) {
+        try { await env.obsClient.call('TriggerMediaInputAction', { inputName: p.inputName.trim(), mediaAction: 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_STOP' }); } catch(e){}
       }
       break;
     case 'obs_playback_pause':
-      if (ctx.obsClient && ctx.obsClient.isConnected() && p.inputName) {
-        try { await ctx.obsClient.call('TriggerMediaInputAction', { inputName: p.inputName.trim(), mediaAction: 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_PAUSE' }); } catch(e){}
+      if (env.obsClient && env.obsClient.isConnected() && p.inputName) {
+        try { await env.obsClient.call('TriggerMediaInputAction', { inputName: p.inputName.trim(), mediaAction: 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_PAUSE' }); } catch(e){}
       }
       break;
   }

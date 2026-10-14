@@ -649,7 +649,9 @@ function _countryCode(name) {
 
 // Merge a list of Start.gg entrants into the saved team library (update by name,
 // don't clobber custom logos) and refresh the transient eventTeams list.
-function mergeEntrantsIntoLibrary(entrants, ctx) {
+// eventCtx = the event this import is for ({ eventSlug }). It used to be called ctx too, which hid the
+// module's ctx, so ctx.savedTeams below was undefined and every merge threw.
+function mergeEntrantsIntoLibrary(entrants, eventCtx) {
   let teamsAdded = 0, playersTotal = 0, logosFound = 0, vaultMatched = 0, vaultLogos = 0;
   const resolved = new Map();   // entrant -> vault record, reused by mapEntrantsToTeams below
   (entrants || []).forEach((ent) => {
@@ -667,7 +669,7 @@ function mergeEntrantsIntoLibrary(entrants, ctx) {
     // team id/slug, then any name this org has competed under, then roster overlap — so a rebrand
     // or a squad that dropped one player still lands on the record the producer already branded,
     // instead of arriving as a brand-new nameless team.
-    const v = vaultApplyEntrant(ent, players, ctx);
+    const v = vaultApplyEntrant(ent, players, eventCtx);
     const rec = v && v.rec;
     if (rec) resolved.set(ent, rec);
     if (rec && v.via) vaultMatched++;
@@ -718,7 +720,7 @@ function mergeEntrantsIntoLibrary(entrants, ctx) {
     }
   });
   // Keep the transient picker list + name→logo map in sync too.
-  state.startgg.eventTeams = mapEntrantsToTeams(entrants, ctx, resolved);
+  state.startgg.eventTeams = mapEntrantsToTeams(entrants, eventCtx, resolved);
   indexEntrantLogos(entrants);
   if (state.teamVault) state.teamVault.lastMatch = { at: Date.now(), matched: vaultMatched, logosRestored: vaultLogos, total: (entrants || []).length };
   vaultTouch();
