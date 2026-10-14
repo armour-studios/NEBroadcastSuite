@@ -1,4 +1,6 @@
 const path = require('path');
+// Windows gets the multi-size .ico: a 1024px PNG scaled down to the taskbar left the mark tiny.
+const APP_ICON = path.join(__dirname, 'assets', process.platform === 'win32' ? 'installer/app.ico' : 'app-icon.png');
 const fs = require('fs');
 const os = require('os');
 const { readConsoleMessage } = require('./backend/console-message');
@@ -200,7 +202,7 @@ function syncRlHideNativeUiHotkey() {
 }
 
 function createTray() {
-  const iconPath = path.join(__dirname, 'assets', 'app-icon.png');
+  const iconPath = APP_ICON;
   let icon;
   try {
     icon = nativeImage.createFromPath(iconPath);
@@ -280,7 +282,7 @@ function createControlPanel() {
     minHeight: 600,
     show: false,   // paint fully before showing to eliminate white-flash
     title: 'NE | Broadcast Studio',
-    icon: path.join(__dirname, 'assets', 'app-icon.png'),
+    icon: APP_ICON,
     backgroundColor: '#0b0c0f',
     // Frameless: drop the OS title bar so our header sits at the very top, but keep
     // the native min/max/close buttons overlaid at the top-right (no custom IPC needed).
@@ -436,7 +438,7 @@ function setupPopoutHandler() {
     const authWin = new BrowserWindow({
       width: 500, height: 760,
       title: 'Sign in with Discord',
-      icon: path.join(__dirname, 'assets', 'app-icon.png'),
+      icon: APP_ICON,
       backgroundColor: '#111318',
       parent: controlPanel,
       modal: false,
@@ -474,7 +476,7 @@ function setupPopoutHandler() {
     const authWin = new BrowserWindow({
       width: 520, height: 780,
       title: 'Sign in with Twitch',
-      icon: path.join(__dirname, 'assets', 'app-icon.png'),
+      icon: APP_ICON,
       backgroundColor: '#18181b',
       parent: controlPanel,
       modal: false,
@@ -521,7 +523,7 @@ function setupPopoutHandler() {
       minWidth: isTimer ? 320 : 640, minHeight: isTimer ? 380 : 400,
       alwaysOnTop: isTimer,
       title: 'NE | ' + label,
-      icon: path.join(__dirname, 'assets', 'app-icon.png'),
+      icon: APP_ICON,
       backgroundColor: '#0b0c0f',
       titleBarStyle: 'hidden',
       titleBarOverlay: { color: 'rgba(0,0,0,0.40)', symbolColor: '#ffffff', height: 36 },
