@@ -336,7 +336,7 @@
       : '<span class="sev-dim">' + esc(STATUS[c.status] || 'No matches yet') + '</span>';
     var gTxt = gameName(s, c.game) || c.gameText || c.game || '';
     return '<div class="sev-row' + (loaded ? ' is-loaded' : '') + (c.live ? ' is-live' : '') + '">'
-      + (logo ? '<img class="sev-row-logo" alt="" src="' + esc(logo) + '">' : '<span class="sev-row-logo"></span>')
+      + (logo ? '<img class="sev-row-logo' + (c.logo ? '' : ' game-logo-white') + '" alt="" src="' + esc(logo) + '">' : '<span class="sev-row-logo"></span>')
       + '<div class="sev-row-main"><b title="' + esc(c.name) + '">' + esc(c.name || 'Untitled event') + '</b>'
       +   '<span class="sev-row-l2"><span class="sev-row-next">' + nextTxt + '</span>'
       +     (gTxt ? '<span class="sev-row-game" title="' + esc(c.gameText || gTxt) + '">' + (gLogo ? '<img alt="" src="' + esc(gLogo) + '">' : '') + '<em>' + esc(gTxt) + '</em></span>' : '') + '</span>'

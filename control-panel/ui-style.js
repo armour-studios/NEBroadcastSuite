@@ -234,7 +234,8 @@
     swap:     '<path d="M7 16V4M7 4L3 8M7 4l4 4M17 8v12M17 20l4-4M17 20l-4-4"/>',
     refresh:  '<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>',
     undo:     '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>',
-    edit:     '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>'
+    edit:     '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    chevron:  '<path d="M6 9l6 6 6-6"/>'
   };
   function svg(name, cls) {
     return '<svg class="' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
@@ -886,6 +887,17 @@
     cr.querySelector('.mx-modes').addEventListener('click', onWizClick);
     cr.querySelector('.mx-run-banner').addEventListener('click', onWizClick);
     cr.querySelector('.mx-wiz').addEventListener('change', onWizChange);
+    cr.querySelector('.mx-wiz').addEventListener('keydown', onGamePickKey);
+    cr.querySelector('.mx-wiz').addEventListener('input', function (e) {
+      if (!e.target.hasAttribute || !e.target.hasAttribute('data-wz-gsearch')) return;
+      var pick = e.target.closest('.mx-gamepick');
+      pick.querySelector('.game-dd-list').innerHTML = wizGameItems(state() || {}, gameNorm(e.target.value));
+      gamePickKb(pick, 0);
+    });
+    document.addEventListener('click', function (e) {
+      var pick = cr.querySelector('.mx-gamepick.open');
+      if (pick && !pick.contains(e.target)) toggleGamePick(pick, false);
+    });
     cr.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && e.target.closest && e.target.closest('.mx-obs-form')) { e.preventDefault(); connectObs(); }
     });
@@ -1619,6 +1631,71 @@
       + '<button type="button" class="mx-btn mx-btn-primary" data-wz="next">Next step</button></footer>';
   }
 
+  // Game picker for the "Game and look" step: the header's searchable game-dd (same classes, same
+  // white logos, same Recent list) so it keeps working however many games the registry grows to.
+  // Each option is a data-wz="game" button, so picking one runs the same onWizClick branch.
+  function gameNorm(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
+  function wizGameItems(s, q) {
+    var gs = s.games || {};
+    var item = function (k) {
+      var g = gs[k];
+      return '<button type="button" class="game-dd-item' + (k === s.activeGame ? ' active' : '') + '" data-wz="game" data-id="' + h(k) + '" role="option">'
+        + (g.logo ? '<img class="game-dd-logo" alt="" src="../assets/' + h(g.logo) + '">' : '<span class="game-dd-logo"></span>')
+        + '<span>' + h(g.name || k) + (g.comingSoon ? ' (preview)' : '') + '</span></button>';
+    };
+    var all = Object.keys(gs).sort(function (a, b) { return String(gs[a].name || a).localeCompare(String(gs[b].name || b)); });
+    if (q) {
+      var hits = all.filter(function (k) { return gameNorm(gs[k].name).indexOf(q) >= 0 || gameNorm(k).indexOf(q) >= 0; });
+      return hits.length ? hits.map(item).join('') : '<div class="game-dd-empty">No games match.</div>';
+    }
+    var recent = (typeof gameDDRecent === 'function' ? gameDDRecent() : []).filter(function (k) { return gs[k]; });
+    return (recent.length ? '<div class="game-dd-group">Recent</div>' + recent.map(item).join('') + '<div class="game-dd-group">All games</div>' : '')
+      + all.map(item).join('');
+  }
+  function wizGamePickHTML(s) {
+    var g = (s.games || {})[s.activeGame];
+    return '<div class="game-dd mx-gamepick">'
+      + '<button type="button" class="game-dd-trigger" data-wz="game-open" aria-haspopup="listbox" aria-expanded="false">'
+      + (g && g.logo ? '<img class="game-dd-logo" alt="" src="../assets/' + h(g.logo) + '">' : '')
+      + '<span class="game-dd-name">' + h(g ? (g.name || s.activeGame) : 'Pick a game') + '</span>' + svg('chevron', 'game-dd-caret') + '</button>'
+      + '<div class="game-dd-menu" hidden><input type="text" class="game-dd-search" data-wz-gsearch placeholder="Search games..." autocomplete="off" spellcheck="false">'
+      + '<div class="game-dd-list" role="listbox">' + wizGameItems(s, '') + '</div></div></div>';
+  }
+  function gamePickKb(pick, idx) {
+    var items = pick.querySelectorAll('.game-dd-item');
+    Array.prototype.forEach.call(items, function (it) { it.classList.remove('kb'); });
+    if (!items.length) return;
+    var it = items[Math.max(0, Math.min(items.length - 1, idx))];
+    it.classList.add('kb');
+    it.scrollIntoView({ block: 'nearest' });
+  }
+  function toggleGamePick(pick, open) {
+    var menu = pick && pick.querySelector('.game-dd-menu');
+    if (!menu) return;
+    menu.hidden = !open;
+    pick.classList.toggle('open', open);
+    pick.querySelector('.game-dd-trigger').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (!open) return;
+    var inp = menu.querySelector('.game-dd-search');
+    inp.value = '';
+    menu.querySelector('.game-dd-list').innerHTML = wizGameItems(state() || {}, '');
+    // Start on the first game that is not the active one: the usual reason to open it is to change.
+    var items = menu.querySelectorAll('.game-dd-item');
+    gamePickKb(pick, items.length > 1 && items[0].classList.contains('active') ? 1 : 0);
+    inp.focus();
+  }
+  function onGamePickKey(e) {
+    var inp = e.target;
+    if (!inp.hasAttribute || !inp.hasAttribute('data-wz-gsearch')) return;
+    var pick = inp.closest('.mx-gamepick');
+    var items = Array.prototype.slice.call(pick.querySelectorAll('.game-dd-item'));
+    var cur = items.findIndex(function (it) { return it.classList.contains('kb'); });
+    if (e.key === 'ArrowDown') { e.preventDefault(); gamePickKb(pick, cur + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); gamePickKb(pick, cur - 1); }
+    else if (e.key === 'Enter') { e.preventDefault(); var it = items[cur] || items[0]; if (it) it.click(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); toggleGamePick(pick, false); pick.querySelector('.game-dd-trigger').focus(); }
+  }
+
   function wizPanel(id, s) {
     var o = s.obs || {}, sg = s.startgg || {};
     if (id === 'template') {
@@ -1632,13 +1709,10 @@
         + (ps.length ? '' : '<p class="mx-hint">No templates yet. At the end of setup you can save this show as one.</p>');
     }
     if (id === 'look') {
-      var gs = s.games || {};
       var kits = Array.isArray(s.brandKits) ? s.brandKits : [];
       var mode = s.colorMode || 'team';
       return panelHead('Game and look', 'Pick the game you are broadcasting, then the brand kit that styles the overlays: colours, logo and sponsors.')
-        + '<h3 class="mx-wp-sub">Game</h3><div class="mx-tiles mx-tiles--games">'
-        + Object.keys(gs).map(function (k) { var g = gs[k]; return '<button type="button" class="mx-tile mx-tile--game' + (k === s.activeGame ? ' is-on' : '') + '" data-wz="game" data-id="' + h(k) + '">' + (g.logo ? '<img alt="" src="../assets/' + h(g.logo) + '">' : '') + '<b>' + h(g.name || k) + '</b></button>'; }).join('')
-        + '</div>'
+        + '<h3 class="mx-wp-sub">Game</h3>' + wizGamePickHTML(s)
         + '<h3 class="mx-wp-sub">Brand kit</h3><div class="mx-tiles">'
         + '<button type="button" class="mx-tile' + (!s.activeBrandKitId ? ' is-on' : '') + '" data-wz="kit" data-id=""><b>No brand kit</b><span>Use the default look</span></button>'
         + kits.map(function (k) { return '<button type="button" class="mx-tile' + (k.id === s.activeBrandKitId ? ' is-on' : '') + '" data-wz="kit" data-id="' + h(k.id) + '">' + (k.logo ? '<img alt="" src="' + h(k.logo) + '">' : '') + '<b>' + h(k.name || 'Untitled kit') + '</b><span>' + ((k.sponsors || []).length || 0) + ' sponsors</span></button>'; }).join('')
@@ -1757,6 +1831,13 @@
     if (!b) return;
     var k = b.getAttribute('data-wz'), id = b.getAttribute('data-id');
     var S = function (t, d) { if (typeof send === 'function') send(t, d); };
+    // Opening the game menu is local UI only: no rebuild, or the menu would close under the click.
+    if (k === 'game-open') { var gp = b.closest('.mx-gamepick'); toggleGamePick(gp, gp.querySelector('.game-dd-menu').hidden); return; }
+    if (k === 'game') {
+      toggleGamePick(b.closest('.mx-gamepick'), false);
+      // Drop focus so the panel guard lets the next render show the new game in the closed picker.
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    }
     if (k === 'mode') setCrMode(b.getAttribute('data-m'));
     else if (k === 'goto') setWizStep(b.getAttribute('data-step'));
     else if (k === 'next') nextStep();

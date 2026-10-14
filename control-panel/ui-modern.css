@@ -205,6 +205,7 @@ html[data-ui="modern"] .mx-ws {
 html[data-ui="modern"] .mx-ws:hover { background: var(--surface2); border-color: var(--border-strong); }
 html[data-ui="modern"] .mx-ws-logo { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: rgba(255,255,255,.05); color: var(--muted); }
 html[data-ui="modern"] .mx-ws-logo img { width: 24px; height: 24px; object-fit: contain; }
+html[data-ui="modern"] .mx-ws-logo:not(.is-event) img { filter: brightness(0) invert(1); }   /* game logo stand-in: white like every game mark */
 /* A real event logo fills the tile (game icons stay small and centred). */
 html[data-ui="modern"] .mx-ws-logo.is-event { overflow: hidden; background: rgba(255,255,255,.04); }
 html[data-ui="modern"] .mx-ws-logo.is-event img { width: 100%; height: 100%; object-fit: contain; padding: 3px; box-sizing: border-box; }
@@ -1038,7 +1039,6 @@ html[data-ui="modern"] .mx-wp-sub { margin: 22px 0 10px; font-size: 13px; font-w
 html[data-ui="modern"] .mx-wp-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--border); }
 /* Tiles: templates, games, brand kits */
 html[data-ui="modern"] .mx-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
-html[data-ui="modern"] .mx-tiles--games { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 html[data-ui="modern"] .mx-tile {
   position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 76px; padding: 14px; border-radius: 14px; cursor: pointer;
   background: var(--surface2); border: 1px solid var(--border); color: var(--text); font: inherit; text-align: left; transition: background .12s, border-color .12s;
@@ -1048,8 +1048,23 @@ html[data-ui="modern"] .mx-tile.is-on { border-color: var(--mx-accent); box-shad
 html[data-ui="modern"] .mx-tile b { font-size: 14px; font-weight: 700; }
 html[data-ui="modern"] .mx-tile span { font-size: 12.5px; color: var(--muted); }
 html[data-ui="modern"] .mx-tile img { width: 30px; height: 30px; object-fit: contain; margin-bottom: 4px; }
-html[data-ui="modern"] .mx-tile--game { flex-direction: row; align-items: center; min-height: 56px; }
-html[data-ui="modern"] .mx-tile--game img { width: 26px; height: 26px; margin: 0; }
+/* Game picker: the header's searchable game-dd, sized as a form field (scales to any number of games) */
+html[data-ui="modern"] .mx-gamepick { max-width: 360px; min-width: 0; }
+html[data-ui="modern"] .mx-gamepick .game-dd-trigger {
+  height: 48px; padding: 0 14px; gap: 12px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--border);
+}
+html[data-ui="modern"] .mx-gamepick .game-dd-trigger:hover { background: var(--surface3); border-color: var(--border-strong); }
+html[data-ui="modern"] .mx-gamepick.open .game-dd-trigger { border-color: var(--mx-accent); box-shadow: 0 0 0 1px var(--mx-accent) inset; }
+html[data-ui="modern"] .mx-gamepick .game-dd-trigger .game-dd-logo { width: 26px; height: 26px; }
+html[data-ui="modern"] .mx-gamepick .game-dd-name { font-size: 15px; font-weight: 700; text-transform: none; }
+html[data-ui="modern"] .mx-gamepick .game-dd-caret { width: 16px; height: 16px; color: var(--muted); transition: transform .12s; }
+html[data-ui="modern"] .mx-gamepick.open .game-dd-caret { transform: rotate(180deg); }
+html[data-ui="modern"] .mx-gamepick .game-dd-menu { width: 100%; box-sizing: border-box; padding: 6px; }
+html[data-ui="modern"] .mx-gamepick .game-dd-search { height: 36px; border-radius: 8px; margin-bottom: 6px; }
+html[data-ui="modern"] .mx-gamepick .game-dd-item { padding: 8px 10px; border-radius: 8px; font-size: 14px; }
+html[data-ui="modern"] .mx-gamepick .game-dd-item span { text-transform: none; }
+html[data-ui="modern"] .mx-gamepick .game-dd-item.active { background: var(--mx-accent-soft); }
+html[data-ui="modern"] .mx-gamepick .game-dd-item.kb { outline-color: var(--mx-accent); }
 html[data-ui="modern"] .mx-tile--fresh { border-style: dashed; }
 html[data-ui="modern"] .mx-tile--add { border-style: dashed; background: transparent; }
 /* Fields */
@@ -2055,7 +2070,7 @@ html[data-ui="modern"] .mx-lo-thumb { flex: 0 0 auto; padding: 0; border: 0; bac
 html[data-ui="modern"] .mx-lo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 html[data-ui="modern"] .mx-lo-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 html[data-ui="modern"] .mx-lo-k { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html[data-ui="modern"] .mx-lo-k img { width: 14px; height: 14px; object-fit: contain; }
+html[data-ui="modern"] .mx-lo-k img { width: 14px; height: 14px; object-fit: contain; filter: brightness(0) invert(1); }
 html[data-ui="modern"] .mx-lo-t b { font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html[data-ui="modern"] .mx-lo-acts { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 2px; }
 html[data-ui="modern"] .mx-lo-on { font-size: 12px; font-weight: 700; color: var(--ok-2, #4ade80); }

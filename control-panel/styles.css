@@ -3914,9 +3914,15 @@ input:-webkit-autofill:active {
 .game-card img,
 .game-dd-logo,
 #game-dd-logo,
-.game-logo-white {
+.game-logo-white,
+.sev-row-game img {
   filter: brightness(0) invert(1);
 }
+/* Two marks are already light and lean on colour or a dark outline for their shape (Bedwars'
+   outlined letters, Marvel Rivals' red MARVEL box); the silhouette filter would flatten them
+   into a white block, so they keep their own pixels wherever a game logo is whitened. */
+img[src$="games/bedwars.png"],
+img[src$="games/rivals.png"] { filter: none !important; }
 
 /* Custom team-name autocomplete (logo + ALL-CAPS names — native datalist can't do either) */
 .team-typeahead { position: relative; }
