@@ -23,6 +23,9 @@ import { OverlayToggle } from "./actions/overlay-toggle";
 import { TwitchClip } from "./actions/twitch-clip";
 import { TwitchMarker } from "./actions/twitch-marker";
 import { OutputControl } from "./actions/output-control";
+import { StudioMode } from "./actions/studio-mode";
+import { TwitchPrediction } from "./actions/twitch-prediction";
+import { ChatMode } from "./actions/chat-mode";
 
 streamDeck.logger.setLevel("info");
 
@@ -49,6 +52,9 @@ streamDeck.actions.registerAction(new OverlayToggle());
 streamDeck.actions.registerAction(new TwitchClip());
 streamDeck.actions.registerAction(new TwitchMarker());
 streamDeck.actions.registerAction(new OutputControl());
+streamDeck.actions.registerAction(new StudioMode());
+streamDeck.actions.registerAction(new TwitchPrediction());
+streamDeck.actions.registerAction(new ChatMode());
 
 // Retry the bridge immediately when the suite launches or the machine wakes —
 // the backoff loop covers everything else.

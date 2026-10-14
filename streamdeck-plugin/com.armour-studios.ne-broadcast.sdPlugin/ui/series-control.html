@@ -3,19 +3,21 @@
 <head>
   <meta charset="utf-8" />
   <script src="sdpi-components.js"></script>
+  <script src="pi.js"></script>
 </head>
 <body>
-  <sdpi-item label="Command">
+  <p class="pi-help">One series command per key.</p>
+  <sdpi-item label="Press">
     <sdpi-select setting="command" default="reset_series">
-      <option value="reset_series">Reset series to 0-0</option>
-      <option value="swap_teams">Swap teams</option>
-      <option value="game_plus">Game number +1</option>
-      <option value="game_minus">Game number -1</option>
-      <option value="clear_scoreboard">Clear scoreboard</option>
+      <option value="reset_series">Reset the series to 0-0</option>
+      <option value="swap_teams">Swap the teams' sides</option>
+      <option value="game_plus">Next game (+1)</option>
+      <option value="game_minus">Previous game (-1)</option>
+      <option value="clear_scoreboard">Clear the scoreboard</option>
     </sdpi-select>
   </sdpi-item>
-  <sdpi-item label="Safety">
-    <sdpi-checkbox setting="hold" default="true" label="Hold key to fire reset/clear (prevents stray taps)"></sdpi-checkbox>
+  <sdpi-item label="Safety" data-show="command=reset_series,clear_scoreboard">
+    <sdpi-checkbox setting="hold" default="true" label="Hold the key to confirm"></sdpi-checkbox>
   </sdpi-item>
 </body>
 </html>

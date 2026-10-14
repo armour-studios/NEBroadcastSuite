@@ -3,13 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <script src="sdpi-components.js"></script>
+  <script src="pi.js"></script>
 </head>
 <body>
-  <sdpi-item label="Button">
+  <p class="pi-help">Steps through your Rundown. The app's control panel must be open, because the Rundown runs there.</p>
+  <sdpi-item label="Press">
     <sdpi-select setting="mode" default="next">
-      <option value="next">Next segment (starts show if idle)</option>
-      <option value="prev">Go back a segment</option>
-      <option value="current">Current (press re-runs it)</option>
+      <option value="next">Next segment (starts the show if idle)</option>
+      <option value="prev">Back a segment</option>
+      <option value="current">Re-run the current segment</option>
       <option value="stop">End the show</option>
     </sdpi-select>
   </sdpi-item>

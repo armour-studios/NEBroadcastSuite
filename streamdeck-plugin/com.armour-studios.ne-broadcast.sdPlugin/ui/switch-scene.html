@@ -3,10 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <script src="sdpi-components.js"></script>
+  <script src="pi.js"></script>
 </head>
 <body>
+  <p class="pi-help">Cuts the program to a scene in OBS or vMix. Lights while that scene is live.</p>
   <sdpi-item label="Scene">
-    <sdpi-select setting="scene" datasource="getScenes" hot-reload loading="Loading scenes..." placeholder="Pick a scene"></sdpi-select>
+    <sdpi-select setting="scene" datasource="getScenes" hot-reload show-refresh loading="Loading scenes..." placeholder="Pick a scene"></sdpi-select>
   </sdpi-item>
 </body>
 </html>

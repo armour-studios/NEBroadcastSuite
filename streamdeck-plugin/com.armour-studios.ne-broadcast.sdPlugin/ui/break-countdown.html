@@ -3,19 +3,21 @@
 <head>
   <meta charset="utf-8" />
   <script src="sdpi-components.js"></script>
+  <script src="pi.js"></script>
 </head>
 <body>
-  <sdpi-item label="Duration">
-    <sdpi-textfield setting="seconds" placeholder="5:00 or 300 or 5m"></sdpi-textfield>
+  <p class="pi-help">Shows or hides the break screen with a countdown. The key becomes the live clock while it runs.</p>
+  <sdpi-item label="Length">
+    <sdpi-textfield setting="seconds" placeholder="5:00, 300 or 5m"></sdpi-textfield>
   </sdpi-item>
-  <sdpi-item label="Title">
+  <sdpi-item label="Headline">
     <sdpi-textfield setting="title" placeholder="STARTING SOON"></sdpi-textfield>
   </sdpi-item>
   <sdpi-item label="Cut to scene">
-    <sdpi-select setting="cutScene" datasource="getScenes" hot-reload placeholder="No scene change"></sdpi-select>
+    <sdpi-select setting="cutScene" datasource="getScenes" hot-reload show-refresh placeholder="Stay on the current scene"></sdpi-select>
   </sdpi-item>
-  <sdpi-item label="On hide">
-    <sdpi-checkbox setting="returnPrev" label="Return to the previous scene"></sdpi-checkbox>
+  <sdpi-item label="On hide" data-show="cutScene!=">
+    <sdpi-checkbox setting="returnPrev" label="Go back to the previous scene"></sdpi-checkbox>
   </sdpi-item>
 </body>
 </html>

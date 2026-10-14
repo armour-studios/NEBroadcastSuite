@@ -3,10 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <script src="sdpi-components.js"></script>
+  <script src="pi.js"></script>
 </head>
 <body>
-  <sdpi-item label="Flow">
-    <sdpi-select setting="flowId" datasource="getFlows" hot-reload loading="Loading flows..." placeholder="Pick a flow"></sdpi-select>
+  <p class="pi-help">Runs one of your automations (Rundown, Automations tab).</p>
+  <sdpi-item label="Automation">
+    <sdpi-select setting="flowId" datasource="getFlows" hot-reload show-refresh loading="Loading automations..." placeholder="Pick an automation"></sdpi-select>
   </sdpi-item>
 </body>
 </html>

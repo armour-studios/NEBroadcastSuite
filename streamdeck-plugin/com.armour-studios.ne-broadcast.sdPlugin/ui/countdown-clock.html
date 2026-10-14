@@ -3,24 +3,26 @@
 <head>
   <meta charset="utf-8" />
   <script src="sdpi-components.js"></script>
+  <script src="pi.js"></script>
 </head>
 <body>
-  <sdpi-item label="Time format">
+  <p class="pi-help">A live clock of the break countdown, ticking every second.</p>
+  <sdpi-item label="Format">
     <sdpi-select setting="format" default="auto">
-      <option value="auto">Auto (m:ss, hours when needed)</option>
-      <option value="hms">hh:mm:ss</option>
+      <option value="auto">Automatic (m:ss, hours when needed)</option>
+      <option value="hms">h:mm:ss</option>
       <option value="ms">mm:ss</option>
     </sdpi-select>
   </sdpi-item>
-  <sdpi-item label="On press">
+  <sdpi-item label="Press">
     <sdpi-select setting="press" default="pause">
       <option value="pause">Pause / resume the countdown</option>
-      <option value="title">Set the break headline</option>
-      <option value="cycle">Cycle the headlines</option>
+      <option value="title">Set the headline</option>
+      <option value="cycle">Cycle through the headlines</option>
       <option value="none">Nothing (display only)</option>
     </sdpi-select>
   </sdpi-item>
-  <sdpi-item label="Headline">
+  <sdpi-item label="Headline" data-show="press=title">
     <sdpi-select setting="title" default="STARTING SOON">
       <option value="STARTING SOON">STARTING SOON</option>
       <option value="BE RIGHT BACK">BE RIGHT BACK</option>
@@ -29,8 +31,8 @@
       <option value="custom">Custom...</option>
     </sdpi-select>
   </sdpi-item>
-  <sdpi-item label="Custom text">
-    <sdpi-textfield setting="customTitle" placeholder="Only used with Custom"></sdpi-textfield>
+  <sdpi-item label="Custom text" data-show="press=title;title=custom">
+    <sdpi-textfield setting="customTitle" placeholder="Your headline"></sdpi-textfield>
   </sdpi-item>
 </body>
 </html>

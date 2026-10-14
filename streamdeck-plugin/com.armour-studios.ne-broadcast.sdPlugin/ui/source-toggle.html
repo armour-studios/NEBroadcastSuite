@@ -3,10 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <script src="sdpi-components.js"></script>
+  <script src="pi.js"></script>
 </head>
 <body>
+  <p class="pi-help">Shows or hides a source inside an OBS scene. Lights while it is visible.</p>
   <sdpi-item label="Source">
-    <sdpi-select setting="target" datasource="getSources" hot-reload loading="Loading sources..." placeholder="Pick a source"></sdpi-select>
+    <sdpi-select setting="target" datasource="getSources" hot-reload show-refresh loading="Loading sources..." placeholder="Pick a source"></sdpi-select>
   </sdpi-item>
 </body>
 </html>

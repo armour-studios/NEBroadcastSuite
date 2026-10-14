@@ -30,11 +30,16 @@ const GLYPHS = {
   "desk-topic":     `<g fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M4 12h10M4 18h10"/><path d="M17 9l4 3-4 3"/></g>`,
   "run-of-show":    `<g fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round"><path d="M4 5h16M4 11h9M4 17h9"/><path d="M16 14l5 3-5 3z" fill="{c}"/></g>`,
   "countdown-controls": `<g fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2"/><path d="M9 2h6"/><path d="M19 4l2 2"/></g>`,
-  "output-control": `<g fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2.5" fill="{c}"/><path d="M8.2 7.8a6 6 0 0 0 0 8.4M15.8 7.8a6 6 0 0 1 0 8.4M5.2 4.8a10 10 0 0 0 0 14.4M18.8 4.8a10 10 0 0 1 0 14.4"/></g>`
+  "output-control": `<g fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2.5" fill="{c}"/><path d="M8.2 7.8a6 6 0 0 0 0 8.4M15.8 7.8a6 6 0 0 1 0 8.4M5.2 4.8a10 10 0 0 0 0 14.4M18.8 4.8a10 10 0 0 1 0 14.4"/></g>`,
+  "studio-mode":    `<g fill="none" stroke="{c}" stroke-width="2" stroke-linejoin="round"><rect x="2" y="6" width="8.5" height="7" rx="1.5"/><rect x="13.5" y="6" width="8.5" height="7" rx="1.5"/><path d="M8 18h8M13.5 15.5 16 18l-2.5 2.5" stroke-linecap="round"/></g>`,
+  "prediction":     `<g fill="{c}"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="16" y="9" width="4" height="11" rx="1" opacity=".55"/></g>`,
+  "chat-mode":      `<g fill="none" stroke="{c}" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v10H10l-4 4v-4H4z"/><path d="M8 10h8" stroke-linecap="round"/></g>`
 };
 
 // Actions whose lit state means "warning" (muted mic) light red instead of green.
 const RED_ON = new Set(["audio-mute", "output-control"]);
+// Twitch tools light purple.
+const PURPLE_ON = new Set(["prediction", "chat-mode"]);
 
 const svg = (size, inner) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24">${inner}</svg>`;
@@ -51,7 +56,7 @@ for (const [slug, glyph] of Object.entries(GLYPHS)) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "icon.svg"), svg(20, glyph.replaceAll("{c}", "#ffffff")));
   writeFileSync(join(dir, "key.svg"), keySvg(glyph, "#8b93a7", null));
-  const onColor = RED_ON.has(slug) ? "#ef4444" : "#22c55e";
+  const onColor = RED_ON.has(slug) ? "#ef4444" : PURPLE_ON.has(slug) ? "#a970ff" : "#22c55e";
   writeFileSync(join(dir, "key-on.svg"), keySvg(glyph, onColor, onColor));
 }
 

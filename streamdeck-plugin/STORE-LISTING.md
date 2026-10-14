@@ -2,7 +2,7 @@
 
 ## Tagline (short summary)
 
-Run your entire esports broadcast from your Stream Deck — scores, graphics, countdowns, replays and your run of show, all live on your keys.
+Run your entire esports broadcast from your Stream Deck — scores, graphics, switching, breaks, replays, Twitch and your rundown, all live on your keys.
 
 ## Description
 
@@ -24,7 +24,7 @@ Every key is live. Score keys show the real series score in your team's colors. 
 
 **Countdowns**
 - Start, pause, stop, reset, show/hide, and add or subtract time on the fly
-- A dedicated Countdown Clock key ticks the remaining time every second, in your choice of format
+- A dedicated Break Clock key ticks the remaining time every second, in your choice of format
 - One-press break headlines: STARTING SOON, BE RIGHT BACK, UP NEXT, TECHNICAL DIFFICULTIES, or your own
 - Durations accept minutes and seconds ("5:00", "2m30s") — no math required
 
@@ -33,14 +33,23 @@ Every key is live. Score keys show the real series score in your team's colors. 
 - Keys display the actual segment names and your position, live
 - Drive the Desk Show topics rail: next topic on the key face, with per-topic scene cuts
 
-**Production**
+**Switching and going live**
 - Cut program scenes through the suite's switcher (OBS or vMix)
-- Fire manual Flows, force HUD or scoreboard view
+- Studio Mode keys: put a scene in Preview, Take it to Program with a cut or fade, fade to black
+- Go live and record with a hold-to-confirm safety; the key shows how long you've been on air
+
+**Production**
+- Run your automations, force HUD or scoreboard view
 - Mute audio inputs (keys light red while muted), show or hide sources
 - Save the OBS replay buffer, toggle it, or create a Twitch clip and an OBS clip in one press
 - Drop Twitch stream markers, and run ad breaks with a hold-to-start safety
 
-No configuration needed: the plugin finds NE Broadcast Suite automatically on the same PC, and every dropdown fills itself with your real scenes, flows, teams and audio inputs.
+**Twitch**
+- Start a prediction on the current match with one press: the two team names are the outcomes, and the key shows the live vote split
+- Lock voting, pay out whoever leads the series (hold to confirm), or cancel and refund
+- Toggle slow mode, emote-only, followers-only, subscribers-only and unique chat; each key lights while its mode is on
+
+No configuration needed: the plugin finds NE Broadcast Suite automatically on the same PC, and every dropdown fills itself with your real scenes, automations, teams and audio inputs. Each key's settings show only the options that apply to what it does.
 
 Requires NE Broadcast Suite for Windows. Get it at https://www.namelessesports.com
 

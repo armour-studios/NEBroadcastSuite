@@ -3,28 +3,30 @@
 <head>
   <meta charset="utf-8" />
   <script src="sdpi-components.js"></script>
+  <script src="pi.js"></script>
 </head>
 <body>
-  <sdpi-item label="Operation">
+  <p class="pi-help">One break-countdown command per key.</p>
+  <sdpi-item label="Press">
     <sdpi-select setting="op" default="start">
-      <option value="start">Start countdown</option>
+      <option value="start">Start the countdown</option>
       <option value="pause">Pause / resume</option>
-      <option value="stop">Stop countdown</option>
-      <option value="reset">Reset countdown</option>
-      <option value="visibility">Toggle visibility</option>
+      <option value="stop">Stop the countdown</option>
+      <option value="reset">Reset the countdown</option>
+      <option value="visibility">Show / hide the break screen</option>
       <option value="add">Add time</option>
-      <option value="sub">Subtract time</option>
-      <option value="headline">Set headline</option>
-      <option value="cycle">Cycle headlines</option>
+      <option value="sub">Take time off</option>
+      <option value="headline">Set the headline</option>
+      <option value="cycle">Cycle through the headlines</option>
     </sdpi-select>
   </sdpi-item>
-  <sdpi-item label="Duration">
-    <sdpi-textfield setting="seconds" placeholder="5:00 or 300 or 5m - for Start / Reset"></sdpi-textfield>
+  <sdpi-item label="Length" data-show="op=start,reset">
+    <sdpi-textfield setting="seconds" placeholder="5:00, 300 or 5m"></sdpi-textfield>
   </sdpi-item>
-  <sdpi-item label="Amount">
-    <sdpi-textfield setting="amount" placeholder="0:30 or 30 - for Add / Subtract"></sdpi-textfield>
+  <sdpi-item label="Amount" data-show="op=add,sub">
+    <sdpi-textfield setting="amount" placeholder="0:30 or 30"></sdpi-textfield>
   </sdpi-item>
-  <sdpi-item label="Headline">
+  <sdpi-item label="Headline" data-show="op=headline">
     <sdpi-select setting="title" default="STARTING SOON">
       <option value="STARTING SOON">STARTING SOON</option>
       <option value="BE RIGHT BACK">BE RIGHT BACK</option>
@@ -33,8 +35,8 @@
       <option value="custom">Custom...</option>
     </sdpi-select>
   </sdpi-item>
-  <sdpi-item label="Custom text">
-    <sdpi-textfield setting="customTitle" placeholder="Only used with Custom"></sdpi-textfield>
+  <sdpi-item label="Custom text" data-show="op=headline;title=custom">
+    <sdpi-textfield setting="customTitle" placeholder="Your headline"></sdpi-textfield>
   </sdpi-item>
 </body>
 </html>

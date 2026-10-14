@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <script src="sdpi-components.js"></script>
+  <script src="pi.js"></script>
+</head>
+<body>
+  <p class="pi-help">Preview / Program control. In OBS, Take and Preview need Studio Mode on.</p>
+  <sdpi-item label="Press">
+    <sdpi-select setting="op" default="take">
+      <option value="take">Take: send Preview to Program</option>
+      <option value="preview">Put a scene in Preview</option>
+      <option value="ftb">Fade to black</option>
+      <option value="studio">Turn Studio Mode on / off (OBS)</option>
+    </sdpi-select>
+  </sdpi-item>
+  <sdpi-item label="Scene" data-show="op=preview">
+    <sdpi-select setting="scene" datasource="getScenes" hot-reload show-refresh loading="Loading scenes..." placeholder="Pick a scene"></sdpi-select>
+  </sdpi-item>
+  <sdpi-item label="Transition" data-show="op=take">
+    <sdpi-select setting="transition" default="Cut">
+      <option value="Cut">Cut</option>
+      <option value="Fade">Fade</option>
+    </sdpi-select>
+  </sdpi-item>
+  <sdpi-item label="Fade length" data-show="op=take;transition=Fade">
+    <sdpi-textfield setting="duration" placeholder="Seconds, e.g. 1"></sdpi-textfield>
+  </sdpi-item>
+  <sdpi-item label="Black scene" data-show="op=ftb">
+    <div class="pi-note">vMix fades to black. OBS has no fade to black, so it cuts to a scene named Black or FTB.</div>
+  </sdpi-item>
+</body>
+</html>

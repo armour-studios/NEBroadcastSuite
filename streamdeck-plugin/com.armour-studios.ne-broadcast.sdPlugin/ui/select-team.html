@@ -3,13 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <script src="sdpi-components.js"></script>
+  <script src="pi.js"></script>
 </head>
 <body>
+  <p class="pi-help">Puts a saved team (name, logo, colour and roster) on one side.</p>
   <sdpi-item label="Saved team">
-    <sdpi-select setting="team" datasource="getTeams" hot-reload loading="Loading team library..." placeholder="Pick a team"></sdpi-select>
+    <sdpi-select setting="team" datasource="getTeams" hot-reload loading="Loading your teams..." placeholder="Pick a team"></sdpi-select>
   </sdpi-item>
-  <sdpi-item label="Put on side">
-    <sdpi-select setting="side" datasource="getSides" hot-reload loading="Connecting to suite..." placeholder="Pick a side"></sdpi-select>
+  <sdpi-item label="Side">
+    <sdpi-select setting="side" datasource="getSides" hot-reload loading="Connecting to the app..." placeholder="Pick a side"></sdpi-select>
   </sdpi-item>
 </body>
 </html>

@@ -3,16 +3,18 @@
 <head>
   <meta charset="utf-8" />
   <script src="sdpi-components.js"></script>
+  <script src="pi.js"></script>
 </head>
 <body>
+  <p class="pi-help">Starts or stops the stream or the recording in OBS or vMix. The key shows how long it has been running.</p>
   <sdpi-item label="Output">
     <sdpi-select setting="output" default="stream">
-      <option value="stream">Stream (Go live)</option>
+      <option value="stream">Stream (go live)</option>
       <option value="record">Recording</option>
     </sdpi-select>
   </sdpi-item>
   <sdpi-item label="Safety">
-    <sdpi-checkbox setting="hold" default="true" label="Hold key to start or stop (prevents stray taps)"></sdpi-checkbox>
+    <sdpi-checkbox setting="hold" default="true" label="Hold the key to start or stop"></sdpi-checkbox>
   </sdpi-item>
 </body>
 </html>
