@@ -610,9 +610,12 @@
     ws.addEventListener('click', function () { openDrawer('event') || go(ITEM.event.go); });
     navEl.appendChild(ws);
 
+    // Items after { foot } go in a footer that sticks above the program bar: on a short window the
+    // list scrolls and Apps / Settings used to start hidden under the bar.
+    var target = navEl;
     NAV.forEach(function (n) {
-      if (n.group) { navEl.appendChild(mk('div', 'mx-group', n.group)); return; }
-      if (n.foot) { navEl.appendChild(mk('div', 'mx-nav-spacer')); return; }
+      if (n.group) { target.appendChild(mk('div', 'mx-group', n.group)); return; }
+      if (n.foot) { navEl.appendChild(mk('div', 'mx-nav-spacer')); target = navEl.appendChild(mk('div', 'mx-nav-foot')); return; }
       if (viewOnly && (n.id === 'settings' || n.id === 'market')) return;
       var b = mk('button', 'mx-item' + (n.id === cur ? ' is-active' : ''));
       b.type = 'button';
@@ -625,7 +628,7 @@
       b.querySelector('.mx-item-label').textContent = n.label;
       if (bd) b.querySelector('.mx-badge').textContent = bd.text;
       if (n.id === cur) b.setAttribute('aria-current', 'page');
-      navEl.appendChild(b);
+      target.appendChild(b);
     });
   }
 
