@@ -7624,6 +7624,8 @@ function finalizeAndResetSeries() {
   // Map Pool results belong to the match too (the maps themselves stay): a draw left over from the
   // last match would otherwise push this match's game number on by one.
   if (state.veto && Array.isArray(state.veto.maps)) state.veto.maps.forEach((m) => { if (m) { m.winner = ''; m.score = { a: 0, b: 0 }; } });
+  // The finished series' post-game board leaves too (after its minimum time on screen).
+  if (state.view === 'scoreboard') clearBoardForNewSeries();
 }
 
 // Maps played to a draw on the Map Pool. A draw is a map played with no winner, so the game number
@@ -12499,6 +12501,7 @@ function handleUpdateState(data) {
   // events are ever missed, detect the running match clock here. No-op mid-game; gated on
   // awaitingKickoff + clock ticking down near 5:00 (so the ~60s "choose teams" timer can't trigger it).
   maybeReturnForKickoff(prevTime);
+  maybeClearBoardFromPacket(game, players);
 
   // official RL Stats API OT flag. RL only sets it AFTER the OT kickoff countdown, so a false must not undo
   // the early fireOvertime() latch (the overlay's OT swipe is edge-driven and replayed on the flicker).
@@ -12937,6 +12940,40 @@ function clearBoardForNewMatch() {
   clearPostGameBoard();
   broadcast(bridgeClients, { type: 'game_reset', data: { gameNumber: state.game.number } });
   logAuto('rl-scene', 'Post-game scoreboard cleared: the next match was created.');
+}
+// MatchCreated can be missed: an observer who joins the next lobby after it was made (normal between
+// series) gets no MatchCreated, and the kickoff fallback in maybeReturnForKickoff stands down while the
+// board is up, so the finished game's board sat over "choose teams" until the kickoff countdown. The
+// live packets tell us anyway: a match with no winner, 0-0, nobody scored a point and the clock at 5:00
+// is a fresh match, never the one that just ended.
+function maybeClearBoardFromPacket(game, players) {
+  if (state.view !== 'scoreboard' || !state.awaitingKickoff || _newMatchSinceEnd) return;
+  if (!('bHasWinner' in game) || game.bHasWinner) return;
+  if (Date.now() - _boardShownAt < 3000) return;   // the ended match's last packets can still be landing
+  const teams = game.Teams || [];
+  if (teams.length < 2 || teams.some((t) => Number(t.Score) > 0)) return;
+  if (typeof game.TimeSeconds === 'number' && game.TimeSeconds < 299) return;
+  if ((players || []).some((p) => Number(p.Score) > 0)) return;
+  _newMatchSinceEnd = true;
+  clearBoardForNewMatch();
+  logAuto('rl-scene', 'Post-game scoreboard cleared: the game feed shows a new match (no MatchCreated arrived).');
+}
+// A new series (Reset series, start.gg advancing to the next set, auto-follow) closes the finished one,
+// so its post-game board goes too: it used to stay on the HUD into the next series until RL created
+// the next match. It gets at least SERIES_BOARD_HOLD_MS on screen first, so a set that auto-advances the moment
+// the result is reported doesn't snatch the final board away.
+const SERIES_BOARD_HOLD_MS = 15000;
+let _boardSeriesTimer = null;
+function clearBoardForNewSeries() {
+  if (_boardSeriesTimer || state.view !== 'scoreboard') return;
+  const shownFor = Date.now() - _boardShownAt;
+  _boardSeriesTimer = setTimeout(() => {
+    _boardSeriesTimer = null;
+    if (state.view !== 'scoreboard') return;   // something else already took it down
+    clearPostGameBoard();
+    broadcast(bridgeClients, { type: 'game_reset', data: { gameNumber: state.game.number } });
+    logAuto('rl-scene', 'Post-game scoreboard cleared: a new series was loaded.');
+  }, Math.max(0, SERIES_BOARD_HOLD_MS - shownFor));
 }
 let _boardLingerTimer = null;           // 2s delay after OBS cut so the overlay holds through the transition
 let _pendingPostGameFinalize = false;   // MatchEnded fired but the winning-goal replay is still playing
