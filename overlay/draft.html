@@ -3,163 +3,220 @@
 <!--
   NE Broadcast Suite — champion/hero PICK & BAN board (multi-game: LoL / Overwatch / Marvel Rivals…).
   Driven by full_state.draft:
-    { visible, title, game, teamStart:'a'|'b',
-      sequence:[{action:'ban'|'pick', by:'a'|'b'}],   // planned order — drives slot counts
-      ops:[{name, action:'ban'|'pick', by:'a'|'b', image}],  // what's been locked in (image = portrait URL)
+    { visible, title, subtitle, game, teamStart:'a'|'b', layout:'auto'|'strip'|'board', stripPos, turnSeconds,
+      sequence:[{action:'ban'|'pick', by:'a'|'b'}],   // planned order — drives every slot count
+      ops:[{name, action:'ban'|'pick', by:'a'|'b', image, role, player}],  // what's been locked in
       turn:{team,action}, complete }
-  Team a = blue side (left), team b = red side (right). Slot counts adapt to the game's format.
+  Team a = blue side (left), team b = red side (right). Ban and pick slot counts are read from the
+  sequence per side, never assumed — a format can give a team anywhere from 0 to 8 bans.
+  Three looks share one visual language:
+    board  — full-screen draft scene (team header, shot clock, ban tiles, tall pick slices)
+    bans   — the board's ban-only variant (Overwatch / Marvel Rivals: big portrait ban cards)
+    strip  — a band on the top or bottom edge over the game's own draft screen
 -->
 <head>
   <meta charset="UTF-8">
   <title>NE Broadcast Suite — Pick &amp; Ban</title>
   <link rel="stylesheet" href="scene.css" />
   <style>
-    :root { --blue:#2f8dff; --red:#f0444e; }
+    /* Chromium 100 (the app's own previews) has no :has(), color-mix() or @container, so every
+       team tint below is a plain rgba custom property written from JS (see teamVars). */
+    :root { --blue:#2f8dff; --red:#f0444e; --ban:#ff4d57; --panel:rgba(9,12,19,.94); --panel-2:#0f141e; --line:rgba(255,255,255,.09);
+      --hatch:repeating-linear-gradient(135deg, rgba(255,255,255,.045) 0 2px, transparent 2px 11px); }
     body { display:flex; align-items:center; justify-content:center; }
     #draft-stage { opacity:0; transition:opacity .35s ease; width:1920px; height:1080px; position:relative;
-      display:flex; flex-direction:column; align-items:center; font-family:'Rajdhani', var(--main-font); }
+      font-family:'Rajdhani', var(--main-font); --hot:#f5c451; }
     #draft-stage.show { opacity:1; }
+    #draft-stage.strip-mode .db { display:none; }
 
-    /* Header */
-    .d-head { text-align:center; margin-top:48px; }
-    .d-title { font-weight:700; font-size:3.2em; color:#fff; letter-spacing:.04em; line-height:1; text-shadow:0 2px 18px rgba(0,0,0,.6); }
-    .d-sub { font-weight:600; font-size:1.15em; color:var(--accent-ink, var(--accent)); letter-spacing:.42em; margin-top:8px; text-transform:uppercase; }
-
-    /* Phase / turn banner + timer */
-    .d-phase { display:flex; align-items:center; justify-content:center; gap:18px; margin-top:18px; height:54px; }
-    .d-phase-pill { display:flex; align-items:center; gap:12px; padding:8px 22px; border-radius:999px;
-      background:rgba(12,16,24,.72); border:1px solid rgba(255,255,255,.14); }
-    .d-phase-dot { width:13px; height:13px; border-radius:50%; box-shadow:0 0 14px currentColor; }
-    .d-phase-txt { font-weight:700; font-size:1.35em; color:#fff; letter-spacing:.12em; text-transform:uppercase; }
-    .d-timer { min-width:74px; text-align:center; font-weight:700; font-size:1.5em; color:#fff;
-      padding:6px 14px; border-radius:10px; background:rgba(12,16,24,.72); border:1px solid rgba(255,255,255,.14);
-      font-variant-numeric:tabular-nums; }
-    .d-timer.low { color:#ff5a5a; border-color:rgba(255,90,90,.5); }
-
-    /* Columns */
-    .d-cols { display:flex; gap:64px; margin-top:34px; align-items:flex-start; }
-    .d-col { width:560px; }
-    .d-team { display:flex; align-items:center; gap:14px; padding:10px 4px 14px; }
-    .d-col.red .d-team { flex-direction:row-reverse; text-align:right; }
-    .d-bar { width:9px; align-self:stretch; min-height:46px; border-radius:4px; }
-    .d-team-name { font-weight:700; font-size:2.2em; color:#fff; text-transform:uppercase; letter-spacing:.02em; line-height:1; flex:1; }
-    .d-score { font-weight:700; font-size:2.4em; color:#fff; min-width:46px; text-align:center;
-      background:rgba(255,255,255,.08); border-radius:8px; padding:2px 14px; }
-
-    /* Bans row */
-    .d-bans-label { font-size:.82em; font-weight:600; letter-spacing:.28em; color:#7b818c; text-transform:uppercase; margin:6px 2px; }
-    .d-col.red .d-bans-label { text-align:right; }
-    .d-bans { display:flex; gap:10px; margin:0 0 22px; }
-    .d-col.red .d-bans { flex-direction:row-reverse; }
-    .d-ban { width:74px; height:74px; border-radius:8px; background:var(--scene-bg,#171b22);
-      border:1px solid rgba(255,255,255,.10); overflow:hidden; position:relative; flex-shrink:0; }
-    .d-ban img { width:100%; height:100%; object-fit:cover; filter:grayscale(1) brightness(.55); }
-    .d-ban::after { content:''; position:absolute; left:9px; right:9px; top:50%; height:4px; background:#ff4d57;
-      transform:rotate(-22deg) translateY(-50%); opacity:0; box-shadow:0 0 8px rgba(255,77,87,.8); }
-    .d-ban.filled::after { opacity:1; }
-    .d-ban.empty-slot { background:rgba(255,255,255,.03); }
-
-    /* Picks */
-    .d-picks { display:flex; flex-direction:column; gap:12px; }
-    .d-pick { height:96px; border-radius:10px; overflow:hidden; position:relative; display:flex; align-items:center;
-      background:linear-gradient(90deg, rgba(20,24,32,.96), rgba(20,24,32,.75)); border:1px solid rgba(255,255,255,.08);
-      box-shadow:0 8px 26px rgba(0,0,0,.45); }
-    .d-col.red .d-pick { flex-direction:row-reverse; background:linear-gradient(270deg, rgba(20,24,32,.96), rgba(20,24,32,.75)); }
-    .d-pick-accent { width:7px; align-self:stretch; flex-shrink:0; background:#2a2f3a; }
-    .d-pick-portrait { width:150px; height:96px; flex-shrink:0; overflow:hidden; position:relative; }
-    .d-pick-portrait img { width:100%; height:100%; object-fit:cover; object-position:center 22%;
-      -webkit-mask-image:linear-gradient(90deg, #000 60%, transparent); mask-image:linear-gradient(90deg, #000 60%, transparent); }
-    .d-col.red .d-pick-portrait img { -webkit-mask-image:linear-gradient(270deg, #000 60%, transparent); mask-image:linear-gradient(270deg, #000 60%, transparent); }
-    .d-pick-body { flex:1; padding:0 20px; min-width:0; }
-    .d-col.red .d-pick-body { text-align:right; }
-    .d-pick-name { font-weight:700; font-size:1.95em; color:#fff; line-height:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .d-pick-num { font-size:.78em; font-weight:600; letter-spacing:.2em; color:#6b7480; text-transform:uppercase; }
-    .d-pick.empty { background:rgba(255,255,255,.025); }
-    .d-pick.empty .d-pick-name { color:#454b56; }
-    .d-pick.empty .d-pick-portrait { display:none; }
-
-    /* Active slot pulse (whose turn it is) */
-    .active { animation:dpulse 1.15s ease-in-out infinite; }
-    @keyframes dpulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,255,255,0); } 50% { box-shadow:0 0 0 3px rgba(255,255,255,.85); } }
-
-    /* ── Ban-only layout (Overwatch / Marvel Rivals — a few bans, no picks) ──
-       Map art band + map name across the top, then two team sides of tall portrait ban cards
-       flanking VS + the series score. Adapts to 1 or 2 bans per team. */
-    .d-maphero { position:absolute; left:0; right:0; top:0; height:470px; background-size:cover; background-position:center 38%;
+    /* ── Board ───────────────────────────────────────────────────────────────────────────── */
+    .db { position:absolute; inset:0; }
+    .db *, .db *::before, .db *::after { box-sizing:border-box; }
+    .db-maphero { position:absolute; left:0; right:0; top:0; height:560px; background-size:cover; background-position:center 38%;
       opacity:0; transition:opacity .4s ease; pointer-events:none;
-      -webkit-mask-image:linear-gradient(180deg, rgba(0,0,0,.95) 0%, rgba(0,0,0,.55) 52%, transparent 100%);
-      mask-image:linear-gradient(180deg, rgba(0,0,0,.95) 0%, rgba(0,0,0,.55) 52%, transparent 100%); }
-    .d-maphero::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg, rgba(6,8,13,.35), rgba(6,8,13,.75)); }
-    #draft-stage.ban-mode.has-map .d-maphero { opacity:.7; }
-    .d-eyebrow { display:none; align-items:center; gap:14px; margin-bottom:16px; padding:8px 20px; border-radius:6px;
-      background:rgba(8,10,16,.78); border:1px solid rgba(255,255,255,.14);
-      font-weight:700; font-size:1.05em; letter-spacing:.3em; color:#fff; text-transform:uppercase; }
-    .d-eyebrow .d-eb-sep { width:6px; height:6px; border-radius:50%; background:var(--accent); }
-    .d-eyebrow .d-eb-mode { color:var(--accent-ink, var(--accent)); }
-    #draft-stage.ban-mode .d-eyebrow.on { display:inline-flex; }
-    #draft-stage.ban-mode { justify-content:center; }
-    #draft-stage.ban-mode .d-head { margin-top:0; position:relative; z-index:1; }
-    #draft-stage.ban-mode .d-title { font-size:4em; letter-spacing:.08em; }
-    #draft-stage.ban-mode .d-phase { margin-top:16px; position:relative; z-index:1; }
-    .d-cols.ban-only { justify-content:center; margin-top:46px; position:relative; z-index:1; }
+      -webkit-mask-image:linear-gradient(180deg, rgba(0,0,0,.95) 0%, rgba(0,0,0,.5) 55%, transparent 100%);
+      mask-image:linear-gradient(180deg, rgba(0,0,0,.95) 0%, rgba(0,0,0,.5) 55%, transparent 100%); }
+    .db-maphero::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg, rgba(6,8,13,.3), rgba(6,8,13,.78)); }
+    .db.has-map .db-maphero { opacity:.75; }
 
-    .d-bb { display:flex; align-items:center; justify-content:center; gap:80px; }
-    /* Sides size to their content (one tall card or two) and the cards hug the VS column, so a
-       one-ban-per-team board doesn't leave a hole in the middle of the screen. */
-    .d-bb-team { min-width:560px; max-width:700px; display:flex; flex-direction:column; gap:22px; }
-    .d-bb-head { display:flex; align-items:center; gap:18px; width:100%; padding-bottom:16px;
-      border-bottom:3px solid var(--tc); }
-    .d-bb-team.b .d-bb-head { flex-direction:row-reverse; text-align:right; }
-    .d-bb-logo { width:92px; height:92px; object-fit:contain; flex-shrink:0; filter:drop-shadow(0 6px 18px rgba(0,0,0,.6)); }
-    .d-bb-id { min-width:0; flex:1; }
-    .d-bb-name { font-weight:700; font-size:2.6em; line-height:1; color:var(--tink); text-transform:uppercase; letter-spacing:.03em;
-      white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 3px 16px rgba(0,0,0,.6); }
-    .d-bb-sub { margin-top:6px; font-weight:700; font-size:1em; letter-spacing:.32em; color:#ff5a63; text-transform:uppercase; }
-    .d-bb-cards { display:flex; gap:24px; justify-content:flex-end; }
-    .d-bb-team.b .d-bb-cards { flex-direction:row-reverse; }
+    /* Title tab hanging from the top edge: event title, then game / map context. */
+    .db-tab { position:absolute; top:0; left:50%; transform:translateX(-50%); height:44px; padding:0 48px; display:flex; align-items:center; gap:16px;
+      background:var(--panel); white-space:nowrap; clip-path:polygon(0 0, 100% 0, calc(100% - 22px) 100%, 22px 100%);
+      font-size:19px; font-weight:700; letter-spacing:.2em; color:#fff; text-transform:uppercase; z-index:2; }
+    .db-tab::after { content:''; position:absolute; left:22px; right:22px; bottom:0; height:2px; background:var(--hot); }
+    .db-tab-dot { width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,.35); flex-shrink:0; }
+    .db-tab-ctx { color:rgba(255,255,255,.62); }
+    .db-tab-hot { color:var(--hot-ink, var(--hot)); }
 
-    .d-bc { width:250px; height:330px; border-radius:16px; overflow:hidden; position:relative; flex-shrink:0;
-      background:linear-gradient(180deg, #1a1f2b, #0d1017); border:2px solid rgba(255,255,255,.10);
-      box-shadow:0 18px 44px rgba(0,0,0,.55); }
-    .d-bb-cards.solo .d-bc { width:300px; height:390px; }
-    .d-bc::before { content:''; position:absolute; left:0; right:0; top:0; height:6px; background:var(--tc); z-index:3; }
-    .d-bc img { position:absolute; left:0; right:0; top:0; width:100%; height:80%; object-fit:cover; object-position:center 18%;
-      filter:grayscale(1) contrast(1.05) brightness(.62); }
-    .d-bc.filled::after { content:''; position:absolute; left:-10%; right:-10%; top:40%; height:8px; border-radius:4px; background:#ff4d57;
-      transform:rotate(-24deg); box-shadow:0 0 18px rgba(255,77,87,.95); z-index:2; }
-    .d-bc-foot { position:absolute; left:0; right:0; bottom:0; z-index:3; padding:46px 16px 16px;
-      background:linear-gradient(180deg, transparent, rgba(6,8,12,.94) 45%); }
-    .d-bc-flag { display:inline-flex; align-items:center; gap:7px; padding:4px 10px 4px 8px; border-radius:5px; background:#ff4d57; color:#fff;
-      font-weight:800; font-size:.85em; letter-spacing:.2em; line-height:1; text-transform:uppercase; margin-bottom:9px; }
-    .d-bc-flag svg { width:14px; height:14px; display:block; }
-    .d-bc-name { font-weight:700; font-size:1.85em; line-height:1; color:#fff; text-transform:uppercase; letter-spacing:.02em;
+    /* Header: two team plates flanking the turn module. */
+    .db-head { position:absolute; top:58px; left:40px; right:40px; height:150px; display:grid; grid-template-columns:1fr 470px 1fr; gap:14px; z-index:1; }
+    .db-team { position:relative; display:flex; align-items:center; gap:24px; padding:0 0 0 30px; min-width:0; overflow:hidden;
+      background:linear-gradient(90deg, var(--tw) 0%, rgba(9,12,19,.94) 58%); box-shadow:0 18px 50px rgba(0,0,0,.45);
+      clip-path:polygon(0 0, 100% 0, calc(100% - 30px) 100%, 0 100%); }
+    .db-team.b { flex-direction:row-reverse; padding:0 30px 0 0; background:linear-gradient(270deg, var(--tw) 0%, rgba(9,12,19,.94) 58%);
+      clip-path:polygon(0 0, 100% 0, 100% 100%, 30px 100%); }
+    .db-team::after { content:''; position:absolute; left:0; right:0; bottom:0; height:5px; background:var(--tc); }
+    .db-logo { width:104px; height:104px; flex-shrink:0; display:flex; align-items:center; justify-content:center; }
+    .db-logo img { max-width:100%; max-height:100%; object-fit:contain; filter:drop-shadow(0 6px 16px rgba(0,0,0,.55)); }
+    .db-mono { width:96px; height:96px; display:flex; align-items:center; justify-content:center; background:var(--tc);
+      clip-path:polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); font-size:34px; font-weight:700; color:var(--ton); letter-spacing:.02em; }
+    .db-id { flex:1; min-width:0; }
+    .db-team.b .db-id { text-align:right; }
+    .db-name { font-size:58px; font-weight:700; line-height:.95; color:#fff; text-transform:uppercase; letter-spacing:.01em;
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 3px 18px rgba(0,0,0,.5); }
+    .db-meta { margin-top:8px; font-size:16px; font-weight:700; letter-spacing:.3em; color:var(--tink); text-transform:uppercase; white-space:nowrap; }
+    .db-score { align-self:stretch; width:120px; flex-shrink:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+      background:rgba(0,0,0,.38); border-left:1px solid var(--line); padding-right:26px; }
+    .db-team.b .db-score { border-left:0; border-right:1px solid var(--line); padding:0 0 0 26px; }
+    .db-score b { font-size:78px; font-weight:700; line-height:.9; color:#fff; font-variant-numeric:tabular-nums; }
+    .db-score span { font-size:12px; font-weight:700; letter-spacing:.3em; color:rgba(255,255,255,.45); text-transform:uppercase; margin-top:4px; }
+
+    /* Turn module: phase, who is on the clock, the shot clock, and the whole order as a track. */
+    .db-turn { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:12px 26px 14px;
+      background:var(--panel); box-shadow:0 18px 50px rgba(0,0,0,.45); overflow:hidden; }
+    .db-turn::before { content:''; position:absolute; left:0; right:0; top:0; height:5px; background:var(--tc, var(--hot)); }
+    .db-turn::after { content:''; position:absolute; inset:0; pointer-events:none; background:radial-gradient(70% 90% at 50% 0%, var(--tg, transparent), transparent 70%); }
+    .db-phase { position:relative; z-index:1; display:flex; gap:16px; font-size:14px; font-weight:700; letter-spacing:.32em; color:var(--hot-ink, var(--hot)); text-transform:uppercase; }
+    .db-phase-step { color:rgba(255,255,255,.5); }
+    .db-now { position:relative; z-index:1; display:flex; align-items:center; gap:18px; }
+    .db-who { display:flex; flex-direction:column; align-items:flex-end; min-width:0; }
+    .db-who-team { font-size:36px; font-weight:700; line-height:1; color:var(--tink, #fff); text-transform:uppercase; max-width:220px;
       white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .d-bc-role { margin-top:5px; font-weight:600; font-size:.9em; letter-spacing:.24em; color:#9aa3b5; text-transform:uppercase; }
-    .d-bc.empty { background:rgba(255,255,255,.03); border:2px dashed rgba(255,255,255,.16); box-shadow:none; }
-    .d-bc.empty::before { opacity:.35; }
-    .d-bc-wait { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center;
-      font-weight:700; font-size:1.25em; letter-spacing:.24em; color:#6b7383; text-transform:uppercase; }
-    .d-bc.active { border:2px solid var(--tc); animation:dbcPulse 1.3s ease-in-out infinite; }
-    .d-bc.active .d-bc-wait { color:var(--tink); }
-    @keyframes dbcPulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,255,255,0), 0 18px 44px rgba(0,0,0,.5); }
-      50% { box-shadow:0 0 0 6px rgba(255,255,255,.10), 0 0 34px var(--tc); } }
-    /* A ban that just landed slams in. */
-    .d-bc.is-new { animation:dbcIn .55s cubic-bezier(.2,1.4,.4,1) both; }
-    @keyframes dbcIn { 0% { transform:scale(1.18); opacity:0; filter:brightness(2.2); } 60% { opacity:1; } 100% { transform:scale(1); filter:none; } }
+    .db-who-act { font-size:17px; font-weight:700; letter-spacing:.28em; color:#fff; text-transform:uppercase; margin-top:3px; }
+    .db-who-act.ban { color:#ff7a82; }
+    .db-clock { font-size:66px; font-weight:700; line-height:.9; color:#fff; font-variant-numeric:tabular-nums; min-width:128px; text-align:left;
+      padding-left:18px; border-left:2px solid var(--line); }
+    .db-clock.low { color:#ff5a5a; }
+    .db-tbar { position:relative; z-index:1; width:100%; height:5px; background:rgba(255,255,255,.1); overflow:hidden; }
+    .db-tfill { height:100%; width:100%; background:var(--tc, var(--hot)); box-shadow:0 0 12px var(--tc, var(--hot)); transition:width .25s linear; }
+    .db.no-clock .db-clock, .db.no-clock .db-tbar { display:none; }
+    .db.no-clock .db-who { align-items:center; }
+    .db-done { position:relative; z-index:1; font-size:40px; font-weight:700; color:#fff; letter-spacing:.06em; text-transform:uppercase; line-height:1; }
+    .db-track { position:relative; z-index:1; width:100%; display:flex; align-items:center; gap:3px; margin-top:4px; }
+    .db-seg { flex:1 1 0; height:9px; background:rgba(255,255,255,.1); }
+    .db-seg.pick { height:13px; }
+    .db-seg.brk { margin-left:9px; }
+    .db-seg.done.ban { background:var(--sc); opacity:.5; }
+    .db-seg.done.pick { background:var(--sc); }
+    .db-seg.now { background:#fff; box-shadow:0 0 10px #fff, 0 0 18px var(--sc); animation:dbBlink 1s ease-in-out infinite; }
+    @keyframes dbBlink { 0%,100% { opacity:1; } 50% { opacity:.45; } }
 
-    .d-bb-mid { display:flex; flex-direction:column; align-items:center; gap:16px; padding-top:60px; }
-    .d-bb-vs { font-weight:800; font-size:3.2em; color:rgba(255,255,255,.32); letter-spacing:.14em; line-height:1; }
-    .d-bb-score { display:flex; align-items:center; gap:14px; font-weight:700; font-size:2.3em; color:#fff; padding:6px 22px; border-radius:10px;
-      background:rgba(10,13,20,.8); border:1px solid rgba(255,255,255,.14); font-variant-numeric:tabular-nums; line-height:1.1; }
-    .d-bb-score span:nth-child(2) { color:rgba(255,255,255,.35); }
-    .d-bb-score-lbl { font-size:.8em; font-weight:700; letter-spacing:.3em; color:#7b818c; text-transform:uppercase; margin-top:-8px; }
+    /* Body: each side is a column — bans on top, pick slices below — hugging the centre line. */
+    .db-body { position:absolute; top:232px; left:40px; right:40px; bottom:82px; display:grid; grid-template-columns:1fr 1fr; gap:48px; }
+    .db-side { display:flex; flex-direction:column; gap:22px; min-width:0; }
+    .db-banrow { display:flex; align-items:flex-start; justify-content:flex-end; gap:10px; }
+    .db-side.b .db-banrow { flex-direction:row-reverse; }
+    /* The label rides with the tiles so a 1-ban and a 7-ban row both read as one group at the centre. */
+    .db-lbl { width:110px; flex-shrink:0; align-self:stretch; display:flex; flex-direction:column; justify-content:center; align-items:flex-end;
+      padding:0 8px 26px 0; text-align:right; }
+    .db-side.b .db-lbl { align-items:flex-start; padding:0 0 26px 8px; text-align:left; }
+    .db-lbl b { font-size:30px; font-weight:700; letter-spacing:.14em; color:#fff; line-height:1; text-transform:uppercase; }
+    .db-lbl span { margin-top:6px; font-size:15px; font-weight:700; letter-spacing:.2em; color:rgba(255,255,255,.5); font-variant-numeric:tabular-nums; }
+    .db-ban { width:var(--bsz); flex-shrink:0; display:flex; flex-direction:column; gap:6px; }
+    .db-btile { position:relative; width:var(--bsz); height:var(--bsz); overflow:hidden; background:var(--panel-2);
+      border:1px solid var(--line); box-shadow:0 10px 26px rgba(0,0,0,.45); }
+    .db-btile img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 20%; filter:grayscale(1) contrast(1.08) brightness(.52); }
+    .db-btile .db-txt { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:0 6px; text-align:center;
+      font-size:15px; font-weight:700; color:rgba(255,255,255,.75); text-transform:uppercase; line-height:1; }
+    .db-ban.filled .db-btile::after { content:''; position:absolute; left:-12%; right:-12%; top:50%; height:5px; margin-top:-2px; background:var(--ban);
+      transform:rotate(-38deg); box-shadow:0 0 12px rgba(255,77,87,.9); }
+    .db-bnum { position:absolute; top:0; left:0; z-index:2; min-width:24px; height:22px; padding:0 6px; display:flex; align-items:center; justify-content:center;
+      font-size:14px; font-weight:700; color:#fff; background:rgba(0,0,0,.72); border-bottom:2px solid var(--tc); font-variant-numeric:tabular-nums; }
+    .db-side.b .db-bnum { left:auto; right:0; }
+    .db-ban.empty .db-btile { background:var(--hatch), var(--panel-2); box-shadow:none; }
+    .db-ban.empty .db-bnum { background:transparent; color:rgba(255,255,255,.35); border-bottom-color:transparent; }
+    .db-bicon { position:absolute; left:50%; top:50%; width:38%; height:38%; transform:translate(-50%,-50%); color:rgba(255,255,255,.13); }
+    .db-bicon svg { width:100%; height:100%; display:block; }
+    .db-bname { height:20px; font-size:16px; font-weight:700; color:rgba(255,255,255,.72); text-transform:uppercase; text-align:center; line-height:20px;
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .db-ban.empty .db-bname { color:rgba(255,255,255,.22); letter-spacing:.14em; font-size:13px; }
+    .db-ban.active .db-btile { border:2px solid var(--tc); animation:dbSlot 1.3s ease-in-out infinite; }
+    .db-ban.active .db-bicon { color:var(--tink); }
+    .db-ban.active .db-bname { color:var(--tink); }
+
+    .db-picks { flex:1; min-height:0; display:flex; gap:10px; justify-content:flex-end; }
+    .db-side.b .db-picks { flex-direction:row-reverse; }
+    .db-pick { position:relative; flex:0 1 260px; min-width:0; overflow:hidden; background:var(--panel-2); border:1px solid var(--line);
+      box-shadow:0 16px 40px rgba(0,0,0,.5); }
+    .db-pick::before { content:''; position:absolute; left:0; right:0; top:0; height:5px; background:var(--tc); z-index:3; }
+    .db-art { position:absolute; inset:0; overflow:hidden; }
+    .db-art img { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover; object-position:center 18%; }
+    /* Square / landscape portraits (most rosters ship 128-256px icons) would be blown up to mush by a
+       tall slice, so they sit at their own width over a blurred, team-tinted copy of themselves. */
+    .db-art-bg { position:absolute; inset:-30px; background-size:cover; background-position:center; filter:blur(18px) brightness(.5) saturate(1.3); display:none; }
+    .db-art.sq .db-art-bg { display:block; }
+    .db-art.sq img { top:12%; height:auto; -webkit-mask-image:linear-gradient(180deg, transparent, #000 14%, #000 78%, transparent);
+      mask-image:linear-gradient(180deg, transparent, #000 14%, #000 78%, transparent); }
+    .db-art .db-txt { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:0 12px; text-align:center;
+      font-size:30px; font-weight:700; color:#fff; text-transform:uppercase; line-height:1; background:radial-gradient(90% 60% at 50% 30%, var(--tg), transparent 75%); }
+    .db-pfoot { position:absolute; left:0; right:0; bottom:0; z-index:2; padding:70px 14px 18px; text-align:center;
+      background:linear-gradient(180deg, transparent, rgba(6,8,13,.86) 48%, rgba(6,8,13,.97)); }
+    .db-pfoot::after { content:''; position:absolute; left:0; right:0; bottom:0; height:4px; background:var(--tc); opacity:.85; }
+    .db-ptag { display:inline-block; padding:3px 9px; margin-bottom:8px; font-size:13px; font-weight:700; letter-spacing:.22em; color:var(--ton); background:var(--tc);
+      text-transform:uppercase; line-height:1.1; }
+    .db-pname { font-size:30px; font-weight:700; line-height:1; color:#fff; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+      text-shadow:0 2px 10px rgba(0,0,0,.6); }
+    .db-pplayer { margin-top:5px; font-size:15px; font-weight:700; letter-spacing:.16em; color:rgba(255,255,255,.62); text-transform:uppercase;
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .db-pick.empty { background:var(--hatch), linear-gradient(180deg, var(--tf), var(--panel-2) 70%); box-shadow:none; }
+    .db-pick.empty::before { opacity:.4; }
+    .db-ghost { position:absolute; left:0; right:0; top:34%; transform:translateY(-50%); text-align:center; font-size:150px; font-weight:700; line-height:1;
+      color:rgba(255,255,255,.06); font-variant-numeric:tabular-nums; }
+    .db-pick.empty .db-pfoot { background:none; }
+    .db-pick.empty .db-pfoot::after { opacity:.25; }
+    .db-pick.empty .db-ptag { background:transparent; color:rgba(255,255,255,.4); border:1px solid rgba(255,255,255,.16); }
+    .db-pick.active { border:2px solid var(--tc); animation:dbSlot 1.3s ease-in-out infinite; }
+    .db-pick.active .db-ghost { color:var(--tg); }
+    .db-pick.active .db-ptag { background:var(--tc); color:var(--ton); border-color:transparent; }
+    .db-pick.active .db-sweep { position:absolute; inset:0; background:linear-gradient(180deg, transparent 0%, var(--tg) 50%, transparent 100%);
+      background-size:100% 50%; background-repeat:no-repeat; animation:dbSweep 2.2s linear infinite; }
+    @keyframes dbSweep { 0% { background-position:0 -100%; } 100% { background-position:0 200%; } }
+    @keyframes dbSlot { 0%,100% { box-shadow:0 0 0 0 rgba(255,255,255,0); } 50% { box-shadow:0 0 0 4px rgba(255,255,255,.12), 0 0 30px var(--tc); } }
+    /* A portrait that just locked in slams into its slot once (not on every re-render). */
+    .is-new { animation:dbIn .6s cubic-bezier(.2,1.3,.4,1) both; }
+    @keyframes dbIn { 0% { transform:scale(1.12); filter:brightness(2.3); opacity:0; } 60% { opacity:1; } 100% { transform:none; filter:none; } }
+
+    /* Footer: title sponsor lockup, centred under the whole board. */
+    .db-foot { position:absolute; left:0; right:0; bottom:16px; height:50px; display:flex; align-items:center; justify-content:center; }
+    .db-spons { display:flex; align-items:center; gap:22px; height:50px; padding:0 30px; background:var(--panel); box-shadow:0 10px 30px rgba(0,0,0,.4);
+      clip-path:polygon(18px 0, calc(100% - 18px) 0, 100% 100%, 0 100%); }
+    .db-spons-lbl { font-size:13px; font-weight:700; letter-spacing:.3em; color:rgba(255,255,255,.55); text-transform:uppercase; white-space:nowrap; }
+    .sp-logo { height:32px; max-width:180px; object-fit:contain; filter:drop-shadow(0 2px 8px rgba(0,0,0,.5)); }
+    .sp-logo.plate { background:rgba(255,255,255,.92); padding:4px 10px; border-radius:4px; filter:none; }
+
+    /* Ban-only body: tall portrait ban cards per side, hugging the centre line. */
+    .db-bbody { position:absolute; top:240px; left:40px; right:40px; bottom:90px; display:grid; grid-template-columns:1fr 1fr; gap:64px; align-items:center; }
+    .db-bcards { display:flex; flex-wrap:wrap; gap:var(--bcg); justify-content:flex-end; align-content:center; }
+    .db-bbody .b .db-bcards { flex-direction:row-reverse; }
+    .db-bc { width:var(--bcw); height:var(--bch); position:relative; overflow:hidden; flex-shrink:0; background:linear-gradient(180deg, #1a1f2b, #0d1017);
+      border:1px solid var(--line); box-shadow:0 18px 44px rgba(0,0,0,.55); }
+    .db-bc::before { content:''; position:absolute; left:0; right:0; top:0; height:6px; background:var(--tc); z-index:3; }
+    .db-bc img { position:absolute; left:0; right:0; top:0; width:100%; height:80%; object-fit:cover; object-position:center 18%;
+      filter:grayscale(1) contrast(1.06) brightness(.6); }
+    .db-bc.filled::after { content:''; position:absolute; left:-12%; right:-12%; top:40%; height:8px; background:var(--ban);
+      transform:rotate(-34deg); box-shadow:0 0 18px rgba(255,77,87,.95); z-index:2; }
+    .db-bc .db-bnum { top:6px; height:26px; min-width:30px; font-size:16px; }
+    .db-bbody .b .db-bc .db-bnum { left:auto; right:0; }
+    .db-bc-foot { position:absolute; left:0; right:0; bottom:0; z-index:3; padding:50px 18px 18px;
+      background:linear-gradient(180deg, transparent, rgba(6,8,12,.95) 45%); }
+    .db-bc-flag { display:inline-flex; align-items:center; gap:7px; padding:4px 10px 4px 8px; background:var(--ban); color:#fff;
+      font-weight:700; font-size:14px; letter-spacing:.2em; line-height:1; text-transform:uppercase; margin-bottom:10px; }
+    .db-bc-flag svg { width:14px; height:14px; display:block; }
+    .db-bc-name { font-weight:700; font-size:var(--bcn); line-height:1; color:#fff; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .db-bc-role { margin-top:6px; font-weight:700; font-size:14px; letter-spacing:.24em; color:#9aa3b5; text-transform:uppercase; }
+    .db-bc.empty { background:var(--hatch), linear-gradient(180deg, var(--tf), var(--panel-2) 75%); box-shadow:none; }
+    .db-bc.empty::before { opacity:.4; }
+    .db-bc .db-bicon { top:42%; width:30%; height:auto; }
+    .db-bc-wait { position:absolute; left:0; right:0; bottom:26px; text-align:center; font-weight:700; font-size:18px; letter-spacing:.26em;
+      color:rgba(255,255,255,.35); text-transform:uppercase; }
+    .db-bc.active { border:2px solid var(--tc); animation:dbSlot 1.3s ease-in-out infinite; }
+    .db-bc.active .db-bc-wait, .db-bc.active .db-bicon { color:var(--tink); }
 
     /* ── Broadcast strip (MOBA drafts: Dota 2, Mobile Legends, Honor of Kings; opt-in for any game
        with picks). One full-width band on the top or bottom edge, so the game's own draft screen or a
        camera shot stays visible under it: team identity + bans across the header, tall pick portraits
        below, and a centre column with the series score, whose turn it is and the shot clock.
        --ta / --tb = team colours, --hot = the brand accent used for whoever is on the clock. */
-    #draft-stage.strip-mode .d-head, #draft-stage.strip-mode .d-phase, #draft-stage.strip-mode .d-cols, #draft-stage.strip-mode .d-maphero { display:none; }
     .ds { display:none; position:absolute; left:0; right:0; height:368px; --ta:#2f8dff; --tb:#f0444e; --hot:#f5c451;
       background:linear-gradient(90deg, rgba(8,12,20,.94), rgba(6,8,14,.97) 50%, rgba(8,12,20,.94));
       box-shadow:0 18px 60px rgba(0,0,0,.55); font-family:'Rajdhani', var(--main-font); overflow:hidden; }
@@ -181,19 +238,23 @@
     .ds-name { font-size:30px; font-weight:700; color:#fff; text-transform:uppercase; line-height:1.05; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .ds-bans { flex:1; display:flex; gap:6px; justify-content:flex-end; min-width:0; }
     .ds-team.b .ds-bans { justify-content:flex-start; flex-direction:row-reverse; }
-    .ds-ban { position:relative; flex:0 1 64px; height:62px; overflow:hidden; background:rgba(255,255,255,.05);
-      clip-path:polygon(14% 0, 100% 0, 86% 100%, 0 100%); }
+    .ds-ban { position:relative; flex:0 1 66px; height:64px; overflow:hidden; background:var(--hatch), rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.09);
+      box-sizing:border-box; }
     .ds-ban img { width:100%; height:100%; object-fit:cover; filter:grayscale(1) brightness(.5); }
     .ds-ban .ds-txt { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:0 10px; text-align:center;
       font-size:12px; font-weight:700; color:rgba(255,255,255,.8); text-transform:uppercase; line-height:1; }
-    .ds-ban.filled::after { content:''; position:absolute; left:6%; right:6%; top:50%; height:3px; background:#ff4d57;
-      transform:rotate(-28deg); box-shadow:0 0 8px rgba(255,77,87,.9); }
-    .ds-ban .ds-idx { position:absolute; right:12px; bottom:3px; font-size:11px; font-weight:700; color:rgba(255,255,255,.28); }
-    .ds-ban.active { background:rgba(255,255,255,.10); }
+    .ds-ban.filled { background:#0d1119; }
+    .ds-ban.filled::after { content:''; position:absolute; left:2%; right:2%; top:50%; height:4px; margin-top:-2px; background:var(--ban);
+      transform:rotate(-34deg); box-shadow:0 0 8px rgba(255,77,87,.9); }
+    .ds-ban .ds-idx { position:absolute; left:0; top:0; z-index:1; min-width:18px; height:17px; padding:0 4px; display:flex; align-items:center; justify-content:center;
+      font-size:12px; font-weight:700; color:rgba(255,255,255,.35); font-variant-numeric:tabular-nums; }
+    .ds-team.b .ds-ban .ds-idx { left:auto; right:0; }
+    .ds-ban.filled .ds-idx { color:#fff; background:rgba(0,0,0,.72); border-bottom:2px solid var(--tc); }
+    .ds-ban.active { background:rgba(255,255,255,.10); border-color:var(--hot); }
     .ds-ban.active::before { content:''; position:absolute; inset:0; background:linear-gradient(0deg, var(--hot), transparent 85%);
       animation:dsBanHot 1.4s ease-in-out infinite; }
     @keyframes dsBanHot { 0%,100% { opacity:.35; } 50% { opacity:.85; } }
-    .ds-ban.active .ds-idx { color:#fff; z-index:1; }
+    .ds-ban.active .ds-idx { color:#fff; }
     .ds-title { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:0 10px; min-width:0; }
     .ds-title-main { font-size:24px; font-weight:700; letter-spacing:.16em; color:#fff; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
     .ds-title-sub { font-size:13px; font-weight:700; letter-spacing:.3em; color:var(--hot); text-transform:uppercase; margin-top:3px; }
@@ -201,29 +262,32 @@
     .ds-picks { display:flex; gap:4px; padding:0 4px 4px; }
     .ds-picks.b { flex-direction:row-reverse; }
     .ds-pick { flex:1 1 0; min-width:0; display:flex; flex-direction:column; position:relative; }
-    .ds-art { position:relative; flex:1; overflow:hidden; clip-path:polygon(6% 0, 100% 0, 94% 100%, 0 100%);
+    .ds-art { position:relative; flex:1; overflow:hidden;
       background:radial-gradient(90% 60% at 50% 0%, var(--tc), transparent 75%), linear-gradient(180deg, #121a2a, #070a12); }
+    .ds-art::before { content:''; position:absolute; left:0; right:0; top:0; height:4px; background:var(--tc); z-index:2; }
     .ds-art img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 18%; }
     .ds-art .ds-txt { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:0 12px; text-align:center;
       font-size:22px; font-weight:700; color:#fff; text-transform:uppercase; }
-    .ds-pick.empty .ds-art { opacity:.55; }
-    .ds-slot { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-      font-size:15px; font-weight:700; letter-spacing:.24em; color:rgba(255,255,255,.28); text-transform:uppercase; }
+    .ds-pick.empty .ds-art { background:var(--hatch), linear-gradient(180deg, #121a2a, #070a12); }
+    .ds-pick.empty .ds-art::before { opacity:.45; }
+    .ds-ghost { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:110px; font-weight:700; line-height:1;
+      color:rgba(255,255,255,.06); font-variant-numeric:tabular-nums; }
+    .ds-pick.active .ds-ghost { color:var(--hot); opacity:.35; }
     .ds-plate { height:52px; display:flex; flex-direction:column; justify-content:center; align-items:center; padding:0 8px; text-align:center;
       background:rgba(10,14,22,.96); box-shadow:inset 0 -18px 24px -16px var(--tc); border-top:2px solid var(--tc); }
     .ds-hero { font-size:18px; font-weight:700; color:#fff; text-transform:uppercase; line-height:1.05; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .ds-player { font-size:12px; font-weight:700; letter-spacing:.14em; color:rgba(255,255,255,.55); text-transform:uppercase; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .ds-pick.empty .ds-plate { border-top-color:rgba(255,255,255,.12); }
-    .ds-pick.empty .ds-hero { color:rgba(255,255,255,.3); }
+    .ds-pick.empty .ds-hero { color:rgba(255,255,255,.3); font-size:13px; letter-spacing:.24em; }
+    .ds-pick.active .ds-hero { color:var(--hot); }
     .ds-pick.active .ds-art { opacity:1; animation:dsHot 1.8s ease-in-out infinite; }
-    .ds-pick.active .ds-slot { color:var(--hot); }
     .ds-pick.active .ds-plate { border-top-color:var(--hot); }
     @keyframes dsHot { 0%,100% { box-shadow:inset 0 0 0 2px var(--hot), inset 0 -30px 40px -24px var(--hot); }
       50% { box-shadow:inset 0 0 0 3px var(--hot), inset 0 -60px 70px -26px var(--hot); } }
     .ds-new { animation:dsIn .6s cubic-bezier(.2,1.3,.4,1) both; }
     @keyframes dsIn { 0% { transform:scale(1.12); filter:brightness(2.4); opacity:0; } 60% { opacity:1; } 100% { transform:none; filter:none; } }
     /* centre */
-    .ds-center { grid-row:2; grid-column:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:0 18px 10px; }
+    .ds-center { grid-row:2; grid-column:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:0 18px 10px; }
     .ds-score { display:flex; align-items:center; gap:18px; }
     .ds-clogo { width:78px; height:78px; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.05);
       clip-path:polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
@@ -236,26 +300,21 @@
       background:linear-gradient(90deg, transparent, rgba(255,255,255,.07), transparent);
       font-size:17px; font-weight:700; letter-spacing:.2em; color:#fff; text-transform:uppercase; }
     .ds-phase-dot { width:11px; height:11px; border-radius:50%; flex-shrink:0; }
+    .ds-phase-step { color:var(--hot); font-size:13px; letter-spacing:.26em; }
     .ds-clock { display:flex; align-items:center; gap:14px; width:100%; justify-content:center; }
     .ds-track { width:330px; height:6px; border-radius:3px; background:rgba(255,255,255,.1); overflow:hidden; }
     .ds-fill { height:100%; width:100%; background:linear-gradient(90deg, var(--ta), var(--hot), var(--tb)); box-shadow:0 0 12px var(--hot); transition:width .25s linear; }
     .ds-time { font-size:26px; font-weight:700; color:var(--hot); min-width:66px; font-variant-numeric:tabular-nums; }
     .ds-time.low { color:#ff5a5a; }
     .ds-clock.off { display:none; }
+    .ds-spons { display:flex; align-items:center; gap:12px; }
+    .ds-spons .db-spons-lbl { font-size:11px; }
+    .ds-spons .sp-logo { height:24px; max-width:130px; }
   </style>
 </head>
 <body>
   <div id="draft-stage">
-    <div class="d-maphero" id="d-maphero"></div>
-    <div class="d-head"><div class="d-eyebrow" id="d-eyebrow"></div><div class="d-title" id="d-title">PICK &amp; BAN</div><div class="d-sub" id="d-sub"></div></div>
-    <div class="d-phase">
-      <div class="d-phase-pill" id="d-phase-pill"><span class="d-phase-dot" id="d-phase-dot"></span><span class="d-phase-txt" id="d-phase-txt">—</span></div>
-      <div class="d-timer" id="d-timer">0:30</div>
-    </div>
-    <div class="d-cols">
-      <div class="d-col blue" id="col-a"></div>
-      <div class="d-col red"  id="col-b"></div>
-    </div>
+    <div class="db" id="d-board"></div>
     <div class="ds pos-top" id="d-strip"></div>
   </div>
 
@@ -265,131 +324,346 @@
     const stage = document.getElementById('draft-stage');
     const EMBED = SceneBase.qp('embed') === '1';
     const PER_PICK_SECONDS = 30;
-    let _sig = '', _turnKey = '', _deadline = 0, _timerGame = false, _lastDraft = null;
+    let _sig = '', _turnKey = '', _deadline = 0, _timerGame = false, _lastDraft = null, _lastData = null;
 
-    function countsFor(seq, side) {
-      const s = (seq || []).filter((x) => x.by === side);
-      return { bans: s.filter((x) => x.action === 'ban').length, picks: s.filter((x) => x.action === 'pick').length };
+    function mk(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+    const BAN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>';
+
+    function rgba(color, a) {
+      const c = String(color == null ? '' : color).trim();
+      let m, r, g, b;
+      if ((m = c.match(/^#([0-9a-f]{3})$/i))) { r = parseInt(m[1][0] + m[1][0], 16); g = parseInt(m[1][1] + m[1][1], 16); b = parseInt(m[1][2] + m[1][2], 16); }
+      else if ((m = c.match(/^#([0-9a-f]{6})/i))) { r = parseInt(m[1].slice(0, 2), 16); g = parseInt(m[1].slice(2, 4), 16); b = parseInt(m[1].slice(4, 6), 16); }
+      else if ((m = c.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i))) { r = +m[1]; g = +m[2]; b = +m[3]; }
+      else return 'rgba(255,255,255,' + a + ')';
+      return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
     }
-
-    function buildCol(side, data, d) {
-      const t = SceneBase.teamSide(data, side === 'a' ? 'blue' : 'orange');
-      const ops = (d.ops || []).filter((o) => o.by === side);
-      const bans = ops.filter((o) => o.action === 'ban');
-      const picks = ops.filter((o) => o.action === 'pick');
-      const n = countsFor(d.sequence, side);
-      const turn = d.turn && d.turn.team === side ? d.turn.action : '';
-
-      const col = document.createElement('div');
-      col.className = 'd-col ' + (side === 'a' ? 'blue' : 'red');
-
-      // Header: bar + name + score
-      const head = document.createElement('div'); head.className = 'd-team';
-      const bar = document.createElement('div'); bar.className = 'd-bar'; bar.style.background = t.color;
-      const nm = document.createElement('div'); nm.className = 'd-team-name'; nm.textContent = t.name || (side === 'a' ? 'BLUE' : 'RED');
-      head.appendChild(bar); head.appendChild(nm);
-      const sc = side === 'a' ? data?.match?.score?.a : data?.match?.score?.b;
-      if (typeof sc === 'number') { const s = document.createElement('div'); s.className = 'd-score'; s.textContent = sc; head.appendChild(s); }
-      col.appendChild(head);
-
-      // Bans
-      if (n.bans > 0) {
-        const lbl = document.createElement('div'); lbl.className = 'd-bans-label'; lbl.textContent = 'Bans';
-        col.appendChild(lbl);
-        const row = document.createElement('div'); row.className = 'd-bans';
-        for (let i = 0; i < n.bans; i++) {
-          const b = document.createElement('div'); b.className = 'd-ban';
-          const op = bans[i];
-          if (op) { b.classList.add('filled'); if (op.image) { const im = document.createElement('img'); im.src = op.image; im.alt = op.name; b.appendChild(im); } else { b.textContent = op.name; } }
-          else { b.classList.add('empty-slot'); if (turn === 'ban' && i === bans.length) b.classList.add('active'); }
-          row.appendChild(b);
-        }
-        col.appendChild(row);
-      }
-
-      // Picks
-      if (n.picks > 0) {
-        const wrap = document.createElement('div'); wrap.className = 'd-picks';
-        for (let i = 0; i < n.picks; i++) {
-          const op = picks[i];
-          const p = document.createElement('div'); p.className = 'd-pick' + (op ? '' : ' empty');
-          const accent = document.createElement('div'); accent.className = 'd-pick-accent'; accent.style.background = op ? t.color : '';
-          const portrait = document.createElement('div'); portrait.className = 'd-pick-portrait';
-          if (op && op.image) { const im = document.createElement('img'); im.src = op.image; im.alt = op.name; portrait.appendChild(im); }
-          const body = document.createElement('div'); body.className = 'd-pick-body';
-          const num = document.createElement('div'); num.className = 'd-pick-num'; num.textContent = 'Pick ' + (i + 1);
-          const name = document.createElement('div'); name.className = 'd-pick-name'; name.textContent = op ? op.name : '—';
-          body.appendChild(num); body.appendChild(name);
-          // order: accent | portrait | body  (red column reverses via CSS)
-          p.appendChild(accent); p.appendChild(portrait); p.appendChild(body);
-          if (!op && turn === 'pick' && i === picks.length) p.classList.add('active');
-          wrap.appendChild(p);
-        }
-        col.appendChild(wrap);
-      }
-      return col;
+    // Every team-tinted surface reads from these, so a team colour change is one place.
+    // --tc is the fill, lifted just off the floor: a black or deep-navy kit is otherwise invisible as a
+    // bar or an "on the clock" border on these panels (normal kit colours pass unchanged).
+    // --tink is lifted much further, until it reads as TYPE on near-black;
+    // --ton is the text colour that sits ON a solid team-colour fill.
+    function teamVars(node, color) {
+      const c = SceneBase.liftForDark(color || '#8b93a8', 0.03);
+      node.style.setProperty('--tc', c);
+      node.style.setProperty('--tink', SceneBase.liftForDark(c, 0.2));
+      node.style.setProperty('--ton', SceneBase.onColor(c, '#05070c', '#fff'));
+      node.style.setProperty('--tw', rgba(c, 0.62));
+      node.style.setProperty('--tg', rgba(c, 0.38));
+      node.style.setProperty('--tf', rgba(c, 0.16));
     }
+    const initials = (t) => String((t && (t.abbr || t.name)) || '').replace(/[^A-Za-z0-9 ]/g, '').trim()
+      .split(/\s+/).map((w, i, all) => (all.length > 1 ? w[0] : w.slice(0, 3))).join('').slice(0, 3).toUpperCase() || '?';
 
-    // Ban-only board (Overwatch, Marvel Rivals): two team sides of tall portrait ban cards flanking
-    // VS + the series score. Cards that just landed get .is-new so they slam in once, not every render.
-    let _seenBans = new Set();
-    function buildBanBoard(data, d) {
-      const board = document.createElement('div'); board.className = 'd-bb';
-      const nowSeen = new Set();
-      const group = (side) => {
-        const t = SceneBase.teamSide(data, side === 'a' ? 'blue' : 'orange');
-        const steps = (d.sequence || []).map((s, i) => ({ s, i })).filter((x) => x.s.by === side && x.s.action === 'ban');
-        const ops = d.ops || [];
-        const g = document.createElement('div'); g.className = 'd-bb-team ' + side;
-        g.style.setProperty('--tc', t.color);
-        g.style.setProperty('--tink', SceneBase.liftForDark(t.color, 0.12));   // a navy/black team colour is unreadable as type
-        const head = document.createElement('div'); head.className = 'd-bb-head';
-        if (t.logo) {
-          const lg = document.createElement('img'); lg.className = 'd-bb-logo'; lg.src = t.logo; lg.alt = '';
-          lg.onerror = () => { lg.style.display = 'none'; }; head.appendChild(lg);
-        }
-        const id = document.createElement('div'); id.className = 'd-bb-id';
-        const nm = document.createElement('div'); nm.className = 'd-bb-name'; nm.textContent = t.name || (side === 'a' ? 'BLUE' : 'RED');
-        const sub = document.createElement('div'); sub.className = 'd-bb-sub'; sub.textContent = steps.length === 1 ? 'Hero ban' : 'Hero bans';
-        id.appendChild(nm); id.appendChild(sub); head.appendChild(id); g.appendChild(head);
-        const row = document.createElement('div'); row.className = 'd-bb-cards' + (steps.length === 1 ? ' solo' : '');
-        steps.forEach(({ i }, k) => {
-          const op = ops[i];
-          const isActive = !op && !!d.turn && ops.length === i;
-          const c = document.createElement('div'); c.className = 'd-bc' + (op ? ' filled' : ' empty') + (isActive ? ' active' : '');
-          if (op) {
-            const key = side + i + ':' + op.name; nowSeen.add(key);
-            if (!_seenBans.has(key)) c.classList.add('is-new');
-            if (op.image) { const im = document.createElement('img'); im.src = op.image; im.alt = ''; c.appendChild(im); }
-            const foot = document.createElement('div'); foot.className = 'd-bc-foot';
-            foot.innerHTML = '<div class="d-bc-flag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg><span>Banned</span></div>';
-            const n = document.createElement('div'); n.className = 'd-bc-name'; n.textContent = op.name; foot.appendChild(n);
-            if (op.role) { const r = document.createElement('div'); r.className = 'd-bc-role'; r.textContent = op.role; foot.appendChild(r); }
-            c.appendChild(foot);
-          } else {
-            const w = document.createElement('div'); w.className = 'd-bc-wait';
-            // One ban per team is a real format — its single slot is just "Ban", not "Ban 1".
-            w.textContent = isActive ? 'Banning…' : (steps.length === 1 ? 'Ban' : 'Ban ' + (k + 1));
-            c.appendChild(w);
-          }
-          row.appendChild(c);
-        });
-        g.appendChild(row);
-        return g;
+    // ── Title-sponsor wiring (brand kit). Title sponsor first, then desk / rail / banner tags; a kit
+    // with no tags falls back to every sponsor in it. Same rule as the map veto screen.
+    function sponsorLogos(data) {
+      const brand = (data && data.brand) || {};
+      let list = [].concat(brand.spots && brand.spots.title ? [{ logo: brand.spots.title }] : [],
+        brand.deskSponsors || [], brand.railSponsors || [], brand.bannerSponsors || []);
+      if (!list.length) list = (brand.sponsors || []).slice();
+      const seen = new Set();
+      return list.filter((s) => s && s.logo && !seen.has(s.logo) && seen.add(s.logo)).map((s) => s.logo);
+    }
+    // Dark sponsor art disappears on the dark panels, so a mostly-dark logo gets a light plate.
+    // Cross-origin art can't be read and is left as it is.
+    function plateIfDark(img) {
+      const run = () => {
+        try {
+          const W = 48, H = Math.max(1, Math.round(48 * (img.naturalHeight || 1) / (img.naturalWidth || 1)));
+          const c = document.createElement('canvas'); c.width = W; c.height = H;
+          const x = c.getContext('2d'); x.drawImage(img, 0, 0, W, H);
+          const a = x.getImageData(0, 0, W, H).data;
+          let sum = 0, n = 0;
+          for (let i = 0; i < a.length; i += 4) { if (a[i + 3] < 60) continue; sum += (0.2126 * a[i] + 0.7152 * a[i + 1] + 0.0722 * a[i + 2]) / 255; n++; }
+          if (n && sum / n < 0.24) img.classList.add('plate');
+        } catch (e) {}
       };
-      const mid = document.createElement('div'); mid.className = 'd-bb-mid';
-      const vs = document.createElement('div'); vs.className = 'd-bb-vs'; vs.textContent = 'VS'; mid.appendChild(vs);
+      if (img.complete && img.naturalWidth) run(); else img.addEventListener('load', run, { once: true });
+    }
+    function sponsorLockup(data, cls, max) {
+      const logos = sponsorLogos(data).slice(0, max);
+      if (!logos.length) return null;
+      const box = mk('div', cls);
+      const brand = (data && data.brand) || {};
+      box.appendChild(mk('span', 'db-spons-lbl', brand.presentedLabel || 'Presented by'));
+      logos.forEach((src) => { const im = mk('img', 'sp-logo'); im.src = src; im.alt = ''; im.onerror = () => im.remove(); plateIfDark(im); box.appendChild(im); });
+      return box;
+    }
+
+    // ── League of Legends tall art. The roster's portraits are 128px squares; the loading-screen
+    // art in assets/lol (308x560) is what a tall pick slice needs. Looked up by champion id from the
+    // portrait path (or the name), falling back to the square portrait if anything is missing.
+    let _lolArt = null;
+    function loadLolArt() {
+      if (_lolArt) return;
+      _lolArt = {};
+      fetch('/assets/lol/champions.json').then((r) => r.json()).then((list) => {
+        (list || []).forEach((c) => { if (c && c.image) { _lolArt[String(c.id).toLowerCase()] = c.image; _lolArt[String(c.name).toLowerCase()] = c.image; } });
+        _sig = ''; if (_lastData) render(_lastData);
+      }).catch(() => {});
+    }
+    function tallArt(d, op) {
+      if (!op || d.game !== 'league' || !_lolArt) return '';
+      const img = String(op.image || '');
+      if (img && !/\/assets\/heroes\/league\//i.test(img)) return '';   // a custom portrait from Game Settings wins
+      const m = /\/assets\/heroes\/league\/([^/.]+)\.png$/i.exec(img);
+      return (m && _lolArt[m[1].toLowerCase()]) || _lolArt[String(op.name || '').toLowerCase()] || '';
+    }
+    // Pick art: tall art when there is some, else the portrait; a name card if nothing loads.
+    function pickArt(d, op) {
+      const box = mk('div', 'db-art');
+      const bg = mk('div', 'db-art-bg'); box.appendChild(bg);
+      const tall = tallArt(d, op);
+      const srcs = [tall, op.image].filter(Boolean);
+      const showName = () => { box.replaceChildren(mk('div', 'db-txt', op.name)); };
+      if (!srcs.length) { showName(); return box; }
+      const im = mk('img'); im.alt = '';
+      let k = 0;
+      im.onerror = () => { k++; if (k < srcs.length) im.src = srcs[k]; else showName(); };
+      im.onload = () => {
+        const sq = im.naturalHeight / Math.max(1, im.naturalWidth) < 1.25;
+        box.classList.toggle('sq', sq);
+        if (sq) bg.style.backgroundImage = 'url("' + im.src.replace(/"/g, '%22') + '")';
+      };
+      im.src = srcs[0];
+      box.appendChild(im);
+      return box;
+    }
+
+    // Which ban / pick phase a step belongs to: phases are runs of the same action in the order,
+    // so "Ban phase 2" falls straight out of the sequence for any format.
+    function phaseOf(seq, idx) {
+      const s = seq[idx]; if (!s) return null;
+      let n = 0, total = 0, prev = null;
+      seq.forEach((x, i) => { if (x.action !== prev) { if (x.action === s.action) { total++; if (i <= idx) n = total; } prev = x.action; } });
+      const word = s.action === 'ban' ? 'Ban phase' : 'Pick phase';
+      return total > 1 ? word + ' ' + n : word;
+    }
+    function seriesScore(data, side) {
       const ser = data && data.series;
-      if (ser && (typeof ser.blue === 'number' || typeof ser.orange === 'number')) {
-        const sc = document.createElement('div'); sc.className = 'd-bb-score';
-        sc.innerHTML = '<span></span><span>–</span><span></span>';
-        sc.children[0].textContent = ser.blue || 0; sc.children[2].textContent = ser.orange || 0;
-        mid.appendChild(sc);
-        const lbl = document.createElement('div'); lbl.className = 'd-bb-score-lbl'; lbl.textContent = 'Series'; mid.appendChild(lbl);
+      const v = ser ? (side === 'a' ? ser.blue : ser.orange) : undefined;
+      if (typeof v === 'number') return v;
+      const sc = data && data.match && data.match.score;
+      const w = sc ? (side === 'a' ? sc.a : sc.b) : undefined;
+      return typeof w === 'number' ? w : null;
+    }
+
+    // ── Board ────────────────────────────────────────────────────────────────────────────────
+    let _seen = new Set();
+    function buildBoard(data, d, banOnly) {
+      const root = document.getElementById('d-board');
+      const ops = d.ops || [], seq = d.sequence || [];
+      const A = SceneBase.teamSide(data, 'blue'), B = SceneBase.teamSide(data, 'orange');
+      const T = { a: A, b: B };
+      const first = d.teamStart === 'b' ? 'b' : 'a';
+      const nowSeen = new Set();
+      const slots = (side, action) => seq.map((s, i) => ({ s, i })).filter((x) => x.s.by === side && x.s.action === action);
+      const isTurn = (i) => !d.complete && !!d.turn && ops.length === i;
+      const mark = (node, side, i, op) => { const k = side + i + ':' + op.name; nowSeen.add(k); if (!_seen.has(k)) node.classList.add('is-new'); };
+      root.className = 'db' + (banOnly ? ' ban-mode' : '');
+      root.style.setProperty('--hot', SceneBase.brandAccent(data) || '#f5c451');
+      root.style.setProperty('--hot-ink', SceneBase.liftForDark(SceneBase.brandAccent(data) || '#f5c451', 0.3));
+
+      // Map art band (ban boards: the map this ban round is for)
+      const m = currentMap(data);
+      const showMap = banOnly && !!m.name;
+      const hero = mk('div', 'db-maphero');
+      if (showMap && m.image) { hero.style.backgroundImage = 'url("' + m.image.replace(/"/g, '%22') + '")'; root.classList.add('has-map'); }
+
+      // Title tab
+      const tab = mk('div', 'db-tab');
+      const dot = () => tab.appendChild(mk('span', 'db-tab-dot'));
+      tab.appendChild(mk('span', '', (d.title && d.title.trim()) || (banOnly ? 'Hero Bans' : 'Pick & Ban')));
+      const gameName = (data.games && data.games[d.game] && data.games[d.game].name) || '';
+      const ctx = (d.subtitle && d.subtitle.trim()) || gameName;
+      if (ctx) { dot(); tab.appendChild(mk('span', 'db-tab-ctx', ctx)); }
+      if (showMap) {
+        dot(); tab.appendChild(mk('span', 'db-tab-hot', 'Map ' + m.num + '  ' + m.name));
+        if (m.mode) { dot(); tab.appendChild(mk('span', 'db-tab-ctx', m.mode)); }
+      } else if (data.game && data.game.number && data.series) { dot(); tab.appendChild(mk('span', 'db-tab-hot', 'Game ' + data.game.number)); }
+
+      // Header: team plates + turn module
+      const head = mk('div', 'db-head');
+      const plate = (side) => {
+        const t = T[side];
+        const p = mk('div', 'db-team ' + side); teamVars(p, t.color);
+        const lg = mk('div', 'db-logo');
+        const mono = () => { lg.replaceChildren(mk('div', 'db-mono', initials(t))); };
+        if (t.customLogo) { const im = mk('img'); im.src = t.logo; im.alt = ''; im.onerror = mono; lg.appendChild(im); } else mono();
+        p.appendChild(lg);
+        const id = mk('div', 'db-id');
+        const name = t.name || (side === 'a' ? 'Blue' : 'Red');
+        id.appendChild(mk('div', 'db-name', name));
+        const nb = slots(side, 'ban').length;
+        id.appendChild(mk('div', 'db-meta', banOnly ? (nb === 1 ? 'Hero ban' : nb + ' hero bans') : (side === first ? 'First pick' : 'Second pick')));
+        p.appendChild(id);
+        const sc = seriesScore(data, side);
+        if (sc != null) { const s = mk('div', 'db-score'); s.appendChild(mk('b', '', String(sc))); s.appendChild(mk('span', '', 'Series')); p.appendChild(s); }
+        return p;
+      };
+      const turn = mk('div', 'db-turn');
+      if (d.complete) {
+        turn.style.setProperty('--tc', '#46d17a'); turn.style.setProperty('--tg', 'rgba(70,209,122,.22)');
+        turn.appendChild(mk('div', 'db-phase', banOnly ? 'Hero bans' : 'Picks locked'));
+        turn.appendChild(mk('div', 'db-done', seq.some((s) => s.action === 'pick') ? 'Draft complete' : 'Bans locked'));
+      } else if (d.turn) {
+        const t = T[d.turn.team === 'b' ? 'b' : 'a'];
+        teamVars(turn, t.color);
+        const ph = mk('div', 'db-phase');
+        ph.appendChild(mk('span', '', phaseOf(seq, ops.length) || ''));
+        ph.appendChild(mk('span', 'db-phase-step', 'Step ' + Math.min(ops.length + 1, seq.length) + ' / ' + seq.length));
+        turn.appendChild(ph);
+        const now = mk('div', 'db-now');
+        const who = mk('div', 'db-who');
+        who.appendChild(mk('div', 'db-who-team', t.name || (d.turn.team === 'b' ? 'Red' : 'Blue')));
+        who.appendChild(mk('div', 'db-who-act' + (d.turn.action === 'ban' ? ' ban' : ''), d.turn.action === 'ban' ? 'Now banning' : 'Now picking'));
+        now.appendChild(who);
+        const clk = mk('div', 'db-clock'); clk.id = 'd-timer'; now.appendChild(clk);
+        turn.appendChild(now);
+        const bar = mk('div', 'db-tbar'); const fill = mk('div', 'db-tfill'); fill.id = 'd-tfill'; bar.appendChild(fill); turn.appendChild(bar);
+      } else {
+        turn.appendChild(mk('div', 'db-phase', 'Draft'));
+        turn.appendChild(mk('div', 'db-done', 'Standing by'));
       }
-      board.appendChild(group('a')); board.appendChild(mid); board.appendChild(group('b'));
-      _seenBans = nowSeen;
-      return board;
+      // The whole order as a track: done steps in the acting team's colour, the live one blinking.
+      const track = mk('div', 'db-track');
+      seq.forEach((s, i) => {
+        const seg = mk('div', 'db-seg ' + s.action + (i < ops.length ? ' done' : '') + (isTurn(i) ? ' now' : '') + (i && seq[i - 1].action !== s.action ? ' brk' : ''));
+        seg.style.setProperty('--sc', T[s.by === 'b' ? 'b' : 'a'].color);
+        track.appendChild(seg);
+      });
+      turn.appendChild(track);
+      head.appendChild(plate('a')); head.appendChild(turn); head.appendChild(plate('b'));
+
+      const body = banOnly ? banBody() : pickBody();
+      const foot = mk('div', 'db-foot');
+      const sp = sponsorLockup(data, 'db-spons', 3);
+      if (sp) foot.appendChild(sp);
+      root.replaceChildren(hero, tab, head, body, foot);
+      _seen = nowSeen;
+      fitNames(root);
+
+      function pickBody() {
+        const wrap = mk('div', 'db-body');
+        // One tile size for both sides so the board mirrors, sized from the busier side's ban count
+        // (1 to 8+): large when there are few, never so small the portrait stops reading.
+        const nBans = Math.max(slots('a', 'ban').length, slots('b', 'ban').length);
+        const sideW = (1920 - 80 - 48) / 2;
+        const bsz = nBans ? Math.max(62, Math.min(118, Math.floor((sideW - 130 - 10 * (nBans - 1)) / nBans))) : 0;
+        wrap.style.setProperty('--bsz', bsz + 'px');
+        ['a', 'b'].forEach((side) => {
+          const t = T[side];
+          const col = mk('section', 'db-side ' + side); teamVars(col, t.color);
+          const bans = slots(side, 'ban');
+          if (nBans) {
+            const row = mk('div', 'db-banrow');
+            const lbl = mk('div', 'db-lbl');
+            lbl.appendChild(mk('b', '', 'Bans'));
+            lbl.appendChild(mk('span', '', bans.filter(({ i }) => ops[i]).length + ' / ' + bans.length));
+            row.appendChild(lbl);
+            // Slot 1 sits at the outer end, so the order reads outward-in on both sides.
+            const tiles = bans.map(({ i }, k) => {
+              const op = ops[i];
+              const b = mk('div', 'db-ban ' + (op ? 'filled' : 'empty') + (isTurn(i) ? ' active' : ''));
+              const tile = mk('div', 'db-btile');
+              if (op) {
+                mark(tile, side, i, op);
+                if (op.image) { const im = mk('img'); im.src = op.image; im.alt = ''; im.onerror = () => { im.remove(); tile.insertBefore(mk('div', 'db-txt', op.name), tile.firstChild); }; tile.appendChild(im); }
+                else tile.appendChild(mk('div', 'db-txt', op.name));
+              } else { const ic = mk('div', 'db-bicon'); ic.innerHTML = BAN_SVG; tile.appendChild(ic); }
+              tile.appendChild(mk('span', 'db-bnum', String(k + 1)));
+              b.appendChild(tile);
+              b.appendChild(mk('div', 'db-bname', op ? op.name : (isTurn(i) ? 'Banning' : (bans.length === 1 ? 'Ban' : 'Ban ' + (k + 1)))));
+              return b;
+            });
+            tiles.forEach((b) => row.appendChild(b));
+            col.appendChild(row);
+          }
+          const picks = mk('div', 'db-picks');
+          slots(side, 'pick').map(({ i }, k) => {
+            const op = ops[i];
+            const card = mk('div', 'db-pick ' + (op ? 'filled' : 'empty') + (isTurn(i) ? ' active' : ''));
+            if (op) { card.appendChild(pickArt(d, op)); mark(card, side, i, op); }
+            else { card.appendChild(mk('div', 'db-ghost', String(k + 1))); if (isTurn(i)) card.appendChild(mk('div', 'db-sweep')); }
+            const f = mk('div', 'db-pfoot');
+            f.appendChild(mk('div', 'db-ptag', isTurn(i) ? 'Picking' : 'Pick ' + (k + 1)));
+            if (op) {
+              f.appendChild(mk('div', 'db-pname', op.name));
+              if (op.player) f.appendChild(mk('div', 'db-pplayer', op.player));
+            }
+            card.appendChild(f);
+            return card;
+          }).forEach((c) => picks.appendChild(c));
+          col.appendChild(picks);
+          wrap.appendChild(col);
+        });
+        return wrap;
+      }
+
+      // Ban-only boards (Overwatch, Marvel Rivals): tall portrait ban cards. Up to four sit in one row;
+      // more wrap into two rows, so a 1-ban and an 8-ban format both fill their half sensibly.
+      function banBody() {
+        const wrap = mk('div', 'db-bbody');
+        const n = Math.max(1, slots('a', 'ban').length, slots('b', 'ban').length);
+        const cols = n > 4 ? Math.ceil(n / 2) : n, rows = n > 4 ? 2 : 1;
+        const gap = n > 2 ? 18 : 26;
+        const sideW = (1920 - 80 - 64) / 2, bodyH = 1080 - 240 - 90;
+        let w = Math.min(n === 1 ? 400 : 340, Math.floor((sideW - gap * (cols - 1)) / cols));
+        w = Math.min(w, Math.floor(((bodyH - gap * (rows - 1)) / rows) / 1.32));
+        wrap.style.setProperty('--bcw', w + 'px');
+        wrap.style.setProperty('--bch', Math.round(w * 1.32) + 'px');
+        wrap.style.setProperty('--bcg', gap + 'px');
+        wrap.style.setProperty('--bcn', Math.max(20, Math.min(38, Math.round(w / 8))) + 'px');
+        ['a', 'b'].forEach((side) => {
+          const t = T[side];
+          const col = mk('section', side); teamVars(col, t.color);
+          const row = mk('div', 'db-bcards');
+          row.style.maxWidth = '100%';
+          const bans = slots(side, 'ban');
+          bans.map(({ i }, k) => {
+            const op = ops[i];
+            const c = mk('div', 'db-bc ' + (op ? 'filled' : 'empty') + (isTurn(i) ? ' active' : ''));
+            if (op) {
+              mark(c, side, i, op);
+              if (op.image) { const im = mk('img'); im.src = op.image; im.alt = ''; im.onerror = () => im.remove(); c.appendChild(im); }
+              const foot = mk('div', 'db-bc-foot');
+              foot.innerHTML = '<div class="db-bc-flag">' + BAN_SVG + '<span>Banned</span></div>';
+              foot.appendChild(mk('div', 'db-bc-name', op.name));
+              if (op.role) foot.appendChild(mk('div', 'db-bc-role', op.role));
+              c.appendChild(foot);
+            } else {
+              const ic = mk('div', 'db-bicon'); ic.innerHTML = BAN_SVG; c.appendChild(ic);
+              // One ban per team is a real format — its single slot is just "Ban", not "Ban 1".
+              c.appendChild(mk('div', 'db-bc-wait', isTurn(i) ? 'Banning' : (bans.length === 1 ? 'Ban' : 'Ban ' + (k + 1))));
+            }
+            c.appendChild(mk('span', 'db-bnum', String(k + 1)));
+            return c;
+          }).forEach((c) => row.appendChild(c));
+          // With wrapped rows the cards keep hugging the centre line; cap the row at `cols` cards.
+          row.style.maxWidth = (cols * w + (cols - 1) * gap) + 'px';
+          row.style.marginLeft = side === 'a' ? 'auto' : '';
+          col.appendChild(row);
+          wrap.appendChild(col);
+        });
+        return wrap;
+      }
+    }
+
+    // Long team names shrink to fit their plate instead of being cut off. Re-run once the webfont
+    // lands, since the fallback font measures differently.
+    function fitNames(root) {
+      // scrollWidth can't be trusted on an ellipsised line, so measure the text at max-content width.
+      const fit = () => root.querySelectorAll('.db-name, .db-who-team').forEach((el) => {
+        el.style.fontSize = '';
+        const fs = parseFloat(getComputedStyle(el).fontSize) || 40, avail = el.clientWidth;
+        el.style.width = 'max-content'; el.style.maxWidth = 'none';
+        const need = el.offsetWidth;
+        el.style.width = ''; el.style.maxWidth = '';
+        if (avail && need > avail) el.style.fontSize = Math.max(fs * 0.6, Math.floor(fs * avail / need * 0.97)) + 'px';
+      });
+      fit();
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
     }
 
     // Current map (from the Map Pool, game N = maps[N-1]) for the ban board's header band.
@@ -399,32 +673,6 @@
       const m = maps[idx] || {};
       const modes = (data && data.owMatch && Array.isArray(data.owMatch.mapModes)) ? data.owMatch.mapModes : [];
       return { num: idx + 1, name: m.name || '', image: m.image || '', mode: m.mode || m.type || modes[idx] || '' };
-    }
-    function setMapHeader(data, banOnly) {
-      const eb = document.getElementById('d-eyebrow'), art = document.getElementById('d-maphero');
-      const m = currentMap(data);
-      const on = banOnly && !!m.name;
-      stage.classList.toggle('has-map', on && !!m.image);
-      art.style.backgroundImage = on && m.image ? 'url("' + m.image.replace(/"/g, '%22') + '")' : '';
-      eb.classList.toggle('on', on);
-      eb.innerHTML = '';
-      if (!on) return;
-      const add = (txt, cls) => { const s = document.createElement('span'); if (cls) s.className = cls; s.textContent = txt; eb.appendChild(s); };
-      add('Map ' + m.num); add('', 'd-eb-sep'); add(m.name);
-      if (m.mode) { add('', 'd-eb-sep'); add(m.mode, 'd-eb-mode'); }
-    }
-
-    function setPhase(d, data) {
-      const pill = document.getElementById('d-phase-pill');
-      const dot = document.getElementById('d-phase-dot');
-      const txt = document.getElementById('d-phase-txt');
-      if (d.complete) { pill.style.display = ''; dot.style.background = '#46d17a'; dot.style.color = '#46d17a';
-        txt.textContent = (d.sequence || []).some((s) => s.action === 'pick') ? 'Draft Complete' : 'Bans Locked'; return; }
-      if (!d.turn) { pill.style.display = 'none'; return; }
-      pill.style.display = '';
-      const t = SceneBase.teamSide(data, d.turn.team === 'a' ? 'blue' : 'orange');
-      dot.style.background = t.color; dot.style.color = t.color;
-      txt.textContent = (t.name || (d.turn.team === 'a' ? 'Blue' : 'Red')) + ' — ' + (d.turn.action === 'ban' ? 'Banning' : 'Picking');
     }
 
     // ── Broadcast strip ──────────────────────────────────────────────────────────────────
@@ -448,7 +696,6 @@
       return d && d.game === 'dota2' && d.turn && d.turn.action === 'ban' ? 15 : PER_PICK_SECONDS;
     }
     let _seenStrip = new Set();
-    function mk(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
     // A portrait, or the hero's name when there is no picture (or it fails to load).
     function art(op, cls) {
       const box = mk('div', cls);
@@ -478,6 +725,7 @@
       const team = (side) => {
         const t = side === 'a' ? A : B;
         const box = mk('div', 'ds-team ' + side);
+        box.style.setProperty('--tc', t.color || (side === 'a' ? '#2f8dff' : '#f0444e'));
         if (t.logo) { const lg = mk('img', 'ds-logo'); lg.src = t.logo; lg.alt = ''; lg.onerror = () => lg.remove(); box.appendChild(lg); }
         const id = mk('div', 'ds-id');
         id.appendChild(mk('div', 'ds-order', side === first ? 'First pick' : 'Second pick'));
@@ -509,11 +757,11 @@
           const op = ops[i];
           const card = mk('div', 'ds-pick' + (op ? '' : ' empty') + (isTurn(i) ? ' active' : ''));
           const a = art(op, 'ds-art');
-          if (!op) a.appendChild(mk('div', 'ds-slot', isTurn(i) ? 'Picking' : 'Pick ' + (k + 1)));
+          if (!op) a.appendChild(mk('div', 'ds-ghost', String(k + 1)));
           else mark(a, side, i, op);
           card.appendChild(a);
           const plate = mk('div', 'ds-plate');
-          plate.appendChild(mk('div', 'ds-hero', op ? op.name : '—'));
+          plate.appendChild(mk('div', 'ds-hero', op ? op.name : (isTurn(i) ? 'Picking' : 'Pick ' + (k + 1))));
           if (op && op.player) plate.appendChild(mk('div', 'ds-player', op.player));
           card.appendChild(plate);
           row.appendChild(card);
@@ -522,11 +770,11 @@
       };
       const center = mk('div', 'ds-center');
       const score = mk('div', 'ds-score');
-      const initials = (t) => mk('div', 'ds-txt', String(t.name || '').slice(0, 3).toUpperCase());
+      const initialsBox = (t) => mk('div', 'ds-txt', String(t.name || '').slice(0, 3).toUpperCase());
       const clogo = (t) => {
         const c = mk('div', 'ds-clogo');
-        if (t.logo) { const im = mk('img'); im.src = t.logo; im.alt = ''; im.onerror = () => { im.remove(); c.appendChild(initials(t)); }; c.appendChild(im); }
-        else c.appendChild(initials(t));
+        if (t.logo) { const im = mk('img'); im.src = t.logo; im.alt = ''; im.onerror = () => { im.remove(); c.appendChild(initialsBox(t)); }; c.appendChild(im); }
+        else c.appendChild(initialsBox(t));
         return c;
       };
       const ser = data.series || {};
@@ -544,12 +792,16 @@
         const t = d.turn.team === 'b' ? B : A;
         const dot = mk('span', 'ds-phase-dot'); dot.style.background = t.color || '#fff'; dot.style.boxShadow = '0 0 12px ' + (t.color || '#fff'); phase.appendChild(dot);
         phase.appendChild(mk('span', '', (t.name || (d.turn.team === 'b' ? 'Red' : 'Blue')) + (d.turn.action === 'ban' ? ' banning' : ' picking')));
+        const ph = phaseOf(seq, ops.length);
+        if (ph) phase.appendChild(mk('span', 'ds-phase-step', ph));
       }
       center.appendChild(phase);
       const clock = mk('div', 'ds-clock'); clock.id = 'ds-clock';
       const track = mk('div', 'ds-track'); const fill = mk('div', 'ds-fill'); fill.id = 'ds-fill'; track.appendChild(fill);
       clock.appendChild(track); const time = mk('div', 'ds-time'); time.id = 'ds-time'; clock.appendChild(time);
       center.appendChild(clock);
+      const sp = sponsorLockup(data, 'ds-spons', 1);
+      if (sp) center.appendChild(sp);
       grid.appendChild(picks('a')); grid.appendChild(center); grid.appendChild(picks('b'));
 
       root.replaceChildren(mk('div', 'ds-glow a'), mk('div', 'ds-glow b'), mk('div', 'ds-edge'), grid);
@@ -557,25 +809,29 @@
     }
 
     function tickTimer(d) {
-      const el = document.getElementById('d-timer');
+      const el = document.getElementById('d-timer'), fl0 = document.getElementById('d-tfill');
+      const board = document.getElementById('d-board');
       // Ban boards drop the shot clock: nobody enforces it for a couple of bans, and a red 0:00 on air reads as a fault.
       const sc = document.getElementById('ds-clock');
       const total = turnLength(d);
       if (!_timerGame || !d || !d.turn || d.complete || stage.classList.contains('ban-mode') || !total) {
-        el.style.display = 'none'; if (sc) sc.classList.add('off'); return;
+        board.classList.add('no-clock'); if (sc) sc.classList.add('off'); return;
       }
+      const left = Math.max(0, (_deadline - Date.now()) / 1000);
       if (sc) {
         sc.classList.remove('off');
-        const left = Math.max(0, (_deadline - Date.now()) / 1000);
         const fl = document.getElementById('ds-fill'), tm = document.getElementById('ds-time');
         if (fl) fl.style.width = Math.max(0, Math.min(100, left / total * 100)) + '%';
         if (tm) { const r = Math.ceil(left); tm.textContent = Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0'); tm.classList.toggle('low', r <= 5); }
       }
-      el.style.display = '';
-      let rem = Math.max(0, Math.round((_deadline - Date.now()) / 1000));
-      const m = Math.floor(rem / 60), s = rem % 60;
-      el.textContent = m + ':' + (s < 10 ? '0' : '') + s;
-      el.classList.toggle('low', rem <= 10);
+      board.classList.remove('no-clock');
+      if (fl0) fl0.style.width = Math.max(0, Math.min(100, left / total * 100)) + '%';
+      if (el) {
+        const rem = Math.max(0, Math.round((_deadline - Date.now()) / 1000));
+        const m = Math.floor(rem / 60), s = rem % 60;
+        el.textContent = m + ':' + (s < 10 ? '0' : '') + s;
+        el.classList.toggle('low', rem <= 10);
+      }
     }
 
     // Sample board for ?preview=1 / ?embed=1 / file:// — an Overwatch-style ban board, two bans a side.
@@ -608,6 +864,7 @@
       return { ...g, sequence, ops, turn: next ? { team: next.by, action: next.action } : null };
     }
     function render(data) {
+      _lastData = data;
       let d = data.draft || {};
       // Preview with no draft running: show the sample board, so the Scenes launcher thumbnail and
       // the Preview window aren't a blank page (the live state's empty draft used to win).
@@ -618,6 +875,7 @@
       const visible = d.visible !== false && Array.isArray(d.sequence) && d.sequence.length > 0;
       stage.classList.toggle('show', visible);
       if (!visible) { _sig = ''; return; }
+      if (d.game === 'league') loadLolArt();
 
       // Timer: reset the countdown whenever the turn advances.
       const turnKey = (d.ops ? d.ops.length : 0) + ':' + (d.turn ? d.turn.team + d.turn.action : 'none');
@@ -629,43 +887,28 @@
         _deadline = (data.dota.live.at || Date.now()) + Math.max(0, Number(gsiDraft.remaining) || 0) * 1000;
       }
 
-      const sig = JSON.stringify({ ops: d.ops, turn: d.turn, t: d.title, sub: d.subtitle, seq: d.sequence, look: [d.layout, d.stripPos, d.turnSeconds, d.game, d.teamStart, SceneBase.brandAccent(data)],
-        c: [data.teams?.blue?.color, data.teams?.orange?.color, data.teams?.blue?.name, data.teams?.orange?.name],
-        sc: data?.match?.score, ser: data?.series, map: currentMap(data), lg: [data.teams?.blue?.logo, data.teams?.orange?.logo] });
+      const sig = JSON.stringify({ ops: d.ops, turn: d.turn, t: d.title, sub: d.subtitle, seq: d.sequence, done: d.complete, look: [d.layout, d.stripPos, d.turnSeconds, d.game, d.teamStart, SceneBase.brandAccent(data)],
+        c: [data.teams?.blue?.color, data.teams?.orange?.color, data.teams?.blue?.name, data.teams?.orange?.name, data.teams?.blue?.abbr, data.teams?.orange?.abbr],
+        sc: data?.match?.score, ser: data?.series, gn: data?.game?.number, map: currentMap(data), lg: [data.teams?.blue?.logo, data.teams?.orange?.logo],
+        sp: sponsorLogos(data).map((s) => String(s).slice(0, 60)) });
       if (sig === _sig) { tickTimer(d); return; }
       _sig = sig;
 
       document.documentElement.style.setProperty('--accent', SceneBase.brandAccent(data));
-      const blue = SceneBase.teamSide(data, 'blue'), orange = SceneBase.teamSide(data, 'orange');
-      // Ban-only games (Overwatch / Marvel Rivals) get the clean centred ban board; everything with
-      // picks (LoL / Dota / Valorant) keeps the two-column pick-ban layout.
+      // Ban-only games (Overwatch / Marvel Rivals) get the ban-card board; everything with picks
+      // (LoL / Dota / Valorant) gets the pick-ban board or the strip.
       const banOnly = !(d.sequence || []).some((s) => s.action === 'pick');
-      document.getElementById('d-title').textContent = (d.title || (banOnly ? 'HERO BANS' : 'PICK & BAN')).toUpperCase();
-      // Custom subtext when set. Ban-only boards show the team names on the board itself, so we skip
-      // the "BLUE · RED" fallback line (no bullet); pick/ban layouts keep it.
-      document.getElementById('d-sub').textContent = (d.subtitle && d.subtitle.trim())
-        ? d.subtitle.trim()
-        : (banOnly ? '' : ((blue.name || 'BLUE') + '  ·  ' + (orange.name || 'RED')));
-      setPhase(d, data);
-      setMapHeader(data, banOnly);
-      tickTimer(d);
-
-      const cols = document.querySelector('.d-cols');
-      cols.classList.toggle('ban-only', banOnly);
       stage.classList.toggle('ban-mode', banOnly);
       const strip = useStrip(d, banOnly);
       stage.classList.toggle('strip-mode', strip);
       if (strip) {
         buildStrip(data, d);
-        cols.replaceChildren();
-        tickTimer(d);
-      } else if (banOnly) {
-        cols.replaceChildren(buildBanBoard(data, d));
+        document.getElementById('d-board').replaceChildren();
       } else {
-        const newA = buildCol('a', data, d); newA.id = 'col-a';
-        const newB = buildCol('b', data, d); newB.id = 'col-b';
-        cols.replaceChildren(newA, newB);
+        buildBoard(data, d, banOnly);
+        document.getElementById('d-strip').replaceChildren();
       }
+      tickTimer(d);
     }
 
     // 'dota' ticks (several a second while Dota 2 GSI is live) only move the shot clock.

@@ -3160,8 +3160,21 @@ function gfxShow(key) {
             + row('Status', d.complete ? 'Complete' : 'In progress')
           : empty('Not started. Choose who goes first, then start.');
       }
+      // A game without a draft format (Rocket League, CS2…) can't start one: say so rather than
+      // starting some other game's board.
+      const draftGame = typeof draftGameOf === 'function' ? draftGameOf(data) : d.game;
+      const noGame = el('draft-front-nogame');
+      if (noGame) {
+        noGame.hidden = !!draftGame;
+        if (!draftGame) {
+          const gName = (data.games && data.games[data.activeGame] && data.games[data.activeGame].name) || 'This game';
+          const list = (data.draftGames || []).map((g) => (data.games && data.games[g] && data.games[g].name) || g).join(', ');
+          const txt = gName + ' has no pick / ban. It works for ' + list + '.';
+          if (noGame.textContent !== txt) noGame.textContent = txt;
+        }
+      }
       const startBtn = el('btn-draft-front-start');
-      if (startBtn) startBtn.textContent = started ? 'Restart' : 'Start pick / ban';
+      if (startBtn) { startBtn.textContent = started ? 'Restart' : 'Start pick / ban'; startBtn.disabled = !draftGame; }
       const hasOps = !!(d.ops && d.ops.length);
       const undoBtn = el('btn-draft-front-undo'); if (undoBtn) undoBtn.disabled = !hasOps;
       // Reset stays live once started: with no bans it still re-applies Goes first / ban count.
@@ -3182,14 +3195,14 @@ function gfxShow(key) {
   el('gfx-popout-summary')?.addEventListener('click', (e) => {
     if (e.target.closest('#btn-draft-front-start')) {
       const go = () => {
-        const game = currentState?.activeGame || '';
+        const game = draftGameOf(currentState);
+        if (!game) return;
         // Overwatch bans already show on the scoreboard bar, so starting them must NOT throw the
         // full-screen ban scene on air — the producer pushes it with Push Live when they want it.
         // Other games keep the old behaviour: the board is the only place their picks show.
         const isOw = game === 'overwatch';
         const payload = { game, teamStart: el('draft-front-start')?.value || 'a',
-          title: el('draft-front-title')?.value || '', subtitle: el('draft-front-subtitle')?.value || '',
-          owBanCount: Number(el('draft-front-owbans')?.value) || 2 };
+          title: el('draft-front-title')?.value || '', subtitle: el('draft-front-subtitle')?.value || '' };
         if (!isOw) payload.visible = true;
         send('draft_start', payload);
         if (!isOw) doPush('draft');
@@ -3208,7 +3221,6 @@ function gfxShow(key) {
     sel.value = b.dataset.v; sel.dispatchEvent(new Event('change', { bubbles: true }));
   });
   _segPick('draft-front-first-seg', 'draft-front-start');
-  _segPick('draft-front-owbans-seg', 'draft-front-owbans');
   // Board look (layout / strip edge / shot clock): presentation only, so each change goes straight to air.
   const _draftLookSeg = (segId, key) => el(segId)?.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-v]'); if (!b) return;
@@ -17221,12 +17233,6 @@ function submitDraftPick(inputId) {
   const name = (inp.value || '').trim(); if (!name) return;
   send('draft_action', { name }); inp.value = '';
 }
-el('btn-draft-start')?.addEventListener('click', () => {
-  send('draft_start', { game: el('draft-game')?.value || '', teamStart: el('draft-start')?.value || 'a', visible: true });
-  // draft_start only sets state.draft — gfx.html's layer-switcher only ever looks at gfxActive,
-  // so without this the board fills in live but never actually appears on the pushed output.
-  window._gfxDoPush && window._gfxDoPush('draft');
-});
 el('btn-draft-submit')?.addEventListener('click', () => submitDraftPick('draft-input'));
 el('draft-input')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitDraftPick('draft-input'); } });
 el('btn-draft-front-submit')?.addEventListener('click', () => submitDraftPick('draft-front-input'));
@@ -17249,9 +17255,12 @@ function _sendDraftMeta() {
 }
 el('draft-front-title')?.addEventListener('input', _sendDraftMeta);
 el('draft-front-subtitle')?.addEventListener('input', _sendDraftMeta);
-// Overwatch hero-ban count — applies at once if no ban has been made yet; mid-draft it takes
-// effect on Reset / the next Start Draft (the server rebuilds the ban slots then).
-el('draft-front-owbans')?.addEventListener('change', () => send('set_draft_meta', { owBanCount: Number(el('draft-front-owbans')?.value) || 2 }));
+// Bans per team, for the game the card is set up for. Applies at once if no ban has been made yet;
+// mid-draft it takes effect on Reset / Restart (the server rebuilds the slots then).
+el('draft-front-bans')?.addEventListener('change', (e) => {
+  const v = e.target.value;
+  send('set_draft_meta', { banGame: e.target.dataset.game || '', bansPerTeam: v === '' ? null : Number(v) });
+});
 el('btn-draft-undo')?.addEventListener('click', () => send('draft_undo', {}));
 el('btn-draft-reset')?.addEventListener('click', () => {
   appConfirm('Reset the draft board? Every pick and ban made so far will be wiped and cannot be recovered.', 'Reset', true).then((ok) => {
@@ -17275,9 +17284,6 @@ el('btn-draft-front-clear-all')?.addEventListener('click', () => {
     if (ok) send('draft_clear_all', {});
   });
 });
-el('btn-draft-show')?.addEventListener('click', () => send('draft_visible', { visible: true }));
-el('btn-draft-hide')?.addEventListener('click', () => send('draft_visible', { visible: false }));
-el('draft-game')?.addEventListener('change', () => renderDraftManager(currentState));
 el('draft-auto')?.addEventListener('change', function () { send('lol_draft_auto', { enabled: this.checked }); });
 // LoL champ-select automation status (off | no-client | connected | idle | drafting | error).
 function draftAutoStatusText(status, detail) {
@@ -17293,33 +17299,19 @@ el('draft-search')?.addEventListener('input', function () {
     (cell) => [cell.dataset.name || '']);
 });
 
+// The game Pick / Ban runs for: the running board's game, else the app's game when it has a draft.
+function draftGameOf(data) {
+  const d = (data && data.draft) || {};
+  if (Array.isArray(d.sequence) && d.sequence.length && d.game) return d.game;
+  return ((data && data.draftGames) || []).includes(data && data.activeGame) ? data.activeGame : '';
+}
+
 function renderDraftManager(data) {
-  const sel = el('draft-game'); if (!sel) return;
-  const dGames = data.draftGames || [];
+  if (!el('draft-board')) return;
   const games = data.games || {};
-
-  // Populate game dropdown once — locked to the event's active game when it has a draft
-  // format, so this popup only ever shows THAT game's board, not a pick-any-of-7-games menu.
-  const locked = dGames.includes(data.activeGame);
-  const _dgSig = dGames.join(',') + '::' + (locked ? data.activeGame : '');
-  if (dGames.length && sel.dataset.draftGamesSig !== _dgSig) {
-    const prev = sel.value;
-    sel.innerHTML = '';
-    const opts = locked ? [data.activeGame] : dGames;
-    opts.forEach(g => { const o = document.createElement('option'); o.value = g; o.textContent = (games[g] && games[g].name) || g; sel.appendChild(o); });
-    sel.disabled = locked;
-    sel.title = locked ? "Locked to this event's active game" : 'Game (auto-follows app game)';
-    sel.dataset.draftGamesSig = _dgSig;
-    if (!locked && prev && dGames.includes(prev)) sel.value = prev;
-  }
-
   const d = data.draft || {};
   const draftActive = Array.isArray(d.sequence) && d.sequence.length > 0;
-
-  // Auto-follow active game when no draft is running
-  if (!draftActive && dGames.includes(data.activeGame)) sel.value = data.activeGame;
-
-  const selGame = sel.value || dGames[0] || '';
+  const selGame = draftGameOf(data);
 
   // LoL champ-select automation toggle — only shown for League.
   const isLeague = selGame === 'league';
@@ -17342,24 +17334,26 @@ function renderDraftManager(data) {
   if (colAName) { colAName.textContent = blueTeam;   colAName.style.color = blueColor; }
   if (colBName) { colBName.textContent = orangeTeam; colBName.style.color = orangeColor; }
 
-  // Side select labels
-  const startSel = el('draft-start');
-  if (startSel && startSel.options.length >= 2) {
-    startSel.options[0].textContent = blueTeam   + ' goes first';
-    startSel.options[1].textContent = orangeTeam + ' goes first';
-    if (document.activeElement !== startSel) startSel.value = d.teamStart || 'a';
-  }
-
   // Front card: scene title / subtext mirror state (don't clobber while typing).
   const dfTitle = el('draft-front-title'); if (dfTitle && document.activeElement !== dfTitle) dfTitle.value = d.title || '';
   const dfSub   = el('draft-front-subtitle'); if (dfSub && document.activeElement !== dfSub) dfSub.value = d.subtitle || '';
 
-  // Overwatch-only hero-ban count selector (2 = one per team, 4 = two per team).
-  const owBansRow = el('draft-front-owbans-row'), owBansSel = el('draft-front-owbans');
-  const isOw = selGame === 'overwatch';
-  if (owBansRow) owBansRow.style.display = isOw ? 'flex' : 'none';
-  if (owBansSel && document.activeElement !== owBansSel) owBansSel.value = String(d.owBanCount === 4 ? 4 : 2);
-  el('draft-front-owbans-seg')?.querySelectorAll('button[data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === String(d.owBanCount === 4 ? 4 : 2)));
+  // Bans per team: options from the game's limits; "Game default" clears the override.
+  const bansRow = el('draft-front-bans-row'), bansSel = el('draft-front-bans');
+  const lim = (data.draftBanLimits || {})[selGame];
+  if (bansRow) bansRow.style.display = lim ? '' : 'none';
+  if (bansSel && lim) {
+    const optSig = selGame + ':' + lim.min + '-' + lim.max + ':' + lim.def;
+    if (bansSel.dataset.sig !== optSig) {
+      bansSel.dataset.sig = optSig; bansSel.dataset.game = selGame;
+      let html = '<option value="">Game default (' + lim.def + ')</option>';
+      for (let n = lim.min; n <= lim.max; n++) html += '<option value="' + n + '">' + (n === 0 ? 'No bans' : n + (n === 1 ? ' ban' : ' bans')) + '</option>';
+      bansSel.innerHTML = html;
+    }
+    const own = d.banCounts && d.banCounts[selGame];
+    const cur = own != null ? String(own) : (selGame === 'overwatch' ? String(d.owBanCount >= 4 ? 2 : 1) : '');
+    if (document.activeElement !== bansSel) bansSel.value = cur === String(lim.def) && own == null ? '' : cur;
+  }
 
   // Board look. Ban-only games (Overwatch, Marvel Rivals) always use their own ban board, so the layout
   // choice is hidden there; the strip edge only matters when the strip is what goes on air.
@@ -17384,7 +17378,7 @@ function renderDraftManager(data) {
   const turnDot = el('draft-turn-dot'); const turnLbl = el('draft-turn');
   if (turnLbl) {
     if (!draftActive) {
-      turnLbl.textContent = 'Choose a game and click Start Draft.';
+      turnLbl.textContent = 'Not started. Start it from the Pick / Ban card.';
       if (turnDot) turnDot.style.background = '#555';
     } else if (d.turn && d.turn.team) {
       const a = d.turn.action;
@@ -34690,6 +34684,18 @@ window.alert = function(msg) { showToast(String(msg || ''), '#ef4444'); };
 // getOrCreateWsToken/verifyClient) — fetched once from the HTTP API (same trust boundary
 // as the rest of the control panel's localhost:3000 calls) and cached for reconnects.
 let _wsToken = null;
+// The panel loads while the server process is still starting, so preview iframes pointed at :3000
+// (the bracket preview in index.html, the dashboard live.html frame) can hit ERR_CONNECTION_REFUSED
+// and sit on an error page. The first time the socket opens the server is up: reload them once.
+let _framesRetried = false;
+function retryServerFrames() {
+  if (_framesRetried) return;
+  _framesRetried = true;
+  document.querySelectorAll('iframe[src]').forEach((f) => {
+    const src = f.getAttribute('src') || '';
+    if (/^https?:\/\/(127\.0\.0\.1|localhost):3000\//.test(src)) f.src = src;
+  });
+}
 async function connect() {
   if (!_wsToken) {
     try {
@@ -34705,6 +34711,7 @@ async function connect() {
     // Identify as the control panel so it isn't counted as a live overlay browser source.
     try { ws.send(JSON.stringify({ type: 'register', role: 'control' })); } catch (e) {}
     send('request_state');
+    retryServerFrames();
     // Heartbeat: prove the RECEIVE direction is alive. A half-open socket can still send
     // (so overlays/commands appear to work) while broadcasts silently stop arriving — which
     // froze the panel. Any inbound message refreshes _lastRx; if none for 25s, force-reconnect.
@@ -34830,7 +34837,7 @@ async function connect() {
       if (panel && panel.style.display !== 'none' && el('tab-stats-content')?.classList.contains('active')) renderAdProof(msg.data);
     } else if (msg.type === 'lol_draft_status') {
       const s = el('draft-auto-status');
-      if (s && el('draft-game')?.value === 'league') { const d = msg.data || {}; s.textContent = d.status === 'off' ? '' : draftAutoStatusText(d.status, d.detail); }
+      if (s && draftGameOf(currentState) === 'league') { const d = msg.data || {}; s.textContent = d.status === 'off' ? '' : draftAutoStatusText(d.status, d.detail); }
     } else if (msg.type === 'lol_update') {
       applyLolState({ lol: msg.data });    // keep the League connection chip live at the poll rate
     } else if (msg.type === 'apex_update') {

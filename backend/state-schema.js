@@ -192,6 +192,7 @@ const DERIVED_TIERS = {
   vetoPools: 'live',
   vetoMeta: 'live',
   draftGames: 'live',
+  draftBanLimits: 'live',
   theme: 'live',
   brMeta: 'live',
   activeOverlay: 'live',

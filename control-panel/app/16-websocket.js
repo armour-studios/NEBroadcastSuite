@@ -6,6 +6,18 @@
 // getOrCreateWsToken/verifyClient) — fetched once from the HTTP API (same trust boundary
 // as the rest of the control panel's localhost:3000 calls) and cached for reconnects.
 let _wsToken = null;
+// The panel loads while the server process is still starting, so preview iframes pointed at :3000
+// (the bracket preview in index.html, the dashboard live.html frame) can hit ERR_CONNECTION_REFUSED
+// and sit on an error page. The first time the socket opens the server is up: reload them once.
+let _framesRetried = false;
+function retryServerFrames() {
+  if (_framesRetried) return;
+  _framesRetried = true;
+  document.querySelectorAll('iframe[src]').forEach((f) => {
+    const src = f.getAttribute('src') || '';
+    if (/^https?:\/\/(127\.0\.0\.1|localhost):3000\//.test(src)) f.src = src;
+  });
+}
 async function connect() {
   if (!_wsToken) {
     try {
@@ -21,6 +33,7 @@ async function connect() {
     // Identify as the control panel so it isn't counted as a live overlay browser source.
     try { ws.send(JSON.stringify({ type: 'register', role: 'control' })); } catch (e) {}
     send('request_state');
+    retryServerFrames();
     // Heartbeat: prove the RECEIVE direction is alive. A half-open socket can still send
     // (so overlays/commands appear to work) while broadcasts silently stop arriving — which
     // froze the panel. Any inbound message refreshes _lastRx; if none for 25s, force-reconnect.
@@ -146,7 +159,7 @@ async function connect() {
       if (panel && panel.style.display !== 'none' && el('tab-stats-content')?.classList.contains('active')) renderAdProof(msg.data);
     } else if (msg.type === 'lol_draft_status') {
       const s = el('draft-auto-status');
-      if (s && el('draft-game')?.value === 'league') { const d = msg.data || {}; s.textContent = d.status === 'off' ? '' : draftAutoStatusText(d.status, d.detail); }
+      if (s && draftGameOf(currentState) === 'league') { const d = msg.data || {}; s.textContent = d.status === 'off' ? '' : draftAutoStatusText(d.status, d.detail); }
     } else if (msg.type === 'lol_update') {
       applyLolState({ lol: msg.data });    // keep the League connection chip live at the poll rate
     } else if (msg.type === 'apex_update') {

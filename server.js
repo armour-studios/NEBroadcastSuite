@@ -867,6 +867,8 @@ let state = {
     // per turn (0 = the game's default, -1 = no clock).
     layout: 'auto', stripPos: 'top', turnSeconds: 0,
     // owBanCount: Overwatch total hero bans (2 = one per team, 4 = two per team). Producer-set.
+    // banCounts: { game: bansPerTeam } producer overrides of each game's ban count (absent = the
+    // game's own format). Overwatch's entry is kept in step with owBanCount.
     // LoL champ-select automation — fills the board live from the League Client (LCU).
     auto: { enabled: false, status: 'off', statusDetail: '', lockfilePath: '' } },
   // Team-lineup / player-intro card scene. side = which team to feature ('blue'|'orange'); style = card variant.
@@ -3137,6 +3139,7 @@ function applyActiveGame(g) {
     state.draft = { visible: false, title: '', subtitle: '',
       game: '', teamStart: (state.draft && state.draft.teamStart) || 'a',
       owBanCount: (state.draft && state.draft.owBanCount) || 2,
+      banCounts: (state.draft && state.draft.banCounts) || {},
       ...draftLookPrefs(state.draft),
       sequence: [], ops: [], turn: null, complete: false,
       auto: (state.draft && state.draft.auto) || { enabled: false, status: 'off', statusDetail: '', lockfilePath: '' } };
@@ -4799,7 +4802,19 @@ function loadState() {
           (savedTeams || []).forEach((t) => (t.players || []).forEach(stamp));
         } catch (e) {}
       }
-      if (saved.draftLook && typeof saved.draftLook === 'object') Object.assign(state.draft, draftLookPrefs(saved.draftLook));
+      if (saved.draftLook && typeof saved.draftLook === 'object') {
+        Object.assign(state.draft, draftLookPrefs(saved.draftLook));
+        // Ban counts ride along: the producer's bans-per-team used to reset every restart.
+        try {
+          const dl = saved.draftLook;
+          if (dl.owBanCount != null) state.draft.owBanCount = Number(dl.owBanCount) >= 4 ? 4 : 2;
+          if (dl.banCounts && typeof dl.banCounts === 'object') {
+            const counts = {};
+            for (const [g, n] of Object.entries(dl.banCounts)) if (draftData.hasDraft(g) && Number.isFinite(Number(n))) counts[g] = draftData.clampBans(g, n);
+            state.draft.banCounts = counts;
+          }
+        } catch (e) {}
+      }
       if (saved.dota && typeof saved.dota === 'object') {
         if (typeof saved.dota.cfgPath === 'string') state.dota.cfgPath = saved.dota.cfgPath;
         state.dota.autoDraft = saved.dota.autoDraft !== false;
@@ -4916,7 +4931,7 @@ function buildSaveSnapshot() {
     teamVault: (function () { const v = state.teamVault || {}; return { enabled: v.enabled !== false, autoLink: v.autoLink !== false, autoEnrich: v.autoEnrich !== false }; })(),
     lanSeats: (() => { const { seats, seen, agentError, ...keep } = state.lanSeats || {}; return keep; })(),
     draftAuto: { enabled: !!(state.draft && state.draft.auto && state.draft.auto.enabled), lockfilePath: (state.draft && state.draft.auto && state.draft.auto.lockfilePath) || '' },
-    draftLook: draftLookPrefs(state.draft),
+    draftLook: { ...draftLookPrefs(state.draft), owBanCount: (state.draft && state.draft.owBanCount) || 2, banCounts: (state.draft && state.draft.banCounts) || {} },
     dota: { cfgPath: state.dota.cfgPath || '', autoDraft: state.dota.autoDraft !== false, radiantSide: state.dota.radiantSide === 'b' ? 'b' : 'a' },
     lolHudMode: (state.lol && state.lol.hudMode) || 'auto',
     lolOcr: { enabled: !!(state.lol && state.lol.ocr && state.lol.ocr.enabled), displayId: (state.lol && state.lol.ocr && state.lol.ocr.displayId) || '', regions: (state.lol && state.lol.ocr && state.lol.ocr.regions) || undefined },
@@ -5949,6 +5964,7 @@ function buildLiveState() {
     vetoPools: vetoData.mergedMapPools(state.gameConfigs),   // per-game map pools, built-in + active Game Config merged by id
     vetoMeta: vetoData.VETO_META,    // per-game terminology (map/stage, Ban/Strike)
     draftGames: draftData.draftGames(),   // games with a champion-draft format
+    draftBanLimits: draftData.banLimits(),   // { game: { def, min, max } } bans per team
     theme: state.themesByGame[state.activeGame] || migrateThemeId(state.activeGame, 'default'),
     themesByGame: state.themesByGame,   // every game's chosen layout, so a game can be set up before it goes on air
     activeOverlay: activeOverlayPath(state.activeGame),
@@ -9150,7 +9166,7 @@ function dotaMirrorDraft(dr, matchId) {
   }
   const teamStart = _dotaFirstPick || (state.draft && state.draft.teamStart) || 'a';
   if (!state.draft || state.draft.game !== 'dota2' || state.draft.teamStart !== teamStart || !(state.draft.sequence || []).length) {
-    draftStart({ game: 'dota2', teamStart });
+    draftStart({ game: 'dota2', teamStart, standard: true });
   }
   const d = state.draft;
   const ops = dotaGsi.draftOps(d.sequence, dr, sideOf).map((o) => {
@@ -10467,16 +10483,24 @@ function clearAllOwBans() {
   const d = state.draft;
   if (d && d.game === 'overwatch' && Array.isArray(d.sequence)) { d.ops = []; owDraftLoadMap(); }
 }
-// Overwatch ban order for a total ban count: one each (A, B) or snake two each (A, B, B, A).
-function owBanSequence(count, teamStart) {
-  const steps = count >= 4 ? [0, 1, 1, 0] : [0, 1];
-  return steps.map(t => ({ action: 'ban', by: draftData.resolveSide(t, teamStart || 'a') }));
+// The producer's bans-per-team for a game (null = the game's own format). Overwatch has always
+// defaulted to one ban per team (owBanCount 2), not its four-ban format.
+function draftBansPerTeam(d, game) {
+  const v = d && d.banCounts && d.banCounts[game];
+  if (v != null && Number.isFinite(Number(v))) return draftData.clampBans(game, v);
+  if (game === 'overwatch') return (d && d.owBanCount) >= 4 ? 2 : 1;
+  return null;
 }
-// Rebuild a started draft's pick/ban ORDER from its current settings (who goes first, OW ban count).
+// standard: the game's real draft order, for boards filled live from the game client (LoL champ
+// select, Dota GSI): those map their picks onto the sequence slot by slot.
+function draftSequence(game, teamStart, d, standard) {
+  const n = standard && game !== 'overwatch' ? null : draftBansPerTeam(d, game);
+  return draftData.buildDraft(game, n).map(s => ({ action: s.action, by: draftData.resolveSide(s.teamIdx, teamStart || 'a') }));
+}
+// Rebuild a started draft's pick/ban ORDER from its current settings (who goes first, ban count).
 function rebuildDraftSequence(d) {
   if (!d || !Array.isArray(d.sequence) || !d.sequence.length || !draftData.hasDraft(d.game)) return;
-  d.sequence = d.game === 'overwatch' ? owBanSequence(d.owBanCount, d.teamStart)
-    : draftData.buildDraft(d.game).map(s => ({ action: s.action, by: draftData.resolveSide(s.teamIdx, d.teamStart || 'a') }));
+  d.sequence = draftSequence(d.game, d.teamStart, d, d.standard);
 }
 // The draft board's look preferences, carried over whenever the board itself is rebuilt.
 function draftLookPrefs(prev) {
@@ -10489,20 +10513,25 @@ function draftLookPrefs(prev) {
     turnSeconds: Number.isFinite(secs) ? Math.max(-1, Math.min(180, Math.round(secs))) : 0
   };
 }
-function draftStart({ game, teamStart, title, subtitle, owBanCount }) {
-  const g = draftData.hasDraft(game) ? game : (draftData.hasDraft(state.activeGame) ? state.activeGame : 'league');
-  if (!draftData.hasDraft(g)) throw new Error('No draft format defined for ' + g);
+function draftStart({ game, teamStart, title, subtitle, owBanCount, standard }) {
+  // No silent fallback to League: a Rocket League show starting pick / ban used to get a LoL board.
+  const g = draftData.hasDraft(game) ? game : (!game && draftData.hasDraft(state.activeGame) ? state.activeGame : '');
+  if (!g) {
+    const name = (GAMES[game || state.activeGame] && GAMES[game || state.activeGame].name) || game || state.activeGame || 'This game';
+    throw new Error(name + ' has no pick / ban. Pick / Ban works for ' + draftData.draftGames().map((k) => (GAMES[k] && GAMES[k].name) || k).join(', ') + '.');
+  }
   const ts = teamStart === 'b' ? 'b' : (teamStart === 'a' ? 'a' : ((state.draft && state.draft.teamStart) || 'a'));
   // Overwatch ban count is configurable: 2 (one per team, the default) or 4 (two per team, snake A-B-B-A).
   let owCount = Number(owBanCount) || (state.draft && state.draft.owBanCount) || 2;
   owCount = owCount >= 4 ? 4 : 2;
-  const seq = g === 'overwatch' ? owBanSequence(owCount, ts)
-    : draftData.buildDraft(g).map(s => ({ action: s.action, by: draftData.resolveSide(s.teamIdx, ts) }));
+  const banCounts = { ...((state.draft && state.draft.banCounts) || {}) };
+  if (owBanCount != null) banCounts.overwatch = owCount / 2;
+  const seq = draftSequence(g, ts, { owBanCount: owCount, banCounts }, !!standard);
   state.draft = {
     visible: !!(state.draft && state.draft.visible),
     title:    typeof title === 'string'    ? title    : (state.draft && state.draft.title)    || '',
     subtitle: typeof subtitle === 'string' ? subtitle : (state.draft && state.draft.subtitle) || '',
-    game: g, teamStart: ts, owBanCount: owCount, ...draftLookPrefs(state.draft), sequence: seq, ops: [], turn: null, complete: false,
+    game: g, teamStart: ts, owBanCount: owCount, banCounts, standard: !!standard, ...draftLookPrefs(state.draft), sequence: seq, ops: [], turn: null, complete: false,
     auto: (state.draft && state.draft.auto) || { enabled: false, status: 'off', statusDetail: '', lockfilePath: '' }
   };
   // A fresh Overwatch start wipes THIS map's stored bans (other maps keep theirs).
@@ -10575,7 +10604,7 @@ function syncDraftFromLcu(norm) {
   let d = state.draft;
   // Ensure a LoL draft is initialised (don't clobber an in-progress one of the right shape).
   if (!d || d.game !== 'league' || !Array.isArray(d.sequence) || !d.sequence.length) {
-    draftStart({ game: 'league', teamStart: (d && d.teamStart) || 'a', title: (d && d.title) || '' });
+    draftStart({ game: 'league', teamStart: (d && d.teamStart) || 'a', title: (d && d.title) || '', standard: true });
     d = state.draft;
   }
   if (done.length < d.ops.length) draftReset();       // champ select restarted → rebuild
@@ -13926,14 +13955,28 @@ registerWsHandlers({
     if (d.teamStart === 'a' || d.teamStart === 'b') state.draft.teamStart = d.teamStart;
     // Overwatch ban-count preference. Applies straight away while no ban has been made yet;
     // mid-draft it waits for Reset / the next Start Draft (both rebuild the slots from it).
-    if (d.owBanCount != null) state.draft.owBanCount = Number(d.owBanCount) >= 4 ? 4 : 2;
+    if (d.owBanCount != null) {
+      state.draft.owBanCount = Number(d.owBanCount) >= 4 ? 4 : 2;
+      state.draft.banCounts = { ...(state.draft.banCounts || {}), overwatch: state.draft.owBanCount / 2 };
+    }
+    // Bans per team for one game (default: the draft's game, else the active one). null = the game's
+    // own format. Overwatch also mirrors it into owBanCount, which the HUD's ban slots read.
+    const banGame = d.banGame || state.draft.game || state.activeGame;
+    const banChange = d.bansPerTeam !== undefined && draftData.hasDraft(banGame);
+    if (banChange) {
+      const counts = { ...(state.draft.banCounts || {}) };
+      const n = d.bansPerTeam === null ? null : draftData.clampBans(banGame, d.bansPerTeam);
+      if (n == null) delete counts[banGame]; else counts[banGame] = n;
+      state.draft.banCounts = counts;
+      if (banGame === 'overwatch') state.draft.owBanCount = (n == null ? 1 : n) * 2;
+    }
     // Board look: layout / strip edge / shot clock. Pure presentation, applies at once.
     if (d.layout != null || d.stripPos != null || d.turnSeconds != null) {
       Object.assign(state.draft, draftLookPrefs({ ...draftLookPrefs(state.draft), ...(d.layout != null ? { layout: d.layout } : {}), ...(d.stripPos != null ? { stripPos: d.stripPos } : {}), ...(d.turnSeconds != null ? { turnSeconds: d.turnSeconds } : {}) }));
     }
     // Goes first / ban count re-shape the board straight away while nothing has been banned yet;
     // once bans exist they wait for Reset (which rebuilds from these settings).
-    if ((d.teamStart === 'a' || d.teamStart === 'b' || d.owBanCount != null) && !(state.draft.ops || []).length) {
+    if ((d.teamStart === 'a' || d.teamStart === 'b' || d.owBanCount != null || (banChange && banGame === state.draft.game)) && !(state.draft.ops || []).length) {
       rebuildDraftSequence(state.draft);
       rebuildDraftTurn();
     }

@@ -5871,15 +5871,9 @@
                   <input id="draft-front-subtitle" class="input-text" placeholder="e.g. BEST OF 5"></label>
               </div>
               <div class="pb-setup">
-                <!-- Overwatch only. The hidden select is the value store the existing wiring reads. -->
-                <div class="pb-field" id="draft-front-owbans-row" style="display:none;">
-                  <span class="gfx-fp-lbl">Hero bans</span>
-                  <div class="pb-seg" id="draft-front-owbans-seg" role="group">
-                    <button type="button" data-v="2">1 per team</button>
-                    <button type="button" data-v="4">2 per team</button>
-                  </div>
-                  <select id="draft-front-owbans" hidden><option value="2">1 per team</option><option value="4">2 per team</option></select>
-                </div>
+                <!-- Every game: how many characters each team bans. Options come from state.draftBanLimits. -->
+                <label class="pb-field" id="draft-front-bans-row"><span class="gfx-fp-lbl">Bans per team</span>
+                  <select id="draft-front-bans" class="input-text" title="How many characters each team bans. Applies straight away before the first ban; after that, on Reset or Restart."></select></label>
                 <div class="pb-field">
                   <span class="gfx-fp-lbl">Goes first</span>
                   <div class="pb-seg" id="draft-front-first-seg" role="group">
@@ -5911,6 +5905,7 @@
                     <option value="-1">Off</option>
                   </select></label>
               </div>
+              <p class="pb-ow-map" id="draft-front-nogame" hidden></p>
               <p class="pb-ow-map" id="draft-front-ow-map" hidden></p>
               <div class="gfx-popout-summary-body pb-status" id="gfx-front-draft-body"></div>
               <div id="gfx-front-draft-ow" class="dm-front-ow" style="display:none;">
@@ -6769,12 +6764,9 @@
 
           <div class="dm-layout">
             <div class="dm-side">
+              <!-- Game, goes first, ban count and Start live on the Pick / Ban card only: two sets of
+                   them here and there used to overwrite each other. -->
               <div class="dm-config">
-                <select id="draft-game" title="Game (auto-follows app game)"></select>
-                <select id="draft-start" title="Which team acts first in the draft">
-                  <option value="a">Blue side first</option><option value="b">Orange side first</option>
-                </select>
-                <button class="btn btn-primary btn-sm" id="btn-draft-start">Start pick / ban</button>
                 <label class="qt-toggle" id="draft-auto-wrap" title="Fill the LoL draft live from the League Client (champ select). Needs the League client running + in the draft lobby on this machine." style="display:none;">
                   <span>Auto (League Client)</span>
                   <span class="switch"><input type="checkbox" id="draft-auto"><span class="slider"></span></span>
@@ -6818,8 +6810,6 @@
           <div class="dm-actions">
             <button class="btn btn-secondary btn-sm" id="btn-draft-undo">Undo</button>
             <button class="btn btn-secondary btn-sm" id="btn-draft-reset">Reset</button>
-            <button class="btn btn-primary btn-sm" id="btn-draft-show">Show overlay</button>
-            <button class="btn btn-danger btn-sm" id="btn-draft-hide">Hide overlay</button>
           </div>
         </div>
         <div class="mp-foot">

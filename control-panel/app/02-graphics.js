@@ -423,8 +423,21 @@ function gfxShow(key) {
             + row('Status', d.complete ? 'Complete' : 'In progress')
           : empty('Not started. Choose who goes first, then start.');
       }
+      // A game without a draft format (Rocket League, CS2…) can't start one: say so rather than
+      // starting some other game's board.
+      const draftGame = typeof draftGameOf === 'function' ? draftGameOf(data) : d.game;
+      const noGame = el('draft-front-nogame');
+      if (noGame) {
+        noGame.hidden = !!draftGame;
+        if (!draftGame) {
+          const gName = (data.games && data.games[data.activeGame] && data.games[data.activeGame].name) || 'This game';
+          const list = (data.draftGames || []).map((g) => (data.games && data.games[g] && data.games[g].name) || g).join(', ');
+          const txt = gName + ' has no pick / ban. It works for ' + list + '.';
+          if (noGame.textContent !== txt) noGame.textContent = txt;
+        }
+      }
       const startBtn = el('btn-draft-front-start');
-      if (startBtn) startBtn.textContent = started ? 'Restart' : 'Start pick / ban';
+      if (startBtn) { startBtn.textContent = started ? 'Restart' : 'Start pick / ban'; startBtn.disabled = !draftGame; }
       const hasOps = !!(d.ops && d.ops.length);
       const undoBtn = el('btn-draft-front-undo'); if (undoBtn) undoBtn.disabled = !hasOps;
       // Reset stays live once started: with no bans it still re-applies Goes first / ban count.
@@ -445,14 +458,14 @@ function gfxShow(key) {
   el('gfx-popout-summary')?.addEventListener('click', (e) => {
     if (e.target.closest('#btn-draft-front-start')) {
       const go = () => {
-        const game = currentState?.activeGame || '';
+        const game = draftGameOf(currentState);
+        if (!game) return;
         // Overwatch bans already show on the scoreboard bar, so starting them must NOT throw the
         // full-screen ban scene on air — the producer pushes it with Push Live when they want it.
         // Other games keep the old behaviour: the board is the only place their picks show.
         const isOw = game === 'overwatch';
         const payload = { game, teamStart: el('draft-front-start')?.value || 'a',
-          title: el('draft-front-title')?.value || '', subtitle: el('draft-front-subtitle')?.value || '',
-          owBanCount: Number(el('draft-front-owbans')?.value) || 2 };
+          title: el('draft-front-title')?.value || '', subtitle: el('draft-front-subtitle')?.value || '' };
         if (!isOw) payload.visible = true;
         send('draft_start', payload);
         if (!isOw) doPush('draft');
@@ -471,7 +484,6 @@ function gfxShow(key) {
     sel.value = b.dataset.v; sel.dispatchEvent(new Event('change', { bubbles: true }));
   });
   _segPick('draft-front-first-seg', 'draft-front-start');
-  _segPick('draft-front-owbans-seg', 'draft-front-owbans');
   // Board look (layout / strip edge / shot clock): presentation only, so each change goes straight to air.
   const _draftLookSeg = (segId, key) => el(segId)?.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-v]'); if (!b) return;

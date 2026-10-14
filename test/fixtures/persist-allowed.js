@@ -7,7 +7,7 @@ const STATUS = 'live status, recomputed at runtime';
 module.exports = {
   activeGame: ENUM, 'themesByGame.rocket-league': ENUM, 'themesByGame.csgo': ENUM, colorMode: ENUM,
   'worldsSidebar.source': ENUM, 'seriesStats.design': ENUM, speedUnit: ENUM, 'perfMode.broadcastRate': ENUM,
-  'casters.nameMode': ENUM, 'ticker.source': ENUM, 'draftLook.layout': ENUM, 'draftLook.stripPos': ENUM,
+  'casters.nameMode': ENUM, 'ticker.source': ENUM, 'draftLook.layout': ENUM, 'draftLook.stripPos': ENUM, 'draftLook.owBanCount': ENUM,
   'dota.radiantSide': ENUM, lolHudMode: ENUM, 'br.game': ENUM, 'br.scoringPreset': ENUM,
   'replay.colorMode': ENUM, 'replay.style': ENUM, 'rlStatsScreen.design': ENUM, 'winner.style': ENUM,
   'intro.side': ENUM, 'owMatch.format': ENUM, 'owMatch.seriesLabel': ENUM, 'observedPlayer.side': ENUM,
