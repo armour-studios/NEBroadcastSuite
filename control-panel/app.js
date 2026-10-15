@@ -34851,6 +34851,7 @@ function retryServerFrames() {
     if (/^https?:\/\/(127\.0\.0\.1|localhost):3000\//.test(src)) f.src = src;
   });
 }
+let _wsRetryMs = 250;
 async function connect() {
   if (!_wsToken) {
     try {
@@ -34862,6 +34863,7 @@ async function connect() {
   ws = new WebSocket(WS_URL + (_wsToken ? ('?token=' + encodeURIComponent(_wsToken)) : ''));
 
   ws.onopen = () => {
+    _wsRetryMs = 250;   // connected: the next drop retries quickly again
     setStatus(true);
     // Identify as the control panel so it isn't counted as a live overlay browser source.
     try { ws.send(JSON.stringify({ type: 'register', role: 'control' })); } catch (e) {}
@@ -35490,7 +35492,10 @@ async function connect() {
   ws.onclose = () => {
     setStatus(false);
     clearInterval(_hbTimer);
-    setTimeout(connect, 3000);
+    // Quick retries first: at launch the panel opens before the server is listening, and a flat
+    // 3s wait added up to 3s of "disconnected" after the server was already up. Backs off to 3s.
+    setTimeout(connect, _wsRetryMs);
+    _wsRetryMs = Math.min(3000, Math.round(_wsRetryMs * 1.7));
   };
 
   ws.onerror = () => ws.close();
