@@ -274,7 +274,7 @@ const lanHost = (() => {
   return 'localhost';
 })();
 const WS_PORT = Number(process.env.NE_WS_PORT) || 3001;
-const RL_STATS_PORT = 49123;
+const RL_STATS_PORT = Number(process.env.NE_RL_PORT) || 49123;   // NE_RL_PORT: scripts/sim-rl.js points it at a simulated Rocket League
 const RL_RECONNECT_INTERVAL = 3000;
 const TWITCH_CLIENT_ID = process.env.TWITCH_CLIENT_ID || 't4vpvwcxaxk4vil453fmf3kuahbs5e';
 const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID || '';
