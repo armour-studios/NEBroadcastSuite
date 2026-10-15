@@ -72,6 +72,8 @@ const vmix = require('./backend/vmix');   // vMix HTTP control — the full alte
 const lolChampSelect = require('./backend/lol-champselect');
 const lolLive = require('./backend/lol-live');
 const lolOcr = require('./backend/lol-ocr');
+const lolBroadcast = require('./backend/lol-broadcast');   // objective timers, buffs, moments, kill feed, gold history
+const lolReplay = require('./backend/lol-replay');         // League Replay API: hide the client's own interface
 const apexLive = require('./backend/apex-live');   // Apex LiveAPI ingestion (game connects to our WS server)
 const stats = require('./backend/db/stats');
 const analytics = require('./backend/analytics');
@@ -997,6 +999,15 @@ let state = {
       displayId: '',          // which monitor the spectator client is on ('' = primary); regions are in its physical pixels
       regions: { blue: { x: 800, y: 16, w: 78, h: 26 }, red: { x: 1042, y: 16, w: 78, h: 26 } }  // 1080p defaults
     },
+    // Broadcast layer (backend/lol-broadcast.js), rebuilt every poll.
+    timers: [],       // [{ key: dragon|elder|baron|herald|grubs, label, state: alive|respawn, at }]
+    inhibs: [],       // [{ owner: blue|red, lane, respawnAt }] fallen inhibitors
+    buffs: [],        // [{ kind: baron|elder, side, endsAt }]
+    killfeed: [],     // last 5 champion kills
+    goldHistory: [],  // [[gameTime, goldDiff]] every 15 game seconds
+    objectiveRules: null,   // producer overrides of first-spawn times (null = lolBroadcast.OBJECTIVE_RULES)
+    // Replay API: hide League's own scoreboard / timeline / kill callouts (backend/lol-replay.js).
+    replayUi: { enabled: false, hide: lolReplay.DEFAULT_HIDE, status: 'off', detail: '' },
   },
   apex: {                                                  // Apex LiveAPI (game connects to our WS server; see backend/apex-live.js)
     connected: false,
@@ -4830,6 +4841,11 @@ function loadState() {
         state.draft.auto.enabled = !!saved.draftAuto.enabled;
         state.draft.auto.lockfilePath = (saved.draftAuto.lockfilePath || '').toString();
       }
+      if (saved.lolReplayUi && typeof saved.lolReplayUi === 'object') {
+        state.lol.replayUi.enabled = !!saved.lolReplayUi.enabled;
+        state.lol.replayUi.hide = lolReplay.normalizeHide(saved.lolReplayUi.hide);
+      }
+      if (saved.lolObjectiveRules && typeof saved.lolObjectiveRules === 'object') state.lol.objectiveRules = lolBroadcast.rulesWith(saved.lolObjectiveRules);
       if (saved.lolHudMode && ['full', 'minimal', 'auto'].includes(saved.lolHudMode)) {
         state.lol.hudMode = saved.lolHudMode;
       }
@@ -4940,6 +4956,8 @@ function buildSaveSnapshot() {
     draftLook: { ...draftLookPrefs(state.draft), owBanCount: (state.draft && state.draft.owBanCount) || 2, banCounts: (state.draft && state.draft.banCounts) || {} },
     dota: { cfgPath: state.dota.cfgPath || '', autoDraft: state.dota.autoDraft !== false, radiantSide: state.dota.radiantSide === 'b' ? 'b' : 'a' },
     lolHudMode: (state.lol && state.lol.hudMode) || 'auto',
+    lolReplayUi: { enabled: !!(state.lol && state.lol.replayUi && state.lol.replayUi.enabled), hide: (state.lol && state.lol.replayUi && state.lol.replayUi.hide) || lolReplay.DEFAULT_HIDE },
+    lolObjectiveRules: (state.lol && state.lol.objectiveRules) || null,
     lolOcr: { enabled: !!(state.lol && state.lol.ocr && state.lol.ocr.enabled), displayId: (state.lol && state.lol.ocr && state.lol.ocr.displayId) || '', regions: (state.lol && state.lol.ocr && state.lol.ocr.regions) || undefined },
     br: {
       enabled: state.br.enabled, game: state.br.game, event: state.br.event, format: state.br.format,
@@ -9404,7 +9422,35 @@ function handleLolData(data) {
     o.source = 'est';
   }
   if (!wasConnected) { try { analytics.event('connect', { what: 'League' }); } catch (e) {} }
+  // Broadcast layer: timers, buffs, kill feed, gold history, and one-off moments.
+  if (!wasConnected) _lolTracker.reset();   // a fresh connection never replays the game's backlog as news
+  try {
+    const b = _lolTracker.update(data, norm, state.lol.goldDiff, state.lol.objectiveRules);
+    Object.assign(state.lol, { timers: b.timers, inhibs: b.inhibs, buffs: b.buffs, killfeed: b.killfeed, goldHistory: b.goldHistory });
+    for (const m of b.moments) broadcast(bridgeClients, { type: 'lol_moment', data: m });
+  } catch (e) { console.warn('[LoL] broadcast layer failed:', e.message); }
+  if (!wasConnected) lolReplayApply();
   broadcastLol();
+}
+
+// ── League Replay API: hide the client's own interface (backend/lol-replay.js) ──
+const _lolTracker = new lolBroadcast.LolTracker();
+let _lolReplayTimer = null;
+async function lolReplayApply() {
+  const ru = state.lol.replayUi;
+  if (!ru.enabled && ru.status === 'off') return;   // never touched: leave League alone
+  const r = await lolReplay.postRender(lolReplay.renderBody(ru.enabled, ru.hide));
+  const status = !ru.enabled ? 'off' : (r.ok ? 'ok' : r.reason);
+  if (status !== ru.status) {
+    ru.status = status;
+    ru.detail = ru.enabled ? (lolReplay.STATUS_TEXT[status] || '') : '';
+    broadcastLol();
+  }
+}
+// League can reset its interface (a reconnect, a new game): re-assert every 20s while it is on.
+function lolReplayWatch() {
+  if (_lolReplayTimer) { clearInterval(_lolReplayTimer); _lolReplayTimer = null; }
+  if (state.lol.replayUi.enabled) _lolReplayTimer = setInterval(() => { if (state.lol.connected) lolReplayApply(); }, 20000);
 }
 
 // ── League gold OCR (optional override of the estimate) ──────────────────────
@@ -9455,6 +9501,7 @@ let _lolPollTimer = null, _lolPollGen = 0;
 function startLolPolling() {
   if (_lolPollTimer) return;
   if (state.lol.ocr.enabled) startLolOcr();
+  lolReplayWatch();
   // One request at a time, and only the current polling session may apply its answer: the 1s
   // interval ran against a 1.5s request timeout, so requests overlapped and an older response could
   // land after a newer one; a reply arriving after stopLolPolling() also flipped connected back on.
@@ -9480,6 +9527,7 @@ function startLolPolling() {
 function stopLolPolling() {
   _lolPollGen++;
   if (_lolPollTimer) { clearInterval(_lolPollTimer); _lolPollTimer = null; }
+  if (_lolReplayTimer) { clearInterval(_lolReplayTimer); _lolReplayTimer = null; }
   stopLolOcr();
   if (state.lol.connected) { state.lol.connected = false; broadcastLol(); }
 }
@@ -16233,6 +16281,7 @@ registerWsHandlers(require('./backend/ws/dota')({
 registerWsHandlers(require('./backend/ws/lol')({
   bridgeClients, broadcast, broadcastFullState, broadcastLol, lolOcr, lolOcrConfigure,
   saveAppState, startLolDraftAuto, startLolOcr, state, stopLolDraftAuto, stopLolOcr,
+  lolReplay, lolReplayApply, lolReplayWatch, lolBroadcast,
   get _lolPollTimer() { return _lolPollTimer; }, set _lolPollTimer(v) { _lolPollTimer = v; }
 }));
 registerWsHandlers(require('./backend/ws/fgc')({

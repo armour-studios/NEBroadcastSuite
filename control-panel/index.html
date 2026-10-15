@@ -9094,6 +9094,47 @@
             mirroring the broadcast "teamfight view." <strong>Minimal</strong> forces the clean view; <strong>Full HUD</strong> always shows player loadouts.
           </p>
         </div>
+        <div class="gh-group">
+          <div class="gh-group-title">On the HUD</div>
+          <div class="field-row" style="gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="lol-show-gold">Show gold graph</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="lol-hide-panel">Hide it</button>
+          </div>
+          <p class="field-hint" style="margin-top:8px; max-width:600px;">The HUD also shows on its own: objective timers, baron and elder buff timers, inhibitor respawns, the kill feed,
+            and a banner for first blood, multikills, aces, dragons, baron, herald, first tower and inhibitors. Completed items and levels 6 / 11 / 16 pop over the player cards.</p>
+        </div>
+        <div class="gh-group">
+          <div class="gh-group-title">Hide League's own interface</div>
+          <label class="qt-toggle"><span>Hide the pieces ticked below in League</span><span class="switch"><input type="checkbox" id="lol-rui-enable"><span class="slider"></span></span></label>
+          <div class="field-row" id="lol-rui-pieces" style="gap:14px; flex-wrap:wrap; margin-top:8px;">
+            <label class="chk"><input type="checkbox" data-piece="score"> Top score bar</label>
+            <label class="chk"><input type="checkbox" data-piece="scoreboard"> Bottom scoreboard</label>
+            <label class="chk"><input type="checkbox" data-piece="timeline"> Timeline</label>
+            <label class="chk"><input type="checkbox" data-piece="killCallouts"> Kill callouts</label>
+            <label class="chk"><input type="checkbox" data-piece="frames"> Champion frames</label>
+            <label class="chk"><input type="checkbox" data-piece="neutralTimers"> Objective timers</label>
+            <label class="chk"><input type="checkbox" data-piece="chat"> Chat</label>
+            <label class="chk"><input type="checkbox" data-piece="minimap"> Minimap</label>
+          </div>
+          <p class="field-hint" id="lol-rui-status" style="margin-top:8px;"></p>
+          <p class="field-hint" style="max-width:640px;">Uses League's Replay API, which is off until you add <code>EnableReplayApi=1</code> under <code>[General]</code> in
+            <code>Config\game.cfg</code> in your League folder, then restart League. Riot documents it for replays; the line above says whether this spectator client took it.</p>
+        </div>
+        <details class="gh-guide" id="lol-rules-details"><summary>Objective spawn times</summary><div class="gh-guide-body">
+          <p class="field-hint" style="margin:0 0 8px; max-width:640px;">League's API reports when objectives die, not when they first spawn, so first spawns come from these times. Riot moves them between seasons: check them when a season starts. Respawns after a kill are timed from the kill itself.</p>
+          <div class="field-row" style="gap:16px; flex-wrap:wrap;">
+            <label class="field-label">Dragon <input class="input-text lol-rule" data-rule="dragon.first" style="width:70px;"></label>
+            <label class="field-label">Void grubs <input class="input-text lol-rule" data-rule="grubs.first" style="width:70px;"></label>
+            <label class="field-label">Grubs leave <input class="input-text lol-rule" data-rule="grubs.despawn" style="width:70px;"></label>
+            <label class="field-label">Herald <input class="input-text lol-rule" data-rule="herald.first" style="width:70px;"></label>
+            <label class="field-label">Herald leaves <input class="input-text lol-rule" data-rule="herald.despawn" style="width:70px;"></label>
+            <label class="field-label">Baron <input class="input-text lol-rule" data-rule="baron.first" style="width:70px;"></label>
+          </div>
+          <div class="field-row" style="gap:8px; margin-top:10px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="lol-rules-save">Save times</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="lol-rules-reset">Back to defaults</button>
+          </div>
+        </div></details>
         <details class="gh-guide" id="lol-ocr-details"><summary>Advanced: real team gold via OCR</summary><div class="gh-guide-body">
         <div class="lol-ocr-head">
           <h4 class="section-title" style="font-size:13px; margin:0;">Real gold via OCR (optional)</h4>

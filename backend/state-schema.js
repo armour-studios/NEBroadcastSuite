@@ -216,7 +216,7 @@ const DERIVED_TIERS = {
 // Saved alongside the state keys but not state keys themselves (secrets, prefs kept elsewhere):
 // written by buildSaveSnapshot()'s serializers and read back by loadState().
 const SAVED_EXTRA = [
-  'draftAuto', 'draftLook', 'lolHudMode', 'lolOcr', 'bedwarsToken', 'startggApiToken',
+  'draftAuto', 'draftLook', 'lolHudMode', 'lolOcr', 'lolReplayUi', 'lolObjectiveRules', 'bedwarsToken', 'startggApiToken',
   'challengermodeRefreshKey', 'challongeApiKey', 'nxgenApiKey', 'liquipediaApiKey', 'riotApiKey',
   'liquipediaBudget', 'liquipediaCache', 'faceitApiKey', 'ballchasingApiKey',
   'sheetsServiceAccount', 'competitionApiKey', 'competitionFeedTokens', 'obsPassword',

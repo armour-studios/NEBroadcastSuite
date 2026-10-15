@@ -24529,8 +24529,56 @@ function applyValorantState(data) {
   }
 }
 
+// ── League broadcast controls: gold graph, Replay API interface hiding, spawn times ──
+const LOL_RULE_DEFAULTS = { 'dragon.first': 300, 'grubs.first': 480, 'grubs.despawn': 885, 'herald.first': 900, 'herald.despawn': 1485, 'baron.first': 1500 };
+const lolMmss = (s) => { s = Math.max(0, Math.round(Number(s) || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const lolSecs = (v) => { const m = String(v || '').trim().match(/^(\d+)(?::(\d{1,2}))?$/); return m ? Number(m[1]) * (m[2] != null ? 60 : 1) + Number(m[2] || 0) : null; };
+let _lolCtlWired = false;
+function wireLolControls() {
+  if (_lolCtlWired) return;
+  _lolCtlWired = true;
+  el('lol-show-gold')?.addEventListener('click', () => send('lol_show_panel', { panel: 'gold', seconds: 12 }));
+  el('lol-hide-panel')?.addEventListener('click', () => send('lol_show_panel', { panel: 'none' }));
+  el('lol-rui-enable')?.addEventListener('change', (e) => send('lol_replay_ui', { enabled: e.target.checked }));
+  document.querySelectorAll('#lol-rui-pieces input[data-piece]').forEach((c) => c.addEventListener('change', () => send('lol_replay_ui', { hide: { [c.dataset.piece]: c.checked } })));
+  el('lol-rules-save')?.addEventListener('click', () => {
+    const rules = {};
+    let bad = '';
+    document.querySelectorAll('.lol-rule').forEach((inp) => {
+      const v = lolSecs(inp.value);
+      if (v == null) { bad = inp.closest('label').textContent.trim(); return; }
+      const [obj, f] = inp.dataset.rule.split('.');
+      (rules[obj] = rules[obj] || {})[f] = v;
+    });
+    if (bad) { showToast('Use m:ss for ' + bad + ', e.g. 5:00', '#fbbf24'); return; }
+    send('lol_objective_rules', { rules });
+    showToast('Spawn times saved', '#22c55e');
+  });
+  el('lol-rules-reset')?.addEventListener('click', () => send('lol_objective_rules', { rules: null }));
+}
+function applyLolBroadcast(lol) {
+  wireLolControls();
+  const ru = lol.replayUi || {};
+  const en = el('lol-rui-enable');
+  if (en && document.activeElement !== en) en.checked = !!ru.enabled;
+  document.querySelectorAll('#lol-rui-pieces input[data-piece]').forEach((c) => { if (document.activeElement !== c) c.checked = !!(ru.hide && ru.hide[c.dataset.piece]); });
+  const st = el('lol-rui-status');
+  if (st) {
+    st.textContent = !ru.enabled ? 'Off: League shows its own interface.' : (ru.detail || 'Waiting for a League game on this PC.');
+    st.style.color = ru.enabled && ru.status === 'ok' ? '#22c55e' : (ru.enabled && ru.status && ru.status !== 'no-game' ? '#fbbf24' : '');
+  }
+  const rules = lol.objectiveRules || {};
+  document.querySelectorAll('.lol-rule').forEach((inp) => {
+    if (document.activeElement === inp) return;
+    const [obj, f] = inp.dataset.rule.split('.');
+    const v = rules[obj] && rules[obj][f] != null ? rules[obj][f] : LOL_RULE_DEFAULTS[inp.dataset.rule];
+    inp.value = lolMmss(v);
+  });
+}
+
 function applyLolState(data) {
   const lol = data.lol || {};
+  applyLolBroadcast(lol);
   const conn = el('lol-conn');
   if (conn) {
     const connected = !!lol.connected;

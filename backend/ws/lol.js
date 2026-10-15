@@ -5,7 +5,8 @@
 // read and written through ctx (_lolPollTimer).
 let
   bridgeClients, broadcast, broadcastFullState, broadcastLol, lolOcr, lolOcrConfigure,
-  saveAppState, startLolDraftAuto, startLolOcr, state, stopLolDraftAuto, stopLolOcr;
+  saveAppState, startLolDraftAuto, startLolOcr, state, stopLolDraftAuto, stopLolOcr,
+  lolReplay, lolReplayApply, lolReplayWatch, lolBroadcast;
 let ctx;
 
 const handlers = {
@@ -32,6 +33,32 @@ const handlers = {
       broadcastLol();
       saveAppState();
     }
+  },
+
+  // Replay API: hide League's own interface pieces. { enabled?: bool, hide?: { scoreboard, score, ... } }
+  lol_replay_ui(msg, ws) {
+    const d = msg.data || {};
+    const ru = state.lol.replayUi;
+    if (typeof d.enabled === 'boolean') { ru.enabled = d.enabled; if (!d.enabled) ru.detail = ''; }
+    if (d.hide && typeof d.hide === 'object') ru.hide = lolReplay.normalizeHide({ ...ru.hide, ...d.hide });
+    lolReplayApply();
+    lolReplayWatch();
+    saveAppState(); broadcastLol();
+  },
+
+  // First-spawn / respawn overrides for the objective timers ({ rules } or { rules: null } = defaults).
+  lol_objective_rules(msg, ws) {
+    const d = msg.data || {};
+    state.lol.objectiveRules = d.rules ? lolBroadcast.rulesWith(d.rules) : null;
+    saveAppState(); broadcastLol();
+  },
+
+  // Producer-triggered HUD panels: { panel: 'gold' | 'none', seconds? } (the gold-difference graph).
+  lol_show_panel(msg, ws) {
+    const d = msg.data || {};
+    const panel = ['gold', 'none'].includes(d.panel) ? d.panel : 'none';
+    const seconds = Math.max(3, Math.min(60, Number(d.seconds) || 12));
+    broadcast(bridgeClients, { type: 'lol_panel', data: { panel, seconds } });
   },
 
   // Optional OCR gold override — enable + calibrate the two capture regions.
@@ -96,7 +123,8 @@ module.exports = function createLolHandlers(c) {
   ctx = c;
   ({
     bridgeClients, broadcast, broadcastFullState, broadcastLol, lolOcr, lolOcrConfigure,
-    saveAppState, startLolDraftAuto, startLolOcr, state, stopLolDraftAuto, stopLolOcr
+    saveAppState, startLolDraftAuto, startLolOcr, state, stopLolDraftAuto, stopLolOcr,
+    lolReplay, lolReplayApply, lolReplayWatch, lolBroadcast
   } = c);
   return handlers;
 };
