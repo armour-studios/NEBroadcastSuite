@@ -2268,22 +2268,19 @@ function setAbbrField(side, v) { const e = el(`input-abbr-${side}`); if (e && do
   el(`input-name-${side}`).addEventListener('keydown', (e) => {
     if (e.key === 'Enter') applyTeam(side);
   });
-  // Typeahead: update the saved badge and, when the typed name matches a saved team,
-  // auto-load that team's logo so picking from the autocomplete fills the card.
+  // Typeahead: PREVIEW only (saved badge, crest, tag). Nothing goes on air until a dropdown pick,
+  // Enter or Apply: applying on every exact match put "Horizon" on air while the producer was still
+  // typing "Horizon Union", and passing through "TBA" while typing "TBA Gaming" wiped the side live.
   el(`input-name-${side}`).addEventListener('input', function () {
     updateTeamSavedBadge(side);
-    // TBD has no library entry to match — apply it directly (same as an exact team match) so
-    // picking it from the dropdown clears the side immediately, no Apply click needed.
-    if (isTbdName(this.value)) { applyTeam(side); return; }
-    const t = findTeam(this.value);
-    if (t) {
-      setAbbrField(side, t.abbr);
-      if (side === 'blue') { pendingLogoBlue = t.logo; setSideLogo('blue', t.logo); }
-      else { pendingLogoOrange = t.logo; setSideLogo('orange', t.logo); }
-      // Exact match (e.g. picked from the autocomplete) → apply now so its roster
-      // auto-populates the Players section + facecams without needing to click Apply.
-      applyTeam(side);
+    const t = isTbdName(this.value) ? null : findTeam(this.value);
+    if (!_logoDirty[side]) {
+      // The preview follows the typed name; a crest the producer set by hand stays.
+      const logo = t ? t.logo : null;
+      if (side === 'blue') pendingLogoBlue = logo; else pendingLogoOrange = logo;
+      setSideLogo(side, logo);
     }
+    if (t) setAbbrField(side, t.abbr);
   });
 });
 
@@ -2368,7 +2365,8 @@ function setupTeamTypeahead(side) {
     e.preventDefault();
     const t = items[Number(it.dataset.i)]; if (!t) return;
     input.value = (t.name || '').toUpperCase();
-    input.dispatchEvent(new Event('input'));            // → exact-match → applyTeam
+    input.dispatchEvent(new Event('input'));            // preview (crest, tag, badge)
+    applyTeam(side);                                    // a pick is a decision: put it on
     close();
   });
   input.addEventListener('blur', () => setTimeout(close, 150));

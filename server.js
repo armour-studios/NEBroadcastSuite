@@ -795,7 +795,9 @@ let state = {
   // the whole point ("INTERMISSION") and a ticking number would just be noise. The timer itself
   // keeps running; this only changes what the scenes draw.
   breakScreen: { visible: false, title: 'STARTING SOON', message: '', endsAt: null, frozenSeconds: null, finalMessage: "WE'RE LIVE!", thenScene: '', titleOnly: false },
-  ticker: { visible: false, messages: [], speed: 10, source: 'manual', feed: [], sponsor: '' },
+  // visible: the standalone ticker.html obeys it (it used to ignore it, so a ticker always showed).
+  // obeysVisible marks a save made after that change: older saves are switched on once at load.
+  ticker: { visible: true, obeysVisible: true, messages: [], speed: 10, source: 'manual', feed: [], sponsor: '' },
   // The live competition every competition scene follows (see refreshCompetitionFeed). compFeed is
   // DERIVED from that league on every change — small, names + scores, no library logos. compSync is
   // each league's pull-source status (Google Sheet / JSON feed) for the panel.
@@ -4117,7 +4119,10 @@ function loadState() {
       }
       if (saved.ticker && typeof saved.ticker === 'object') {
         state.ticker = {
-          visible: !!saved.ticker.visible,
+          // Before obeysVisible, the overlay showed whatever this said, so a saved false meant nothing:
+          // keep those tickers on air instead of hiding them on the first launch of this version.
+          visible: saved.ticker.obeysVisible === true ? !!saved.ticker.visible : true,
+          obeysVisible: true,
           messages: Array.isArray(saved.ticker.messages) ? saved.ticker.messages : [],
           speed: Number(saved.ticker.speed) > 0 ? Number(saved.ticker.speed) : 10,
           source: ['startgg', 'nxgen', 'br'].includes(saved.ticker.source) ? saved.ticker.source : 'manual',

@@ -2923,6 +2923,15 @@ function gfxShow(key) {
   // (the scene's own standalone overlay URL is unaffected either way, per its own visible flag).
   function doPush(key) {
     const meta = SCENE_META[key] || {};
+    // The ticker runs alongside whatever graphic is on (gfx.html shows it on its own switch): turning
+    // it on must not take the live graphic off, which is what claiming the layer did.
+    if (key === 'ticker') {
+      gfxShow(key);
+      if (currentState && currentState.ticker) currentState.ticker.visible = true;
+      gfxFootStatus('Ticker on air.', true);
+      refreshTopBar(key);
+      return;
+    }
     const prev = currentState && currentState.gfxActive;
     if (prev && prev !== key && SCENE_META[prev]) {
       gfxHide(prev);
@@ -11941,22 +11950,19 @@ function setAbbrField(side, v) { const e = el(`input-abbr-${side}`); if (e && do
   el(`input-name-${side}`).addEventListener('keydown', (e) => {
     if (e.key === 'Enter') applyTeam(side);
   });
-  // Typeahead: update the saved badge and, when the typed name matches a saved team,
-  // auto-load that team's logo so picking from the autocomplete fills the card.
+  // Typeahead: PREVIEW only (saved badge, crest, tag). Nothing goes on air until a dropdown pick,
+  // Enter or Apply: applying on every exact match put "Horizon" on air while the producer was still
+  // typing "Horizon Union", and passing through "TBA" while typing "TBA Gaming" wiped the side live.
   el(`input-name-${side}`).addEventListener('input', function () {
     updateTeamSavedBadge(side);
-    // TBD has no library entry to match — apply it directly (same as an exact team match) so
-    // picking it from the dropdown clears the side immediately, no Apply click needed.
-    if (isTbdName(this.value)) { applyTeam(side); return; }
-    const t = findTeam(this.value);
-    if (t) {
-      setAbbrField(side, t.abbr);
-      if (side === 'blue') { pendingLogoBlue = t.logo; setSideLogo('blue', t.logo); }
-      else { pendingLogoOrange = t.logo; setSideLogo('orange', t.logo); }
-      // Exact match (e.g. picked from the autocomplete) → apply now so its roster
-      // auto-populates the Players section + facecams without needing to click Apply.
-      applyTeam(side);
+    const t = isTbdName(this.value) ? null : findTeam(this.value);
+    if (!_logoDirty[side]) {
+      // The preview follows the typed name; a crest the producer set by hand stays.
+      const logo = t ? t.logo : null;
+      if (side === 'blue') pendingLogoBlue = logo; else pendingLogoOrange = logo;
+      setSideLogo(side, logo);
     }
+    if (t) setAbbrField(side, t.abbr);
   });
 });
 
@@ -12041,7 +12047,8 @@ function setupTeamTypeahead(side) {
     e.preventDefault();
     const t = items[Number(it.dataset.i)]; if (!t) return;
     input.value = (t.name || '').toUpperCase();
-    input.dispatchEvent(new Event('input'));            // → exact-match → applyTeam
+    input.dispatchEvent(new Event('input'));            // preview (crest, tag, badge)
+    applyTeam(side);                                    // a pick is a decision: put it on
     close();
   });
   input.addEventListener('blur', () => setTimeout(close, 150));
@@ -16879,14 +16886,20 @@ el('select-break-preset')?.addEventListener('change', function() {
 });
 
 gfxAction('show', 'break', () => {
-  send('set_break', {
+  const payload = {
     visible: true,
     title: getBreakTitle(),
-    message: (el('input-break-message')?.value || '').trim(),
-    // minutes -> seconds; 0 = no live countdown (title/message only)
-    seconds: Math.round((parseFloat(el('input-break-minutes')?.value) || 0) * 60),
-    thenScene: el('select-break-thenscene')?.value || ''
-  });
+    message: (el('input-break-message')?.value || '').trim()
+  };
+  // A countdown already running or paused (the dock timer, an earlier Show) is left alone: this
+  // button turns into "Update on air" while live, and sending the minutes field restarted the clock
+  // on stream (a nudged 1:40 jumped back to 5:00) and replaced the "then cut to" scene.
+  const br = (currentState && currentState.breakScreen) || {};
+  if (!(br.endsAt || br.frozenSeconds != null)) {
+    payload.seconds = Math.round((parseFloat(el('input-break-minutes')?.value) || 0) * 60);   // 0 = title/message only
+    payload.thenScene = el('select-break-thenscene')?.value || '';
+  }
+  send('set_break', payload);
 }, 'btn-show-break');
 
 el('btn-update-break')?.addEventListener('click', () => {
@@ -20461,10 +20474,9 @@ function startBreakFromRail() {
     if (!_timer.handle) _timer.handle = setInterval(tickTimer, 1000);
     paintTimer();
   }
-  // The rail title <select> uses an empty value for "— No title —"; send it through verbatim.
-  const titleSel = el('ck-break-title');
-  const title = titleSel ? titleSel.value : 'STARTING SOON';
-  return { visible: true, seconds: _timer.secs, title, thenScene: el('ck-break-thenscene')?.value || '' };
+  // No title here: the title selects apply the moment they change (set_break {title}), so resending
+  // one on every nudge or Show overwrote a headline set from Graphics with the select's default.
+  return { visible: true, seconds: _timer.secs, thenScene: el('ck-break-thenscene')?.value || '' };
 }
 // Push the timer to the overlay countdown (the sidebar countdown display updates in paintTimer).
 function syncTimerToOverlay() {
@@ -20643,10 +20655,11 @@ el('ptp-show')?.addEventListener('click', () => {
   if (_timer.secs === 0) { _timer.secs = _timer.base || 300; }
   if (!_timer.running) { _timer.running = true; if (!_timer.handle) _timer.handle = setInterval(tickTimer, 1000); }
   paintTimer();
+  // Title deliberately left out: the title select applies on change (see below), and resending it
+  // here aired the countdown with no headline over the one set in Graphics.
   send('set_break', {
     visible: true,
     seconds: _timer.secs,
-    title: el('ptp-break-title') ? el('ptp-break-title').value : 'STARTING SOON',
     thenScene: el('ptp-break-thenscene')?.value || ''
   });
 });
@@ -22930,8 +22943,20 @@ function applyProductionState(data) {
   fillSceneSelect(el('ck-break-thenscene'), _obsScenes, brk.thenScene || '', 'After: stay');
   // The row is labelled "When it ends" now, so the option only has to name the outcome.
   fillSceneSelect(el('ptp-break-thenscene'), _obsScenes, brk.thenScene || '', 'Stay on break');
-  // NOTE: the topbar timer's title <select> is intentionally NOT synced from global break state —
-  // it defaults to "No title (timer only)" and only changes the title when the producer picks one.
+  // The dock and top-bar title selects show the live headline. They used to keep their own default,
+  // which the Show buttons then sent, wiping a headline set from Graphics.
+  ['ptp-break-title', 'ck-break-title'].forEach((id) => {
+    const sel = el(id);
+    if (!sel || document.activeElement === sel || typeof brk.title !== 'string') return;
+    let opt = Array.from(sel.options).find((o) => o.value === brk.title);
+    if (!opt) {
+      sel.querySelectorAll('option[data-custom]').forEach((o) => o.remove());
+      opt = document.createElement('option');
+      opt.value = brk.title; opt.textContent = brk.title; opt.dataset.custom = '1';
+      sel.appendChild(opt);
+    }
+    if (sel.value !== brk.title) sel.value = brk.title;
+  });
 
   const statusEl = el('break-status');
   if (statusEl) {

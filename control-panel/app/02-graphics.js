@@ -186,6 +186,15 @@ function gfxShow(key) {
   // (the scene's own standalone overlay URL is unaffected either way, per its own visible flag).
   function doPush(key) {
     const meta = SCENE_META[key] || {};
+    // The ticker runs alongside whatever graphic is on (gfx.html shows it on its own switch): turning
+    // it on must not take the live graphic off, which is what claiming the layer did.
+    if (key === 'ticker') {
+      gfxShow(key);
+      if (currentState && currentState.ticker) currentState.ticker.visible = true;
+      gfxFootStatus('Ticker on air.', true);
+      refreshTopBar(key);
+      return;
+    }
     const prev = currentState && currentState.gfxActive;
     if (prev && prev !== key && SCENE_META[prev]) {
       gfxHide(prev);

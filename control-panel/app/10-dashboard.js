@@ -1774,8 +1774,20 @@ function applyProductionState(data) {
   fillSceneSelect(el('ck-break-thenscene'), _obsScenes, brk.thenScene || '', 'After: stay');
   // The row is labelled "When it ends" now, so the option only has to name the outcome.
   fillSceneSelect(el('ptp-break-thenscene'), _obsScenes, brk.thenScene || '', 'Stay on break');
-  // NOTE: the topbar timer's title <select> is intentionally NOT synced from global break state —
-  // it defaults to "No title (timer only)" and only changes the title when the producer picks one.
+  // The dock and top-bar title selects show the live headline. They used to keep their own default,
+  // which the Show buttons then sent, wiping a headline set from Graphics.
+  ['ptp-break-title', 'ck-break-title'].forEach((id) => {
+    const sel = el(id);
+    if (!sel || document.activeElement === sel || typeof brk.title !== 'string') return;
+    let opt = Array.from(sel.options).find((o) => o.value === brk.title);
+    if (!opt) {
+      sel.querySelectorAll('option[data-custom]').forEach((o) => o.remove());
+      opt = document.createElement('option');
+      opt.value = brk.title; opt.textContent = brk.title; opt.dataset.custom = '1';
+      sel.appendChild(opt);
+    }
+    if (sel.value !== brk.title) sel.value = brk.title;
+  });
 
   const statusEl = el('break-status');
   if (statusEl) {

@@ -132,6 +132,8 @@
     // ?embed=1 → in-builder WYSIWYG: always render the live state, ignoring the on-air toggle.
     var EMBED = SceneBase.qp('embed') === '1';
     var stage = el('ts-stage');
+    // Off in the panel means off on air (it used to show regardless). Previews always draw.
+    if (ts.visible === false && !SceneBase.preview && !EMBED) { stage.classList.remove('show'); return; }
     stage.classList.add('show');
 
     document.documentElement.style.setProperty('--accent', SceneBase.brandColor(data));

@@ -282,14 +282,20 @@ el('select-break-preset')?.addEventListener('change', function() {
 });
 
 gfxAction('show', 'break', () => {
-  send('set_break', {
+  const payload = {
     visible: true,
     title: getBreakTitle(),
-    message: (el('input-break-message')?.value || '').trim(),
-    // minutes -> seconds; 0 = no live countdown (title/message only)
-    seconds: Math.round((parseFloat(el('input-break-minutes')?.value) || 0) * 60),
-    thenScene: el('select-break-thenscene')?.value || ''
-  });
+    message: (el('input-break-message')?.value || '').trim()
+  };
+  // A countdown already running or paused (the dock timer, an earlier Show) is left alone: this
+  // button turns into "Update on air" while live, and sending the minutes field restarted the clock
+  // on stream (a nudged 1:40 jumped back to 5:00) and replaced the "then cut to" scene.
+  const br = (currentState && currentState.breakScreen) || {};
+  if (!(br.endsAt || br.frozenSeconds != null)) {
+    payload.seconds = Math.round((parseFloat(el('input-break-minutes')?.value) || 0) * 60);   // 0 = title/message only
+    payload.thenScene = el('select-break-thenscene')?.value || '';
+  }
+  send('set_break', payload);
 }, 'btn-show-break');
 
 el('btn-update-break')?.addEventListener('click', () => {

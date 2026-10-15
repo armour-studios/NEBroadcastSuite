@@ -191,6 +191,8 @@
     }
     var sponsor = (data && data.brand && data.brand.spots && data.brand.spots.ticker) || t.sponsor || '';
     var count = isMatches ? matches.length : messages.length;
+    // Off in the panel (dock switch, Hide all, Stream Deck) means off on air. Previews always draw.
+    if (t.visible === false && !SceneBase.preview && !EMBED) { bar.classList.add('hidden'); return; }
     bar.classList.remove('hidden');
     // class name is the LAYOUT (match cards), not the platform. The pinned LIVE badge only makes
     // sense when something is actually live — a league ticker between match days is all NEXT/FINAL.

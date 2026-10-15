@@ -127,14 +127,17 @@
       brvictory: 'layer-brvictory',
     };
 
-    let currentScene = null;
+    let currentScene = null, tickerOn = false;
 
+    // The ticker is not one of the exclusive punch-up layers: it runs alongside them, on its own
+    // ticker.visible (pushing it used to take Matchup or Winner off air). An old caller that still sets
+    // gfxActive 'ticker' shows it too.
     function applyScene(scene) {
-      if (scene === currentScene) return;
       currentScene = scene;
       const activeLayerId = scene ? LAYER_MAP[scene] : null;
       document.querySelectorAll('.gfx-layer').forEach((layer) => {
-        layer.classList.toggle('active', layer.id === activeLayerId);
+        const on = layer.id === 'layer-ticker' ? (tickerOn || scene === 'ticker') : (layer.id === activeLayerId);
+        layer.classList.toggle('active', on);
       });
     }
 
@@ -145,11 +148,13 @@
     // `state_update` messages (game/players/facecams during live play) omit it — treating a missing
     // key as "clear" made the active layer strobe on/off. full_state always includes it.
     window.__neBridge.subscribe((kind, raw) => {
-      if (kind !== 'message' || typeof raw !== 'string' || raw.indexOf('gfxActive') < 0) return;
+      if (kind !== 'message' || typeof raw !== 'string' || (raw.indexOf('gfxActive') < 0 && raw.indexOf('"ticker"') < 0)) return;
       try {
         const msg = JSON.parse(raw);
         const data = msg && msg.data;
-        if ((msg.type === 'full_state' || msg.type === 'state_update') && data && 'gfxActive' in data) applyScene(data.gfxActive || null);
+        if (!((msg.type === 'full_state' || msg.type === 'state_update') && data)) return;
+        if (data.ticker && typeof data.ticker === 'object') tickerOn = data.ticker.visible !== false;
+        applyScene('gfxActive' in data ? (data.gfxActive || null) : currentScene);
       } catch (_) {}
     });
   </script>

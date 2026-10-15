@@ -1248,10 +1248,9 @@ function startBreakFromRail() {
     if (!_timer.handle) _timer.handle = setInterval(tickTimer, 1000);
     paintTimer();
   }
-  // The rail title <select> uses an empty value for "— No title —"; send it through verbatim.
-  const titleSel = el('ck-break-title');
-  const title = titleSel ? titleSel.value : 'STARTING SOON';
-  return { visible: true, seconds: _timer.secs, title, thenScene: el('ck-break-thenscene')?.value || '' };
+  // No title here: the title selects apply the moment they change (set_break {title}), so resending
+  // one on every nudge or Show overwrote a headline set from Graphics with the select's default.
+  return { visible: true, seconds: _timer.secs, thenScene: el('ck-break-thenscene')?.value || '' };
 }
 // Push the timer to the overlay countdown (the sidebar countdown display updates in paintTimer).
 function syncTimerToOverlay() {
@@ -1430,10 +1429,11 @@ el('ptp-show')?.addEventListener('click', () => {
   if (_timer.secs === 0) { _timer.secs = _timer.base || 300; }
   if (!_timer.running) { _timer.running = true; if (!_timer.handle) _timer.handle = setInterval(tickTimer, 1000); }
   paintTimer();
+  // Title deliberately left out: the title select applies on change (see below), and resending it
+  // here aired the countdown with no headline over the one set in Graphics.
   send('set_break', {
     visible: true,
     seconds: _timer.secs,
-    title: el('ptp-break-title') ? el('ptp-break-title').value : 'STARTING SOON',
     thenScene: el('ptp-break-thenscene')?.value || ''
   });
 });
