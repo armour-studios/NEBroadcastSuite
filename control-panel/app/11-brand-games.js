@@ -2698,7 +2698,7 @@ function applySceneControl(obs) {
     } else {
       btn.disabled = true;
       btn.style.opacity = '0.45';
-      btn.title = sceneName ? 'Connect to OBS to use' : 'No scene mapped (Apps > Streaming software)';
+      btn.title = sceneName ? 'Connect to OBS to use' : 'No scene picked (Apps > Streaming software > Scene for each moment)';
     }
     btnWrap.appendChild(btn);
   });
@@ -2715,7 +2715,7 @@ function applySceneControl(obs) {
   if (hint) {
     hint.textContent = !connected
       ? 'Not connected to OBS. Connect it under Apps > Streaming software.'
-      : (anyMapped ? '' : 'No scenes mapped yet. Set them under Apps > Streaming software.');
+      : (anyMapped ? '' : 'No scenes picked yet. Pick them under Apps > Streaming software > Scene for each moment.');
   }
 }
 
@@ -2872,6 +2872,7 @@ el('check-obs-autoreplay')?.addEventListener('change', () => send('set_obs_setti
 el('check-obs-kickoff')?.addEventListener('change', () => send('set_obs_settings', getObsPayload()));
 el('select-obs-kickoff-scene')?.addEventListener('change', () => send('set_obs_settings', getObsPayload()));
 el('check-commercial-auto-return')?.addEventListener('change', function () { send('set_commercial_auto_return', { enabled: this.checked }); });
+document.querySelectorAll('#sw-scene-roles select[data-scene-key]').forEach((sel) => sel.addEventListener('change', () => send('set_obs_settings', getObsPayload())));
 
 el('btn-obs-test')?.addEventListener('click', () => {
   send('set_obs_settings', getObsPayload());

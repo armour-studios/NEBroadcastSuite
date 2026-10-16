@@ -6212,7 +6212,7 @@
           <!-- SERIES STATS (Rocket League) -->
           <div class="gfx-scene-panel" data-gfxpanel="seriesstats" style="display:none;">
             <div class="gfx-scene-body">
-              <p class="field-hint" style="margin:0 0 8px;">Every game of the series added together — goals, assists, saves, shots and demos per player, plus team totals. The post-game board on the RL HUD is unchanged; this is a separate graphic. Needs <strong>Keep stats across the series</strong> on (below, or in Match — Teams ▸ gear) — until then only the game being played can be shown.</p>
+              <p class="field-hint" style="margin:0 0 8px;">Every game of the series added together — goals, assists, saves, shots and demos per player, plus team totals. The post-game board on the RL HUD is unchanged; this is a separate graphic. Needs <strong>Keep stats across the series</strong> on (below, or in Settings ▸ Games ▸ Rocket League) — until then only the game being played can be shown.</p>
               <div class="gfx-ctrl-row">
                 <span class="field-label" data-gfx="fix">Caching</span>
                 <label class="msp-toggle" style="margin:0;"><input type="checkbox" id="gfx-ss-enabled"> Keep stats across the series</label>
@@ -7672,7 +7672,7 @@
           <div class="int-card-name">Valorant</div>
           <div class="int-card-tag">Live scoreboard and player data via the Overwolf relay on the PC in the match.</div>
         </div>
-        <span class="int-card-status" data-st="ready">Local client</span>
+        <span class="int-card-status" data-st="off">No relay</span>
       </div>
       <div class="int-card" data-card="lol" data-goto="games">
         <div class="int-card-logo mono-lol">LoL</div>
@@ -7680,7 +7680,7 @@
           <div class="int-card-name">League of Legends</div>
           <div class="int-card-tag">Champ-select draft board and in-game HUD from the local League client.</div>
         </div>
-        <span class="int-card-status" data-st="ready">Local client</span>
+        <span class="int-card-status" data-st="off">Waiting for League</span>
       </div>
     </div>
   </div>
@@ -9039,7 +9039,7 @@
           <li>Install <strong>Overwolf</strong> on the PC that will be in the Valorant match (an observer seat counts).</li>
           <li>Install the <strong>NE Broadcast Suite Relay</strong> on that PC (Overwolf store, or for testing: Overwolf settings &rsaquo; About &rsaquo; Development options &rsaquo; Load unpacked extension &rsaquo; <code>companion-overwolf/</code>).</li>
           <li>Open the relay from the Overwolf dock. Same PC: choose <strong>On this PC</strong>. Another PC: turn on <strong>Accept relays from other PCs</strong> above, then choose <strong>On another PC</strong> in the relay and type in the address, port and pairing code shown here.</li>
-          <li>Set the active game to <strong>Valorant</strong> on the Dashboard and join the match. The relay starts with the game.</li>
+          <li>Pick <strong>Valorant</strong> in the game menu at the top of the app, then join the match. The relay starts with the game.</li>
         </ol>
         <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.07);">
           <strong style="color:#e0e0e0;">For observer/spectator coverage:</strong><br>
@@ -9069,7 +9069,7 @@
         <strong style="color:#e0e0e0; display:block; margin-bottom:6px;">Setup steps</strong>
         <ol style="margin:0; padding-left:18px;">
           <li>Spectate the tournament game in the <strong>League client</strong> on this machine.</li>
-          <li>Set the active game to <strong>League of Legends</strong> on the Dashboard.</li>
+          <li>Pick <strong>League of Legends</strong> in the game menu at the top of the app.</li>
           <li>The HUD connects automatically — pick/ban auto-fills earlier from champ select.</li>
         </ol>
         <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.07); color:#7a8090;">
@@ -9304,7 +9304,7 @@
         <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.07);">
           <strong style="color:#e0e0e0;">Then, in BroadcastStudio:</strong>
           <ol style="margin:6px 0 0; padding-left:18px;">
-            <li>Set the active game to <strong>Apex Legends</strong> on the Dashboard — that starts the WebSocket server.</li>
+            <li>Pick <strong>Apex Legends</strong> in the game menu at the top of the app. That starts the WebSocket server.</li>
             <li>Launch/spectate the match in Apex — it connects automatically (the status chip turns green).</li>
           </ol>
         </div>
@@ -10182,20 +10182,28 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
         </div>
       </div>
 
-      <!-- Kept for the save code, not shown: auto-switch (off for now), the old "after post-game cut
-           to Casters" pair (moved into RL Scene Automation stage 3 on load, server.js), and the scene
-           mapping selects (filled from the scene list, saved with these settings). -->
+      <!-- Kept for the save code, not shown: auto-switch (off for now) and the old "after post-game
+           cut to Casters" delay (moved into RL Scene Automation stage 3 on load, server.js). -->
       <div hidden>
         <input type="checkbox" id="check-obs-autoswitch">
-        <select id="select-obs-scene-casters" class="input-select" data-scene-key="casters"><option value="">— scene —</option></select>
         <input type="number" id="input-obs-postgame-casters" min="0" max="120" step="1" value="0">
-        <select id="select-obs-scene-inGame" class="input-select" data-scene-key="inGame"><option value="">— None —</option></select>
-        <select id="select-obs-scene-replay" class="input-select" data-scene-key="replay"><option value="">— None —</option></select>
-        <select id="select-obs-scene-postGame" class="input-select" data-scene-key="postGame"><option value="">— None —</option></select>
-        <select id="select-obs-scene-break" class="input-select" data-scene-key="break"><option value="">— None —</option></select>
-        <select id="select-obs-scene-commercial" class="input-select" data-scene-key="commercial"><option value="">— None —</option></select>
-        <select id="select-obs-scene-bracket" class="input-select" data-scene-key="bracket"><option value="">— None —</option></select>
-        <input type="checkbox" id="check-commercial-auto-return" checked>
+      </div>
+      <!-- Which scene each moment cuts to: ad breaks, the break screen, the casters, the bracket, replays.
+           Filled from the connected app's scene list (populateObsSceneSelects) and saved on change.
+           Error messages for ads, breaks and cut buttons point here. -->
+      <div class="sw-setup-card" id="sw-scene-roles">
+        <b>Scene for each moment</b>
+        <p>The scene the app cuts to for each of these. Build show scenes fills them in; pick your own scenes here.</p>
+        <div class="sw-role-grid" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px 14px; margin-top:8px;">
+          <label class="field-label">Ad break<select id="select-obs-scene-commercial" class="input-select" data-scene-key="commercial"><option value="">— None —</option></select></label>
+          <label class="field-label">Break screen<select id="select-obs-scene-break" class="input-select" data-scene-key="break"><option value="">— None —</option></select></label>
+          <label class="field-label">Casters / desk<select id="select-obs-scene-casters" class="input-select" data-scene-key="casters"><option value="">— scene —</option></select></label>
+          <label class="field-label">Bracket<select id="select-obs-scene-bracket" class="input-select" data-scene-key="bracket"><option value="">— None —</option></select></label>
+          <label class="field-label">In game<select id="select-obs-scene-inGame" class="input-select" data-scene-key="inGame"><option value="">— None —</option></select></label>
+          <label class="field-label">Replay<select id="select-obs-scene-replay" class="input-select" data-scene-key="replay"><option value="">— None —</option></select></label>
+          <label class="field-label">Post-game<select id="select-obs-scene-postGame" class="input-select" data-scene-key="postGame"><option value="">— None —</option></select></label>
+        </div>
+        <label class="qt-toggle" style="margin-top:10px;"><span>After an ad, cut back to the scene that was live</span><span class="switch"><input type="checkbox" id="check-commercial-auto-return" checked><span class="slider"></span></span></label>
       </div>
     </section>
 
@@ -11871,7 +11879,8 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
               <div id="qpred-outcomes" style="display:flex;flex-direction:column;gap:10px;"></div>
               <div class="tw-pred-active-foot">
                 <span id="qpred-timer" class="tw-pred-timer"></span>
-                <button id="btn-qpred-cancel" class="btn btn-danger btn-sm">Cancel</button>
+                <button id="btn-qpred-lock" class="btn btn-secondary btn-sm" title="Close voting now; you can still declare the winner">Lock now</button>
+                <button id="btn-qpred-cancel" class="btn btn-danger btn-sm" title="Cancel the prediction and refund every viewer's points">Cancel</button>
               </div>
             </div>
 

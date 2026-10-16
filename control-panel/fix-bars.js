@@ -27,12 +27,28 @@
   // fixes [{ label, run }].
   const CHECKS = [
     {
+      // The ACTIVE switcher (OBS / Streamlabs, or vMix when it is the target) is down. It used to
+      // look at OBS only, so a vMix drop raised nothing, and it never said why.
       id: 'switcher-down', level: 'bad', pages: [], grace: 8000,
-      test: (s) => (s.obs && s.obs.enabled && !s.obs.connected && !(s.vmix && s.vmix.connected))
-        ? switcherName(s) + ' is not connected, so scene cuts, replays and Add to OBS do nothing.' : '',
+      test: (s) => {
+        const vm = s.switcher && s.switcher.target === 'vmix';
+        const sw = vm ? (s.vmix || {}) : (s.obs || {});
+        if (!sw.enabled || sw.connected) return '';
+        const name = vm ? 'vMix' : switcherName(s);
+        const err = String(sw.lastError || '');
+        const why = /auth|password|identif/i.test(err) ? ' The password was refused: check it in Settings.'
+          : /ECONNREFUSED|not reachable|refused/i.test(err) ? (vm ? ' Start vMix and turn on its Web API (Settings > Web Controller).' : ' Start ' + name + ' and turn on its WebSocket server (Tools > WebSocket Server Settings).')
+          : (err ? ' (' + err + ')' : '');
+        return name + ' is not connected, so scene cuts, replays and Add to ' + name + ' do nothing.' + why;
+      },
       fixes: [
-        { label: 'Reconnect', run: () => { if (typeof send === 'function') send('obs_test_connection'); } },
-        { label: 'Settings', ghost: true, run: () => openApp('obs') },
+        { label: 'Reconnect', run: () => {
+          if (typeof send !== 'function') return;
+          const s = st();
+          if (s.switcher && s.switcher.target === 'vmix') send('vmix_test_connection', { toast: true });
+          else send('obs_test_connection', { toast: true });
+        } },
+        { label: 'Settings', ghost: true, run: () => openApp('obs') },   // OBS, Streamlabs and vMix share one Streaming software screen
       ],
     },
     {

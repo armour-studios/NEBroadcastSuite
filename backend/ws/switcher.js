@@ -423,12 +423,12 @@ const handlers = {
         state.vmix.connected = true; state.vmix.lastError = null;
         Object.assign(state.vmix, { version: s.version, edition: s.edition, inputs: s.inputs, overlays: s.overlays, active: s.active, preview: s.preview, streaming: s.streaming, recording: s.recording });
         broadcastFullState();
-        ws.send(JSON.stringify({ type: 'vmix-result', data: { ok: true, message: `Connected — vMix ${s.version} (${s.edition}), ${s.inputs.length} input(s).`, inputs: s.inputs } }));
+        ws.send(JSON.stringify({ type: 'vmix-result', data: { ok: true, toast: !!(msg.data && msg.data.toast), message: `Connected — vMix ${s.version} (${s.edition}), ${s.inputs.length} input(s).`, inputs: s.inputs } }));
       } catch (e) {
         state.vmix.connected = false;
         state.vmix.lastError = e.code === 'ECONNREFUSED' ? 'vMix not reachable (running with Web API on?)' : e.message;
         broadcastFullState();
-        ws.send(JSON.stringify({ type: 'vmix-result', data: { ok: false, message: state.vmix.lastError } }));
+        ws.send(JSON.stringify({ type: 'vmix-result', data: { ok: false, toast: !!(msg.data && msg.data.toast), message: state.vmix.lastError } }));
       }
     })();
   },
@@ -444,9 +444,10 @@ const handlers = {
       const scenes = state.obs.availableScenes || [];
       ws.send(JSON.stringify({
         type: 'obs-result',
+        // toast: a Reconnect from a problem bar has no settings field on screen to show the answer in.
         data: ok
-          ? { ok: true, message: `Connected — found ${scenes.length} scene(s).`, scenes }
-          : { ok: false, message: state.obs.lastError || 'Connection failed.' }
+          ? { ok: true, toast: !!(msg.data && msg.data.toast), message: `Connected — found ${scenes.length} scene(s).`, scenes }
+          : { ok: false, toast: !!(msg.data && msg.data.toast), message: state.obs.lastError || 'Connection failed.' }
       }));
     })();
   },

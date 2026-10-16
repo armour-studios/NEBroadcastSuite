@@ -11042,7 +11042,7 @@ function startCommercial() {
   const vm = switcherIsVmix();
   const ready = vm ? (state.vmix.enabled && state.vmix.connected) : (obsClient && obsClient.isConnected());
   if (!ready || !target) {
-    return { ok: false, message: !target ? `Map a Commercial ${vm ? 'input' : 'scene'} under Apps > Streaming software first.` : (vm ? 'vMix is not reachable.' : `Not connected to ${obsAppName()}.`) };
+    return { ok: false, message: !target ? `Pick an ad break ${vm ? 'input' : 'scene'} under Apps > Streaming software > Scene for each moment first.` : (vm ? 'vMix is not reachable.' : `Not connected to ${obsAppName()}.`) };
   }
   // A second Start while one is running kept cutting but overwrote returnScene with the commercial
   // scene itself, so End "returned" to the commercial and the show was stranded there.
@@ -11788,7 +11788,7 @@ const RL_SCENE_FAIL_MESSAGES = {
   obs_not_connected: 'OBS is not connected',
   obs_disabled: 'OBS is turned off (Apps > Streaming software)',
   ai_shielded: 'AI director shield is active',
-  scene_missing: 'that scene no longer exists in OBS (renamed/deleted) — re-pick it in Match ▸ Teams gear',
+  scene_missing: 'that scene no longer exists in OBS (renamed/deleted) — re-pick it in Settings ▸ Games ▸ Rocket League ▸ Automation',
   vmix_disabled: 'vMix is the switcher but is turned off (Apps > vMix)',
   vmix_not_connected: 'vMix is not reachable (is it running with the Web API on?)',
   input_missing: 'vMix has no input with that title (renamed/deleted) — re-pick it'
@@ -13186,7 +13186,7 @@ function finalizePostGameBoard() {
     armPostGameCut(pg.scene, pg.delaySec, pg.transition);
   } else if (pg && pg.enabled && !pg.scene) {
     // Toggle is on but no scene chosen — that's silent misconfiguration; say so.
-    broadcast(bridgeClients, { type: 'rl-scene-result', data: { ok: false, phase: 'postgame', notify: true, message: 'Post-game cut is ON but no scene is selected — pick one in Match ▸ Teams gear.' } });
+    broadcast(bridgeClients, { type: 'rl-scene-result', data: { ok: false, phase: 'postgame', notify: true, message: 'Post-game cut is ON but no scene is selected — pick one in Settings ▸ Games ▸ Rocket League ▸ Automation.' } });
   } else if (castersSec > 0) {
     // Settings ▸ OBS "After post-game, auto-switch to Casters in N seconds" — this used to be stored
     // but NEVER fired (the code only read state.obs.postGame). Now it cuts to the mapped Casters scene.
@@ -13194,7 +13194,7 @@ function finalizePostGameBoard() {
     if (castersScene) {
       armPostGameCut(castersScene, castersSec, '');
     } else {
-      broadcast(bridgeClients, { type: 'rl-scene-result', data: { ok: false, phase: 'postgame', notify: true, message: 'Auto-switch to Casters is set, but no Casters/Cams scene is mapped — map one in Settings ▸ OBS scene mapping.' } });
+      broadcast(bridgeClients, { type: 'rl-scene-result', data: { ok: false, phase: 'postgame', notify: true, message: 'Auto-switch to Casters is set, but no Casters scene is picked — pick one in Apps ▸ Streaming software ▸ Scene for each moment.' } });
     }
   }
 }

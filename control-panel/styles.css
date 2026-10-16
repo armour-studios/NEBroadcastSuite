@@ -11240,6 +11240,10 @@ body.gfx-board-open { overflow: hidden; }
   font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .dkc-btn:hover:not(:disabled) { border-color: var(--cp-accent); }
 .dkc-btn:disabled { opacity: .4; cursor: default; }
+/* Rocket League row on the dock Match card: the post-game board is up = the clear button is the next move */
+.dkc-rl { gap: 8px; margin-top: 10px; }
+.dkc-rl .dkc-btn { flex: 1; }
+.dkc-btn.is-hot { border-color: #f59e0b; color: #fbbf24; background: rgba(245,158,11,.12); }
 .dkc-btn-live { background: #e5383b; border-color: #e5383b; color: #fff; }
 .dkc-btn-off { background: rgba(255,255,255,.08); }
 .dkc-clock { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .02em; color: var(--text); }

@@ -180,6 +180,11 @@ function renderIntegrationStore(data) {
                    (data.csgo && data.csgo.connected) ? 'Connected' : 'Waiting for game') ? 1 : 0;
   const sd = !!(data.streamdeck && data.streamdeck.connected);
   on += set('streamdeck', sd ? 'on' : 'off', sd ? 'Connected' : 'Not installed') ? 1 : 0;
+  // Valorant only ever arrives through the Overwolf relay: say whether a relay is reporting at all.
+  const valRelay = Object.values((data.gameRelay && data.gameRelay.relays) || {}).some((r) => r && r.game === 'val' && Date.now() - r.lastSeen < 30000);
+  const vl = data.valorant || {};
+  on += set('valorant', vl.connected ? 'on' : (valRelay ? 'warn' : 'off'), vl.connected ? 'Relay live' : (valRelay ? 'Relay running, no match' : 'No relay')) ? 1 : 0;
+  on += set('lol', (data.lol && data.lol.connected) ? 'on' : 'off', (data.lol && data.lol.connected) ? 'Connected' : 'Waiting for League') ? 1 : 0;
   const dt = data.dota || {};
   on += set('dota2', dt.connected ? 'on' : 'off', dt.connected ? 'Connected' : (dt.cfgPath ? 'Waiting for game' : 'Not set up')) ? 1 : 0;
   const sdStatus = el('streamdeck-conn-status');

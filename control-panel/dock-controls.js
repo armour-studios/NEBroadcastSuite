@@ -56,7 +56,7 @@
     return JSON.stringify([
       (s.teams && s.teams.blue && [s.teams.blue.name, s.teams.blue.abbr, s.teams.blue.color]) || 0,
       (s.teams && s.teams.orange && [s.teams.orange.name, s.teams.orange.abbr, s.teams.orange.color]) || 0,
-      s.series, s.game && s.game.number, s.bestOf,
+      s.series, s.game && s.game.number, s.bestOf, s.activeGame, s.view, !!s.rlPaused, !!s.rlConnected,
       !!b.visible, b.endsAt || 0, b.frozenSeconds, b.title,
       !!(s.ticker && s.ticker.visible), !!(s.casters && s.casters.visible), !!((s.mainBanner || s.banner || {}).visible),
       graphicChips().map((c) => c.id + (c.on ? '+' : '-')).join(','),
@@ -160,6 +160,10 @@
             ${Array.from({ length: bestOf }, (_, i) => i + 1).map((n) => `<button type="button" class="dkc-seg-btn${n === gnum ? ' is-on' : ''}" data-act="game-set" data-n="${n}" aria-pressed="${n === gnum}" title="Game ${n} of ${bestOf}">${n}</button>`).join('')}
           </div>
         </div>
+        ${s.activeGame === 'rocket-league' ? `<div class="dkc-row dkc-rl">
+          <button type="button" class="dkc-btn${s.view === 'scoreboard' ? ' is-hot' : ''}" data-act="rl-clear" title="Take the post-game scoreboard off the HUD now. The series score and team names stay.">${s.view === 'scoreboard' ? 'Clear post-game board' : 'Clear scoreboard'}</button>
+          <button type="button" class="dkc-btn" data-act="rl-pause" ${s.rlConnected ? '' : 'disabled'} title="${s.rlConnected ? 'Pause or resume the match in Rocket League' : 'Rocket League is not connected'}">${s.rlPaused ? 'Resume match' : 'Pause match'}</button>
+        </div>` : ''}
       </section>
 
       <section class="dkc-card dkc-break">
@@ -211,7 +215,7 @@
         <div class="dkc-row">
           <button type="button" class="dkc-btn" data-act="replay" ${obs.connected ? '' : 'disabled'} title="Save the last moments from the replay buffer">Save replay</button>
           <span class="dkc-gap"></span>
-          <button type="button" class="dkc-btn ${s.commercial && s.commercial.active ? 'dkc-btn-live' : ''}" data-act="ad" ${obs.connected ? '' : 'disabled'} title="Cut to your ad scene, press again to come back">${s.commercial && s.commercial.active ? 'End ad break' : 'Ad break'}</button>
+          <button type="button" class="dkc-btn ${s.commercial && s.commercial.active ? 'dkc-btn-live' : ''}" data-act="ad" ${obs.connected ? '' : 'disabled'} title="Cuts OBS to your ad scene (this does not run a Twitch ad; that is the AD chip in the top bar). Press again to come back.">${s.commercial && s.commercial.active ? 'Back from ad scene' : 'Cut to ad scene'}</button>
         </div>
       </section>
 
@@ -264,6 +268,9 @@
     if (act === 'score') tx('adjust_series', { side: b.dataset.side, delta: Number(b.dataset.d) });
     else if (act === 'game-set') { const d = Number(b.dataset.n) - ((s.game && s.game.number) || 1); if (d) tx('adjust_game_number', { delta: d }); }
     else if (act === 'swap') tx('swap_teams', {});
+    // Rocket League: clear a post-game board that has not left by itself; pause / resume the match.
+    else if (act === 'rl-clear') tx('clear_scoreboard', {});
+    else if (act === 'rl-pause') tx('set_rl_paused', { paused: !s.rlPaused });
     // Break timer: drive app.js's producer timer so the top bar and the popover stay in step.
     else if (act === 'bt-set') { if (typeof setTimerSecs === 'function') setTimerSecs(Number(b.dataset.n)); else tx('set_break', { seconds: Number(b.dataset.n) }); tick(); }
     else if (act === 'bt-adj') {

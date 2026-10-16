@@ -1073,26 +1073,26 @@ async function _adPost(url, body, okMsg, color) {
     if (body) { opts.headers = { 'Content-Type': 'application/json' }; opts.body = JSON.stringify(body); }
     const r = await fetch('http://127.0.0.1:3000' + url, opts);
     const j = await r.json().catch(() => ({}));
-    if (r.ok && j.success) showToast(okMsg, color, 4000);
-    else {
-      const msg = String(j.error || 'request failed');
-      showToast(/twitch/i.test(msg) ? msg + (/not connected/i.test(msg) ? '. Connect it under Apps > Twitch.' : '') : 'Twitch: ' + msg, '#c53030', 5000);
-    }
-  } catch (err) { showToast('Twitch request failed: ' + err.message, '#c53030', 5000); }
+    if (r.ok && j.success) { showToast(okMsg, color, 4000); return true; }
+    const msg = String(j.error || 'request failed');
+    showToast(/twitch/i.test(msg) ? msg + (/not connected/i.test(msg) ? '. Connect it under Apps > Twitch.' : '') : 'Twitch: ' + msg, '#c53030', 5000);
+    return false;
+  } catch (err) { showToast('Twitch request failed: ' + err.message, '#c53030', 5000); return false; }
 }
 let _adLocalTimer = null;
-el('tb-ad-play')?.addEventListener('click', () => {
+el('tb-ad-play')?.addEventListener('click', async () => {
   if (!adsAreEnabled()) { showToast('Ads are turned off', '#c53030', 3000); closeAdMenu(); return; }
   const sel = el('tb-ad-length'); const length = parseInt(sel?.value) || 30;
   const label = (sel && sel.selectedOptions[0]) ? sel.selectedOptions[0].textContent : (length + 's');
-  // Start a client-side countdown immediately so the chip updates without waiting for EventSub.
-  // The EventSub twitch_ad_break handler will overwrite _adState with the accurate endsAt if it fires.
+  // Only once Twitch has taken it: the chip used to count down "Ad Break" for an ad that failed.
+  if (!await _adPost('/api/twitch/ad/run', { length }, `Running a ${label} Twitch ad break`, '#9147ff')) return;
+  // Client-side countdown so the chip updates without waiting for EventSub; the EventSub
+  // twitch_ad_break handler overwrites _adState with the accurate endsAt if it fires.
   _adState.adBreak = true;
   _adState.adBreakEndsAt = Date.now() + length * 1000;
   renderAdChip();
   if (_adLocalTimer) clearTimeout(_adLocalTimer);
   _adLocalTimer = setTimeout(() => { _adLocalTimer = null; if (_adState.adBreak && Date.now() >= _adState.adBreakEndsAt - 2000) { _adState.adBreak = false; _adState.adBreakEndsAt = 0; renderAdChip(); } }, (length + 5) * 1000);
-  _adPost('/api/twitch/ad/run', { length }, `Running a ${label} Twitch ad break`, '#9147ff');
 });
 el('tb-ad-snooze')?.addEventListener('click', () => {
   _adPost('/api/twitch/ad/snooze', null, 'Snoozed the next Twitch ad', '#4ade80');

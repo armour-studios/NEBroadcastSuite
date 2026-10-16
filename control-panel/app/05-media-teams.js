@@ -2506,7 +2506,7 @@ function wireScorecard(containerId, sfx) {
     // Destructive: it wipes the on-air board. Same confirm the old Settings-strip button had —
     // moving it next to the score puts it within easy reach of a mis-click mid-game.
     else if (kind === 'clear-board') {
-      appConfirm('Clear the on-air scoreboard now? Team names, scores and series reset on the overlay immediately.', 'Clear scoreboard')
+      appConfirm('Take the post-game scoreboard off the HUD now? The series score and team names are kept.', 'Clear scoreboard')
         .then((ok) => { if (ok) send('clear_scoreboard', {}); });
     }
     else if (kind === 'label-upcoming') {

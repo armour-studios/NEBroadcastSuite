@@ -12188,7 +12188,7 @@ function wireScorecard(containerId, sfx) {
     // Destructive: it wipes the on-air board. Same confirm the old Settings-strip button had —
     // moving it next to the score puts it within easy reach of a mis-click mid-game.
     else if (kind === 'clear-board') {
-      appConfirm('Clear the on-air scoreboard now? Team names, scores and series reset on the overlay immediately.', 'Clear scoreboard')
+      appConfirm('Take the post-game scoreboard off the HUD now? The series score and team names are kept.', 'Clear scoreboard')
         .then((ok) => { if (ok) send('clear_scoreboard', {}); });
     }
     else if (kind === 'label-upcoming') {
@@ -20814,7 +20814,7 @@ el('btn-ad-break')?.addEventListener('click', () => {
   if (!obs.connected) { flashHotkeyHint('Connect OBS first (Integrations).'); return; }
   const scenes = obs.scenes || {};
   if (!(scenes.commercial || scenes.break) && !(currentState.commercial && currentState.commercial.active)) {
-    flashHotkeyHint('Map a Commercial scene under Apps > Streaming software.');
+    flashHotkeyHint('Pick an ad break scene under Apps > Streaming software > Scene for each moment.');
     document.querySelector('.tab-btn[data-tab="integrations"]')?.click();
     return;
   }
@@ -26130,7 +26130,7 @@ function applySceneControl(obs) {
     } else {
       btn.disabled = true;
       btn.style.opacity = '0.45';
-      btn.title = sceneName ? 'Connect to OBS to use' : 'No scene mapped (Apps > Streaming software)';
+      btn.title = sceneName ? 'Connect to OBS to use' : 'No scene picked (Apps > Streaming software > Scene for each moment)';
     }
     btnWrap.appendChild(btn);
   });
@@ -26147,7 +26147,7 @@ function applySceneControl(obs) {
   if (hint) {
     hint.textContent = !connected
       ? 'Not connected to OBS. Connect it under Apps > Streaming software.'
-      : (anyMapped ? '' : 'No scenes mapped yet. Set them under Apps > Streaming software.');
+      : (anyMapped ? '' : 'No scenes picked yet. Pick them under Apps > Streaming software > Scene for each moment.');
   }
 }
 
@@ -26304,6 +26304,7 @@ el('check-obs-autoreplay')?.addEventListener('change', () => send('set_obs_setti
 el('check-obs-kickoff')?.addEventListener('change', () => send('set_obs_settings', getObsPayload()));
 el('select-obs-kickoff-scene')?.addEventListener('change', () => send('set_obs_settings', getObsPayload()));
 el('check-commercial-auto-return')?.addEventListener('change', function () { send('set_commercial_auto_return', { enabled: this.checked }); });
+document.querySelectorAll('#sw-scene-roles select[data-scene-key]').forEach((sel) => sel.addEventListener('change', () => send('set_obs_settings', getObsPayload())));
 
 el('btn-obs-test')?.addEventListener('click', () => {
   send('set_obs_settings', getObsPayload());
@@ -26518,6 +26519,11 @@ function renderIntegrationStore(data) {
                    (data.csgo && data.csgo.connected) ? 'Connected' : 'Waiting for game') ? 1 : 0;
   const sd = !!(data.streamdeck && data.streamdeck.connected);
   on += set('streamdeck', sd ? 'on' : 'off', sd ? 'Connected' : 'Not installed') ? 1 : 0;
+  // Valorant only ever arrives through the Overwolf relay: say whether a relay is reporting at all.
+  const valRelay = Object.values((data.gameRelay && data.gameRelay.relays) || {}).some((r) => r && r.game === 'val' && Date.now() - r.lastSeen < 30000);
+  const vl = data.valorant || {};
+  on += set('valorant', vl.connected ? 'on' : (valRelay ? 'warn' : 'off'), vl.connected ? 'Relay live' : (valRelay ? 'Relay running, no match' : 'No relay')) ? 1 : 0;
+  on += set('lol', (data.lol && data.lol.connected) ? 'on' : 'off', (data.lol && data.lol.connected) ? 'Connected' : 'Waiting for League') ? 1 : 0;
   const dt = data.dota || {};
   on += set('dota2', dt.connected ? 'on' : 'off', dt.connected ? 'Connected' : (dt.cfgPath ? 'Waiting for game' : 'Not set up')) ? 1 : 0;
   const sdStatus = el('streamdeck-conn-status');
@@ -34118,7 +34124,12 @@ function renderPredQuickBar(twitch) {
   if (!activeEl || !createEl) return;
 
   const pred = twitch?.predictions?.current;
-  const isActive = pred && (pred.state === 'ACTIVE' || pred.state === 'active');
+  const st = pred ? String(pred.state || '').toUpperCase() : '';
+  // LOCKED is still in progress: voting has closed but the winner has not been declared. Treating
+  // only ACTIVE as live swapped the card back to the Create form, with no Declare Winner or Cancel.
+  const isActive = st === 'ACTIVE' || st === 'LOCKED';
+  const lockBtn = el('btn-qpred-lock');
+  if (lockBtn) lockBtn.style.display = st === 'ACTIVE' ? '' : 'none';
 
   if (isActive) {
     activeEl.style.display = 'block';
@@ -34130,7 +34141,10 @@ function renderPredQuickBar(twitch) {
     if (titleEl) titleEl.textContent = pred.title;
 
     const timerEl = el('qpred-timer');
-    if (timerEl && pred.endsAt) {
+    if (timerEl && st === 'LOCKED') {
+      timerEl.textContent = 'Voting closed: declare the winner';
+      timerEl.style.color = '#fbbf24';
+    } else if (timerEl && pred.endsAt) {
       const secsLeft = Math.max(0, Math.floor((new Date(pred.endsAt) - Date.now()) / 1000));
       if (secsLeft > 0) {
         const m = Math.floor(secsLeft / 60), s = secsLeft % 60;
@@ -34222,9 +34236,24 @@ el('btn-qpred-create')?.addEventListener('click', async () => {
   }
 });
 
-// Prediction quick bar — cancel
+// Prediction quick bar — lock voting now
+el('btn-qpred-lock')?.addEventListener('click', async () => {
+  const btn = el('btn-qpred-lock');
+  btn.disabled = true;
+  try {
+    const r = await fetch('http://127.0.0.1:3000/api/twitch/prediction/lock', { method: 'POST' });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Failed');
+  } catch (err) {
+    showToast('Could not lock the prediction: ' + err.message, '#c53030', 5000);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// Prediction quick bar — cancel (refunds everyone: asks first)
 el('btn-qpred-cancel')?.addEventListener('click', async () => {
   const btn = el('btn-qpred-cancel');
+  if (!await appConfirm('Cancel this prediction? Every viewer gets their points back.', 'Cancel prediction')) return;
   btn.disabled = true;
   try {
     const r = await fetch('http://127.0.0.1:3000/api/twitch/prediction/cancel', { method: 'POST' });
@@ -35244,6 +35273,7 @@ async function connect() {
     } else if (msg.type === 'vmix-result') {
       const elx = el('vmix-result');
       if (elx) { elx.textContent = msg.data.message || ''; elx.style.color = msg.data.ok ? '#9ae6b4' : '#f56565'; }
+      if (msg.data.toast && msg.data.message) showToast(msg.data.message, msg.data.ok ? '#22c55e' : '#f56565', msg.data.ok ? 3000 : 8000);
     } else if (msg.type === 'autofollow-pushed') {
       showToast(msg.data.message || 'Auto-follow updated the match.', '#8b5cf6', 6000);
     } else if (msg.type === 'obs-ensure-result') {
@@ -36814,26 +36844,26 @@ async function _adPost(url, body, okMsg, color) {
     if (body) { opts.headers = { 'Content-Type': 'application/json' }; opts.body = JSON.stringify(body); }
     const r = await fetch('http://127.0.0.1:3000' + url, opts);
     const j = await r.json().catch(() => ({}));
-    if (r.ok && j.success) showToast(okMsg, color, 4000);
-    else {
-      const msg = String(j.error || 'request failed');
-      showToast(/twitch/i.test(msg) ? msg + (/not connected/i.test(msg) ? '. Connect it under Apps > Twitch.' : '') : 'Twitch: ' + msg, '#c53030', 5000);
-    }
-  } catch (err) { showToast('Twitch request failed: ' + err.message, '#c53030', 5000); }
+    if (r.ok && j.success) { showToast(okMsg, color, 4000); return true; }
+    const msg = String(j.error || 'request failed');
+    showToast(/twitch/i.test(msg) ? msg + (/not connected/i.test(msg) ? '. Connect it under Apps > Twitch.' : '') : 'Twitch: ' + msg, '#c53030', 5000);
+    return false;
+  } catch (err) { showToast('Twitch request failed: ' + err.message, '#c53030', 5000); return false; }
 }
 let _adLocalTimer = null;
-el('tb-ad-play')?.addEventListener('click', () => {
+el('tb-ad-play')?.addEventListener('click', async () => {
   if (!adsAreEnabled()) { showToast('Ads are turned off', '#c53030', 3000); closeAdMenu(); return; }
   const sel = el('tb-ad-length'); const length = parseInt(sel?.value) || 30;
   const label = (sel && sel.selectedOptions[0]) ? sel.selectedOptions[0].textContent : (length + 's');
-  // Start a client-side countdown immediately so the chip updates without waiting for EventSub.
-  // The EventSub twitch_ad_break handler will overwrite _adState with the accurate endsAt if it fires.
+  // Only once Twitch has taken it: the chip used to count down "Ad Break" for an ad that failed.
+  if (!await _adPost('/api/twitch/ad/run', { length }, `Running a ${label} Twitch ad break`, '#9147ff')) return;
+  // Client-side countdown so the chip updates without waiting for EventSub; the EventSub
+  // twitch_ad_break handler overwrites _adState with the accurate endsAt if it fires.
   _adState.adBreak = true;
   _adState.adBreakEndsAt = Date.now() + length * 1000;
   renderAdChip();
   if (_adLocalTimer) clearTimeout(_adLocalTimer);
   _adLocalTimer = setTimeout(() => { _adLocalTimer = null; if (_adState.adBreak && Date.now() >= _adState.adBreakEndsAt - 2000) { _adState.adBreak = false; _adState.adBreakEndsAt = 0; renderAdChip(); } }, (length + 5) * 1000);
-  _adPost('/api/twitch/ad/run', { length }, `Running a ${label} Twitch ad break`, '#9147ff');
 });
 el('tb-ad-snooze')?.addEventListener('click', () => {
   _adPost('/api/twitch/ad/snooze', null, 'Snoozed the next Twitch ad', '#4ade80');

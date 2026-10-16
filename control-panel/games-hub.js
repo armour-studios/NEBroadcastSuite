@@ -23,7 +23,7 @@
   const SECTION = { 'rocket-league': 'rl', csgo: 'cs2', valorant: 'valorant', league: 'league', apex: 'apex',
     fortnite: 'fortnite', rainbow6: 'rainbow6', bedwars: 'bedwars', dota2: 'dota2' };
   const FROM_SECTION = Object.fromEntries(Object.entries(SECTION).map(([k, v]) => [v, k]));
-  const FEED = { 'rocket-league': 'Stats API', csgo: 'Game State Integration', valorant: 'Local client API',
+  const FEED = { 'rocket-league': 'Stats API', csgo: 'Game State Integration', valorant: 'Overwolf relay',
     league: 'Live Client Data API', apex: 'LiveAPI', fortnite: 'Manual scoring', rainbow6: 'Overwolf relay', bedwars: 'Server plugin', dota2: 'Game State Integration' };
   const SHORT = { csgo: 'CS2', league: 'League', rainbow6: 'Rainbow Six', bedwars: 'Bedwars', 'marvel-rivals': 'Rivals',
     'mobile-legends': 'MLBB', 'honor-of-kings': 'HoK', overwatch: 'Overwatch', ggstrive: 'GG Strive', 'marvel-tokon': 'Tokon',
@@ -83,8 +83,12 @@
     switch (id) {
       case 'rocket-league': return d.rlConnected ? on('Connected') : off('Waiting for game');
       case 'csgo': return (d.csgo && d.csgo.connected) ? on('Connected') : off('Waiting for game');
-      case 'valorant': return (d.valorant && d.valorant.connected) ? on('Connected') : off('Waiting for game');
-      case 'league': return (d.lol && d.lol.connected) ? on('Connected') : off('Waiting for game');
+      case 'valorant': {
+        if (d.valorant && d.valorant.connected) return on('Relay live');
+        const relay = Object.values((d.gameRelay && d.gameRelay.relays) || {}).some((r) => r && r.game === 'val' && Date.now() - r.lastSeen < 30000);
+        return off(relay ? 'Relay running, no match yet' : 'Relay not connected');
+      }
+      case 'league': return (d.lol && d.lol.connected) ? on('Connected') : off('Waiting for the League client');
       case 'apex': return (d.apex && d.apex.connected) ? on('Connected') : off(d.activeGame === 'apex' ? 'Waiting for game' : 'Server off');
       case 'rainbow6': { const g = d.r6 && d.r6.gepData; return (g && g.gepConnected && fresh(g)) ? on('Relay connected') : off('Relay not connected'); }
       case 'bedwars': { const b = d.bedwars && d.bedwars.data; return (b && b.connected && fresh(b)) ? on('Server connected') : off('No server data'); }

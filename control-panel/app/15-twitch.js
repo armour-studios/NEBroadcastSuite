@@ -10,7 +10,12 @@ function renderPredQuickBar(twitch) {
   if (!activeEl || !createEl) return;
 
   const pred = twitch?.predictions?.current;
-  const isActive = pred && (pred.state === 'ACTIVE' || pred.state === 'active');
+  const st = pred ? String(pred.state || '').toUpperCase() : '';
+  // LOCKED is still in progress: voting has closed but the winner has not been declared. Treating
+  // only ACTIVE as live swapped the card back to the Create form, with no Declare Winner or Cancel.
+  const isActive = st === 'ACTIVE' || st === 'LOCKED';
+  const lockBtn = el('btn-qpred-lock');
+  if (lockBtn) lockBtn.style.display = st === 'ACTIVE' ? '' : 'none';
 
   if (isActive) {
     activeEl.style.display = 'block';
@@ -22,7 +27,10 @@ function renderPredQuickBar(twitch) {
     if (titleEl) titleEl.textContent = pred.title;
 
     const timerEl = el('qpred-timer');
-    if (timerEl && pred.endsAt) {
+    if (timerEl && st === 'LOCKED') {
+      timerEl.textContent = 'Voting closed: declare the winner';
+      timerEl.style.color = '#fbbf24';
+    } else if (timerEl && pred.endsAt) {
       const secsLeft = Math.max(0, Math.floor((new Date(pred.endsAt) - Date.now()) / 1000));
       if (secsLeft > 0) {
         const m = Math.floor(secsLeft / 60), s = secsLeft % 60;
@@ -114,9 +122,24 @@ el('btn-qpred-create')?.addEventListener('click', async () => {
   }
 });
 
-// Prediction quick bar — cancel
+// Prediction quick bar — lock voting now
+el('btn-qpred-lock')?.addEventListener('click', async () => {
+  const btn = el('btn-qpred-lock');
+  btn.disabled = true;
+  try {
+    const r = await fetch('http://127.0.0.1:3000/api/twitch/prediction/lock', { method: 'POST' });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Failed');
+  } catch (err) {
+    showToast('Could not lock the prediction: ' + err.message, '#c53030', 5000);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// Prediction quick bar — cancel (refunds everyone: asks first)
 el('btn-qpred-cancel')?.addEventListener('click', async () => {
   const btn = el('btn-qpred-cancel');
+  if (!await appConfirm('Cancel this prediction? Every viewer gets their points back.', 'Cancel prediction')) return;
   btn.disabled = true;
   try {
     const r = await fetch('http://127.0.0.1:3000/api/twitch/prediction/cancel', { method: 'POST' });

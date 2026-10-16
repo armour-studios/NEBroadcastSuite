@@ -1588,7 +1588,7 @@ el('btn-ad-break')?.addEventListener('click', () => {
   if (!obs.connected) { flashHotkeyHint('Connect OBS first (Integrations).'); return; }
   const scenes = obs.scenes || {};
   if (!(scenes.commercial || scenes.break) && !(currentState.commercial && currentState.commercial.active)) {
-    flashHotkeyHint('Map a Commercial scene under Apps > Streaming software.');
+    flashHotkeyHint('Pick an ad break scene under Apps > Streaming software > Scene for each moment.');
     document.querySelector('.tab-btn[data-tab="integrations"]')?.click();
     return;
   }
