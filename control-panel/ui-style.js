@@ -578,6 +578,7 @@
       Object.keys(TICK_STEP).forEach(function (id) {
         var w = WIZ.filter(function (x) { return x.id === TICK_STEP[id]; })[0];
         if (w && w.done(s, f)) t[id] = 1;
+        else if (w && w.fresh && w.fresh(s, f) === 'carried') t[id] = 2;   // from the last show
       });
     } catch (e) {}
     return t;
@@ -625,7 +626,7 @@
       var bd = badges[n.id];
       b.innerHTML = '<span class="mx-item-ico">' + svg(n.icon) + '</span><span class="mx-item-label"></span>'
         + (bd ? '<span class="mx-badge mx-badge--' + bd.tone + '"></span>' : '')
-        + (!bd && ticks[n.id] ? '<span class="mx-tick" title="Done">' + svg('tick') + '</span>' : '');
+        + (!bd && ticks[n.id] ? '<span class="mx-tick' + (ticks[n.id] === 2 ? ' is-carried' : '') + '" title="' + (ticks[n.id] === 2 ? 'From your last show: check it is right for tonight' : 'Done') + '">' + svg('tick') + '</span>' : '');
       b.querySelector('.mx-item-label').textContent = n.label;
       if (bd) b.querySelector('.mx-badge').textContent = bd.text;
       if (n.id === cur) b.setAttribute('aria-current', 'page');
@@ -960,6 +961,7 @@
       else if (k === 'sponsors') openDrawer('brand') || go(ITEM.sponsors.go);
       else if (k === 'dock') openDrawer('graphics') || openDock('controls');
       else if (k === 'obs-add') addOverlaysToObs();
+      else if (k === 'obs-build') { if (typeof buildObsShowScenes === 'function') buildObsShowScenes(); }
       else if (k === 'obs-connect') connectObs();
       else if (k === 'app') { var card = b.getAttribute('data-card'); if (!openDrawer(card)) openApp(card); }
       else if (k === 'event') openDrawer('event') || go(ITEM.event.go);
@@ -1063,6 +1065,7 @@
     _obsAddResult = { ok: true, message: 'Adding the overlays to OBS...' };
     if (cr) cr._setupSig = '';
   }
+  window.__mxAddOverlaysToObs = addOverlaysToObs;   // the Overlays page's Put it in OBS card
   // Connect OBS without leaving the Control room. The form fills the real OBS settings fields
   // (Apps > OBS Studio) and presses their Save, so it saves and connects exactly as before.
   function obsFormHTML() {
@@ -1522,8 +1525,36 @@
   var CR_MODE_KEY = 'ne_mx_cr_mode', WIZ_STEP_KEY = 'ne_mx_wiz_step', WIZ_FLAG_KEY = 'ne_mx_wiz_flags';
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  function wizFlags() { try { return JSON.parse(lsGet(WIZ_FLAG_KEY, '{}')) || {}; } catch (e) { return {}; } }
-  function setWizFlag(k) { var f = wizFlags(); f[k] = 1; lsSet(WIZ_FLAG_KEY, JSON.stringify(f)); }
+  // Setup steps are about TONIGHT's show, so their flags last one app session (sessionStorage), and a
+  // step whose data is still last show's (event name, teams, desk) is "carried over", not done.
+  // Done = picked this session: changed since the app opened, or a fresh start / template this session.
+  function ssGet(k, d) { try { var v = sessionStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
+  function ssSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+  function wizFlags() { try { return JSON.parse(ssGet(WIZ_FLAG_KEY, '{}')) || {}; } catch (e) { return {}; } }
+  function setWizFlag(k) { var f = wizFlags(); f[k] = 1; ssSet(WIZ_FLAG_KEY, JSON.stringify(f)); }
+  window.__mxWizFlag = setWizFlag;
+  var WIZ_BASE_KEY = 'ne_mx_wiz_base';
+  function wizSigs(s) {
+    var c = s.casters || {};
+    return {
+      event: String(s.eventName || '').trim(),
+      teams: [((s.teams || {}).blue || {}).name || '', ((s.teams || {}).orange || {}).name || ''].join('|'),
+      talent: JSON.stringify([(c.list || []).map(function (x) { return x && (x.name || x.id); }), (c.lineup || []).map(function (x) { return x && (x.name || x.id || x); })]),
+    };
+  }
+  // The data as it was when this session first saw state; later changes count as tonight's.
+  function wizBase(s) {
+    var b = null; try { b = JSON.parse(ssGet(WIZ_BASE_KEY, 'null')); } catch (e) {}
+    if (!b && s && s.teams) { b = wizSigs(s); ssSet(WIZ_BASE_KEY, JSON.stringify(b)); }
+    return b || {};
+  }
+  // 'done' | 'carried' (there, but from the last show) | '' for event / teams / talent.
+  function stepFresh(s, f, key, has) {
+    if (!has) return '';
+    if (f.template) return 'done';
+    var b = wizBase(s);
+    return (b[key] != null && b[key] === wizSigs(s)[key]) ? 'carried' : 'done';
+  }
   var PLACEHOLDER_TEAM = /^(|tbd|blue team|orange team|team a|team b)$/i;
   function teamSet(s, side) { var n = String((((s.teams || {})[side]) || {}).name || '').trim(); return !PLACEHOLDER_TEAM.test(n); }
   function eventLoaded(s) {
@@ -1542,14 +1573,19 @@
   var WIZ = [
     { id: 'template', title: 'Template', sub: 'Start from a saved show', optional: true,
       done: function (s, f) { return !!f.template; } },
+    // Rocket League is the default game, so a game being set says nothing: the step is done once
+    // the producer picks a game or brand kit this session (or starts fresh / from a template).
     { id: 'look', title: 'Game and look', sub: 'Game, brand kit and colours',
-      done: function (s) { return !!s.activeGame; } },
+      done: function (s, f) { return !!s.activeGame && !!(f.look || f.template); } },
     { id: 'event', title: 'Event', sub: 'Name and tournament',
-      done: function (s) { return !!String(s.eventName || '').trim(); } },
+      fresh: function (s, f) { return stepFresh(s, f, 'event', !!String(s.eventName || '').trim()); },
+      done: function (s, f) { return this.fresh(s, f) === 'done'; } },
     { id: 'teams', title: 'Teams', sub: 'Who is playing and the format',
-      done: function (s) { return teamSet(s, 'blue') && teamSet(s, 'orange'); } },
+      fresh: function (s, f) { return stepFresh(s, f, 'teams', teamSet(s, 'blue') && teamSet(s, 'orange')); },
+      done: function (s, f) { return this.fresh(s, f) === 'done'; } },
     { id: 'talent', title: 'Talent', sub: 'Casters on the desk', optional: true,
-      done: function (s) { var c = s.casters || {}; return ((c.list || []).length + (c.lineup || []).length) > 0; } },
+      fresh: function (s, f) { var c = s.casters || {}; return stepFresh(s, f, 'talent', ((c.list || []).length + (c.lineup || []).length) > 0); },
+      done: function (s, f) { return this.fresh(s, f) === 'done'; } },
     { id: 'obs', title: 'Streaming software', sub: 'Connect, overlays and scenes',
       done: function (s) { var o = s.obs || {}; return swName(s) === 'vMix' ? obsLinked(s) : (!!o.connected && obsHasOverlays(o)); } },
     { id: 'stream', title: 'Stream', sub: 'Twitch and stream title', optional: true,
@@ -1602,7 +1638,7 @@
     }
     if (mode !== 'setup') return;
     var f = wizFlags(), cur = wizStep();
-    var listSig = cur + '|' + WIZ.map(function (w) { return w.done(s, f) ? 1 : 0; }).join('');
+    var listSig = cur + '|' + WIZ.map(function (w) { return w.done(s, f) ? 1 : (w.fresh && w.fresh(s, f) === 'carried' ? 2 : 0); }).join('');
     var nav = cr.querySelector('.mx-wiz-steps');
     if (nav._sig !== listSig) {
       nav._sig = listSig;
@@ -1615,7 +1651,9 @@
         b.setAttribute('data-step', w.id);
         b.innerHTML = '<span class="mx-wiz-n">' + (d ? '' : (i + 1)) + '</span><span class="mx-wiz-t"><b></b><i></i></span>';
         b.querySelector('b').textContent = w.title;
-        b.querySelector('i').textContent = d ? 'Done' : (w.optional ? 'Optional' : w.sub);
+        var carried = !d && w.fresh && w.fresh(s, f) === 'carried';
+        b.querySelector('i').textContent = d ? 'Done' : carried ? 'From your last show: check it' : (w.optional ? 'Optional' : w.sub);
+        if (carried) b.classList.add('is-carried');
         nav.appendChild(b);
       });
     }
@@ -1814,7 +1852,10 @@
            : '<div class="mx-row"><button type="button" class="mx-btn mx-btn-primary" data-cr="obs-add"' + (o.connected ? '' : ' disabled') + '>Add the overlays to OBS</button><span class="mx-hint">Adds the scoreboard and graphics to the scene you are on in OBS.</span></div>'
              + (_obsAddResult && _obsAddResult.message ? '<div class="mx-status' + (_obsAddResult.ok ? '' : ' mx-status--bad') + '">' + h(_obsAddResult.message) + '</div>' : ''))
         + '</div>'
-        + (o.connected ? '<div class="mx-wf"><span>3. Your scenes</span><p class="mx-hint">Match each moment of the show to one of your OBS scenes. The app switches to them for you.</p><div class="mx-scenemap">'
+        // An OBS with only its default scene or two: building the show's scenes beats mapping one
+        // scene to every moment.
+        + (o.connected && scenes.length < 3 ? '<div class="mx-wf"><span>3. Your scenes</span><div class="mx-row"><button type="button" class="mx-btn mx-btn-primary" data-cr="obs-build">Build show scenes</button><span class="mx-hint">OBS has ' + scenes.length + ' scene' + (scenes.length === 1 ? '' : 's') + '. This adds starting soon, in game, break, casters and the rest, with the overlays in them, and picks each one below.</span></div></div>' : '')
+        + (o.connected ? '<div class="mx-wf"><span>' + (scenes.length < 3 ? 'Or match' : '3. Your scenes') + '</span><p class="mx-hint">Match each moment of the show to one of your OBS scenes. The app switches to them for you.</p><div class="mx-scenemap">'
           + SCENE_KEYS.map(function (k) {
               return '<label class="mx-scene"><b>' + h(k[1]) + '</b><i>' + h(k[2]) + '</i><select class="mx-in" data-wz-input="scene" data-key="' + k[0] + '"><option value="">Not used</option>'
                 + scenes.map(function (sc) { return '<option value="' + h(sc) + '"' + (map[k[0]] === sc ? ' selected' : '') + '>' + h(sc) + '</option>'; }).join('') + '</select></label>';
@@ -1868,8 +1909,8 @@
     else if (k === 'back') { var i = WIZ.map(function (w) { return w.id; }).indexOf(wizStep()); if (i > 0) setWizStep(WIZ[i - 1].id); }
     else if (k === 'fresh') { setWizFlag('template'); nextStep(); }
     else if (k === 'preset') { S('load_preset', { id: id }); setWizFlag('template'); toast('Template loaded.'); nextStep(); }
-    else if (k === 'game') { if (typeof onGameSelectChange === 'function') onGameSelectChange(id); else S('set_active_game', { game: id }); }
-    else if (k === 'kit') S('activate_brand_kit', { id: id || null });
+    else if (k === 'game') { setWizFlag('look'); if (typeof onGameSelectChange === 'function') onGameSelectChange(id); else S('set_active_game', { game: id }); }
+    else if (k === 'kit') { setWizFlag('look'); S('activate_brand_kit', { id: id || null }); }
     else if (k === 'kits') openDrawer('brand') || go(ITEM.sponsors.go);
     else if (k === 'cmode') { if (typeof setColorMode === 'function') setColorMode(b.getAttribute('data-m')); }
     else if (k === 'go-event') openDrawer('event') || go(ITEM.event.go);

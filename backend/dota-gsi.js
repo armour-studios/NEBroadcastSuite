@@ -78,6 +78,7 @@ function resolveGsiDir(input) {
 
 function install(dir, port, token) {
   if (!dir) throw new Error('Dota 2 was not found. Enter your Dota 2 folder (…\\steamapps\\common\\dota 2 beta).');
+  if (process.env.NE_GAME_FILES_READONLY === '1') throw new Error('Game files are read-only in this session (NE_GAME_FILES_READONLY).');   // click-everything harnesses
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, CFG_FILE);
   fs.writeFileSync(file, cfgText(port, token));

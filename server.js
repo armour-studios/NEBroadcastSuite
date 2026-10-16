@@ -751,6 +751,7 @@ let state = {
   lanSeats: lanSeats.normalize({}),   // LAN seat cams (backend/lan-seats.js); seats[] is derived, never saved
   activeBrandKitId: null,   // selected client brand kit (recolors overlays + drives sponsor rail)
   brandUndoUntil: 0,        // a brand switch replaced show text; Undo is offered until this time (ms)
+  rlStatsApi: { state: 'unknown', path: '' },   // DefaultStatsAPI.ini: on / off / missing (backend/rl-statsapi-setup.js)
   useBrandColors: false,    // legacy mirror of (colorMode === 'brand') — kept for back-compat
   // Which colours overlays use for the two sides. Non-destructive: each source is kept separately
   // (team = teams.x.color, brand = active kit, default = per-game) and the effective colour is
@@ -10791,6 +10792,7 @@ function installSpectatorCfg(rawPath) {
   if (!raw) throw new Error('Press Set up CS2, or enter your CS2 folder.');
   const dir = cs2Setup.resolveCfgDir(raw);
   if (!dir) throw new Error('CS2 cfg folder not found under ' + raw);
+  if (process.env.NE_GAME_FILES_READONLY === '1') throw new Error('Game files are read-only in this session (NE_GAME_FILES_READONLY).');   // click-everything harnesses
   const file = path.join(dir, 'cs2-spectator.cfg');
   fs.writeFileSync(file, SPECTATOR_CFG);
   return file;
@@ -10802,6 +10804,7 @@ function installGsiConfig(rawPath) {
   // The cfg folder, the CS2 install folder or a Steam library folder all work.
   const dir = cs2Setup.resolveCfgDir(raw);
   if (!dir) throw new Error('CS2 cfg folder not found under ' + raw);
+  if (process.env.NE_GAME_FILES_READONLY === '1') throw new Error('Game files are read-only in this session (NE_GAME_FILES_READONLY).');   // click-everything harnesses
   const file = path.join(dir, 'gamestate_integration_ne_broadcast_suite.cfg');
   fs.writeFileSync(file, GSI_CFG);
   state.csgo.cfgPath = dir;

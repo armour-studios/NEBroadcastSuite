@@ -408,6 +408,10 @@ async function connect() {
       const r = el('sheets-result');
       if (r) { r.textContent = msg.data.message || ''; r.style.color = msg.data.ok ? '#9ae6b4' : '#f56565'; }
       if (msg.data.notify && typeof showToast === 'function') showToast(msg.data.message || '', msg.data.ok ? '#22c55e' : '#f56565');
+    } else if (msg.type === 'rl-statsapi-result') {
+      const st = el('rl-statsapi-status');
+      if (st) { st.textContent = msg.data.message || ''; st.style.color = msg.data.ok ? 'var(--good,#48bb78)' : 'var(--danger-2,#f56565)'; st.dataset.result = '1'; }
+      showToast(msg.data.message || '', msg.data.ok ? '#22c55e' : '#f56565', msg.data.ok ? 6000 : 9000);
     } else if (msg.type === 'vmix-result') {
       const elx = el('vmix-result');
       if (elx) { elx.textContent = msg.data.message || ''; elx.style.color = msg.data.ok ? '#9ae6b4' : '#f56565'; }

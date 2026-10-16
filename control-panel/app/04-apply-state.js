@@ -454,6 +454,7 @@ function applyState(data) {
   _ap('renderCustomOverlayManager', () => { renderCustomOverlayManager(data); });
   _ap('renderBrands', () => { renderBrands(data); });
   _ap('renderDashBrandKit', () => { renderDashBrandKit(data); });
+  _ap('renderRlStatsApi', () => { if (typeof renderRlStatsApi === 'function') renderRlStatsApi(data); });
   _ap('renderCasterDeskSponsors', () => { renderCasterDeskSponsors(data); });
   _ap('renderPreshowGfxPanel', () => { renderPreshowGfxPanel(data); });
   _ap('renderAdSponsorPickers', () => { renderAdSponsorPickers(data); });

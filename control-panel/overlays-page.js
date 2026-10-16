@@ -71,6 +71,9 @@
       + '<button type="button" role="tab" data-ov="tab" data-tab="default">Default<span>Built into the app</span></button></div>'
       + '<div class="mx-ovp-pane" data-pane="custom"><div id="ovb-root" class="ovb"></div></div>'
       + '<div class="mx-ovp-pane" data-pane="default">'
+      // Straight into the streaming software: the two overlays a show needs, or the whole set of scenes.
+      +   '<div class="mx-card mx-ovp-putobs"><div class="mx-ovp-putobs-t"><b>Put it in OBS</b><span class="mx-hint">The scoreboard and the graphics layer go on top of the scene you are on. Build show scenes makes a full set of scenes (starting soon, in game, break, casters...) with the overlays already in them.</span></div>'
+      +   '<div class="mx-row"><button type="button" class="mx-btn mx-btn-primary" data-ov="obs-pack">Add scoreboard + graphics</button><button type="button" class="mx-btn" data-ov="obs-build">Build show scenes</button></div></div>'
       +   '<div class="mx-ovp-head"><h3>Game HUD</h3><span class="mx-hint">The scoreboard the game shows. One click changes the style everywhere it is used: OBS, over the game and the previews.</span></div>'
       +   '<div class="mx-ovp-games" role="tablist" aria-label="Game"></div>'
       +   '<div class="mx-ovp-og" hidden></div>'
@@ -84,14 +87,21 @@
     if (cr) host.insertBefore(page, cr); else host.appendChild(page);
     page.addEventListener('click', onClick);
     page.querySelector('.mx-ovp-catq').addEventListener('input', function (e) { catQ = e.target.value; renderCatalog(); });
-    setTab(tab);
+    setTab(firstTab(), true);
   }
   // ── Tabs ────────────────────────────────────────────────────────────────────────────────
-  var tab = 'custom';
-  try { tab = localStorage.getItem('mx.ovp.tab') === 'default' ? 'default' : 'custom'; } catch (e) {}
-  function setTab(t) {
+  // Default (the built-in overlays and Put it in OBS) until the producer has made a custom overlay
+  // or picked a tab; a first-time producer used to land in the empty builder.
+  var tab = 'custom', tabPicked = false;
+  try { var _t = localStorage.getItem('mx.ovp.tab'); tabPicked = !!_t; tab = _t === 'custom' ? 'custom' : (_t === 'default' ? 'default' : 'custom'); } catch (e) {}
+  function firstTab() {
+    if (tabPicked) return tab;
+    var s = st(); var n = (s && Array.isArray(s.customOverlays)) ? s.customOverlays.length : 0;
+    return n ? 'custom' : 'default';
+  }
+  function setTab(t, auto) {
     tab = t === 'default' ? 'default' : 'custom';
-    try { localStorage.setItem('mx.ovp.tab', tab); } catch (e) {}
+    if (!auto) { tabPicked = true; try { localStorage.setItem('mx.ovp.tab', tab); } catch (e) {} }
     if (!page) return;
     [].forEach.call(page.querySelectorAll('[data-ov="tab"]'), function (b) { var on = b.getAttribute('data-tab') === tab; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); });
     [].forEach.call(page.querySelectorAll('.mx-ovp-pane'), function (p) { p.hidden = p.getAttribute('data-pane') !== tab; });
@@ -121,7 +131,8 @@
       var on = overGameOpen(it.path);
       return '<div class="mx-ovp-item"><div class="mx-ovp-item-pic"><img src="' + esc(thumb(it.path)) + '" alt="" loading="lazy"></div>'
         + '<div class="mx-ovp-item-b"><b>' + esc(it.name.replace(/^★\s*/, '')) + '</b>' + (it.aspect ? '<em>' + esc(it.aspect) + '</em>' : '') + '<span>' + esc(it.desc || '') + '</span></div>'
-        + '<div class="mx-ovp-item-a"><button type="button" class="mx-btn mx-btn-sm" data-ov="copy" data-path="' + esc(it.path) + '" title="Paste into an OBS Browser source">Copy OBS link</button>'
+        + '<div class="mx-ovp-item-a">' + (it.aspect ? '' : '<button type="button" class="mx-btn mx-btn-sm mx-btn-primary" data-ov="obs-one" data-path="' + esc(it.path) + '" data-name="' + esc(it.name) + '" title="Adds it to the scene you are on in OBS, on top">Add to OBS</button>')
+        + '<button type="button" class="mx-btn mx-btn-sm" data-ov="copy" data-path="' + esc(it.path) + '" title="Paste into an OBS Browser source">Copy OBS link</button>'
         + '<button type="button" class="mx-btn mx-btn-sm mx-btn-quiet" data-ov="open" data-path="' + esc(it.path) + '">Preview</button>'
         + (it.aspect ? '' : '<button type="button" class="mx-btn mx-btn-sm mx-btn-quiet" data-ov="over" data-path="' + esc(it.path) + '" data-name="' + esc(it.name) + '"' + (on ? ' disabled' : '') + '>' + (on ? 'Over the game now' : 'Over the game') + '</button>')
         + '</div></div>';
@@ -136,6 +147,13 @@
     else if (act === 'use') { if (typeof send === 'function') send('set_theme', { game: g, theme: b.getAttribute('data-theme') }); }
     else if (act === 'over') openOverGame(p, b.getAttribute('data-name') || 'Overlay');
     else if (act === 'copy') copy(url(p), b);
+    else if (act === 'obs-pack') { if (typeof window.__mxAddOverlaysToObs === 'function') window.__mxAddOverlaysToObs(); }
+    else if (act === 'obs-build') { if (typeof buildObsShowScenes === 'function') buildObsShowScenes(); }
+    else if (act === 'obs-one') {
+      if (!(s.obs && s.obs.connected) && !(s.switcher && s.switcher.target === 'vmix')) { if (typeof showToast === 'function') showToast('Connect OBS first, then add the overlay.', '#f59e0b', 4000); return; }
+      var nm = 'NE ' + String(b.getAttribute('data-name') || 'Overlay').replace(/^★\s*/, '').slice(0, 60);
+      if (typeof send === 'function') send('obs_add_overlay', { sourceName: nm, url: url(p), width: 1920, height: 1080 });
+    }
     else if (act === 'open') window.open(url(p) + (p.indexOf('?') >= 0 ? '&' : '?') + 'preview=1', '_blank');
     else if (act === 'og-hide') window.electronAPI && window.electronAPI.gameOverlayCommand(null, 'toggle-hidden');
     else if (act === 'og-close') window.electronAPI && window.electronAPI.gameOverlayCommand(null, 'close-all');

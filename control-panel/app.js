@@ -8720,6 +8720,7 @@ function applyState(data) {
   _ap('renderCustomOverlayManager', () => { renderCustomOverlayManager(data); });
   _ap('renderBrands', () => { renderBrands(data); });
   _ap('renderDashBrandKit', () => { renderDashBrandKit(data); });
+  _ap('renderRlStatsApi', () => { if (typeof renderRlStatsApi === 'function') renderRlStatsApi(data); });
   _ap('renderCasterDeskSponsors', () => { renderCasterDeskSponsors(data); });
   _ap('renderPreshowGfxPanel', () => { renderPreshowGfxPanel(data); });
   _ap('renderAdSponsorPickers', () => { renderAdSponsorPickers(data); });
@@ -24220,6 +24221,7 @@ async function switchBrand(type, data, onCancel) {
     if (!ok) { if (onCancel) onCancel(); return false; }
   }
   send(type === 'kit' ? 'activate_brand_kit' : 'activate_brand_package', data);
+  if (typeof window.__mxWizFlag === 'function') window.__mxWizFlag('look');   // Setup guide: look picked tonight
   return true;
 }
 window.switchBrand = switchBrand;
@@ -24672,6 +24674,24 @@ el('csgo-cine-shots')?.addEventListener('click', (e) => {
 // only so the message dispatcher's call site stays valid for older state payloads.
 function applyRlSpectatorUi() { /* removed — game handles UI hiding natively now */ }
 
+// "Turn on Stats API": the server finds the ini and edits it (backend/rl-statsapi-setup.js).
+el('btn-rl-statsapi-enable')?.addEventListener('click', () => {
+  const st = el('rl-statsapi-status'); if (st) { st.textContent = 'Looking for Rocket League...'; st.style.color = ''; }
+  send('rl_statsapi_enable');
+});
+function renderRlStatsApi(data) {
+  const st = el('rl-statsapi-status'), b = el('btn-rl-statsapi-enable');
+  const a = (data && data.rlStatsApi) || {};
+  if (b) b.textContent = a.state === 'on' ? 'Stats API is on' : 'Turn on Stats API';
+  if (b) b.disabled = a.state === 'on';
+  if (st && !st.dataset.result) {
+    st.textContent = a.state === 'on' ? 'On in ' + a.path + '. Restart Rocket League if it was open when this was set.'
+      : a.state === 'off' ? 'Off in ' + a.path + '. Press the button to turn it on.'
+      : a.state === 'missing' ? 'Rocket League was not found in Steam or Epic. Use the manual steps below.'
+      : 'Finds Rocket League in Steam or Epic, backs up DefaultStatsAPI.ini, and sets PacketSendRate=10.';
+  }
+}
+window.renderRlStatsApi = renderRlStatsApi;
 // Copy the DefaultStatsAPI.ini contents to the clipboard for the RL Stats API setup.
 el('btn-rl-copy-ini')?.addEventListener('click', async () => {
   const txt = (el('rl-ini-text')?.textContent || '').trim();
@@ -35491,6 +35511,10 @@ async function connect() {
       const r = el('sheets-result');
       if (r) { r.textContent = msg.data.message || ''; r.style.color = msg.data.ok ? '#9ae6b4' : '#f56565'; }
       if (msg.data.notify && typeof showToast === 'function') showToast(msg.data.message || '', msg.data.ok ? '#22c55e' : '#f56565');
+    } else if (msg.type === 'rl-statsapi-result') {
+      const st = el('rl-statsapi-status');
+      if (st) { st.textContent = msg.data.message || ''; st.style.color = msg.data.ok ? 'var(--good,#48bb78)' : 'var(--danger-2,#f56565)'; st.dataset.result = '1'; }
+      showToast(msg.data.message || '', msg.data.ok ? '#22c55e' : '#f56565', msg.data.ok ? 6000 : 9000);
     } else if (msg.type === 'vmix-result') {
       const elx = el('vmix-result');
       if (elx) { elx.textContent = msg.data.message || ''; elx.style.color = msg.data.ok ? '#9ae6b4' : '#f56565'; }

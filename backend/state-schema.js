@@ -53,6 +53,7 @@ const STATE_SCHEMA = {
   gameRelay: S('live', 'custom', 'custom'),
   activeBrandKitId: S('live', 'plain', 'custom'),
   brandUndoUntil: S('live', false),
+  rlStatsApi: S('live', false),
   useBrandColors: S('live', 'plain', 'custom'),
   colorMode: S('live', 'plain', 'custom'),
   sceneBg: S('live', 'custom', 'custom'),

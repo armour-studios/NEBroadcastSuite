@@ -9,8 +9,44 @@ let
   sanitizeWorldsSidebar, saveAppState, scoreboardRoster, sendRlCommand, state,
   triggerClipCapture, triggerRlHideNativeUi;
 let ctx;
+const rlStatsApiSetup = require('../rl-statsapi-setup');
+
+// Where DefaultStatsAPI.ini is and whether the API is on, for the RL connection status.
+async function checkRlStatsApi() {
+  const f = await rlStatsApiSetup.find();
+  state.rlStatsApi = f.path ? Object.assign({ launcher: f.launcher }, rlStatsApiSetup.readIni(f.path)) : { state: 'missing', path: '' };
+  return state.rlStatsApi;
+}
 
 const handlers = {
+  rl_statsapi_check(msg, ws) {
+    checkRlStatsApi().then(() => broadcastFullState()).catch(() => {});
+  },
+  // "Turn on Stats API": the producer pressed it. Backs the ini up once, sets PacketSendRate.
+  rl_statsapi_enable(msg, ws) {
+    (async () => {
+      let data;
+      try {
+        const cur = await checkRlStatsApi();
+        // Test harnesses that press every button set this, so they never edit a real game install.
+        if (process.env.NE_GAME_FILES_READONLY === '1') {
+          data = { ok: false, message: 'Game files are read-only in this session (NE_GAME_FILES_READONLY). Nothing was changed.' };
+        } else if (!cur.path) {
+          data = { ok: false, message: 'Rocket League was not found in your Steam or Epic libraries. Use the manual steps below.' };
+        } else {
+          const r = rlStatsApiSetup.enable(cur.path);
+          state.rlStatsApi = Object.assign({ launcher: cur.launcher }, r);
+          data = { ok: r.state === 'on', path: r.path, message: r.state === 'on'
+            ? 'Stats API is on (' + r.path + '). Restart Rocket League if it is open; the app connects when a match starts.'
+            : 'Could not turn the Stats API on in ' + r.path + '.' };
+        }
+      } catch (e) {
+        data = { ok: false, message: 'Could not change DefaultStatsAPI.ini: ' + ((e && e.message) || e) + '. Close Rocket League and try again, or use the manual steps below.' };
+      }
+      broadcastFullState();
+      try { ws.send(JSON.stringify({ type: 'rl-statsapi-result', data })); } catch (e) {}
+    })();
+  },
   // Overtime ad slot (sellable sponsor slot shown during OT). Partial updates merge.
   set_overtime(msg, ws) {
     const o = msg.data || {};
@@ -286,5 +322,8 @@ module.exports = function createRocketLeagueHandlers(c) {
     sanitizeWorldsSidebar, saveAppState, scoreboardRoster, sendRlCommand, state,
     triggerClipCapture, triggerRlHideNativeUi
   } = c);
+  // Read-only look at the ini once at startup, so the status can say Not set up before a match.
+  const t = setTimeout(() => { checkRlStatsApi().then(() => broadcastFullState()).catch(() => {}); }, 3000);
+  if (t && t.unref) t.unref();
   return handlers;
 };

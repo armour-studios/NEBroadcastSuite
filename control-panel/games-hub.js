@@ -81,7 +81,11 @@
     const on = (t) => ({ st: 'on', text: t }), off = (t) => ({ st: 'off', text: t });
     const fresh = (x) => !!(x && x.lastSeen && Date.now() - x.lastSeen < STALE_MS);
     switch (id) {
-      case 'rocket-league': return d.rlConnected ? on('Connected') : off('Waiting for game');
+      case 'rocket-league': {
+        if (d.rlConnected) return on('Connected');
+        const api = (d.rlStatsApi && d.rlStatsApi.state) || 'unknown';
+        return off(api === 'off' ? 'Stats API is off' : api === 'on' ? 'Set up: start a match' : 'Waiting for game');
+      }
       case 'csgo': return (d.csgo && d.csgo.connected) ? on('Connected') : off('Waiting for game');
       case 'valorant': {
         if (d.valorant && d.valorant.connected) return on('Relay live');

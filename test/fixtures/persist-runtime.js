@@ -13,6 +13,7 @@ module.exports = {
   questions: 'own file: questions-data.json',
   // Runtime only.
   brandUndoUntil: 'a 30 s undo window after a brand switch; memory only',
+  rlStatsApi: 'read from DefaultStatsAPI.ini at launch',
   version: 'the running app version', view: 'RL HUD view, follows the game',
   rlHudHidden: 'manual hide-HUD switch, deliberately not persisted',
   listenIn: 'who is being listened to right now',

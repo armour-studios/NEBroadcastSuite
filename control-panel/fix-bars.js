@@ -64,10 +64,22 @@
       fixes: [{ label: 'Check again', run: () => { if (typeof send === 'function') send('obs_test_connection'); } }],
     },
     {
-      id: 'rl-stats', level: 'warn', pages: ['principal'], grace: 15000,
-      test: (s) => (s.activeGame === 'rocket-league' && !s.rlConnected)
-        ? 'Rocket League is not sending match data, so the HUD, scores and player cams stay empty. Start the game, and check its Stats API is on.' : '',
-      fixes: [{ label: 'How to turn it on', run: openRlSettings }],
+      // Only when the Stats API is off (or the game was not found): with it on, no data before a
+      // match is normal and the bar was noise producers learned to ignore. Hidden stays hidden for
+      // the session (sticky).
+      id: 'rl-stats', level: 'warn', pages: ['principal'], grace: 15000, sticky: true,
+      test: (s) => {
+        if (s.activeGame !== 'rocket-league' || s.rlConnected) return '';
+        const api = (s.rlStatsApi && s.rlStatsApi.state) || 'unknown';
+        if (api === 'on') return '';
+        if (api === 'off') return 'Rocket League\'s Stats API is off, so the HUD, scores and player cams stay empty. Turn it on with one click, then restart the game.';
+        if (api === 'missing') return 'Rocket League was not found in Steam or Epic, so its Stats API could not be checked. Set it up by hand in the Rocket League connection settings.';
+        return 'Rocket League is not sending match data, so the HUD, scores and player cams stay empty. Start the game, and check its Stats API is on.';
+      },
+      fixes: [
+        { label: 'Turn on Stats API', run: () => { if (typeof send === 'function') send('rl_statsapi_enable'); } },
+        { label: 'Settings', ghost: true, run: openRlSettings },
+      ],
     },
     {
       // Connected but silent DURING a match (the socket is up, nothing arrives): the HUD is showing
@@ -134,14 +146,17 @@
   ];
 
   const since = {};          // id -> when the problem was first seen (cleared when it passes)
-  const hidden = new Set();  // ids hidden with "Not now" (until the problem clears)
+  // ids hidden with "Not now": until the problem clears, or for the whole session on a sticky check.
+  const STICKY_KEY = 'ne_fixbar_hidden';
+  const hidden = new Set((() => { try { return JSON.parse(sessionStorage.getItem(STICKY_KEY) || '[]'); } catch (e) { return []; } })());
+  const saveSticky = () => { try { sessionStorage.setItem(STICKY_KEY, JSON.stringify(CHECKS.filter((c) => c.sticky && hidden.has(c.id)).map((c) => c.id))); } catch (e) {} };
 
   function evaluate() {
     const s = st(), now = Date.now(), open = [];
     CHECKS.forEach((c) => {
       let msg = '';
       try { msg = c.test(s) || ''; } catch (_) { msg = ''; }
-      if (!msg) { delete since[c.id]; hidden.delete(c.id); return; }
+      if (!msg) { delete since[c.id]; if (!c.sticky) hidden.delete(c.id); return; }
       if (!since[c.id]) since[c.id] = now;
       if (now - since[c.id] < (c.grace || 0)) return;
       open.push({ c, msg });
@@ -234,7 +249,7 @@
       return;
     }
     const hide = e.target.closest && e.target.closest('[data-fix-hide]');
-    if (hide) { hidden.add(hide.getAttribute('data-fix-hide')); lastSig = ''; render(); }
+    if (hide) { hidden.add(hide.getAttribute('data-fix-hide')); saveSticky(); lastSig = ''; render(); }
   });
 
   setInterval(render, 1000);

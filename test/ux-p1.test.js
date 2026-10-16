@@ -236,4 +236,37 @@ ok(/Twitch isn't connected\. <button/.test(read('control-panel/app/14-qrail-repl
   ok(!/use \+ Add Crew above to create them first/.test(sh), 'no more wiping the field with a toast');
 }
 
+// UX-23: Rocket League's Stats API turns on with one click; the status and the bar know the ini state.
+{
+  const rlws = read('backend/ws/rocket-league.js');
+  ok(/rl_statsapi_enable\(msg, ws\)/.test(rlws) && /rlStatsApiSetup\.enable\(cur\.path\)/.test(rlws), 'the button edits the ini (test/rl-statsapi-setup.test.js covers the edit)');
+  ok(/NE_GAME_FILES_READONLY/.test(rlws) && (server.match(/NE_GAME_FILES_READONLY/g) || []).length >= 2 && /NE_GAME_FILES_READONLY/.test(read('backend/dota-gsi.js')), 'harnesses can never write a real game install');
+  ok(html.includes('id="btn-rl-statsapi-enable"'), 'Turn on Stats API is on the RL connection tab');
+  const hub = read('control-panel/games-hub.js');
+  ok(/'Stats API is off'/.test(hub) && /'Set up: start a match'/.test(hub), 'the status tells off from not started');
+  const fb = read('control-panel/fix-bars.js');
+  ok(/if \(api === 'on'\) return '';/.test(fb) && /sticky: true/.test(fb) && /sessionStorage\.setItem\(STICKY_KEY/.test(fb), 'the RL bar only shows when the API is off, and a hide lasts the session');
+  ok(/rlStatsApi: S\('live', false\)/.test(read('backend/state-schema.js')), 'ini state is live-only');
+}
+
+// UX-21: built-in overlays go into OBS from the Overlays page; the guide offers Build show scenes.
+{
+  const ovp = read('control-panel/overlays-page.js');
+  ok(/data-ov="obs-pack"/.test(ovp) && /data-ov="obs-build"/.test(ovp) && /data-ov="obs-one"/.test(ovp), 'Put it in OBS card and a per-overlay Add to OBS');
+  ok(/send\('obs_add_overlay', \{ sourceName: nm, url: url\(p\), width: 1920, height: 1080 \}\)/.test(ovp), 'Add to OBS places the overlay the same way the setup guide does');
+  ok(/return n \? 'custom' : 'default';/.test(ovp), 'the page opens on Default until a custom overlay exists');
+  const ui = read('control-panel/ui-style.js');
+  ok(/o\.connected && scenes\.length < 3 \? .*data-cr="obs-build"/.test(ui) && /k === 'obs-build'\) \{ if \(typeof buildObsShowScenes === 'function'\) buildObsShowScenes\(\); \}/.test(ui), 'the guide offers Build show scenes when OBS has fewer than 3 scenes');
+}
+
+// UX-19: setup ticks are about tonight: last show's data is "carried over", the default game is not a pick.
+{
+  const ui = read('control-panel/ui-style.js');
+  ok(/function wizFlags\(\) \{ try \{ return JSON\.parse\(ssGet\(WIZ_FLAG_KEY/.test(ui), 'step flags last one app session');
+  ok(/done: function \(s, f\) \{ return !!s\.activeGame && !!\(f\.look \|\| f\.template\); \}/.test(ui), 'the default game alone does not tick Game and look');
+  ok(/return \(b\[key\] != null && b\[key\] === wizSigs\(s\)\[key\]\) \? 'carried' : 'done';/.test(ui), 'unchanged event / teams / desk read as carried over');
+  ok(/ticks\[n\.id\] === 2 \? ' is-carried' : ''/.test(ui) && /From your last show/.test(ui), 'carried ticks look different and say why');
+  ok(/window\.__mxWizFlag\('look'\)/.test(read('control-panel/app/11-brand-games.js')), 'picking a brand kit anywhere counts');
+}
+
 console.log('ux-p1: all ' + pass + ' checks passed');

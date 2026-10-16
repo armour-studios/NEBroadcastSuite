@@ -9376,6 +9376,10 @@
       <div class="gh-pane" data-gtab="connection" id="rl-stats-section">
         <p class="gh-lead">Psyonix's official Stats API (TCP port 49123). Enable it once in a config file, restart Rocket League, and the app connects on its own. No BakkesMod or SOS plugin.</p>
         <span id="rl-stats-conn" class="prod-chip gh-legacy-chip">RL API: waiting</span>
+        <div class="rl-api-setup" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:10px 0;">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-rl-statsapi-enable">Turn on Stats API</button>
+          <span id="rl-statsapi-status" class="field-hint">Finds Rocket League in Steam or Epic, backs up DefaultStatsAPI.ini, and sets PacketSendRate=10.</span>
+        </div>
         <details class="gh-guide"><summary>Setup guide</summary><div class="gh-guide-body">
       <div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:14px 16px; font-size:12px; color:var(--muted); line-height:1.7;">
         <strong style="color:#e0e0e0; display:block; margin-bottom:6px;">Setup (one time)</strong>
