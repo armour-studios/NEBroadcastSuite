@@ -20297,6 +20297,8 @@ function renderQuickPanel(data) {
   const obs = data.obs || {};
   // NOW = live program scene (OBS) or program input (vMix), whichever backend is active
   const nowEl = el('qk-now');
+  // The tag over the program scene goes live-red only while the stream is actually out.
+  document.querySelectorAll('.qk-os-tag').forEach((t) => t.classList.toggle('is-live', !!(obs.streaming || (data.vmix && data.vmix.streaming))));
   if (nowEl) {
     if ((data.switcher && data.switcher.target) === 'vmix') {
       const v = data.vmix || {};
@@ -24339,6 +24341,7 @@ el('btn-rename-package')?.addEventListener('click', renameBrandPackage);
 el('btn-del-package')?.addEventListener('click', deleteBrandPackage);
 
 // Brand editor modal — opened by "+ New Brand Kit" and each kit's Edit button.
+let _brandEditorDirty = false;   // see the unsaved-edits tracker below
 function openBrandEditor() {
   const m = el('brand-editor-modal');
   if (!m) return;
@@ -24346,8 +24349,28 @@ function openBrandEditor() {
   // so it opens from anywhere — e.g. the Dashboard brand-kit strip — not just the Profiles page.
   if (m.parentElement !== document.body) document.body.appendChild(m);
   m.style.display = 'flex';
+  _brandEditorDirty = false;
 }
-function closeBrandEditor() { const m = el('brand-editor-modal'); if (m) m.style.display = 'none'; }
+function closeBrandEditor() { const m = el('brand-editor-modal'); if (m) m.style.display = 'none'; _brandEditorDirty = false; }
+// Unsaved edits: any edit the producer made (trusted events only, so loadBrandIntoForm filling the
+// form does not count). Closing asks first; a click outside the editor no longer closes it.
+(function () {
+  const m = el('brand-editor-modal'); if (!m) return;
+  const mark = (e) => { if (e.isTrusted) _brandEditorDirty = true; };
+  m.addEventListener('input', mark, true);
+  m.addEventListener('change', mark, true);
+  m.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('button');
+    if (b && !['brand-editor-close', 'btn-save-brand', 'btn-export-brand-editor'].includes(b.id) && !/save/i.test(b.id || '')) mark(e);
+  }, true);
+})();
+async function closeBrandEditorAsk() {
+  if (_brandEditorDirty) {
+    const name = (el('input-brand-name')?.value || '').trim() || 'this brand kit';
+    if (!(await appConfirm('Discard your changes to ' + name + '?', 'Discard'))) return;
+  }
+  resetBrandForm(); closeBrandEditor();
+}
 el('btn-open-new-brand')?.addEventListener('click', () => { resetBrandForm(); openBrandEditor(); });
 el('btn-import-brand-kit')?.addEventListener('click', () => send('import_brand_kit'));
 el('btn-export-brand-kit')?.addEventListener('click', () => {
@@ -24360,8 +24383,11 @@ el('btn-export-brand-editor')?.addEventListener('click', () => {
   if (!editingBrandId) { showToast('Save this brand kit first — there is nothing on disk to export yet.', '#fbbf24', 5000); return; }
   send('export_brand_kit', { id: editingBrandId });
 });
-el('brand-editor-close')?.addEventListener('click', () => { resetBrandForm(); closeBrandEditor(); });
-el('brand-editor-modal')?.addEventListener('click', (e) => { if (e.target === el('brand-editor-modal')) { resetBrandForm(); closeBrandEditor(); } });
+el('brand-editor-close')?.addEventListener('click', closeBrandEditorAsk);
+document.addEventListener('keydown', (e) => {
+  const m = el('brand-editor-modal');
+  if (e.key === 'Escape' && m && m.style.display === 'flex' && !document.querySelector('dialog[open]')) closeBrandEditorAsk();
+});
 
 ['select-active-brand', 'select-active-brand-main'].forEach((sid) => {
   const sel = el(sid);
@@ -29440,12 +29466,12 @@ function rdRenderDriver() {
   if (!S.hasSegs) {
     set(posEl, ''); set(curEl, 'No segments yet'); set(nextEl, 'Add scenes, triggers, countdowns below');
     if (backBtn) backBtn.disabled = true;
-    if (goBtn) { goBtn.textContent = 'Start'; goBtn.disabled = true; }
+    if (goBtn) { goBtn.textContent = 'Start'; goBtn.disabled = true; goBtn.title = 'Add a segment first'; }
     if (stopBtn) stopBtn.style.display = 'none';
   } else if (!S.running) {
     set(posEl, `0 / ${S.total}`); set(curEl, 'Ready to start'); set(nextEl, S.next ? `First: ${S.next}` : '');
     if (backBtn) backBtn.disabled = true;
-    if (goBtn) { goBtn.textContent = 'Start'; goBtn.disabled = false; }
+    if (goBtn) { goBtn.textContent = 'Start'; goBtn.disabled = false; goBtn.title = ''; }
     if (stopBtn) stopBtn.style.display = 'none';
   } else {
     set(posEl, `Phase ${S.pos} / ${S.total}`); set(curEl, S.current || 'Segment');
@@ -33992,6 +34018,18 @@ function applyTwitchState(twitch) {
     // Not connected
     if (statusEl) statusEl.innerHTML = '<svg viewBox="0 0 24 24" width="9" height="9" style="vertical-align:middle"><circle cx="12" cy="12" r="12" fill="#f56565"/></svg> Not Connected';
     if (loginPanel) loginPanel.style.display = 'block';
+    // Chat dock: say why there is no chat and offer the fix, rather than 'Connecting...' forever.
+    const chatSt = el('chat-connection-status'), chatLd = el('chat-loading');
+    if (chatSt) chatSt.style.display = 'none';
+    if (chatLd) {
+      chatLd.style.display = 'inline'; chatLd.style.color = '';
+      chatLd.innerHTML = "Twitch isn't connected. <button type=\"button\" class=\"btn btn-sm btn-primary\" data-chat-connect style=\"margin-left:6px;\">Connect</button>";
+      const cb = chatLd.querySelector('[data-chat-connect]');
+      if (cb) cb.addEventListener('click', () => {
+        el('tab-integrations')?.click();
+        setTimeout(() => document.querySelector('.int-card[data-card="twitch"]')?.click(), 30);
+      });
+    }
     if (tokenDisplay) tokenDisplay.style.display = 'none';
 
     ['twitch-eventsub-section', 'twitch-chat-section', 'twitch-stream-section'].forEach(id => {
@@ -35962,25 +36000,39 @@ el('minigame-auto-type')?.addEventListener('change', function() {
 });
 
 // ── Auto-prediction settings ────────────────────────────────────────────────
-el('btn-save-pred-settings')?.addEventListener('click', () => {
+// Saved on change (a tick that was never saved used to be lost, and the next state update unticked
+// it). While a save is pending, populateTwitchGameSettings leaves these fields alone.
+let _predAutoDirty = false, _predAutoTimer = null;
+function savePredAutoSettings(btn) {
+  clearTimeout(_predAutoTimer); _predAutoTimer = null;
   const autoCreate = el('pred-auto-create')?.checked ?? false;
   const template   = el('pred-auto-template')?.value || 'teams';
   const cooldown   = parseMmss(el('pred-auto-cooldown')?.value) * 1000; // MM:SS → ms
-  const btn = el('btn-save-pred-settings');
-  const orig = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = 'Saving…';
-  fetch('http://127.0.0.1:3000/api/twitch/prediction/settings', {
+  const orig = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+  return fetch('http://127.0.0.1:3000/api/twitch/prediction/settings', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ autoCreate, template, cooldown })
   })
   .then(r => r.json())
   .then(d => {
-    btn.textContent = d.error ? '✗ Error' : '✓ Saved';
-    setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 1800);
+    if (!d.error) _predAutoDirty = false;
+    else if (!btn && typeof showToast === 'function') showToast('Auto-prediction settings not saved: ' + d.error, '#f56565', 6000);
+    if (btn) { btn.textContent = d.error ? '✗ Error' : '✓ Saved'; setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 1800); }
   })
-  .catch(() => { btn.textContent = '✗ Failed'; btn.disabled = false; });
+  .catch(() => {
+    if (btn) { btn.textContent = '✗ Failed'; btn.disabled = false; }
+    else if (typeof showToast === 'function') showToast('Auto-prediction settings not saved: the app server did not answer.', '#f56565', 6000);
+  });
+}
+el('btn-save-pred-settings')?.addEventListener('click', () => savePredAutoSettings(el('btn-save-pred-settings')));
+['pred-auto-create', 'pred-auto-template', 'pred-auto-cooldown'].forEach((id) => {
+  el(id)?.addEventListener('change', () => {   // the voting window saves when the field is left, not mid-typing
+    _predAutoDirty = true;
+    clearTimeout(_predAutoTimer);
+    _predAutoTimer = setTimeout(() => savePredAutoSettings(null), 150);
+  });
 });
 
 // ── Prediction overlay display settings ─────────────────────────────────────
@@ -36119,7 +36171,7 @@ el('btn-save-minigame-settings')?.addEventListener('click', () => {
 // ── Populate Twitch Games settings from state ───────────────────────────────
 function populateTwitchGameSettings(twitch) {
   const ps = twitch?.predictions?.settings || {};
-  if (el('pred-auto-create'))    el('pred-auto-create').checked  = !!ps.autoCreate;
+  if (el('pred-auto-create') && !_predAutoDirty) el('pred-auto-create').checked = !!ps.autoCreate;
   // Last auto-prediction outcome (why it did / didn't fire on the last match start/end).
   const _la = twitch?.predictions?.lastAuto;
   const _laEl = el('pred-auto-status');
@@ -36131,8 +36183,10 @@ function populateTwitchGameSettings(twitch) {
       _laEl.style.display = '';
     } else { _laEl.style.display = 'none'; }
   }
-  if (el('pred-auto-template'))  el('pred-auto-template').value  = ps.template  || 'teams';
-  if (el('pred-auto-cooldown'))  el('pred-auto-cooldown').value  = formatMmss(Math.round((ps.cooldown ?? 300000) / 1000));
+  if (!_predAutoDirty) {
+    if (el('pred-auto-template'))  el('pred-auto-template').value  = ps.template  || 'teams';
+    if (el('pred-auto-cooldown') && document.activeElement !== el('pred-auto-cooldown')) el('pred-auto-cooldown').value = formatMmss(Math.round((ps.cooldown ?? 300000) / 1000));
+  }
   const loopSecs = ps.overlayLoop ?? 30;
   const isLoop = loopSecs > 0;
   if (el('pred-display-loop'))  el('pred-display-loop').checked  = isLoop;

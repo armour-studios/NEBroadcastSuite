@@ -419,8 +419,12 @@ html[data-ui="modern"] .qk-cockpit { padding: 12px; border-radius: 12px; backgro
 html[data-ui="modern"] .qk-os-row { display: flex; align-items: center; gap: 10px; min-height: 30px; }
 html[data-ui="modern"] .qk-os-tag {
   flex: 0 0 auto; padding: 3px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: .04em;
-  background: var(--mx-live-soft); color: #ff8080; border: 1px solid rgba(255,59,59,.35);
+  background: var(--surface3, rgba(255,255,255,.06)); color: var(--muted); border: 1px solid var(--border);
 }
+html[data-ui="modern"] .qk-os-tag::before { animation: none; background: currentColor; }
+/* Red only while the stream is out (renderQuickPanel sets is-live). */
+html[data-ui="modern"] .qk-os-tag.is-live { background: var(--mx-live-soft); color: #ff8080; border-color: rgba(255,59,59,.35); }
+html[data-ui="modern"] .qk-os-tag.is-live::before { animation: qkOsPulse 2s ease-in-out infinite; }
 html[data-ui="modern"] .qk-os-scene { font-size: 15px; font-weight: 700; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Popped out: the window is the dock. */
 html[data-ui="modern"] body.popout-qrail .qrail { width: 100vw !important; flex-basis: 100vw !important; border-left: 0; }

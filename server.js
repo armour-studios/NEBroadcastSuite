@@ -2334,6 +2334,13 @@ function refreshTwitchToken() {
   _twitchRefreshing = _refreshTwitchTokenOnce().finally(() => { _twitchRefreshing = null; });
   return _twitchRefreshing;
 }
+// Chat, EventSub and the stream poll, restarted after markTwitchTokenInvalid stopped them.
+function resumeTwitchTransports() {
+  try { streamStateManager.startPolling(); } catch (e) { console.warn('[Twitch] stream poll restart failed:', e.message); }
+  try { chatManager.connect(state.twitch.displayName, state.twitch.apiToken).catch((err) => console.warn('[Twitch] chat reconnect failed:', err.message)); } catch (e) {}
+  try { eventSubService.start(); } catch (e) { console.warn('[EventSub] restart failed:', e.message); }
+  console.log('[Twitch] chat, alerts and stream stats resumed after the token refresh');
+}
 async function _refreshTwitchTokenOnce() {
   if (!state.twitch.refreshToken) throw new Error('No refresh token stored — please reconnect');
   let access_token, refresh_token;
@@ -2373,7 +2380,11 @@ async function _refreshTwitchTokenOnce() {
   // A mid-session 401 flips these off and, before this, ONLY a manual reconnect ever flipped
   // them back — so one stray 401 (wake-from-sleep race, transient revoke check) permanently
   // disabled Twitch features even though this refresh just succeeded. The refresh heals them.
+  const wasInvalid = _twitchTokenInvalid;
   _twitchTokenInvalid = false;
+  // ...and restarts what the 401 stopped: the status said Connected again while chat, EventSub
+  // alerts and the stream poll stayed down until a manual reconnect.
+  if (wasInvalid) resumeTwitchTransports();
   state.twitch.connected = true;
   saveTwitchData();
   broadcast(bridgeClients, { type: 'full_state', data: buildLiveState() });

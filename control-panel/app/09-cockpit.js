@@ -1071,6 +1071,8 @@ function renderQuickPanel(data) {
   const obs = data.obs || {};
   // NOW = live program scene (OBS) or program input (vMix), whichever backend is active
   const nowEl = el('qk-now');
+  // The tag over the program scene goes live-red only while the stream is actually out.
+  document.querySelectorAll('.qk-os-tag').forEach((t) => t.classList.toggle('is-live', !!(obs.streaming || (data.vmix && data.vmix.streaming))));
   if (nowEl) {
     if ((data.switcher && data.switcher.target) === 'vmix') {
       const v = data.vmix || {};

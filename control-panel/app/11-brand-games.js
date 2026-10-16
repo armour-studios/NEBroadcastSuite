@@ -907,6 +907,7 @@ el('btn-rename-package')?.addEventListener('click', renameBrandPackage);
 el('btn-del-package')?.addEventListener('click', deleteBrandPackage);
 
 // Brand editor modal — opened by "+ New Brand Kit" and each kit's Edit button.
+let _brandEditorDirty = false;   // see the unsaved-edits tracker below
 function openBrandEditor() {
   const m = el('brand-editor-modal');
   if (!m) return;
@@ -914,8 +915,28 @@ function openBrandEditor() {
   // so it opens from anywhere — e.g. the Dashboard brand-kit strip — not just the Profiles page.
   if (m.parentElement !== document.body) document.body.appendChild(m);
   m.style.display = 'flex';
+  _brandEditorDirty = false;
 }
-function closeBrandEditor() { const m = el('brand-editor-modal'); if (m) m.style.display = 'none'; }
+function closeBrandEditor() { const m = el('brand-editor-modal'); if (m) m.style.display = 'none'; _brandEditorDirty = false; }
+// Unsaved edits: any edit the producer made (trusted events only, so loadBrandIntoForm filling the
+// form does not count). Closing asks first; a click outside the editor no longer closes it.
+(function () {
+  const m = el('brand-editor-modal'); if (!m) return;
+  const mark = (e) => { if (e.isTrusted) _brandEditorDirty = true; };
+  m.addEventListener('input', mark, true);
+  m.addEventListener('change', mark, true);
+  m.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('button');
+    if (b && !['brand-editor-close', 'btn-save-brand', 'btn-export-brand-editor'].includes(b.id) && !/save/i.test(b.id || '')) mark(e);
+  }, true);
+})();
+async function closeBrandEditorAsk() {
+  if (_brandEditorDirty) {
+    const name = (el('input-brand-name')?.value || '').trim() || 'this brand kit';
+    if (!(await appConfirm('Discard your changes to ' + name + '?', 'Discard'))) return;
+  }
+  resetBrandForm(); closeBrandEditor();
+}
 el('btn-open-new-brand')?.addEventListener('click', () => { resetBrandForm(); openBrandEditor(); });
 el('btn-import-brand-kit')?.addEventListener('click', () => send('import_brand_kit'));
 el('btn-export-brand-kit')?.addEventListener('click', () => {
@@ -928,8 +949,11 @@ el('btn-export-brand-editor')?.addEventListener('click', () => {
   if (!editingBrandId) { showToast('Save this brand kit first — there is nothing on disk to export yet.', '#fbbf24', 5000); return; }
   send('export_brand_kit', { id: editingBrandId });
 });
-el('brand-editor-close')?.addEventListener('click', () => { resetBrandForm(); closeBrandEditor(); });
-el('brand-editor-modal')?.addEventListener('click', (e) => { if (e.target === el('brand-editor-modal')) { resetBrandForm(); closeBrandEditor(); } });
+el('brand-editor-close')?.addEventListener('click', closeBrandEditorAsk);
+document.addEventListener('keydown', (e) => {
+  const m = el('brand-editor-modal');
+  if (e.key === 'Escape' && m && m.style.display === 'flex' && !document.querySelector('dialog[open]')) closeBrandEditorAsk();
+});
 
 ['select-active-brand', 'select-active-brand-main'].forEach((sid) => {
   const sel = el(sid);

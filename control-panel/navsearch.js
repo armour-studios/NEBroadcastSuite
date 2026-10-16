@@ -100,7 +100,11 @@
   /* Run a destination spec. Each step waits for the one before it to have rendered. */
   function nav(spec) {
     if (!spec) return;
-    if (spec.tab) clickWhenReady(STEP_SEL.tab(spec.tab));
+    // In Modern every principal page is a view of one tab, so clicking the tab changes nothing:
+    // a bare principal spec means the Dashboard.
+    const modern = document.documentElement.getAttribute('data-ui') === 'modern' && typeof window.__mxGo === 'function';
+    if (spec.tab === 'principal' && modern && !spec.mx && !spec.gfx) window.__mxGo({ tab: 'principal', view: 'live' });
+    else if (spec.tab) clickWhenReady(STEP_SEL.tab(spec.tab));
 
     if (spec.prod) {
       clickWhenReady(STEP_SEL.tab('produccion'));
@@ -195,8 +199,8 @@
     { n: 'Spotlight', w: 'Graphics', k: 'spotlight player spotlight team spotlight watchlist teams to watch stat card', to: { gfx: 'spotlight' } },
     { n: 'Stream Credits', w: 'Graphics', k: 'credits roll thanks for watching staff supporters outro sponsors', to: { gfx: 'credits' } },
     // Production panes
-    { n: 'Deck', w: 'Dashboard', k: 'deck buttons grid stream deck board triggers cockpit production', to: { tab: 'principal' } },
-    { n: 'Match \u2014 Teams & Scorecard', w: 'Dashboard', k: 'match teams score series best of bo3 bo5 blue orange swap smash stocks scoreboard scorecard', to: { tab: 'principal' } },
+    { n: 'Deck', w: 'Dashboard', k: 'deck buttons grid stream deck board triggers cockpit production', to: { mx: { tab: 'principal', view: 'live' } } },
+    { n: 'Match \u2014 Teams & Scorecard', w: 'Dashboard', k: 'match teams score series best of bo3 bo5 blue orange swap smash stocks scoreboard scorecard', to: { mx: { tab: 'principal', view: 'match' } } },
     { n: 'Rundown / Run of Show', w: 'Production', k: 'rundown run of show segments order', to: { prod: 'rundown' } },
     { n: 'Flows', w: 'Production', k: 'flows automation macro actions triggers', to: { prod: 'flows' } },
     { n: 'Hotkeys', w: 'Production', k: 'hotkeys keyboard shortcuts keys bindings', to: { prod: 'hotkeys' } },
@@ -457,15 +461,15 @@
       const out = [];
       (o.availableScenes || []).forEach((s) => out.push({
         n: s, sub: (o.currentScene === s ? 'On air' : 'OBS scene'), w: 'Scene', group: 'Dashboard',
-        k: 'obs scene', go: () => nav({ tab: 'principal' })
+        k: 'obs scene', go: () => nav({ mx: { tab: 'principal', view: 'live' } })
       }));
       (o.audioInputs || []).forEach((a) => a && a.name && out.push({
         n: a.name, sub: a.muted ? 'Muted' : 'Audio input', w: 'Audio', group: 'Dashboard',
-        k: 'obs audio volume mute', go: () => nav({ tab: 'principal' })
+        k: 'obs audio volume mute', go: () => nav({ mx: { tab: 'principal', view: 'live' } })
       }));
       (o.sources || []).slice(0, 800).forEach((s) => s && s.source && out.push({
         n: s.source, sub: s.scene || 'OBS source', w: 'Source', group: 'Dashboard',
-        k: 'obs source show hide ' + (s.scene || ''), go: () => nav({ tab: 'principal' })
+        k: 'obs source show hide ' + (s.scene || ''), go: () => nav({ mx: { tab: 'principal', view: 'live' } })
       }));
       return out;
     },

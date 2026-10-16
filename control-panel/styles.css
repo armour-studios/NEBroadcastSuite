@@ -3230,6 +3230,7 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--cp-accent); }
 .rd-driver-go { color: #0b1220; background: linear-gradient(180deg, #ffd66b, #f5b73c); }
 .rd-driver.is-live .rd-driver-go { color: #fff; background: linear-gradient(180deg, var(--cp-accent, #e83a8b), var(--cp-accent-2, #c42d72)); }
 .rd-driver-go:hover, .rd-driver-stop:hover { filter: brightness(1.08); }
+.rd-driver-go:disabled { opacity: .45; cursor: not-allowed; filter: none; }
 .rd-driver-stop { color: #f1b9b9; background: rgba(239,68,68,.14); border: 1px solid rgba(239,68,68,.4); min-width: 72px; }
 
 /* Segment cards — colored type badge, current-phase highlight, hover-revealed row actions. */

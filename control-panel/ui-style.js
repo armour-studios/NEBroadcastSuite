@@ -117,7 +117,7 @@
   var VOCAB = {
     'Push Live': 'Show', 'PUSH LIVE': 'Show', 'Live — Re-push': 'Update', '● On Air': '● Live',
     'Clear All': 'Hide all', 'clear all': 'hide all', 'Put On Air': 'Graphics',
-    'On Air': 'Live', 'ON AIR': 'Live', 'OFF AIR': 'Off', 'ON STREAM': 'Live', 'On stream': 'Live',
+    'On Air': 'Live', 'ON AIR': 'Live', 'OFF AIR': 'Off', 'ON STREAM': 'Program', 'On stream': 'Program',
     'Team graphics fill for': 'Team graphics are about',
     'Update Stream Info': 'Update stream info',
     'BRAND KIT': 'Brand kit', 'PROGRAM CUTS': 'Program', 'LISTEN IN': 'Listen in',
@@ -1106,6 +1106,14 @@
     else if (obs.enabled && obsTried) { st.textContent = 'Connecting to ' + app + '...'; st.setAttribute('data-state', 'warn'); }
   }
 
+  // Sponsors on a kit: the active package, then the first, then the pre-package field (old saves).
+  function kitSponsorCount(k) {
+    if (!k) return 0;
+    var pkgs = Array.isArray(k.packages) ? k.packages : [];
+    var pkg = pkgs.find(function (p) { return p && p.id === k.activePackageId; }) || pkgs[0] || null;
+    return ((pkg ? pkg.sponsors : k.sponsors) || []).length;
+  }
+
   // Open an app's settings card on the Apps page (OBS, Twitch...).
   function openApp(card) {
     go(ITEM.market.go);
@@ -1154,7 +1162,7 @@
       // Sponsors live in the kit's packages; the active package is what is on air.
       var pkgs = k && Array.isArray(k.packages) ? k.packages : [];
       var pkg = pkgs.find(function (p) { return p && p.id === k.activePackageId; }) || pkgs[0] || null;
-      var n = pkg ? (pkg.sponsors || []).length : (k ? (k.sponsors || []).length : 0);
+      var n = kitSponsorCount(k);
       var sub = k ? (n ? n + ' sponsor' + (n === 1 ? '' : 's') : 'No sponsors') + (pkgs.length > 1 && pkg ? ' · ' + (pkg.name || 'package') : '') : 'The default look';
       txt.appendChild(mk('span', '', sub));
       b.appendChild(ico); b.appendChild(txt);
@@ -1718,7 +1726,7 @@
         + '<h3 class="mx-wp-sub">Game</h3>' + wizGamePickHTML(s)
         + '<h3 class="mx-wp-sub">Brand kit</h3><div class="mx-tiles">'
         + '<button type="button" class="mx-tile' + (!s.activeBrandKitId ? ' is-on' : '') + '" data-wz="kit" data-id=""><b>No brand kit</b><span>Use the default look</span></button>'
-        + kits.map(function (k) { return '<button type="button" class="mx-tile' + (k.id === s.activeBrandKitId ? ' is-on' : '') + '" data-wz="kit" data-id="' + h(k.id) + '">' + (k.logo ? '<img alt="" src="' + h(k.logo) + '">' : '') + '<b>' + h(k.name || 'Untitled kit') + '</b><span>' + ((k.sponsors || []).length || 0) + ' sponsors</span></button>'; }).join('')
+        + kits.map(function (k) { return '<button type="button" class="mx-tile' + (k.id === s.activeBrandKitId ? ' is-on' : '') + '" data-wz="kit" data-id="' + h(k.id) + '">' + (k.logo ? '<img alt="" src="' + h(k.logo) + '">' : '') + '<b>' + h(k.name || 'Untitled kit') + '</b><span>' + (function (n) { return n ? n + ' sponsor' + (n === 1 ? '' : 's') : 'No sponsors'; })(kitSponsorCount(k)) + '</span></button>'; }).join('')
         + '<button type="button" class="mx-tile mx-tile--add" data-wz="kits"><b>Create or edit kits</b><span>Opens Brand &amp; sponsors</span></button>'
         + '</div>'
         + '<h3 class="mx-wp-sub">Overlay colours</h3><div class="mx-seg mx-wz-mode">'

@@ -672,12 +672,12 @@ function rdRenderDriver() {
   if (!S.hasSegs) {
     set(posEl, ''); set(curEl, 'No segments yet'); set(nextEl, 'Add scenes, triggers, countdowns below');
     if (backBtn) backBtn.disabled = true;
-    if (goBtn) { goBtn.textContent = 'Start'; goBtn.disabled = true; }
+    if (goBtn) { goBtn.textContent = 'Start'; goBtn.disabled = true; goBtn.title = 'Add a segment first'; }
     if (stopBtn) stopBtn.style.display = 'none';
   } else if (!S.running) {
     set(posEl, `0 / ${S.total}`); set(curEl, 'Ready to start'); set(nextEl, S.next ? `First: ${S.next}` : '');
     if (backBtn) backBtn.disabled = true;
-    if (goBtn) { goBtn.textContent = 'Start'; goBtn.disabled = false; }
+    if (goBtn) { goBtn.textContent = 'Start'; goBtn.disabled = false; goBtn.title = ''; }
     if (stopBtn) stopBtn.style.display = 'none';
   } else {
     set(posEl, `Phase ${S.pos} / ${S.total}`); set(curEl, S.current || 'Segment');

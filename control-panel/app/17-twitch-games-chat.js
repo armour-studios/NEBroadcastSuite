@@ -191,25 +191,39 @@ el('minigame-auto-type')?.addEventListener('change', function() {
 });
 
 // ── Auto-prediction settings ────────────────────────────────────────────────
-el('btn-save-pred-settings')?.addEventListener('click', () => {
+// Saved on change (a tick that was never saved used to be lost, and the next state update unticked
+// it). While a save is pending, populateTwitchGameSettings leaves these fields alone.
+let _predAutoDirty = false, _predAutoTimer = null;
+function savePredAutoSettings(btn) {
+  clearTimeout(_predAutoTimer); _predAutoTimer = null;
   const autoCreate = el('pred-auto-create')?.checked ?? false;
   const template   = el('pred-auto-template')?.value || 'teams';
   const cooldown   = parseMmss(el('pred-auto-cooldown')?.value) * 1000; // MM:SS → ms
-  const btn = el('btn-save-pred-settings');
-  const orig = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = 'Saving…';
-  fetch('http://127.0.0.1:3000/api/twitch/prediction/settings', {
+  const orig = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+  return fetch('http://127.0.0.1:3000/api/twitch/prediction/settings', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ autoCreate, template, cooldown })
   })
   .then(r => r.json())
   .then(d => {
-    btn.textContent = d.error ? '✗ Error' : '✓ Saved';
-    setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 1800);
+    if (!d.error) _predAutoDirty = false;
+    else if (!btn && typeof showToast === 'function') showToast('Auto-prediction settings not saved: ' + d.error, '#f56565', 6000);
+    if (btn) { btn.textContent = d.error ? '✗ Error' : '✓ Saved'; setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 1800); }
   })
-  .catch(() => { btn.textContent = '✗ Failed'; btn.disabled = false; });
+  .catch(() => {
+    if (btn) { btn.textContent = '✗ Failed'; btn.disabled = false; }
+    else if (typeof showToast === 'function') showToast('Auto-prediction settings not saved: the app server did not answer.', '#f56565', 6000);
+  });
+}
+el('btn-save-pred-settings')?.addEventListener('click', () => savePredAutoSettings(el('btn-save-pred-settings')));
+['pred-auto-create', 'pred-auto-template', 'pred-auto-cooldown'].forEach((id) => {
+  el(id)?.addEventListener('change', () => {   // the voting window saves when the field is left, not mid-typing
+    _predAutoDirty = true;
+    clearTimeout(_predAutoTimer);
+    _predAutoTimer = setTimeout(() => savePredAutoSettings(null), 150);
+  });
 });
 
 // ── Prediction overlay display settings ─────────────────────────────────────
@@ -348,7 +362,7 @@ el('btn-save-minigame-settings')?.addEventListener('click', () => {
 // ── Populate Twitch Games settings from state ───────────────────────────────
 function populateTwitchGameSettings(twitch) {
   const ps = twitch?.predictions?.settings || {};
-  if (el('pred-auto-create'))    el('pred-auto-create').checked  = !!ps.autoCreate;
+  if (el('pred-auto-create') && !_predAutoDirty) el('pred-auto-create').checked = !!ps.autoCreate;
   // Last auto-prediction outcome (why it did / didn't fire on the last match start/end).
   const _la = twitch?.predictions?.lastAuto;
   const _laEl = el('pred-auto-status');
@@ -360,8 +374,10 @@ function populateTwitchGameSettings(twitch) {
       _laEl.style.display = '';
     } else { _laEl.style.display = 'none'; }
   }
-  if (el('pred-auto-template'))  el('pred-auto-template').value  = ps.template  || 'teams';
-  if (el('pred-auto-cooldown'))  el('pred-auto-cooldown').value  = formatMmss(Math.round((ps.cooldown ?? 300000) / 1000));
+  if (!_predAutoDirty) {
+    if (el('pred-auto-template'))  el('pred-auto-template').value  = ps.template  || 'teams';
+    if (el('pred-auto-cooldown') && document.activeElement !== el('pred-auto-cooldown')) el('pred-auto-cooldown').value = formatMmss(Math.round((ps.cooldown ?? 300000) / 1000));
+  }
   const loopSecs = ps.overlayLoop ?? 30;
   const isLoop = loopSecs > 0;
   if (el('pred-display-loop'))  el('pred-display-loop').checked  = isLoop;
