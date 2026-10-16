@@ -2569,9 +2569,16 @@ function renderCockpitStatus(data) {
         status: tw.connected ? (tw.username || 'connected') : 'not connected' },
       { label: 'start.gg', ok: sg.connected ? true : (sgOn && sg.hasToken ? null : false),
         status: sg.connected ? 'connected' : (sgOn && sg.hasToken ? 'syncing…' : 'off') },
-      { label: 'VDO',      ok: vdoReady ? true : null,
-        status: vdoReady ? 'rooms ready' : 'not configured' }
+      // A saved room name says nothing about who is connected, so VDO is never green from it.
+      { label: 'VDO',      ok: null,
+        status: vdoReady ? 'rooms set up' : 'not configured' }
     ];
+    // The active game's live feed (RL and CS2 have their own rows below).
+    const _gid = data.activeGame;
+    if (_gid && !['rocket-league', 'csgo'].includes(_gid) && window.GamesHub && window.GamesHub.status) {
+      const gst = window.GamesHub.status(_gid, data);
+      if (gst.st !== 'none') services.push({ label: (data.games && data.games[_gid] && data.games[_gid].name) || _gid, ok: gst.st === 'on' ? true : null, status: gst.text });
+    }
     if (hasRL)  services.push({ label: 'RL API', ok: !!data.rlConnected, status: data.rlConnected ? 'connected' : 'not connected' });
     if (hasGSI) services.push({ label: 'CS2 GSI', ok: !!(data.csgo && data.csgo.connected), status: (data.csgo && data.csgo.connected) ? 'connected' : 'not connected' });
 

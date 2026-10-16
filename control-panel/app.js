@@ -509,6 +509,8 @@ function _activePageTab() {
     // or cleared even though the desk still had them.
     // Placeholder says "Search crew…", so a partial name has to resolve — an exact-equality test
     // rejected everything short of the full string and wiped the field.
+    // A typed name with no crew record: ask, then the caller adds them (save_caster_to_library) and seats them.
+    const tdAddNewCrew = (typed, seat) => appConfirm('Nobody in your crew is called "' + typed + '". Add them as crew and put them in ' + seat + '?', 'Add and seat', false);
     const tdMatch = (typed) => {
       const r = crewResolve(typed, crew);
       return r.member || null;
@@ -572,20 +574,36 @@ function _activePageTab() {
           return;
         }
         const m = tdMatch(typed);
-        if (!m) { this.value = ''; showToast(`No crew member named "${typed}" — use + Add Crew above to create them first.`, '#fbbf24'); return; }
+        if (!m) {
+          // A name nobody has yet: offer to add them and seat them in one go (it used to wipe the
+          // field and send the producer off to + Add Crew).
+          const input = this;
+          tdAddNewCrew(typed, (labels[n] || ('Caster ' + n))).then((yes) => {
+            if (yes) send('save_caster_to_library', { name: typed.slice(0, 40), kind: 'caster', deskSlot: n });
+            else input.value = '';
+          });
+          return;
+        }
         this.value = disp(m);
         send('save_caster_to_library', { name: m.name, kind: 'caster', social: m.social, socialHandle: m.socialHandle, country: m.country, deskSlot: n });
       });
     });
-    const sendRoles = () => {
+    const sendRoles = async (e) => {
       const hostInp = el('td-host'), obsInp = el('td-obs');
       const hostTyped = (hostInp?.value || '').trim(), obsTyped = (obsInp?.value || '').trim();
       const hostM = tdMatch(hostTyped), obsM = tdMatch(obsTyped);
-      if (hostTyped && !hostM) { if (hostInp) hostInp.value = ''; showToast(`No crew member named "${hostTyped}" — use + Add Crew above to create them first.`, '#fbbf24'); }
-      else if (hostInp && hostM) hostInp.value = disp(hostM);
-      if (obsTyped && !obsM) { if (obsInp) obsInp.value = ''; showToast(`No crew member named "${obsTyped}" — use + Add Crew above to create them first.`, '#fbbf24'); }
-      else if (obsInp && obsM) obsInp.value = disp(obsM);
-      send('set_show_roles', { host: hostM ? hostM.name : '', observer: obsM ? obsM.name : '' });
+      // Only the field that just changed can offer "add as crew"; the other keeps what it had.
+      const changed = e && e.target;
+      let hostName = hostM ? hostM.name : '', obsName = obsM ? obsM.name : '';
+      if (hostTyped && !hostM) {
+        if (changed === hostInp && await tdAddNewCrew(hostTyped, 'Host')) { send('save_caster_to_library', { name: hostTyped.slice(0, 40), kind: 'caster' }); hostName = hostTyped.slice(0, 40); }
+        else { if (hostInp) hostInp.value = roles.host || ''; hostName = roles.host || ''; }
+      } else if (hostInp && hostM) hostInp.value = disp(hostM);
+      if (obsTyped && !obsM) {
+        if (changed === obsInp && await tdAddNewCrew(obsTyped, 'Observer')) { send('save_caster_to_library', { name: obsTyped.slice(0, 40), kind: 'caster' }); obsName = obsTyped.slice(0, 40); }
+        else { if (obsInp) obsInp.value = roles.observer || ''; obsName = roles.observer || ''; }
+      } else if (obsInp && obsM) obsInp.value = disp(obsM);
+      send('set_show_roles', { host: hostName, observer: obsName });
     };
     el('td-host')?.addEventListener('change', sendRoles);
     el('td-obs')?.addEventListener('change', sendRoles);
@@ -19227,9 +19245,16 @@ function renderCockpitStatus(data) {
         status: tw.connected ? (tw.username || 'connected') : 'not connected' },
       { label: 'start.gg', ok: sg.connected ? true : (sgOn && sg.hasToken ? null : false),
         status: sg.connected ? 'connected' : (sgOn && sg.hasToken ? 'syncing…' : 'off') },
-      { label: 'VDO',      ok: vdoReady ? true : null,
-        status: vdoReady ? 'rooms ready' : 'not configured' }
+      // A saved room name says nothing about who is connected, so VDO is never green from it.
+      { label: 'VDO',      ok: null,
+        status: vdoReady ? 'rooms set up' : 'not configured' }
     ];
+    // The active game's live feed (RL and CS2 have their own rows below).
+    const _gid = data.activeGame;
+    if (_gid && !['rocket-league', 'csgo'].includes(_gid) && window.GamesHub && window.GamesHub.status) {
+      const gst = window.GamesHub.status(_gid, data);
+      if (gst.st !== 'none') services.push({ label: (data.games && data.games[_gid] && data.games[_gid].name) || _gid, ok: gst.st === 'on' ? true : null, status: gst.text });
+    }
     if (hasRL)  services.push({ label: 'RL API', ok: !!data.rlConnected, status: data.rlConnected ? 'connected' : 'not connected' });
     if (hasGSI) services.push({ label: 'CS2 GSI', ok: !!(data.csgo && data.csgo.connected), status: (data.csgo && data.csgo.connected) ? 'connected' : 'not connected' });
 

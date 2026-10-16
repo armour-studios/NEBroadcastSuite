@@ -25,6 +25,12 @@
   // or an existing panel banner already says it), grace (ms the problem must hold
   // before it shows: connections flap while the app starts), test(state) -> message or '',
   // fixes [{ label, run }].
+  // Feeds the game-feed-lost check watches, by the source a producer would restart.
+  const FEED_SOURCE = {
+    csgo: 'CS2 (game state integration)', valorant: 'The Overwolf relay (Valorant)', league: 'The League client',
+    dota2: 'Dota 2 (game state integration)', apex: 'Apex Legends LiveAPI', rainbow6: 'The Overwolf relay (Rainbow Six)',
+  };
+  const _feedSeen = {};   // games whose feed was live at some point this session
   const CHECKS = [
     {
       // The ACTIVE switcher (OBS / Streamlabs, or vMix when it is the target) is down. It used to
@@ -71,6 +77,23 @@
       test: (s) => (s.activeGame === 'rocket-league' && s.rlConnected && s.rlStale && s.view === 'hud' && !s.awaitingKickoff && !s.rlPaused)
         ? 'Rocket League stopped sending match data mid-game, so scores and the clock on air are frozen. Check the game is still running; the feed reconnects by itself.' : '',
       fixes: [],
+    },
+    {
+      // The active game's live feed (CS2 / Dota GSI, the League client, the Overwolf relay for
+      // Valorant and Rainbow Six, Apex LiveAPI) was live this session and has gone quiet, so the
+      // scorebug on air is frozen. Rocket League has its own rl-stale check above. League and
+      // Valorant also go quiet when a game ends, so this is a warning that names the source.
+      id: 'game-feed-lost', level: 'warn', pages: [], grace: 5000,
+      test: (s) => {
+        const id = s.activeGame;
+        const hub = window.GamesHub && window.GamesHub.status;
+        if (!hub || !FEED_SOURCE[id]) return '';
+        const on = hub(id, s).st === 'on';
+        if (on) { _feedSeen[id] = true; return ''; }
+        if (!_feedSeen[id]) return '';
+        return FEED_SOURCE[id] + ' stopped sending live data, so the scores on air are frozen until it comes back. Between games this is normal; if a match is on, check it is still running.';
+      },
+      fixes: [{ label: 'Game setup', ghost: true, run: () => { if (typeof window._ghOpen === 'function') window._ghOpen(st().activeGame); } }],
     },
     {
       // An integration that keeps failing (start.gg, Challonge, FACEIT, Sheets...). It backs off and

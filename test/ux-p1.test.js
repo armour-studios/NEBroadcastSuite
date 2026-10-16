@@ -218,4 +218,22 @@ ok(/Twitch isn't connected\. <button/.test(read('control-panel/app/14-qrail-repl
   ok(/hasApply: true, liveEdit: true \}/.test(g) && /\(meta\.liveEdit \|\| !meta\.hasApply\)/.test(g), 'Break shows the Live edit badge');
 }
 
+// UX-07: a non-RL game feed that dies mid-show is flagged; VDO is never green from a saved room name.
+{
+  const fb = read('control-panel/fix-bars.js');
+  ok(/id: 'game-feed-lost'/.test(fb) && /if \(on\) \{ _feedSeen\[id\] = true; return ''; \}/.test(fb) && /if \(!_feedSeen\[id\]\) return '';/.test(fb), 'a feed that was live and stopped raises a warning');
+  ['csgo', 'valorant', 'league', 'dota2', 'apex', 'rainbow6'].forEach((g) => ok(new RegExp('\\b' + g + ": '").test(fb), 'the feed check covers ' + g));
+  ok(/status,   \/\/ live-data status per game/.test(read('control-panel/games-hub.js')), 'games-hub exposes its status');
+  const prod = read('control-panel/app/08-production.js');
+  ok(/\{ label: 'VDO',      ok: null,/.test(prod), 'VDO is neutral');
+  ok(/window\.GamesHub\.status\(_gid, data\)/.test(prod), 'the top bar lists the active game feed');
+}
+
+// UX-24: an unknown name in a desk seat offers to add them as crew and seat them.
+{
+  const sh = read('control-panel/app/01-shell.js');
+  ok(/const tdAddNewCrew = /.test(sh) && /send\('save_caster_to_library', \{ name: typed\.slice\(0, 40\), kind: 'caster', deskSlot: n \}\)/.test(sh), 'a caster seat adds and seats the new person');
+  ok(!/use \+ Add Crew above to create them first/.test(sh), 'no more wiping the field with a toast');
+}
+
 console.log('ux-p1: all ' + pass + ' checks passed');

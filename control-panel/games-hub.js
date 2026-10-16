@@ -453,6 +453,7 @@
     onState() { renderSettings(); renderDash(); },
     followActive() { sView = null; renderSettings(); },
     openSetup,
+    status,   // live-data status per game, for the top bar and the fix bars
   };
   // Nav search / deep links: "rocket-league" or "rocket-league:automation".
   window._ghOpen = (spec) => { const [id, tab] = String(spec).split(':'); openSetup(id, tab); };
