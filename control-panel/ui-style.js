@@ -119,6 +119,7 @@
     'Clear All': 'Hide all', 'clear all': 'hide all', 'Put On Air': 'Graphics',
     'On Air': 'Live', 'ON AIR': 'Live', 'OFF AIR': 'Off', 'ON STREAM': 'Program', 'On stream': 'Program',
     'Team graphics fill for': 'Team graphics are about',
+    'Marketplace ▸ Integrations': 'Apps ▸ Connected apps', 'Marketplace > API': 'Apps > API', 'Profiles tab': 'Brand page',
     'Update Stream Info': 'Update stream info',
     'BRAND KIT': 'Brand kit', 'PROGRAM CUTS': 'Program', 'LISTEN IN': 'Listen in',
     // Dock empty states that name pages Modern renamed.
@@ -1035,20 +1036,29 @@
     { name: 'NE Graphics', path: '/gfx.html' }
   ];
   var OBS_ADDED_KEY = 'ne_mx_obs_added';
+  // From OBS's own source list. The remembered add only counts when that list is cut short
+  // (OBS_SOURCES_CAP on the server), so a failed add or a deleted source no longer reads as done.
+  var _obsAddResult = null;   // last obs-ensure-result, shown under the Add button
   function obsHasOverlays(obs) {
     var srcs = (obs && obs.sources) || [];
     var names = {};
     srcs.forEach(function (x) { if (x && x.source) names[x.source] = 1; });
     if (OBS_PACK.every(function (p) { return names[p.name]; })) return true;
+    if (srcs.length < 300) return false;
     try { return !!(obs && obs.connected) && localStorage.getItem(OBS_ADDED_KEY) === '1'; } catch (e) { return false; }
   }
+  window.__mxObsAddResult = function (d) {
+    _obsAddResult = d || null;
+    try { if (d && d.ok) localStorage.setItem(OBS_ADDED_KEY, '1'); else localStorage.removeItem(OBS_ADDED_KEY); } catch (e) {}
+    if (cr) cr._setupSig = '';
+  };
   function addOverlaysToObs() {
     var s = state() || {};
     if (!(s.obs && s.obs.connected)) { if (typeof showToast === 'function') showToast('Connect OBS first, then add the overlays.', '#f59e0b', 4000); return; }
     var base = (typeof SCENE_BASE_URL !== 'undefined' && SCENE_BASE_URL) || BASE;
     // Staggered so the graphics layer reliably lands above the scoreboard.
     OBS_PACK.forEach(function (p, i) { setTimeout(function () { send('obs_add_overlay', { sourceName: p.name, url: base + p.path, width: 1920, height: 1080 }); }, i * 700); });
-    try { localStorage.setItem(OBS_ADDED_KEY, '1'); } catch (e) {}
+    _obsAddResult = { ok: true, message: 'Adding the overlays to OBS...' };
     if (cr) cr._setupSig = '';
   }
   // Connect OBS without leaving the Control room. The form fills the real OBS settings fields
@@ -1628,7 +1638,7 @@
       case 'event': return JSON.stringify([eventLoaded(s), sg.selectedEvent && sg.selectedEvent.name, sg.queueEnabled, sg.autoFollow, sg.streamName, sg.streams]);
       case 'teams': return JSON.stringify([teams2(s), s.bestOf, (sg.queue || []).length]);
       case 'talent': return JSON.stringify([(c.list || []).map(function (x) { return x && x.name; }), (c.lineup || []).length, (c.rooms || []).length]);
-      case 'obs': return JSON.stringify([o.connected, obsHasOverlays(o), o.availableScenes, o.scenes]);
+      case 'obs': return JSON.stringify([o.connected, obsHasOverlays(o), o.availableScenes, o.scenes, _obsAddResult]);
       case 'stream': return JSON.stringify([s.twitch && s.twitch.connected, s.twitch && s.twitch.username, s.matchTitles && s.matchTitles.twitch && s.matchTitles.twitch.auto]);
       case 'countdown': return JSON.stringify([s.breakScreen && s.breakScreen.visible]);
       default: return '';
@@ -1799,7 +1809,8 @@
         + '</div>'
         + '<div class="mx-wf"><span>2. Overlays</span>'
         + (obsHasOverlays(o) ? '<div class="mx-status mx-status--ok">The scoreboard and graphics layer are in OBS.</div>'
-           : '<div class="mx-row"><button type="button" class="mx-btn mx-btn-primary" data-cr="obs-add"' + (o.connected ? '' : ' disabled') + '>Add the overlays to OBS</button><span class="mx-hint">Adds the scoreboard and graphics to the scene you are on in OBS.</span></div>')
+           : '<div class="mx-row"><button type="button" class="mx-btn mx-btn-primary" data-cr="obs-add"' + (o.connected ? '' : ' disabled') + '>Add the overlays to OBS</button><span class="mx-hint">Adds the scoreboard and graphics to the scene you are on in OBS.</span></div>'
+             + (_obsAddResult && _obsAddResult.message ? '<div class="mx-status' + (_obsAddResult.ok ? '' : ' mx-status--bad') + '">' + h(_obsAddResult.message) + '</div>' : ''))
         + '</div>'
         + (o.connected ? '<div class="mx-wf"><span>3. Your scenes</span><p class="mx-hint">Match each moment of the show to one of your OBS scenes. The app switches to them for you.</p><div class="mx-scenemap">'
           + SCENE_KEYS.map(function (k) {

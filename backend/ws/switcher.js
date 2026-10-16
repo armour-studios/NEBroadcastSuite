@@ -91,6 +91,8 @@ const handlers = {
           ? `"${name}" is now the top layer of "${sceneName}".`
           : `Added "${name}" to "${sceneName}" as the top layer.`;
         ok = true;
+        // The setup guide reads "the overlays are in OBS" from this inventory, not from the click.
+        if (typeof ctx.refreshObsInventory === 'function') await ctx.refreshObsInventory().then(broadcastFullState).catch(() => {});
       } catch (e) { message = (e && e.message) || 'OBS error'; }
       finally {
         try { ws.send(JSON.stringify({ type: 'obs-ensure-result', data: { ok, message } })); } catch (e) {}

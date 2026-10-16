@@ -659,6 +659,8 @@ function syncTeamCard(side, teamData) {
   // producer is mid-edit in the field.
   const abbrEl = el(`input-abbr-${side}`);
   if (abbrEl && document.activeElement !== abbrEl) abbrEl.value = teamData.abbr || '';
+  // Blank = auto: show the tag that will actually air.
+  if (abbrEl && typeof neTeamAbbr === 'function') { const auto = neTeamAbbr({ name: teamData.name }); abbrEl.placeholder = auto ? auto + ' (auto)' : 'AUTO'; }
   if (colorEl && document.activeElement !== colorEl) {
     const displayColor = teamData.ownColor || teamData.color;
     if (displayColor) colorEl.value = displayColor;

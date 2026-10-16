@@ -123,4 +123,50 @@ ok(/Twitch isn't connected\. <button/.test(read('control-panel/app/14-qrail-repl
   ok(!/\(\(k\.sponsors \|\| \[\]\)\.length \|\| 0\) \+ ' sponsors'/.test(src), 'the Setup guide tile uses the shared count');
 }
 
+// UX-15: in OBS Studio Mode a scene press stages Preview and Take airs it (behaviour of the helper).
+{
+  const shell = read('control-panel/app/01-shell.js');
+  const start = shell.indexOf('function studioModeOn(s)');
+  const src = shell.slice(start, shell.indexOf('window.cutOrPreviewScene', start));
+  const sent = [];
+  const make = (st) => new Function('currentState', 'send', src + '; return cutOrPreviewScene;')(st, (t, d) => sent.push([t, d]));
+  make({ obs: { connected: true, studioMode: true }, switcher: { target: 'obs' } })('Game');
+  make({ obs: { connected: true, studioMode: false }, switcher: { target: 'obs' } })('Game');
+  ok(sent[0][0] === 'switcher_set_preview' && sent[0][1].name === 'Game', 'Studio Mode: the press sets Preview');
+  ok(sent[1][0] === 'obs_switch_scene', 'no Studio Mode: the press cuts Program');
+  const dock = read('control-panel/dock-controls.js');
+  ok(/data-act="take"/.test(dock) && /act === 'take'\) tx\('switcher_take'/.test(dock) && /is-preview/.test(dock), 'the dock has Take and marks the Preview scene');
+  ok(!/if \(!_switcherWatching \|\| state\.switcher\.target !== 'obs'\) return;/.test(server), 'Studio Mode is learned without the hidden Switcher page');
+}
+
+// UX-20: "the overlays are in OBS" comes from OBS's source list, not a click.
+{
+  const ui = read('control-panel/ui-style.js');
+  ok(/if \(srcs\.length < 300\) return false;/.test(ui), 'a stale click flag no longer counts when the list is complete');
+  ok(/window\.__mxObsAddResult = function/.test(ui) && /__mxObsAddResult\(msg\.data\)/.test(read('control-panel/app/16-websocket.js')), 'a failed add clears the flag and shows inline');
+  ok(/ctx\.refreshObsInventory\(\)\.then\(broadcastFullState\)/.test(read('backend/ws/switcher.js')), 'the source list refreshes after an add');
+}
+
+// UX-22: a missing start.gg token says so where the producer is, and the pasted link is retried.
+{
+  const ev = read('control-panel/app/07-events.js');
+  ok(/_sggPendingLoad = /.test(ev) && /function sggRetryPendingLoad\(\)/.test(ev) && /sggRetryPendingLoad\(\)/.test(read('control-panel/app/10-dashboard.js')), 'the pasted link loads once a token is saved');
+  ok(/'Missing start\.gg API token\. Add it in the start\.gg card, then the queue starts\.'/.test(server) && /else if \(state\.startgg\.queueEnabled && !startggApiToken\)/.test(server), 'the queue reports a missing token instead of Polling forever');
+  ok(/id: 'startgg', level: 'warn', pages: \['events', 'principal'\]/.test(read('control-panel/fix-bars.js')), 'the start.gg bar shows on the Modern Event page');
+  const strings = (src) => (src.match(/(['"`])(?:(?!\1)[^\\n]|\.)*\1/g) || []);
+  const files = [panelParts, read('control-panel/events.js'), read('control-panel/leagues.js'), read('control-panel/competitions.js')];
+  const bad = files.flatMap((f) => strings(f).filter((x) => /Marketplace [→▸] Integrations/.test(x)));
+  ok(!bad.length, 'no message hard-codes the Classic path: ' + bad.slice(0, 2).join(' | '));
+}
+
+// UX-25: one tag rule for the dock, the Match field and the overlays.
+{
+  const mt = read('control-panel/app/05-media-teams.js');
+  const fn = mt.slice(mt.indexOf('function TEAM_ABBR_MAX_()'), mt.indexOf('window.neTeamAbbr'));
+  const neTeamAbbr = new Function(fn + '; return neTeamAbbr;')();
+  ok(neTeamAbbr({ name: 'Horizon' }) === 'HOR' && neTeamAbbr({ name: 'Nameless Esports Academy' }) === 'NEA' && neTeamAbbr({ name: 'X', abbr: 'abcdef' }) === 'ABCD', 'tag rule matches the overlays');
+  ok((html.match(/team-abbr-input" placeholder="AUTO" maxlength="4"/g) || []).length === 2, 'the field takes what airs');
+  ok(/window\.neTeamAbbr\(t\)/.test(read('control-panel/dock-controls.js')), 'the dock uses the shared rule');
+}
+
 console.log('ux-p1: all ' + pass + ' checks passed');

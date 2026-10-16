@@ -2253,7 +2253,19 @@ el('btn-apply-orange')?.addEventListener('click', () => applyTeam('orange'));
 // matchup crest, countdown/replay-desk name pair, Pulse/GRID tiles). Blank = the library/vault tag
 // for that team, else initials — so "AUTO" is the placeholder, not a value. Typing one applies on
 // change (no Apply click), the same way the colour picker does, and Save banks it to the library.
-function cleanAbbr(v) { return String(v || '').replace(/[^\p{L}\p{N}|&.-]/gu, '').toUpperCase().slice(0, 6); }
+// One tag rule for the panel and the overlays (matchup, countdown-bar, replay-desk, the-finals):
+// the team's tag cut to TEAM_ABBR_MAX, else initials of a multi-word name, else its first 3 letters.
+// A function, not a const: applyState can run these before this part's top level has (TDZ).
+function TEAM_ABBR_MAX_() { return 4; }
+function neTeamAbbr(team) {
+  const name = String((team && team.name) || '').trim();
+  if (team && team.abbr) return String(team.abbr).toUpperCase().slice(0, TEAM_ABBR_MAX_());
+  if (!name) return '';
+  const words = name.split(/\s+/).filter(Boolean);
+  return (words.length >= 2 ? words.map((w) => w[0]).join('').slice(0, TEAM_ABBR_MAX_()) : name.slice(0, 3)).toUpperCase();
+}
+window.neTeamAbbr = neTeamAbbr;
+function cleanAbbr(v) { return String(v || '').replace(/[^\p{L}\p{N}|&.-]/gu, '').toUpperCase().slice(0, TEAM_ABBR_MAX_()); }
 function abbrField(side) { const e = el(`input-abbr-${side}`); return e ? cleanAbbr(e.value) : ''; }
 function setAbbrField(side, v) { const e = el(`input-abbr-${side}`); if (e && document.activeElement !== e) e.value = cleanAbbr(v); }
 ['blue', 'orange'].forEach(side => {

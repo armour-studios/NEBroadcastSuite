@@ -1086,6 +1086,7 @@ html[data-ui="modern"] .mx-row--end { justify-content: flex-end; margin-top: 26p
 html[data-ui="modern"] .mx-grow { flex: 1 1 220px; min-width: 0; }
 html[data-ui="modern"] .mx-status { padding: 12px 14px; border-radius: 12px; font-size: 13.5px; color: var(--label); background: var(--surface2); border: 1px solid var(--border); line-height: 1.5; }
 html[data-ui="modern"] .mx-status--ok { color: #9ff0be; background: rgba(47,208,111,.08); border-color: rgba(47,208,111,.35); }
+html[data-ui="modern"] .mx-status--bad { color: #ffb4b4; background: rgba(245,101,101,.08); border-color: rgba(245,101,101,.4); }
 html[data-ui="modern"] .mx-status--live { color: #fff; background: var(--mx-live-soft); border-color: rgba(255,59,59,.5); }
 html[data-ui="modern"] .mx-toggles { display: flex; flex-direction: column; gap: 10px; }
 html[data-ui="modern"] .mx-wiz .mx-switch { margin-left: 0; font-size: 13.5px; color: var(--text); }

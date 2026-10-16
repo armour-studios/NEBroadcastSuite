@@ -63,11 +63,14 @@ function renderStreamQueue(data) {
   // the queue refreshes on its own, so the row is dead space. Shown again if we disconnect.
   const slugRow = el('sgg-slug-row');
   if (slugRow) slugRow.style.display = sg.connected ? 'none' : 'flex';
+  if (typeof sggRetryPendingLoad === 'function') sggRetryPendingLoad();   // a start.gg link waiting on its token
   const status = el('sgg-status');
   if (status) {
     if (sg.connected && sg.queueFetchedAt) {
-      status.textContent = `Connected · ${(sg.queue || []).length} queued set(s) · updated ${new Date(sg.queueFetchedAt).toLocaleTimeString()}`;
-      status.style.color = '#9ae6b4';
+      // The queue polls every 20 s; older than 2 minutes means the polls are failing quietly.
+      const staleMin = Math.floor((Date.now() - sg.queueFetchedAt) / 60000);
+      status.textContent = `Connected · ${(sg.queue || []).length} queued set(s) · updated ${new Date(sg.queueFetchedAt).toLocaleTimeString()}` + (staleMin >= 2 && sg.queueEnabled ? ` (not updated for ${staleMin} min)` : '');
+      status.style.color = staleMin >= 2 && sg.queueEnabled ? '#fbbf24' : '#9ae6b4';
     } else if (sg.lastError) {
       status.textContent = sg.lastError;
       status.style.color = '#f56565';

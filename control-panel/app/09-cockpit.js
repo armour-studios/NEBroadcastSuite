@@ -401,7 +401,7 @@ function renderDashMiniPanels(data) {
       const current = obs.currentScene || '';
       scenesList.innerHTML = scenes.slice(0, 10).map((s) => `<button class="dmobs-scene-btn${s === current ? ' on' : ''}" data-scene="${dEsc(s)}">${dEsc(s)}</button>`).join('');
       scenesList.querySelectorAll('.dmobs-scene-btn').forEach((b) => {
-        b.addEventListener('click', () => send('obs_switch_scene', { sceneName: b.dataset.scene }));
+        b.addEventListener('click', () => cutOrPreviewScene(b.dataset.scene));
       });
     }
   }
@@ -480,7 +480,7 @@ function renderQuickToolbar(data) {
       b.title = `Cut to "${sn}"` + (hk != null ? `  ·  hotkey ${hk}` : '') + '  ·  drag to reorder / rebind';
       b.dataset.scene = sn; b.dataset.bbtoken = token; if (hk != null) b.dataset.hk = hk;
       b.draggable = true;
-      b.addEventListener('click', () => send('obs_switch_scene', { sceneName: sn }));
+      b.addEventListener('click', () => cutOrPreviewScene(sn));
       return b;
     };
     const actionBtn = (p, info, hk, token) => {
@@ -766,7 +766,7 @@ function renderQrailScenes(data) {
         b.className = 'qk-chip-main';
         b.textContent = mo ? mo.label : name;
         b.title = mo ? `Cut program to "${name}"  ·  ${mo.label} moment · hotkey ${mo.hk}` : `Cut program to "${name}"`;
-        b.addEventListener('click', () => { if (!_progEdit) send('obs_switch_scene', { sceneName: name }); });
+        b.addEventListener('click', () => { if (!_progEdit) cutOrPreviewScene(name); });
         chip.appendChild(b);
 
         // Hotkey key-cap (mapped moments only) sits where the SCN tag would — one per chip.

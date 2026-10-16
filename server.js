@@ -8714,7 +8714,7 @@ async function startggPollTick() {
   if (!state.startgg.queueEnabled) return;
   if (!startggApiToken) {
     state.startgg.connected = false;
-    state.startgg.lastError = 'Missing Start.gg API token (Settings → start.gg)';
+    state.startgg.lastError = 'Missing start.gg API token. Add it in the start.gg card, then the queue starts.';
     broadcastFullState();
     return;
   }
@@ -8913,6 +8913,10 @@ function setStartggQueuePolling(enabled) {
   if (_startggPollTimer) { _startggPollTimer.stop(); _startggPollTimer = null; }
   if (state.startgg.queueEnabled && startggApiToken && (state.startgg.tournamentSlug || '').trim()) {
     _startggPollTimer = pollLoop('startgg-queue', startggPollTick, 20000, { runNow: true });
+  } else if (state.startgg.queueEnabled && !startggApiToken) {
+    state.startgg.lastError = 'Missing start.gg API token. Add it in the start.gg card, then the queue starts.';
+  } else if (state.startgg.queueEnabled && !(state.startgg.tournamentSlug || '').trim()) {
+    state.startgg.lastError = 'No tournament picked yet. Load an event on the Event page.';
   }
   saveAppState();
   broadcastFullState();
@@ -11769,7 +11773,9 @@ async function switcherAudioSet(id, opts) {
 let _switcherWatching = false;
 let _obsPreviewSig = '';
 async function pollObsPreview() {
-  if (!_switcherWatching || state.switcher.target !== 'obs') return;
+  // Every scene button reads studioMode (in Studio Mode a press stages Preview, Take airs it), so
+  // this runs whenever OBS is connected. Streamlabs has no Studio Mode request.
+  if (state.switcher.target !== 'obs' || state.obs.app === 'streamlabs') return;
   if (!obsClient || !obsClient.isConnected()) return;
   try {
     const sm = await obsClient.call('GetStudioModeEnabled');
@@ -16330,7 +16336,7 @@ registerWsHandlers(require('./backend/ws/switcher')({
   saveAppState, setupObsClient, startCommercial, state, switcherAudioSet, switcherCut,
   switcherFtb, switcherIsVmix, switcherRecord, switcherReplay, switcherSetPreview,
   switcherStream, switcherTake, syncReplayBufferAvailability, tagObsSwitch, tl, vmix, vmixApi,
-  vmixDo, vmixMarkReplay, vmixPlace, willAirPrep,
+  vmixDo, vmixMarkReplay, vmixPlace, willAirPrep, refreshObsInventory,
   get _manualCutSeq() { return _manualCutSeq; }, set _manualCutSeq(v) { _manualCutSeq = v; },
   get _postGameTimer() { return _postGameTimer; }, set _postGameTimer(v) { _postGameTimer = v; },
   get _switcherWatching() { return _switcherWatching; }, set _switcherWatching(v) { _switcherWatching = v; },

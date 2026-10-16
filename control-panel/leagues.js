@@ -2855,7 +2855,7 @@ el('lg-new')?.addEventListener('click', () => { const l = lgNewLeague(); lgLeagu
 el('lg-startgg-import')?.addEventListener('click', () => {
   const input = (el('lg-startgg-slug')?.value || '').trim();
   if (!input) { showToast('Paste a start.gg event URL or slug first.', '#f59e0b'); return; }
-  if (!currentState.startgg?.hasToken) { showToast('Add your Start.gg API token in Marketplace → Integrations first.', '#f59e0b'); return; }
+  if (!currentState.startgg?.hasToken) { showToast('Add your start.gg API token in ' + appsPath('start.gg') + ' first.', '#f59e0b'); openAppCard('startgg'); return; }
   send('create_league_from_startgg', { input });
   lgStatus('Importing league from start.gg (teams + rosters)…');
 });

@@ -82,6 +82,27 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 // ── Settings page: OBS-style category rail (left nav + filtered sections) ─────
 // The Settings page is one page of many `<section data-setcat="...">` blocks. The left rail filters
 // which category's sections are visible, so the long scroll becomes a tabbed, OBS-style dialog.
+// A producer's scene press. In OBS Studio Mode it stages the scene in Preview (Take airs it), the
+// way OBS's own buttons behave; otherwise it cuts Program. Automations still cut directly.
+function studioModeOn(s) { s = s || currentState || {}; return !!(s.obs && s.obs.studioMode && s.obs.connected) && !(s.switcher && s.switcher.target === 'vmix'); }
+function cutOrPreviewScene(name) {
+  if (!name) return;
+  if (studioModeOn()) send('switcher_set_preview', { name });
+  else send('obs_switch_scene', { sceneName: name });
+}
+function takePreview() { send('switcher_take', { transition: 'Cut' }); }
+window.cutOrPreviewScene = cutOrPreviewScene; window.takePreview = takePreview; window.studioModeOn = studioModeOn;
+// Where the app cards live, by the name this layout shows: Classic "Marketplace > Integrations",
+// Modern "Apps > Connected apps". Messages that send the producer there use this.
+function appsPath(card) {
+  const modern = document.documentElement.getAttribute('data-ui') === 'modern';
+  return (modern ? 'Apps > Connected apps' : 'Marketplace > Integrations') + (card ? ' > ' + card : '');
+}
+// Open one app's card (the same path as clicking it).
+function openAppCard(key) {
+  el('tab-integrations')?.click();
+  setTimeout(() => document.querySelector('.int-card[data-card="' + key + '"]')?.click(), 30);
+}
 function setSwitchSettingsCat(cat) {
   cat = cat || 'general';
   const rail = el('set-rail'); if (!rail) return;
@@ -8880,6 +8901,8 @@ function syncTeamCard(side, teamData) {
   // producer is mid-edit in the field.
   const abbrEl = el(`input-abbr-${side}`);
   if (abbrEl && document.activeElement !== abbrEl) abbrEl.value = teamData.abbr || '';
+  // Blank = auto: show the tag that will actually air.
+  if (abbrEl && typeof neTeamAbbr === 'function') { const auto = neTeamAbbr({ name: teamData.name }); abbrEl.placeholder = auto ? auto + ' (auto)' : 'AUTO'; }
   if (colorEl && document.activeElement !== colorEl) {
     const displayColor = teamData.ownColor || teamData.color;
     if (displayColor) colorEl.value = displayColor;
@@ -11935,7 +11958,19 @@ el('btn-apply-orange')?.addEventListener('click', () => applyTeam('orange'));
 // matchup crest, countdown/replay-desk name pair, Pulse/GRID tiles). Blank = the library/vault tag
 // for that team, else initials — so "AUTO" is the placeholder, not a value. Typing one applies on
 // change (no Apply click), the same way the colour picker does, and Save banks it to the library.
-function cleanAbbr(v) { return String(v || '').replace(/[^\p{L}\p{N}|&.-]/gu, '').toUpperCase().slice(0, 6); }
+// One tag rule for the panel and the overlays (matchup, countdown-bar, replay-desk, the-finals):
+// the team's tag cut to TEAM_ABBR_MAX, else initials of a multi-word name, else its first 3 letters.
+// A function, not a const: applyState can run these before this part's top level has (TDZ).
+function TEAM_ABBR_MAX_() { return 4; }
+function neTeamAbbr(team) {
+  const name = String((team && team.name) || '').trim();
+  if (team && team.abbr) return String(team.abbr).toUpperCase().slice(0, TEAM_ABBR_MAX_());
+  if (!name) return '';
+  const words = name.split(/\s+/).filter(Boolean);
+  return (words.length >= 2 ? words.map((w) => w[0]).join('').slice(0, TEAM_ABBR_MAX_()) : name.slice(0, 3)).toUpperCase();
+}
+window.neTeamAbbr = neTeamAbbr;
+function cleanAbbr(v) { return String(v || '').replace(/[^\p{L}\p{N}|&.-]/gu, '').toUpperCase().slice(0, TEAM_ABBR_MAX_()); }
 function abbrField(side) { const e = el(`input-abbr-${side}`); return e ? cleanAbbr(e.value) : ''; }
 function setAbbrField(side, v) { const e = el(`input-abbr-${side}`); if (e && document.activeElement !== e) e.value = cleanAbbr(v); }
 ['blue', 'orange'].forEach(side => {
@@ -15268,8 +15303,21 @@ let _evSelectedSlug = '';   // slug of the tournament chosen from the dashboard 
 // with logos), build the bracket, and populate the stream queue. Multi-event tournaments
 // return a picker (handled by the event-result message).
 let _evLoadTimer = null;
+let _sggPendingLoad = null;   // a link pasted before the token was saved (retried by sggRetryPendingLoad)
+function sggRetryPendingLoad() {
+  if (!_sggPendingLoad || !currentState.startgg?.hasToken) return;
+  const p = _sggPendingLoad; _sggPendingLoad = null;
+  showToast('start.gg token saved. Loading the event you pasted...', '#22c55e', 4000);
+  loadStartggEvent(p.input, p.displayName);
+}
 function loadStartggEvent(input, displayName) {
-  if (!currentState.startgg?.hasToken) { showToast('Add your Start.gg API token in Marketplace → Integrations first.', '#f59e0b'); return; }
+  if (!currentState.startgg?.hasToken) {
+    // Take the producer to the token field and load this link as soon as a token is saved.
+    _sggPendingLoad = (input || '').trim() ? { input: (input || '').trim(), displayName } : null;
+    showToast('start.gg needs an API token first. Paste it in the start.gg card' + (_sggPendingLoad ? '; this event loads as soon as it is saved.' : '.'), '#f59e0b', 7000);
+    openAppCard('startgg');
+    return;
+  }
   const url = (input || '').trim();
   if (!url) { showToast('Paste a start.gg link or pick a tournament first.', '#f59e0b'); return; }
   console.info('[start.gg] load_startgg_url →', url);
@@ -15785,7 +15833,7 @@ function evRenderDropdown() {
   box.innerHTML = '';
 
   if (!currentState.startgg?.hasToken) {
-    box.innerHTML = '<div class="ev-dropdown-msg" style="color:#f59e0b;"><svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> Add a start.gg API token in Marketplace → Integrations first.</div>';
+    box.innerHTML = '<div class="ev-dropdown-msg" style="color:#f59e0b;"><svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> Add a start.gg API token first: ' + appsPath('start.gg') + '.</div>';
     box.style.display = 'block';
     return;
   }
@@ -16480,7 +16528,7 @@ function renderNxgenDropdown(events, filterQuery) {
       }
       if (_evFaceitMyComps.length) { renderFaceitDropdown(_evFaceitMyComps, (query || '').toLowerCase(), true); return; }
       if (!query) {
-        resultsDiv.innerHTML = '<div class="ev-dropdown-msg">Type to search FACEIT championships, or paste a championship / hub link.<br><span style="opacity:.7;">Set your organiser name in Marketplace ▸ Integrations ▸ FACEIT to list your own competitions here.</span></div>';
+        resultsDiv.innerHTML = '<div class="ev-dropdown-msg">Type to search FACEIT championships, or paste a championship / hub link.<br><span style="opacity:.7;">Set your organiser name in ' + appsPath('FACEIT') + ' to list your own competitions here.</span></div>';
         return;
       }
       const found = await post('/api/faceit/search', { name: query, limit: 30 });
@@ -19627,7 +19675,7 @@ function renderDashMiniPanels(data) {
       const current = obs.currentScene || '';
       scenesList.innerHTML = scenes.slice(0, 10).map((s) => `<button class="dmobs-scene-btn${s === current ? ' on' : ''}" data-scene="${dEsc(s)}">${dEsc(s)}</button>`).join('');
       scenesList.querySelectorAll('.dmobs-scene-btn').forEach((b) => {
-        b.addEventListener('click', () => send('obs_switch_scene', { sceneName: b.dataset.scene }));
+        b.addEventListener('click', () => cutOrPreviewScene(b.dataset.scene));
       });
     }
   }
@@ -19706,7 +19754,7 @@ function renderQuickToolbar(data) {
       b.title = `Cut to "${sn}"` + (hk != null ? `  ·  hotkey ${hk}` : '') + '  ·  drag to reorder / rebind';
       b.dataset.scene = sn; b.dataset.bbtoken = token; if (hk != null) b.dataset.hk = hk;
       b.draggable = true;
-      b.addEventListener('click', () => send('obs_switch_scene', { sceneName: sn }));
+      b.addEventListener('click', () => cutOrPreviewScene(sn));
       return b;
     };
     const actionBtn = (p, info, hk, token) => {
@@ -19992,7 +20040,7 @@ function renderQrailScenes(data) {
         b.className = 'qk-chip-main';
         b.textContent = mo ? mo.label : name;
         b.title = mo ? `Cut program to "${name}"  ·  ${mo.label} moment · hotkey ${mo.hk}` : `Cut program to "${name}"`;
-        b.addEventListener('click', () => { if (!_progEdit) send('obs_switch_scene', { sceneName: name }); });
+        b.addEventListener('click', () => { if (!_progEdit) cutOrPreviewScene(name); });
         chip.appendChild(b);
 
         // Hotkey key-cap (mapped moments only) sits where the SCN tag would — one per chip.
@@ -21234,11 +21282,14 @@ function renderStreamQueue(data) {
   // the queue refreshes on its own, so the row is dead space. Shown again if we disconnect.
   const slugRow = el('sgg-slug-row');
   if (slugRow) slugRow.style.display = sg.connected ? 'none' : 'flex';
+  if (typeof sggRetryPendingLoad === 'function') sggRetryPendingLoad();   // a start.gg link waiting on its token
   const status = el('sgg-status');
   if (status) {
     if (sg.connected && sg.queueFetchedAt) {
-      status.textContent = `Connected · ${(sg.queue || []).length} queued set(s) · updated ${new Date(sg.queueFetchedAt).toLocaleTimeString()}`;
-      status.style.color = '#9ae6b4';
+      // The queue polls every 20 s; older than 2 minutes means the polls are failing quietly.
+      const staleMin = Math.floor((Date.now() - sg.queueFetchedAt) / 60000);
+      status.textContent = `Connected · ${(sg.queue || []).length} queued set(s) · updated ${new Date(sg.queueFetchedAt).toLocaleTimeString()}` + (staleMin >= 2 && sg.queueEnabled ? ` (not updated for ${staleMin} min)` : '');
+      status.style.color = staleMin >= 2 && sg.queueEnabled ? '#fbbf24' : '#9ae6b4';
     } else if (sg.lastError) {
       status.textContent = sg.lastError;
       status.style.color = '#f56565';
@@ -35316,6 +35367,7 @@ async function connect() {
       showToast(msg.data.message || 'Auto-follow updated the match.', '#8b5cf6', 6000);
     } else if (msg.type === 'obs-ensure-result') {
       showToast(msg.data.message || (msg.data.ok ? 'Added to OBS.' : 'OBS error'), msg.data.ok ? '#22c55e' : '#c53030', 6000);
+      if (typeof window.__mxObsAddResult === 'function') window.__mxObsAddResult(msg.data);   // setup guide step 2
       // The BR overlay pack shows the outcome inline too — a toast disappears, and "did the
       // scene build work" is something a producer re-checks while setting up.
       const packSt = el('mlb-pack-status');

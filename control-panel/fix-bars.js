@@ -104,7 +104,7 @@
       fixes: [{ label: 'Reconnect Twitch', run: () => openApp('twitch') }],
     },
     {
-      id: 'startgg', level: 'warn', pages: ['events'], grace: 0,
+      id: 'startgg', level: 'warn', pages: ['events', 'principal'], grace: 0,   // principal = the Modern Event page
       test: (s) => (s.startgg && s.startgg.enabled && s.startgg.lastError) ? 'start.gg: ' + String(s.startgg.lastError).replace(/\s*\(Settings[^)]*\)/, '') : '',
       fixes: [{ label: 'Open start.gg', run: () => openApp('startgg') }],
     },

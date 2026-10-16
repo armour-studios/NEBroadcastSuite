@@ -79,6 +79,27 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 // ── Settings page: OBS-style category rail (left nav + filtered sections) ─────
 // The Settings page is one page of many `<section data-setcat="...">` blocks. The left rail filters
 // which category's sections are visible, so the long scroll becomes a tabbed, OBS-style dialog.
+// A producer's scene press. In OBS Studio Mode it stages the scene in Preview (Take airs it), the
+// way OBS's own buttons behave; otherwise it cuts Program. Automations still cut directly.
+function studioModeOn(s) { s = s || currentState || {}; return !!(s.obs && s.obs.studioMode && s.obs.connected) && !(s.switcher && s.switcher.target === 'vmix'); }
+function cutOrPreviewScene(name) {
+  if (!name) return;
+  if (studioModeOn()) send('switcher_set_preview', { name });
+  else send('obs_switch_scene', { sceneName: name });
+}
+function takePreview() { send('switcher_take', { transition: 'Cut' }); }
+window.cutOrPreviewScene = cutOrPreviewScene; window.takePreview = takePreview; window.studioModeOn = studioModeOn;
+// Where the app cards live, by the name this layout shows: Classic "Marketplace > Integrations",
+// Modern "Apps > Connected apps". Messages that send the producer there use this.
+function appsPath(card) {
+  const modern = document.documentElement.getAttribute('data-ui') === 'modern';
+  return (modern ? 'Apps > Connected apps' : 'Marketplace > Integrations') + (card ? ' > ' + card : '');
+}
+// Open one app's card (the same path as clicking it).
+function openAppCard(key) {
+  el('tab-integrations')?.click();
+  setTimeout(() => document.querySelector('.int-card[data-card="' + key + '"]')?.click(), 30);
+}
 function setSwitchSettingsCat(cat) {
   cat = cat || 'general';
   const rail = el('set-rail'); if (!rail) return;

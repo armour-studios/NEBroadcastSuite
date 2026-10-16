@@ -84,7 +84,7 @@ async function evLoadChallongeTournaments() {
     }));
     evSetMode('Challonge — my tournaments');
     applyEventsView();
-    evStatus(_evTournaments.length ? '' : 'No Challonge tournaments found — confirm your API key in Marketplace → Integrations.');
+    evStatus(_evTournaments.length ? '' : 'No Challonge tournaments found. Check your API key in ' + appsPath('Challonge') + '.');
   } catch (e) {
     evStatus(e.message || 'Failed to load. Check your Challonge API key in Settings.', 'err');
   } finally { if (btn) btn.disabled = false; }
@@ -105,7 +105,7 @@ async function evLoadChallengermodeTournaments() {
       _evTournaments = [];
       evSetMode('Challengermode');
       applyEventsView();
-      evStatus('Add your Space id in Marketplace → Integrations → Challengermode to list your tournaments here (or paste a tournament link on the Dashboard).');
+      evStatus('Add your Space id in ' + appsPath('Challengermode') + ' to list your tournaments here (or paste a tournament link on the Event page).');
       return;
     }
     // Two calls: Challengermode splits open and completed behind a one-of filter, and a producer
@@ -149,7 +149,7 @@ async function evLoadNxgenTournaments() {
     }));
     evSetMode('NXGEN — events');
     applyEventsView();
-    evStatus(_evTournaments.length ? '' : 'No NXGEN events found — confirm your API key in Marketplace → Integrations.');
+    evStatus(_evTournaments.length ? '' : 'No NXGEN events found. Check your API key in ' + appsPath('NXGEN') + '.');
   } catch (e) {
     evStatus(e.message || 'Failed to load. Check your NXGEN API key in Settings.', 'err');
   } finally { if (btn) btn.disabled = false; }
@@ -173,7 +173,7 @@ async function evLoadFaceitCompetitions() {
     applyEventsView();
     evStatus(_evTournaments.length ? ''
       : (data.needsOrganizer
-        ? 'Add your FACEIT organiser name in Marketplace → Integrations → FACEIT to list your competitions here (or paste a championship link on the Dashboard).'
+        ? 'Add your FACEIT organiser name in ' + appsPath('FACEIT') + ' to list your competitions here (or paste a championship link on the Event page).'
         : 'No FACEIT competitions found for this organiser.'));
   } catch (e) {
     evStatus(e.message || 'Failed to load. Check your FACEIT API key in Settings.', 'err');
@@ -912,7 +912,7 @@ async function evSyncPush() {
   const startBracket = !!el('ev-sync-start-bracket')?.checked;
 
   if (!_evSyncParticipants.length) { setLog('No participants to push.', false); return; }
-  if (!currentState.challonge?.hasKey) { setLog('Add your Challonge API key in Marketplace → Integrations first.', false); return; }
+  if (!currentState.challonge?.hasKey) { setLog('Add your Challonge API key in ' + appsPath('Challonge') + ' first.', false); return; }
 
   if (pushBtn) { pushBtn.disabled = true; pushBtn.textContent = 'Pushing…'; }
 

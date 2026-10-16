@@ -416,6 +416,7 @@ async function connect() {
       showToast(msg.data.message || 'Auto-follow updated the match.', '#8b5cf6', 6000);
     } else if (msg.type === 'obs-ensure-result') {
       showToast(msg.data.message || (msg.data.ok ? 'Added to OBS.' : 'OBS error'), msg.data.ok ? '#22c55e' : '#c53030', 6000);
+      if (typeof window.__mxObsAddResult === 'function') window.__mxObsAddResult(msg.data);   // setup guide step 2
       // The BR overlay pack shows the outcome inline too — a toast disappears, and "did the
       // scene build work" is something a producer re-checks while setting up.
       const packSt = el('mlb-pack-status');
