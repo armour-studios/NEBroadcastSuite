@@ -279,18 +279,25 @@ const handlers = {
     activateBrandKitById(msg.data?.id || null);
   },
 
+  // Put back the show text the last brand / package switch replaced (offered for 30 s).
+  undo_brand_switch(msg, ws) {
+    const ok = typeof ctx.undoBrandSwitch === 'function' && ctx.undoBrandSwitch();
+    try { ws.send(JSON.stringify({ type: 'brand-undo-result', data: { ok } })); } catch (e) {}
+  },
+
   // Pick which sponsor/banner package of a profile is live (the per-stream quick-switch).
   activate_brand_package(msg, ws) {
     const kit = ctx.savedBrandKits.find((b) => b.id === msg.data?.kitId);
     if (kit) {
       ensureKitPackages(kit);
       if (kit.packages.some((p) => p.id === msg.data?.packageId)) {
+        const prevPackageId = kit.activePackageId;
         kit.activePackageId = msg.data.packageId;
         saveBrandKits();
         if (kit.id === state.activeBrandKitId) {
           applyBrandSlots();
           syncActivePreshowTopics();
-          if (applyPackageSnapshot(activePackage(kit), { styles: !!kit.linkStyles })) saveAppState();
+          if (applyPackageSnapshot(activePackage(kit), { styles: !!kit.linkStyles, undo: { kitId: kit.id, pkg: { kitId: kit.id, packageId: prevPackageId } } })) saveAppState();
         }
         broadcastFullState();
       }

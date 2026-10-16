@@ -1405,6 +1405,37 @@ const ONAIR_SCENES = [
 ];
 window.ONAIR_SCENES = ONAIR_SCENES;   // TDZ-safe handle for early-init render hooks
 
+// What is on screen right now, from state: every ONAIR_SCENES entry that is on, plus a gfx.html
+// layer that has no entry of its own (Series score, the BR drop / compare / victory boards...).
+// The badge, the Graphics strip, the dock and every Hide all read this one list.
+function onAirNow(s) {
+  s = s || (typeof currentState !== 'undefined' && currentState) || {};
+  const toKey = { schedule: 'upcoming', spotlight: 'watchlist' };
+  const out = (window.ONAIR_SCENES || []).filter((x) => onairIsOn(x, s)).map((x) => ({ key: x.key, label: x.label }));
+  const g = typeof s.gfxActive === 'string' ? s.gfxActive : '';
+  if (g && !out.some((x) => x.key === (toKey[g] || g))) {
+    out.push({ key: 'gfx:' + g, label: (typeof window._gfxSceneName === 'function' ? window._gfxSceneName(g) : g) });
+  }
+  return out;
+}
+// Take one item from onAirNow off air.
+function hideOnAir(key) {
+  if (String(key).indexOf('gfx:') === 0) { send('set_gfx_active', { scene: null }); return; }
+  const x = (window.ONAIR_SCENES || []).find((o) => o.key === key);
+  if (x) send(x.msg, x.hideData || { visible: false });
+}
+// Hide everything: every overlay flag and the gfx.html layer. Used by the dock, the Graphics strip,
+// the Control room and the hotkey alike, so they all take off the same set.
+function hideEverything() {
+  (window.ONAIR_SCENES || []).forEach((s) => send(s.msg, s.hideData || { visible: false }));
+  // Drop the gfx.html layer too: hiding every overlay flag while gfxActive still named one left the
+  // top bar (and the boards) reading ON AIR for a graphic nothing was showing anymore.
+  send('set_gfx_active', { scene: null });
+  if (typeof currentState !== 'undefined' && currentState) currentState.gfxActive = null;
+  if (typeof window._gfxRefreshTopBar === 'function') window._gfxRefreshTopBar();
+}
+window.onAirNow = onAirNow; window.hideOnAir = hideOnAir; window.hideEverything = hideEverything;
+
 // Camera layers on the in-game HUD (the RL and CS2 HUDs draw player webcams). Not graphics: they
 // are never part of Hide all, graphic exclusivity, the deck or the rundown, but they are switched
 // wherever the producer turns things on and off (the Control room's Live now card, the dock's On
@@ -2357,14 +2388,7 @@ function applyScenesCockpit(data) {
 }
 
 document.querySelectorAll('.js-cut-all').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    ONAIR_SCENES.forEach((s) => send(s.msg, s.hideData || { visible: false }));
-    // Drop the gfx.html layer too — hiding every overlay flag while gfxActive still named one left
-    // the top bar (and the boards) reading ON AIR for a graphic nothing was showing anymore.
-    send('set_gfx_active', { scene: null });
-    if (currentState) currentState.gfxActive = null;
-    if (typeof window._gfxRefreshTopBar === 'function') window._gfxRefreshTopBar();
-  });
+  btn.addEventListener('click', () => hideEverything());
 });
 
 // ── "Go Live" triggers — one toggle per graphic that reflects what's ON AIR ──

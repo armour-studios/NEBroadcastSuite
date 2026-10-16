@@ -544,8 +544,9 @@ function renderBrands(data) {
       psel.title = "Switch this profile's live package";
       psel.innerHTML = k.packages.map((p) => `<option value="${p.id}">${p.name}</option>`).join('');
       psel.value = k.activePackageId || k.packages[0].id;
-      psel.addEventListener('change', () => {
-        send('activate_brand_package', { kitId: k.id, packageId: psel.value });
+      psel.addEventListener('change', async () => {
+        const prevPkg = k.activePackageId || k.packages[0].id;
+        if (!(await switchBrand('package', { kitId: k.id, packageId: psel.value }, () => { psel.value = prevPkg; }))) return;
         const pname = (k.packages.find((p) => p.id === psel.value) || {}).name || 'package';
         // Switching a NON-active profile's package changes nothing on screen (by design — it
         // takes effect when that profile activates). Say so, or it reads as "not switching".
@@ -560,7 +561,7 @@ function renderBrands(data) {
     const actBtn = document.createElement('button');
     actBtn.className = 'btn btn-primary btn-sm'; actBtn.textContent = isActive ? 'Active' : 'Activate';
     actBtn.disabled = isActive;
-    actBtn.addEventListener('click', () => send('activate_brand_kit', { id: k.id }));
+    actBtn.addEventListener('click', () => switchBrand('kit', { id: k.id }));
     // Capture the CURRENT show setup into this profile's live package: scene presets, ticker,
     // event name, board titles, caster lineup + slot labels, OBS moment mappings. Activating
     // the kit/package later restores it all. (Facecams/replay-cam toggles are deliberately
@@ -627,7 +628,59 @@ document.addEventListener('click', (e) => {
 
 // Compact Dashboard brand-kit strip (above Event): shows the active client + its sponsors, and lets
 // you search/switch/edit/add kits without leaving the Dashboard. Reuses the Profiles editor modal.
+// A brand or package switch can replace the live ticker, event name, board titles, desk lineup and
+// scene roles (the package's captured show setup, applyPackageSnapshot). While live it says what
+// will change and asks; afterwards the server offers Undo for 30 s (state.brandUndoUntil).
+function brandSwitchChanges(kitId, packageId) {
+  const k = ((currentState && currentState.brandKits) || []).find((x) => x.id === kitId);
+  if (!k) return [];
+  const pkgs = k.packages || [];
+  const p = pkgs.find((x) => x.id === (packageId || k.activePackageId)) || pkgs[0];
+  const s = p && p.showSnapshot;
+  if (!s) return [];
+  const out = [];
+  if (s.ticker && Array.isArray(s.ticker.messages)) out.push('ticker lines');
+  if (s.eventName) out.push('event name');
+  if (s.standingsTitle || s.standingsSubtitle || s.upcomingTitle) out.push('board titles');
+  if (s.lowerThird) out.push('desk lower third');
+  if (Array.isArray(s.lineup) && s.lineup.length) out.push('desk lineup');
+  if (s.obsScenes && Object.values(s.obsScenes).some(Boolean)) out.push('scene for each moment');
+  return out;
+}
+function brandShowIsLive() {
+  const s = currentState || {};
+  return !!((s.obs && (s.obs.streaming || s.obs.recording)) || s.gfxActive);
+}
+// type 'kit' ({ id }) or 'package' ({ kitId, packageId }). onCancel puts a select back.
+async function switchBrand(type, data, onCancel) {
+  const kitId = type === 'kit' ? data.id : data.kitId;
+  const applies = type === 'kit' || kitId === (currentState && currentState.activeBrandKitId);
+  const changes = (applies && kitId) ? brandSwitchChanges(kitId, type === 'package' ? data.packageId : null) : [];
+  if (changes.length && brandShowIsLive()) {
+    const ok = await appConfirm('You are live. Switching replaces the ' + changes.join(', ') + ' with the ones saved in this package. You can undo it for 30 seconds.', 'Switch');
+    if (!ok) { if (onCancel) onCancel(); return false; }
+  }
+  send(type === 'kit' ? 'activate_brand_kit' : 'activate_brand_package', data);
+  return true;
+}
+window.switchBrand = switchBrand;
+function renderBrandUndo(data) {
+  const until = Number(data && data.brandUndoUntil) || 0;
+  let bar = el('brand-undo-bar');
+  const on = until > Date.now();
+  if (!on) { if (bar) bar.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'brand-undo-bar';
+    bar.style.cssText = 'position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:9000; display:flex; gap:12px; align-items:center; padding:10px 14px; border-radius:10px; background:#1c2230; border:1px solid rgba(255,255,255,.14); box-shadow:0 8px 28px rgba(0,0,0,.45); color:#e8ecf3; font-size:13px;';
+    bar.innerHTML = '<span>The brand switch replaced your show text.</span><button type="button" class="btn btn-sm btn-primary" data-brand-undo>Undo</button>';
+    bar.querySelector('[data-brand-undo]').addEventListener('click', () => { send('undo_brand_switch'); bar.remove(); });
+    document.body.appendChild(bar);
+    setTimeout(() => { const b = el('brand-undo-bar'); if (b && Date.now() >= until) b.remove(); }, until - Date.now() + 50);
+  }
+}
 function renderDashBrandKit(data) {
+  renderBrandUndo(data);
   const panel = el('dash-brandkit'); if (!panel) return;
   const kits = data.brandKits || [];
   const activeId = data.activeBrandKitId || '';
@@ -664,7 +717,7 @@ function renderDashBrandKit(data) {
     mount.appendChild(buildSearchPicker({
       items, value: activeId, placeholder: 'No brand kit', emptyLabel: '— No brand kit —',
       className: 'dbk-kit-pick',
-      onPick: (id) => send('activate_brand_kit', { id: id || null }),
+      onPick: (id) => switchBrand('kit', { id: id || null }),
     }));
   }
 }
@@ -957,14 +1010,19 @@ document.addEventListener('keydown', (e) => {
 
 ['select-active-brand', 'select-active-brand-main'].forEach((sid) => {
   const sel = el(sid);
-  if (sel) sel.addEventListener('change', (e) => send('activate_brand_kit', { id: e.target.value || null }));
+  if (sel) sel.addEventListener('change', (e) => {
+    const prev = (currentState && currentState.activeBrandKitId) || '';
+    switchBrand('kit', { id: e.target.value || null }, () => { e.target.value = prev; });
+  });
 });
 // Package quick-switch (Profiles + Dashboard) — change the live sponsor package mid-show.
 ['select-active-package', 'select-active-package-main'].forEach((sid) => {
   const sel = el(sid);
   if (sel) sel.addEventListener('change', (e) => {
     const kitId = currentState && currentState.activeBrandKitId;
-    if (kitId) send('activate_brand_package', { kitId, packageId: e.target.value });
+    const k = ((currentState && currentState.brandKits) || []).find((x) => x.id === kitId);
+    const prev = (k && k.activePackageId) || '';
+    if (kitId) switchBrand('package', { kitId, packageId: e.target.value }, () => { e.target.value = prev; });
   });
 });
 

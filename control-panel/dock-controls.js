@@ -46,6 +46,7 @@
 
   // The On Air pane's graphics chips are the single source of truth for "what can go on air"; the
   // Controls tab mirrors them and presses the real chip.
+  function onAirList(s) { return typeof window.onAirNow === 'function' ? window.onAirNow(s) : []; }
   function graphicChips() {
     return Array.from(document.querySelectorAll('#qk-put .qk-chip[data-id]:not(.qk-chip--scene)')).map((c) => ({
       id: c.dataset.id, label: ((c.querySelector('.qk-chip-main') || {}).textContent || '').trim(), on: c.classList.contains('on'),
@@ -61,7 +62,7 @@
       s.series, s.game && s.game.number, s.bestOf, s.activeGame, s.view, !!s.rlPaused, !!s.rlConnected,
       !!b.visible, b.endsAt || 0, b.frozenSeconds, b.title,
       !!(s.ticker && s.ticker.visible), !!(s.casters && s.casters.visible), !!((s.mainBanner || s.banner || {}).visible),
-      graphicChips().map((c) => c.id + (c.on ? '+' : '-')).join(','),
+      graphicChips().map((c) => c.id + (c.on ? '+' : '-')).join(','), onAirList(s).map((x) => x.key).join(','),
       !!obs.connected, obs.currentScene, (obs.availableScenes || []).join('|'), !!obs.studioMode, obs.currentPreviewScene || '',
       !!(s.commercial && s.commercial.active),
       !!(s.ai && s.ai.shield), (s.director || {}).enabled !== false,
@@ -206,7 +207,7 @@
       </section>
 
       <section class="dkc-card">
-        <div class="dkc-head"><span>Graphics</span>${chips.some((c) => c.on) ? '<button type="button" class="dkc-link" data-act="gfx-clear">Hide all</button>' : ''}</div>
+        <div class="dkc-head"><span>Graphics</span>${onAirList(s).length ? '<button type="button" class="dkc-link" data-act="gfx-clear" title="Take everything off air: ' + esc(onAirList(s).map((x) => x.label).join(', ')) + '">Hide all</button>' : ''}</div>
         ${chips.length ? `<div class="dkc-chips">${chips.map((c) => `<button type="button" class="dkc-chip${c.on ? ' is-on' : ''}" data-act="gfx" data-id="${esc(c.id)}" title="${c.on ? 'Take off air' : 'Put on air'}">${esc(c.label)}</button>`).join('')}</div>`
           : '<p class="dkc-empty">No graphics set up yet.</p>'}
       </section>

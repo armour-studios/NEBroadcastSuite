@@ -52,6 +52,7 @@ const STATE_SCHEMA = {
   lanSeats: S('live', 'custom', 'custom'),
   gameRelay: S('live', 'custom', 'custom'),
   activeBrandKitId: S('live', 'plain', 'custom'),
+  brandUndoUntil: S('live', false),
   useBrandColors: S('live', 'plain', 'custom'),
   colorMode: S('live', 'plain', 'custom'),
   sceneBg: S('live', 'custom', 'custom'),

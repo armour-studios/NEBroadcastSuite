@@ -34,7 +34,8 @@ function gfxShow(key) {
   // already saves live as you edit it (series/matchup/veto/draft/spotlight/bracket) have no Apply —
   // Push to Live (top bar) is the only action they need.
   const SCENE_META = {
-    break:     { name: 'Break / Starting Soon', link: 'countdown.html',       hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true  },
+    // liveEdit: the title and message reach the overlay as you type (doBreakPreview), Apply or not.
+    break:     { name: 'Break / Starting Soon', link: 'countdown.html',       hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
     winner:    { name: 'Winner / Post-match',   link: 'winner.html',          hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true  },
     intro:     { name: 'Team Line-up / Intro',  link: 'intro.html',           hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true  },
     ticker:    { name: 'Ticker',                link: 'ticker.html',          hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-ticker-apply' },
@@ -112,7 +113,7 @@ function gfxShow(key) {
       // Scenes without an Apply step broadcast every edit AS YOU TYPE (their inputs send
       // straight to the server) — badge them so the producer knows typing is on-air-visible
       // whenever the scene is live. Standalone scenes (preshow) cut via the switcher instead.
-      const liveEdit = !meta.hasApply && !meta.standaloneScene;
+      const liveEdit = (meta.liveEdit || !meta.hasApply) && !meta.standaloneScene;
       headName.innerHTML = esc(meta.name || key)
         + (liveEdit ? ' <span class="gfx-liveedit-badge" title="No Apply step — edits in this panel reach the overlay immediately while it is on air">Live edit</span>' : '');
       const VIS_PATHS = {
@@ -255,11 +256,16 @@ function gfxShow(key) {
   document.getElementById('gfx-top-clear')?.addEventListener('click', async () => {
     // Only prompt when a graphic is actually on air — clearing nothing is harmless. (The qrail
     // "clear all" link funnels through this button too, so this guard covers both entry points.)
-    if (currentState && currentState.gfxActive) {
-      const ok = await appConfirm('Take every on-air graphic down? A graphic is live right now.', 'Clear all');
+    // The same set as every other Hide all (onAirNow / hideEverything): the ticker, sponsor
+    // banner and desk lower third come down too, not just the graphic.
+    const live = typeof onAirNow === 'function' ? onAirNow(currentState) : [];
+    if (live.length > 1 || (currentState && currentState.gfxActive)) {
+      const ok = await appConfirm('Take everything off air? On now: ' + live.map((x) => x.label).join(', ') + '.', 'Hide all');
       if (!ok) return;
     }
-    clearAllGfxScenes(); gfxFootStatus('All scenes cleared.', false);
+    clearAllGfxScenes();
+    if (typeof hideEverything === 'function') hideEverything();
+    gfxFootStatus('Everything is off air.', false);
   });
   // Hidden delegation targets kept for rundown and external callers.
   document.getElementById('gfx-top-queue')?.addEventListener('click', () => el('btn-queue-' + currentKey)?.click());

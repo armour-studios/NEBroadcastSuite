@@ -299,6 +299,29 @@ app.whenReady().then(async () => {
   send('lol_ocr_displays');
   check('screen capture lists the displays', await until(() => replies.some((m) => m.type === 'lol_ocr_displays' && Array.isArray(m.displays) && m.displays.length > 0)));
 
+  // A brand switch replaces the show text the package captured; Undo puts it back (UX-12).
+  console.log('\nbrand switch undo');
+  {
+    const msgs = () => (state.ticker && state.ticker.messages) || [];
+    send('set_ticker', { messages: ['Kit line'] });
+    await until(() => msgs()[0] === 'Kit line');
+    send('save_brand_kit', { name: 'E2E Undo Kit' });
+    await until(() => (state.brandKits || []).some((k) => k.name === 'E2E Undo Kit'));
+    const kit = (state.brandKits || []).find((k) => k.name === 'E2E Undo Kit') || {};
+    const pkgId = kit.activePackageId || ((kit.packages || [])[0] || {}).id;
+    send('capture_package_snapshot', { kitId: kit.id, packageId: pkgId });
+    await until(() => ((state.brandKits || []).find((k) => k.id === kit.id) || { packages: [] }).packages.some((p) => p.showSnapshot));
+    send('set_ticker', { messages: ['Show line'] });
+    await until(() => msgs()[0] === 'Show line');
+    const before = state.activeBrandKitId || null;
+    send('activate_brand_kit', { id: kit.id });
+    check('a switch to a package with a captured setup replaces the ticker', await until(() => msgs()[0] === 'Kit line'), JSON.stringify(msgs()));
+    check('Undo is offered for a while', (state.brandUndoUntil || 0) > Date.now());
+    send('undo_brand_switch');
+    check('Undo puts the show text back', await until(() => msgs()[0] === 'Show line'), JSON.stringify(msgs()));
+    check('and the kit that was active before', (state.activeBrandKitId || null) === before && !state.brandUndoUntil);
+  }
+
   if (SERVER_PROCESS && host.inMainProcess) {
     console.log('\nserver process');
     check('the server runs in its own process (it could not start, so the host fell back to main)', false);

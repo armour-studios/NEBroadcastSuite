@@ -550,7 +550,7 @@
     var obs = (s && s.obs) || {};
     if (obs.streaming) b.live = { text: 'Live', tone: 'live' };
     else if (obs.recording) b.live = { text: 'Rec', tone: 'live' };
-    var on = document.querySelectorAll('#qk-put .qk-chip.on:not(.qk-chip--scene)').length;
+    var on = typeof window.onAirNow === 'function' ? window.onAirNow(s || {}).length : document.querySelectorAll('#qk-put .qk-chip.on:not(.qk-chip--scene)').length;
     if (on) b.graphics = { text: String(on), tone: 'live' };
     var q = (s && s.startgg && Array.isArray(s.startgg.queue)) ? s.startgg.queue.filter(function (m) { return m && m.state !== 3; }).length : 0;
     if (q) b.event = { text: String(q), tone: 'info' };
@@ -908,8 +908,10 @@
     cr.querySelector('.mx-kitlist').addEventListener('click', function (e) {
       var b = e.target.closest('[data-kit]');
       if (!b || b.classList.contains('is-on')) return;
-      if (typeof send === 'function') send('activate_brand_kit', { id: b.getAttribute('data-kit') || null });
-      Array.prototype.forEach.call(this.querySelectorAll('[data-kit]'), function (x) { x.classList.toggle('is-on', x === b); });
+      var list = this;
+      var go2 = function () { Array.prototype.forEach.call(list.querySelectorAll('[data-kit]'), function (x) { x.classList.toggle('is-on', x === b); }); };
+      if (typeof window.switchBrand === 'function') window.switchBrand('kit', { id: b.getAttribute('data-kit') || null }).then(function (ok) { if (ok) go2(); });
+      else if (typeof send === 'function') { send('activate_brand_kit', { id: b.getAttribute('data-kit') || null }); go2(); }
     });
     cr.querySelector('.mx-mode').addEventListener('click', function (e) {
       var b = e.target.closest('[data-mode]');
@@ -2298,7 +2300,7 @@
       var b = e.target.closest('[data-gfx]');
       if (!b) return;
       if (b.getAttribute('data-gfx') === 'hideall') { var c = $('gfx-top-clear'); if (c) c.click(); }
-      else if (b.__src) b.__src.click();
+      else if (b.__key && typeof window.hideOnAir === 'function') window.hideOnAir(b.__key);
       setTimeout(refresh, 80);
     });
     var head = $('gfx-scene-head');
@@ -2318,24 +2320,23 @@
   }
   function renderGfxStrip() {
     if (!gfxStrip) return;
-    // The dock's chips already know every graphic's live state; mirror them.
-    var chips = document.querySelectorAll('#qk-put .qk-chip.on:not(.qk-chip--scene)');
+    // Everything on screen, from state (onAirNow), so a graphic with no dock chip (Pick / Ban,
+    // Series Stats...) still shows here and can be taken off.
+    var chips = typeof window.onAirNow === 'function' ? window.onAirNow(state() || {}) : [];
     var wrap = gfxStrip.querySelector('.mx-gfx-live-chips');
-    var sig = [].map.call(chips, function (c) { return c.getAttribute('data-id'); }).join('|');
+    var sig = chips.map(function (c) { return c.key; }).join('|');
     if (wrap._sig !== sig) {
       wrap._sig = sig;
       wrap.textContent = '';
       if (!chips.length) wrap.appendChild(mk('span', 'mx-gfx-none', 'Nothing on air'));
       for (var i = 0; i < chips.length; i++) {
-        var main = chips[i].querySelector('.qk-chip-main');
-        var nm = main ? main.textContent.trim() : chips[i].getAttribute('data-id');
         var b = mk('button', 'mx-gfx-chip');
         b.type = 'button';
         b.setAttribute('data-gfx', 'off');
         b.innerHTML = '<span class="mx-gfx-chip-name"></span>' + svg('close');
-        b.querySelector('.mx-gfx-chip-name').textContent = nm;
-        b.title = 'Hide ' + nm;
-        b.__src = main;
+        b.querySelector('.mx-gfx-chip-name').textContent = chips[i].label;
+        b.title = 'Hide ' + chips[i].label;
+        b.__key = chips[i].key;
         wrap.appendChild(b);
       }
       gfxStrip.classList.toggle('is-live', !!chips.length);

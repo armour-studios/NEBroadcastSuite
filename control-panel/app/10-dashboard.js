@@ -837,7 +837,26 @@ function tickerContentPayload() {
 }
 el('btn-ticker-apply')?.addEventListener('click', () => {
   send('set_ticker', { ...tickerContentPayload(), visible: true });
+  setTickerDirty(false);
 });
+// Typed ticker lines are not sent until Apply. Until then the next state update must not replace
+// them (it used to whenever the box lost focus), and the editor says they are not on air yet.
+// var, not let: applyTickerState can run from applyState before this part's top level (TDZ).
+var _tickerMsgDirty = false;
+function setTickerDirty(on) {
+  _tickerMsgDirty = !!on;
+  const box = el('input-ticker-messages'); if (!box) return;
+  let tag = el('ticker-unsaved');
+  if (!tag) {
+    tag = document.createElement('div');
+    tag.id = 'ticker-unsaved'; tag.className = 'field-hint';
+    tag.style.cssText = 'color:#fbbf24; margin-top:4px;';
+    tag.textContent = 'Unsaved: these lines go on air when you press Apply.';
+    box.insertAdjacentElement('afterend', tag);
+  }
+  tag.style.display = on ? '' : 'none';
+}
+el('input-ticker-messages')?.addEventListener('input', () => setTickerDirty(true));
 el('select-ticker-source')?.addEventListener('change', function() {
   send('set_ticker', { source: this.value });
 });
@@ -857,7 +876,7 @@ function applyTickerState(data) {
   if (msgEl) {
     msgEl.disabled = false;
     msgEl.placeholder = isSgg ? 'Optional promo lines shown between the live scores…' : 'Powered by ACME Energy';
-    if (document.activeElement !== msgEl) msgEl.value = (ticker.messages || []).join('\n');
+    if (document.activeElement !== msgEl && !_tickerMsgDirty) msgEl.value = (ticker.messages || []).join('\n');
   }
   const speedEl = el('input-ticker-speed');
   if (speedEl && document.activeElement !== speedEl) {

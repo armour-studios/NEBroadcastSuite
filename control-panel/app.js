@@ -2792,7 +2792,8 @@ function gfxShow(key) {
   // already saves live as you edit it (series/matchup/veto/draft/spotlight/bracket) have no Apply —
   // Push to Live (top bar) is the only action they need.
   const SCENE_META = {
-    break:     { name: 'Break / Starting Soon', link: 'countdown.html',       hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true  },
+    // liveEdit: the title and message reach the overlay as you type (doBreakPreview), Apply or not.
+    break:     { name: 'Break / Starting Soon', link: 'countdown.html',       hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
     winner:    { name: 'Winner / Post-match',   link: 'winner.html',          hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true  },
     intro:     { name: 'Team Line-up / Intro',  link: 'intro.html',           hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true  },
     ticker:    { name: 'Ticker',                link: 'ticker.html',          hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-ticker-apply' },
@@ -2870,7 +2871,7 @@ function gfxShow(key) {
       // Scenes without an Apply step broadcast every edit AS YOU TYPE (their inputs send
       // straight to the server) — badge them so the producer knows typing is on-air-visible
       // whenever the scene is live. Standalone scenes (preshow) cut via the switcher instead.
-      const liveEdit = !meta.hasApply && !meta.standaloneScene;
+      const liveEdit = (meta.liveEdit || !meta.hasApply) && !meta.standaloneScene;
       headName.innerHTML = esc(meta.name || key)
         + (liveEdit ? ' <span class="gfx-liveedit-badge" title="No Apply step — edits in this panel reach the overlay immediately while it is on air">Live edit</span>' : '');
       const VIS_PATHS = {
@@ -3013,11 +3014,16 @@ function gfxShow(key) {
   document.getElementById('gfx-top-clear')?.addEventListener('click', async () => {
     // Only prompt when a graphic is actually on air — clearing nothing is harmless. (The qrail
     // "clear all" link funnels through this button too, so this guard covers both entry points.)
-    if (currentState && currentState.gfxActive) {
-      const ok = await appConfirm('Take every on-air graphic down? A graphic is live right now.', 'Clear all');
+    // The same set as every other Hide all (onAirNow / hideEverything): the ticker, sponsor
+    // banner and desk lower third come down too, not just the graphic.
+    const live = typeof onAirNow === 'function' ? onAirNow(currentState) : [];
+    if (live.length > 1 || (currentState && currentState.gfxActive)) {
+      const ok = await appConfirm('Take everything off air? On now: ' + live.map((x) => x.label).join(', ') + '.', 'Hide all');
       if (!ok) return;
     }
-    clearAllGfxScenes(); gfxFootStatus('All scenes cleared.', false);
+    clearAllGfxScenes();
+    if (typeof hideEverything === 'function') hideEverything();
+    gfxFootStatus('Everything is off air.', false);
   });
   // Hidden delegation targets kept for rundown and external callers.
   document.getElementById('gfx-top-queue')?.addEventListener('click', () => el('btn-queue-' + currentKey)?.click());
@@ -18057,6 +18063,37 @@ const ONAIR_SCENES = [
 ];
 window.ONAIR_SCENES = ONAIR_SCENES;   // TDZ-safe handle for early-init render hooks
 
+// What is on screen right now, from state: every ONAIR_SCENES entry that is on, plus a gfx.html
+// layer that has no entry of its own (Series score, the BR drop / compare / victory boards...).
+// The badge, the Graphics strip, the dock and every Hide all read this one list.
+function onAirNow(s) {
+  s = s || (typeof currentState !== 'undefined' && currentState) || {};
+  const toKey = { schedule: 'upcoming', spotlight: 'watchlist' };
+  const out = (window.ONAIR_SCENES || []).filter((x) => onairIsOn(x, s)).map((x) => ({ key: x.key, label: x.label }));
+  const g = typeof s.gfxActive === 'string' ? s.gfxActive : '';
+  if (g && !out.some((x) => x.key === (toKey[g] || g))) {
+    out.push({ key: 'gfx:' + g, label: (typeof window._gfxSceneName === 'function' ? window._gfxSceneName(g) : g) });
+  }
+  return out;
+}
+// Take one item from onAirNow off air.
+function hideOnAir(key) {
+  if (String(key).indexOf('gfx:') === 0) { send('set_gfx_active', { scene: null }); return; }
+  const x = (window.ONAIR_SCENES || []).find((o) => o.key === key);
+  if (x) send(x.msg, x.hideData || { visible: false });
+}
+// Hide everything: every overlay flag and the gfx.html layer. Used by the dock, the Graphics strip,
+// the Control room and the hotkey alike, so they all take off the same set.
+function hideEverything() {
+  (window.ONAIR_SCENES || []).forEach((s) => send(s.msg, s.hideData || { visible: false }));
+  // Drop the gfx.html layer too: hiding every overlay flag while gfxActive still named one left the
+  // top bar (and the boards) reading ON AIR for a graphic nothing was showing anymore.
+  send('set_gfx_active', { scene: null });
+  if (typeof currentState !== 'undefined' && currentState) currentState.gfxActive = null;
+  if (typeof window._gfxRefreshTopBar === 'function') window._gfxRefreshTopBar();
+}
+window.onAirNow = onAirNow; window.hideOnAir = hideOnAir; window.hideEverything = hideEverything;
+
 // Camera layers on the in-game HUD (the RL and CS2 HUDs draw player webcams). Not graphics: they
 // are never part of Hide all, graphic exclusivity, the deck or the rundown, but they are switched
 // wherever the producer turns things on and off (the Control room's Live now card, the dock's On
@@ -19009,14 +19046,7 @@ function applyScenesCockpit(data) {
 }
 
 document.querySelectorAll('.js-cut-all').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    ONAIR_SCENES.forEach((s) => send(s.msg, s.hideData || { visible: false }));
-    // Drop the gfx.html layer too — hiding every overlay flag while gfxActive still named one left
-    // the top bar (and the boards) reading ON AIR for a graphic nothing was showing anymore.
-    send('set_gfx_active', { scene: null });
-    if (currentState) currentState.gfxActive = null;
-    if (typeof window._gfxRefreshTopBar === 'function') window._gfxRefreshTopBar();
-  });
+  btn.addEventListener('click', () => hideEverything());
 });
 
 // ── "Go Live" triggers — one toggle per graphic that reflects what's ON AIR ──
@@ -22056,7 +22086,26 @@ function tickerContentPayload() {
 }
 el('btn-ticker-apply')?.addEventListener('click', () => {
   send('set_ticker', { ...tickerContentPayload(), visible: true });
+  setTickerDirty(false);
 });
+// Typed ticker lines are not sent until Apply. Until then the next state update must not replace
+// them (it used to whenever the box lost focus), and the editor says they are not on air yet.
+// var, not let: applyTickerState can run from applyState before this part's top level (TDZ).
+var _tickerMsgDirty = false;
+function setTickerDirty(on) {
+  _tickerMsgDirty = !!on;
+  const box = el('input-ticker-messages'); if (!box) return;
+  let tag = el('ticker-unsaved');
+  if (!tag) {
+    tag = document.createElement('div');
+    tag.id = 'ticker-unsaved'; tag.className = 'field-hint';
+    tag.style.cssText = 'color:#fbbf24; margin-top:4px;';
+    tag.textContent = 'Unsaved: these lines go on air when you press Apply.';
+    box.insertAdjacentElement('afterend', tag);
+  }
+  tag.style.display = on ? '' : 'none';
+}
+el('input-ticker-messages')?.addEventListener('input', () => setTickerDirty(true));
 el('select-ticker-source')?.addEventListener('change', function() {
   send('set_ticker', { source: this.value });
 });
@@ -22076,7 +22125,7 @@ function applyTickerState(data) {
   if (msgEl) {
     msgEl.disabled = false;
     msgEl.placeholder = isSgg ? 'Optional promo lines shown between the live scores…' : 'Powered by ACME Energy';
-    if (document.activeElement !== msgEl) msgEl.value = (ticker.messages || []).join('\n');
+    if (document.activeElement !== msgEl && !_tickerMsgDirty) msgEl.value = (ticker.messages || []).join('\n');
   }
   const speedEl = el('input-ticker-speed');
   if (speedEl && document.activeElement !== speedEl) {
@@ -24029,8 +24078,9 @@ function renderBrands(data) {
       psel.title = "Switch this profile's live package";
       psel.innerHTML = k.packages.map((p) => `<option value="${p.id}">${p.name}</option>`).join('');
       psel.value = k.activePackageId || k.packages[0].id;
-      psel.addEventListener('change', () => {
-        send('activate_brand_package', { kitId: k.id, packageId: psel.value });
+      psel.addEventListener('change', async () => {
+        const prevPkg = k.activePackageId || k.packages[0].id;
+        if (!(await switchBrand('package', { kitId: k.id, packageId: psel.value }, () => { psel.value = prevPkg; }))) return;
         const pname = (k.packages.find((p) => p.id === psel.value) || {}).name || 'package';
         // Switching a NON-active profile's package changes nothing on screen (by design — it
         // takes effect when that profile activates). Say so, or it reads as "not switching".
@@ -24045,7 +24095,7 @@ function renderBrands(data) {
     const actBtn = document.createElement('button');
     actBtn.className = 'btn btn-primary btn-sm'; actBtn.textContent = isActive ? 'Active' : 'Activate';
     actBtn.disabled = isActive;
-    actBtn.addEventListener('click', () => send('activate_brand_kit', { id: k.id }));
+    actBtn.addEventListener('click', () => switchBrand('kit', { id: k.id }));
     // Capture the CURRENT show setup into this profile's live package: scene presets, ticker,
     // event name, board titles, caster lineup + slot labels, OBS moment mappings. Activating
     // the kit/package later restores it all. (Facecams/replay-cam toggles are deliberately
@@ -24112,7 +24162,59 @@ document.addEventListener('click', (e) => {
 
 // Compact Dashboard brand-kit strip (above Event): shows the active client + its sponsors, and lets
 // you search/switch/edit/add kits without leaving the Dashboard. Reuses the Profiles editor modal.
+// A brand or package switch can replace the live ticker, event name, board titles, desk lineup and
+// scene roles (the package's captured show setup, applyPackageSnapshot). While live it says what
+// will change and asks; afterwards the server offers Undo for 30 s (state.brandUndoUntil).
+function brandSwitchChanges(kitId, packageId) {
+  const k = ((currentState && currentState.brandKits) || []).find((x) => x.id === kitId);
+  if (!k) return [];
+  const pkgs = k.packages || [];
+  const p = pkgs.find((x) => x.id === (packageId || k.activePackageId)) || pkgs[0];
+  const s = p && p.showSnapshot;
+  if (!s) return [];
+  const out = [];
+  if (s.ticker && Array.isArray(s.ticker.messages)) out.push('ticker lines');
+  if (s.eventName) out.push('event name');
+  if (s.standingsTitle || s.standingsSubtitle || s.upcomingTitle) out.push('board titles');
+  if (s.lowerThird) out.push('desk lower third');
+  if (Array.isArray(s.lineup) && s.lineup.length) out.push('desk lineup');
+  if (s.obsScenes && Object.values(s.obsScenes).some(Boolean)) out.push('scene for each moment');
+  return out;
+}
+function brandShowIsLive() {
+  const s = currentState || {};
+  return !!((s.obs && (s.obs.streaming || s.obs.recording)) || s.gfxActive);
+}
+// type 'kit' ({ id }) or 'package' ({ kitId, packageId }). onCancel puts a select back.
+async function switchBrand(type, data, onCancel) {
+  const kitId = type === 'kit' ? data.id : data.kitId;
+  const applies = type === 'kit' || kitId === (currentState && currentState.activeBrandKitId);
+  const changes = (applies && kitId) ? brandSwitchChanges(kitId, type === 'package' ? data.packageId : null) : [];
+  if (changes.length && brandShowIsLive()) {
+    const ok = await appConfirm('You are live. Switching replaces the ' + changes.join(', ') + ' with the ones saved in this package. You can undo it for 30 seconds.', 'Switch');
+    if (!ok) { if (onCancel) onCancel(); return false; }
+  }
+  send(type === 'kit' ? 'activate_brand_kit' : 'activate_brand_package', data);
+  return true;
+}
+window.switchBrand = switchBrand;
+function renderBrandUndo(data) {
+  const until = Number(data && data.brandUndoUntil) || 0;
+  let bar = el('brand-undo-bar');
+  const on = until > Date.now();
+  if (!on) { if (bar) bar.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'brand-undo-bar';
+    bar.style.cssText = 'position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:9000; display:flex; gap:12px; align-items:center; padding:10px 14px; border-radius:10px; background:#1c2230; border:1px solid rgba(255,255,255,.14); box-shadow:0 8px 28px rgba(0,0,0,.45); color:#e8ecf3; font-size:13px;';
+    bar.innerHTML = '<span>The brand switch replaced your show text.</span><button type="button" class="btn btn-sm btn-primary" data-brand-undo>Undo</button>';
+    bar.querySelector('[data-brand-undo]').addEventListener('click', () => { send('undo_brand_switch'); bar.remove(); });
+    document.body.appendChild(bar);
+    setTimeout(() => { const b = el('brand-undo-bar'); if (b && Date.now() >= until) b.remove(); }, until - Date.now() + 50);
+  }
+}
 function renderDashBrandKit(data) {
+  renderBrandUndo(data);
   const panel = el('dash-brandkit'); if (!panel) return;
   const kits = data.brandKits || [];
   const activeId = data.activeBrandKitId || '';
@@ -24149,7 +24251,7 @@ function renderDashBrandKit(data) {
     mount.appendChild(buildSearchPicker({
       items, value: activeId, placeholder: 'No brand kit', emptyLabel: '— No brand kit —',
       className: 'dbk-kit-pick',
-      onPick: (id) => send('activate_brand_kit', { id: id || null }),
+      onPick: (id) => switchBrand('kit', { id: id || null }),
     }));
   }
 }
@@ -24442,14 +24544,19 @@ document.addEventListener('keydown', (e) => {
 
 ['select-active-brand', 'select-active-brand-main'].forEach((sid) => {
   const sel = el(sid);
-  if (sel) sel.addEventListener('change', (e) => send('activate_brand_kit', { id: e.target.value || null }));
+  if (sel) sel.addEventListener('change', (e) => {
+    const prev = (currentState && currentState.activeBrandKitId) || '';
+    switchBrand('kit', { id: e.target.value || null }, () => { e.target.value = prev; });
+  });
 });
 // Package quick-switch (Profiles + Dashboard) — change the live sponsor package mid-show.
 ['select-active-package', 'select-active-package-main'].forEach((sid) => {
   const sel = el(sid);
   if (sel) sel.addEventListener('change', (e) => {
     const kitId = currentState && currentState.activeBrandKitId;
-    if (kitId) send('activate_brand_package', { kitId, packageId: e.target.value });
+    const k = ((currentState && currentState.brandKits) || []).find((x) => x.id === kitId);
+    const prev = (k && k.activePackageId) || '';
+    if (kitId) switchBrand('package', { kitId, packageId: e.target.value }, () => { e.target.value = prev; });
   });
 });
 

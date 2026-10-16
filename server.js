@@ -750,6 +750,7 @@ let state = {
   gameRelay: gameRelayLib.defaults(),   // Overwolf relay: LAN listener + pairing code; relays{} is runtime only
   lanSeats: lanSeats.normalize({}),   // LAN seat cams (backend/lan-seats.js); seats[] is derived, never saved
   activeBrandKitId: null,   // selected client brand kit (recolors overlays + drives sponsor rail)
+  brandUndoUntil: 0,        // a brand switch replaced show text; Undo is offered until this time (ms)
   useBrandColors: false,    // legacy mirror of (colorMode === 'brand') — kept for back-compat
   // Which colours overlays use for the two sides. Non-destructive: each source is kept separately
   // (team = teams.x.color, brand = active kit, default = per-game) and the effective colour is
@@ -2663,11 +2664,12 @@ function capturePackageSnapshot() {
 // show snapshot, theme snap, ad slots, OBS collection/profile switch. Used by the
 // activate_brand_kit WS case and by save_brand_kit's "Save & Activate".
 function activateBrandKitById(id) {
+  const prevKitId = state.activeBrandKitId;
   state.activeBrandKitId = id || null;
   const kit = savedBrandKits.find((b) => b.id === id);
   if (kit) ensureKitPackages(kit);
   syncActivePreshowTopics();   // Desk Show headline/topics follow the newly-active kit's active package
-  if (kit) applyPackageSnapshot(activePackage(kit), { styles: !!kit.linkStyles });   // captured show setup travels with the package
+  if (kit) applyPackageSnapshot(activePackage(kit), { styles: !!kit.linkStyles, undo: { kitId: prevKitId } });   // captured show setup travels with the package
   if (kit) applyKitStyles(kit);
   applyBrandSlots();           // fill the ad slots from this brand's sponsor placements
   saveAppState();
@@ -2695,9 +2697,43 @@ function applyKitStyles(kit) {
 // Apply a package's captured show setup. Only fields the snapshot carries are touched, so a
 // package captured before a feature existed can't blank newer state. Scene style presets are
 // applied only with opts.styles (a linked kit), and MERGED — presets made since the capture survive.
+// Undo for a brand switch (UX-12): applyPackageSnapshot replaces the live ticker, event name, board
+// titles, desk lineup and scene roles in one go. What it replaced is kept for BRAND_UNDO_MS so the
+// producer can put it back after a misclick. Memory only; a restart drops it.
+var BRAND_UNDO_MS = 30000;   // var: activateBrandKitById can run before this line at startup (TDZ)
+var _brandUndo = null;
+function captureBrandUndo(undo) {
+  const c = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
+  _brandUndo = {
+    until: Date.now() + BRAND_UNDO_MS, kitId: undo.kitId, pkg: undo.pkg || null,
+    ticker: { messages: c(state.ticker.messages), speed: state.ticker.speed, source: state.ticker.source, sponsor: state.ticker.sponsor },
+    eventName: state.eventName, standingsTitle: state.standings.title, standingsSubtitle: state.standings.subtitle,
+    upcomingTitle: state.upcoming.title, lowerThird: state.casters.lowerThird, lineup: c(state.casters.lineup),
+    slotLabels: c(state.casters.slotLabels), obsScenes: c(state.obs.scenes),
+  };
+  state.brandUndoUntil = _brandUndo.until;
+}
+function undoBrandSwitch() {
+  const u = _brandUndo;
+  _brandUndo = null; state.brandUndoUntil = 0;
+  if (!u || Date.now() > u.until) return false;
+  if ('kitId' in u) state.activeBrandKitId = u.kitId || null;
+  if (u.pkg) { const k = savedBrandKits.find((b) => b.id === u.pkg.kitId); if (k) k.activePackageId = u.pkg.packageId; try { saveBrandKits(); } catch (e) {} }
+  Object.assign(state.ticker, u.ticker);
+  state.eventName = u.eventName; state.standings.title = u.standingsTitle; state.standings.subtitle = u.standingsSubtitle;
+  state.upcoming.title = u.upcomingTitle; state.casters.lowerThird = u.lowerThird;
+  state.casters.lineup = u.lineup || []; resolveLineupToList();
+  state.casters.slotLabels = u.slotLabels || {}; state.obs.scenes = u.obsScenes || state.obs.scenes;
+  syncActivePreshowTopics();
+  applyBrandSlots();
+  saveAppState();
+  broadcastFullState();
+  return true;
+}
 function applyPackageSnapshot(pkg, opts) {
   const s = pkg && pkg.showSnapshot;
   if (!s || typeof s !== 'object') return false;
+  if (opts && opts.undo) captureBrandUndo(opts.undo);
   if (opts && opts.styles && s.scenePresets && typeof s.scenePresets === 'object') {
     const snap = JSON.parse(JSON.stringify(s.scenePresets));
     if (!state.scenePresets || typeof state.scenePresets !== 'object') state.scenePresets = {};
@@ -16445,7 +16481,7 @@ registerWsHandlers(require('./backend/ws/brand')({
   applyPackageSnapshot, applyPreset, brandId, broadcastFullState, capturePackageSnapshot,
   capturePreset, dialog, ensureKitPackages, fsp, isValidTheme, migrateThemeId, sanitizePackage,
   saveAppState, saveBrandKits, savePresets, sendImportExportResult, state,
-  syncActivePreshowTopics,
+  syncActivePreshowTopics, undoBrandSwitch,
   get savedBrandKits() { return savedBrandKits; }, set savedBrandKits(v) { savedBrandKits = v; },
   get savedPresets() { return savedPresets; }, set savedPresets(v) { savedPresets = v; }
 }));

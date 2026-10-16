@@ -169,4 +169,53 @@ ok(/Twitch isn't connected\. <button/.test(read('control-panel/app/14-qrail-repl
   ok(/window\.neTeamAbbr\(t\)/.test(read('control-panel/dock-controls.js')), 'the dock uses the shared rule');
 }
 
+// UX-05: one on-air list and one Hide everything for the badge, strip, dock and hotkey (behaviour).
+{
+  const prod = read('control-panel/app/08-production.js');
+  const reg = prod.slice(prod.indexOf('const ONAIR_SCENES = ['), prod.indexOf('window.ONAIR_SCENES = ONAIR_SCENES;'));
+  const fns = prod.slice(prod.indexOf('function onAirNow(s) {'), prod.indexOf('window.onAirNow = onAirNow;'));
+  const gp = (o, path) => path.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+  const sent = [];
+  const win = { _gfxSceneName: (k) => ({ series: 'Series score', draft: 'Pick / Ban' })[k] || k };
+  const api = new Function('window', 'send', 'currentState', 'onairIsOn',
+    reg + '; window.ONAIR_SCENES = ONAIR_SCENES; ' + fns + '; return { onAirNow, hideEverything, hideOnAir };')(
+    win, (t, d) => sent.push([t, d]), null, (x, st) => (x.check ? x.check(st) : !!gp(st, x.path)));
+  const labels = (st) => api.onAirNow(st).map((x) => x.label);
+  ok(labels({ gfxActive: 'draft', draft: { visible: true } }).join() === 'Pick / Ban', 'Pick / Ban on air is listed once');
+  ok(labels({ gfxActive: 'series' }).join() === 'Series score', 'a gfx layer with no entry of its own is listed');
+  ok(labels({ gfxActive: 'winner', winner: { visible: true }, banner: { visible: true }, casters: { visible: true } }).length === 3, 'banner, casters and winner all count');
+  api.hideEverything();
+  const hidden = new Set(sent.map((x) => x[0]));
+  ['set_winner', 'set_banner_visibility', 'set_casters_visibility', 'set_ticker', 'draft_visible', 'set_series_stats', 'set_gfx_active'].forEach((m) =>
+    ok(hidden.has(m), 'Hide everything sends ' + m));
+  ok(/btn\.addEventListener\('click', \(\) => hideEverything\(\)\)/.test(prod), 'the Control room / hotkey Hide all uses it');
+  ok(/hideEverything\(\);\n    gfxFootStatus\('Everything is off air\.'/.test(read('control-panel/app/02-graphics.js')), 'the Graphics Hide all uses it');
+  ok(/onAirList\(s\)\.length \? '<button type="button" class="dkc-link" data-act="gfx-clear"/.test(read('control-panel/dock-controls.js')), 'the dock Hide all shows whenever anything is on air');
+  ok(/window\.onAirNow\(s \|\| \{\}\)\.length/.test(read('control-panel/ui-style.js')), 'the sidebar badge counts from state');
+}
+
+// UX-12: a brand / package switch while live asks first, and can be undone for 30 s.
+{
+  const bg = read('control-panel/app/11-brand-games.js');
+  const fn = bg.slice(bg.indexOf('function brandSwitchChanges(kitId, packageId) {'), bg.indexOf('function brandShowIsLive()'));
+  const changes = new Function('currentState', fn + '; return brandSwitchChanges;')({
+    brandKits: [{ id: 'k', activePackageId: 'p', packages: [{ id: 'p', showSnapshot: { ticker: { messages: ['a'] }, eventName: 'Cup', lineup: [{ id: 1 }] } }, { id: 'q' }] }],
+  });
+  ok(changes('k').join() === 'ticker lines,event name,desk lineup', 'the confirm names what will change');
+  ok(changes('k', 'q').length === 0, 'a package with no captured setup changes nothing, so no confirm');
+  ok(!/send\('activate_brand_(kit|package)'/.test(bg.replace(/send\(type === 'kit' \? 'activate_brand_kit' : 'activate_brand_package', data\)/, '')), 'every switch in the brand page goes through switchBrand');
+  ok(/function undoBrandSwitch\(\)/.test(server) && /if \(opts && opts\.undo\) captureBrandUndo\(opts\.undo\);/.test(server), 'the server keeps what a switch replaced');
+  ok(/undo_brand_switch\(msg, ws\)/.test(read('backend/ws/brand.js')) && /send\('undo_brand_switch'\)/.test(bg), 'Undo is wired');
+  ok(/brandUndoUntil: S\('live', false\)/.test(read('backend/state-schema.js')), 'the undo window is live-only state');
+}
+
+// UX-13: unsaved ticker lines survive state updates; Break is badged Live edit.
+{
+  const db = read('control-panel/app/10-dashboard.js');
+  ok(/document\.activeElement !== msgEl && !_tickerMsgDirty\) msgEl\.value/.test(db) && /var _tickerMsgDirty = false;/.test(db), 'typed ticker lines are not overwritten');
+  ok(/setTickerDirty\(false\);/.test(db), 'Apply clears the unsaved marker');
+  const g = read('control-panel/app/02-graphics.js');
+  ok(/hasApply: true, liveEdit: true \}/.test(g) && /\(meta\.liveEdit \|\| !meta\.hasApply\)/.test(g), 'Break shows the Live edit badge');
+}
+
 console.log('ux-p1: all ' + pass + ' checks passed');
