@@ -217,8 +217,8 @@
     // Esports
     // Leagues and tournaments are run on the Nameless website; the Event page lists them with your
     // start.gg tournaments (site-events.js). The old in-app Competitions / Leagues pages are retired.
-    { n: 'Your events', w: 'Event', k: 'events leagues league tournaments tournament competitions season standings schedule fixtures website nameless startgg start.gg load event my events', to: { mx: { tab: 'principal', view: 'event' }, flash: 'sev-hub' } },
-    { n: 'Other platforms (start.gg, Challonge, FACEIT, NXGEN, Sheets)', w: 'Event', k: 'startgg start.gg challonge faceit nxgen challengermode google sheet feed import platform', to: { mx: { tab: 'principal', view: 'event' }, flash: 'ev-platform-tabs' } },
+    { n: 'Find an event (every provider)', w: 'Event', k: 'events leagues league tournaments tournament competitions season standings schedule fixtures website nameless startgg start.gg challonge faceit nxgen challengermode google sheet feed import platform paste link load event my events', to: { mx: { tab: 'principal', view: 'event' }, flash: 'sev-hub' } },
+    { n: 'Platform loaders (advanced)', w: 'Event', k: 'old loaders platform tabs team queue in-app league', to: { mx: { tab: 'principal', view: 'event' }, flash: 'ev-platform-tabs' } },
     { n: 'Event Ops', w: 'Analytics', k: 'event ops checklist operations tasks check-in csv spreadsheet seeding challonge mirror', to: { stats: 'eventops' } },
     // Talent / cameras
     { n: 'Teams & Rosters', w: 'Talent', k: 'teams roster players logos import csv export library', to: { talent: 'teams', talentSub: 'saved' } },

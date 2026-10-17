@@ -299,6 +299,27 @@ app.whenReady().then(async () => {
   send('lol_ocr_displays');
   check('screen capture lists the displays', await until(() => replies.some((m) => m.type === 'lol_ocr_displays' && Array.isArray(m.displays) && m.displays.length > 0)));
 
+  // Event hub: a JSON feed loaded from the Event page is THE event (card, Refresh, Unload), and the
+  // one Unload clears it and takes its league off air.
+  console.log('\nevent hub: feed as the event, one Unload');
+  {
+    const doc = { format: 'ne-competition', version: 1, competition: { id: 'e2e-hub', name: 'E2E Hub League', game: 'rocket-league' },
+      teams: [{ id: 'a', name: 'Alpha Hub' }, { id: 'b', name: 'Bravo Hub' }],
+      matches: [{ id: 'm1', teamA: 'a', teamB: 'b', scheduledAt: new Date(Date.now() + 86400000).toISOString(), bestOf: 3 }] };
+    const feed = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(doc)); });
+    await new Promise((r) => feed.listen(0, '127.0.0.1', r));
+    const url = 'http://127.0.0.1:' + feed.address().port + '/league.json';
+    send('competition_link', { type: 'feed', url, goLive: true, asEvent: true });
+    const loaded = await until(() => state.activeEvent && state.activeEvent.platform === 'feed', 8000);
+    check('a feed loaded from the Event page becomes the active event', loaded, JSON.stringify(state.activeEvent));
+    check('its name and teams are on the event card', state.activeEvent && state.activeEvent.name === 'E2E Hub League' && state.activeEvent.numEntrants === 2, JSON.stringify(state.activeEvent));
+    check('and its league is on air', !!(state.competition && state.competition.leagueId));
+    send('event_unload');
+    check('Unload clears the active event', await until(() => state.activeEvent && !state.activeEvent.platform, 5000), JSON.stringify(state.activeEvent));
+    check('and takes the league it put on air off', !(state.competition && state.competition.leagueId));
+    feed.close();
+  }
+
   // A brand switch replaces the show text the package captured; Undo puts it back (UX-12).
   console.log('\nbrand switch undo');
   {

@@ -255,7 +255,7 @@
       // One page. Leagues and tournaments are created and run on the Nameless website; the app's own
       // Competitions / Leagues / Browse start.gg pages are retired from the nav (site-events.js).
       subs: [],
-      desc: 'Your leagues and tournaments from the Nameless website, or an event on start.gg and other platforms. Load one and the teams, matches, scores and standings fill in by themselves.' },
+      desc: 'Find your event on any provider, or paste its link, and load it: teams, matches, scores and standings fill in by themselves. Then fine-tune it on the right.' },
     { id: 'match', rail: 'Match', label: 'Match', icon: 'match', go: { tab: 'principal', view: 'match' },
       desc: 'The two teams, their rosters and colours, the series and the game settings.' },
     { id: 'library', rail: 'Teams', label: 'Teams', icon: 'library', go: { tab: 'equipos', click: '#talent-page-nav > button[data-talentpage="teams"]' },

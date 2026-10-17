@@ -1,21 +1,24 @@
-/* ─── site-events.js — Event page: your leagues and tournaments from the Nameless website ─────────
-   The website is where leagues and tournaments are created and run. This puts them at the top of
-   the Event page the way start.gg events load:
-     • Your events: every competition you own or staff on the website (state.cloudCompetitions,
-       polled by the server each minute). Load = teams + rosters into the library, the league on
-       air (ticker, schedule, standings, BRB), the game switched, the live match followed.
-     • The loaded event: its matches (live / up next / results) with Put on scoreboard, plus the
-       two switches that make it hands-off: Auto-follow the live match and Send scores to the website.
-     • Other platforms (start.gg, Challonge, FACEIT, NXGEN, Challengermode, a Google Sheet) are one
-       click away (Other platforms, top of the list), folded while a website event is in use.
-   Layout: two panes, both on screen without scrolling the page. Left: the event list (search,
-   filters, its own scroll). Right: the event name and the loaded event, or the other-platform
-   loaders. The page's original pieces (#input-event, the platform tabs/panels, the queue blocks)
-   are MOVED into the right pane, never rebuilt, so every handler keeps working. Narrow: stacked.
-   Server: loadSiteEvent / putSiteMatchOnAir / siteEventFollow / siteReportCapture in server.js.
-   WS: site_event_load {id}, site_event_match {matchId}, site_event_settings, site_event_refresh,
-   site_event_unload, site_event_action {matchId, action, ...} (the website's producer actions: call,
-   start, queue, feature, vod, message). Works in both interface styles. */
+/* ─── site-events.js — the Event page: find, load and fine-tune an event from any provider ──────
+   One place for every source of event data:
+     • Find an event (left): ONE search over your events on every connected provider: Nameless
+       website events (state.cloudCompetitions), and your start.gg tournaments, Challonge
+       tournaments, FACEIT competitions, NXGEN events and Challengermode tournaments (fetched from
+       the app's own /api routes while that provider is connected). Provider chips narrow it; the
+       Live / 7 days / Upcoming filters and date groups work across all of them. Typing 3+ letters
+       also searches all of start.gg and FACEIT. Pasting any link (start.gg, Challonge, FACEIT,
+       NXGEN, Challengermode, a Google Sheet, a JSON feed) offers one Load row. Providers that are
+       not connected yet show as Connect buttons.
+     • This event (right): one card for whatever is loaded, with Refresh, Open and one Unload that
+       really clears everything (event_unload). Under it the name on air, the finesse controls for
+       that provider (start.gg: switch to another event of the tournament, stream / station;
+       Nameless: auto-follow, scores to the website, this desk's stream) and its matches: the
+       provider's own queue block (moved here, never rebuilt) or the website event's matches.
+   The page's original pieces (#input-event, the platform tabs and loaders, the queue blocks) are
+   MOVED, so every handler keeps working; the old per-platform loaders stay reachable from
+   "Platform loaders (advanced)" at the foot of the list. Works in both interface styles.
+   Server: loadSiteEvent / putSiteMatchOnAir / siteEventFollow / siteReportCapture, the provider
+   loaders (load_startgg_url, load_challonge_tournament, load_faceit_event, load_nxgen_event,
+   load_challengermode_tournament, competition_link {asEvent}) and event_unload. */
 (function () {
   'use strict';
   function $(id) { return document.getElementById(id); }
@@ -26,11 +29,32 @@
     if (window.electronAPI && typeof window.electronAPI.openExternal === 'function') window.electronAPI.openExternal(u);
     else window.open(u, '_blank', 'noopener');
   }
+  function cur() { return (typeof currentState !== 'undefined' && currentState) || {}; }
 
-  var host = null, pending = '', note = { text: '', bad: false }, lastSig = '';
+  // ── providers ──────────────────────────────────────────────────────────────────────────────
+  // has(): connected (a key / token saved, or signed in). card: its card under Apps.
+  var PROV = {
+    nameless:       { label: 'Nameless', has: function (s) { return !!(s.cloudEventsMeta && s.cloudEventsMeta.signedIn); } },
+    startgg:        { label: 'start.gg', card: 'startgg', has: function (s) { return !!(s.startgg && s.startgg.hasToken); } },
+    challonge:      { label: 'Challonge', card: 'challonge', has: function (s) { return !!(s.challonge && s.challonge.hasKey); } },
+    faceit:         { label: 'FACEIT', card: 'faceit', has: function (s) { return !!(s.faceit && s.faceit.hasKey); } },
+    nxgen:          { label: 'NXGEN', card: 'nxgen', has: function (s) { return !!(s.nxgen && s.nxgen.hasKey); } },
+    challengermode: { label: 'Challengermode', card: 'challengermode', has: function (s) { return !!(s.challengermode && s.challengermode.hasKey); } },
+  };
+  var PROV_ORDER = ['nameless', 'startgg', 'challonge', 'faceit', 'nxgen', 'challengermode'];
+  var PLAT_LABEL = { nameless: 'Nameless website', startgg: 'start.gg', challonge: 'Challonge', challengermode: 'Challengermode', nxgen: 'NXGEN', faceit: 'FACEIT', sheet: 'Google Sheet', feed: 'JSON feed', league: 'Sheet / feed' };
+  function connectProv(key) {
+    if (key === 'nameless') { var si = $('btn-discord-login'); if (si) si.click(); else if (typeof window.openSettings === 'function') window.openSettings('profile'); return; }
+    var card = PROV[key] && PROV[key].card;
+    if (card && typeof openAppCard === 'function') openAppCard(card);
+  }
+
+  var host = null, pending = '', pendingAt = 0, note = { text: '', bad: false }, lastSig = '';
   var OTHER_KEY = 'ne_sev_other_open';
   function otherOpen() { try { return localStorage.getItem(OTHER_KEY) === '1'; } catch (e) { return false; } }
   function setOtherOpen(v) { try { localStorage.setItem(OTHER_KEY, v ? '1' : '0'); } catch (e) {} }
+  // The provider's own match / queue blocks, shown in "This event" for the provider that is loaded.
+  var QUEUE_BLOCKS = { startgg: 'ev-queue-block', challonge: 'ev-challonge-queue-block', challengermode: 'ev-cm-queue-block', nxgen: 'ev-nxgen-queue-block', faceit: 'ev-faceit-queue-block' };
 
   function ensureHost() {
     if (host && document.body.contains(host)) return host;
@@ -43,42 +67,50 @@
     // Fixed skeleton: only the boxes re-render, so the search box keeps focus while you type.
     host.innerHTML = '<aside class="sev-side">'
       + '<div class="sev-headbox"></div>'
-      + '<div class="sev-browser" hidden>'
+      + '<div class="sev-browser">'
       +   '<div class="sev-tools">'
       +     '<div class="sev-search"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.5"/><line x1="13" y1="13" x2="17" y2="17"/></svg>'
-      +       '<input type="search" class="sev-q" placeholder="Search events, games, hosts..." aria-label="Search events"></div>'
-      +     '<div class="sev-seg" role="tablist"></div>'
+      +       '<input type="search" class="sev-q" placeholder="Search your events, or paste any event link" aria-label="Search events or paste a link"></div>'
+      +     '<div class="sev-provs" role="tablist" aria-label="Provider"></div>'
+      +     '<div class="sev-seg" role="tablist" aria-label="When"></div>'
       +     '<select class="sev-sel sev-game" aria-label="Game"></select>'
-      +     '<select class="sev-sel sev-src" aria-label="Source"><option value="">All sources</option><option value="nameless">Nameless website</option><option value="startgg">start.gg</option></select>'
       +     '<select class="sev-sel sev-kind" aria-label="Type"><option value="">All types</option><option value="league">Leagues</option><option value="tournament">Tournaments</option></select>'
       +   '</div>'
       +   '<div class="sev-listbox"></div>'
+      +   '<div class="sev-connect"></div>'
       + '</div>'
+      + '<button type="button" class="sev-otherbtn" data-sev="other"></button>'
       + '</aside>'
-      + '<div class="sev-main"><div class="sev-mainhead"></div><div class="sev-loadedbox"></div><div class="sev-legacy"></div></div>';
+      + '<div class="sev-main">'
+      +   '<div class="sev-loadedbox"></div>'
+      +   '<div class="sev-mainhead"></div>'
+      +   '<div class="sev-finesse"><div class="sev-fin-x"></div></div>'
+      +   '<div class="sev-matchbox"><div class="sev-nlmatches"></div></div>'
+      +   '<div class="sev-legacy"></div>'
+      + '</div>';
     hdr.parentNode.insertBefore(host, hdr.nextSibling);
-    // Everything else the page has (event name, platform tabs/panels, queue blocks, the Modern
-    // event card and steps) moves into the right pane, in order. Moved, not copied: same nodes,
-    // same ids, same handlers. The name field leads the pane: it is what goes on air.
     var main = host.querySelector('.sev-main'), legacy = host.querySelector('.sev-legacy');
+    // The name on air sits under the event card.
     var nameRow = sec.querySelector('#input-event'); nameRow = nameRow && nameRow.closest('.field-row');
     if (nameRow) { nameRow.classList.add('sev-namerow'); host.querySelector('.sev-mainhead').appendChild(nameRow); }
+    // start.gg's "which event of this tournament" picker belongs with the finesse controls.
+    var picker = $('dash-sgg-event-picker');
+    if (picker) host.querySelector('.sev-finesse').appendChild(picker);
+    // Each provider's queue / matches block: shown under the loaded event (render() picks which).
+    var mb = host.querySelector('.sev-matchbox');
+    Object.keys(QUEUE_BLOCKS).forEach(function (k) { var b = $(QUEUE_BLOCKS[k]); if (b) mb.appendChild(b); });
     var adopt = function () {
       Array.prototype.slice.call(sec.children).forEach(function (el) {
         if (el === hdr || el === host) return;
         // The Classic dashboard's layout handle (drag, width, hide) belongs on the section itself.
         if (el.classList && (el.classList.contains('dash-handle') || el.hasAttribute('data-sev-keep'))) return;
-        // The Modern event card belongs above the loaders, the rest in page order.
         if (el.classList && el.classList.contains('mx-evhero')) legacy.insertBefore(el, legacy.firstChild);
         else legacy.appendChild(el);
       });
     };
     adopt();
-    // Other scripts add to the section later (ui-style.js: the event card and step headings):
-    // bring those in too.
+    // Other scripts add to the section later (ui-style.js: the event card and step headings).
     if (typeof MutationObserver === 'function') new MutationObserver(adopt).observe(sec, { childList: true });
-    // Two panes side by side when there is room, stacked when not (no container queries in
-    // Electron 18: measured here).
     var fit = function () { host.classList.toggle('is-narrow', host.clientWidth > 0 && host.clientWidth < 760); };
     if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(host);
     window.addEventListener('resize', fit);
@@ -87,11 +119,15 @@
     host.addEventListener('change', onChange);
     var q = host.querySelector('.sev-q');
     q.value = view.q;
-    q.addEventListener('input', function () { view.q = q.value; renderList(cur()); });
+    q.addEventListener('input', function () { view.q = q.value; scheduleRemoteSearch(); renderList(cur()); });
     q.addEventListener('keydown', function (e) {
-      // Enter with exactly one match loads it; Esc clears the search.
+      // Enter: a pasted link loads; one match loads; Esc clears.
       if (e.key === 'Escape') { q.value = ''; view.q = ''; renderList(cur()); }
-      if (e.key === 'Enter' && lastShown.length === 1 && lastShown[0].id !== ((cur().siteEvent || {}).id)) loadEvent(lastShown[0].id);
+      if (e.key === 'Enter') {
+        var link = classify(view.q);
+        if (link) { loadLink(link); return; }
+        if (lastShown.length === 1 && !isLoaded(cur(), lastShown[0])) loadRow(lastShown[0]);
+      }
     });
     return host;
   }
@@ -104,9 +140,6 @@
     return d;
   })();
   function saveView() { try { localStorage.setItem(VIEW_KEY, JSON.stringify({ f: view.f, game: view.game, kind: view.kind, src: view.src })); } catch (e) {} }
-  var FOLD_KEY = 'ne_sev_loaded_folded';
-  function loadedFolded() { try { return localStorage.getItem(FOLD_KEY) === '1'; } catch (e) { return false; } }
-  function cur() { return (typeof currentState !== 'undefined' && currentState) || {}; }
   var lastShown = [];
 
   // ── formatting ───────────────────────────────────────────────────────────────────────────
@@ -128,9 +161,8 @@
     return isNaN(ms) ? m.date : (m.time ? when(ms) : new Date(ms).toLocaleDateString([], { month: 'short', day: 'numeric' }));
   }
   var STATUS = { draft: 'Draft', registration: 'Registration open', active: 'In progress', completed: 'Finished' };
-  var PLAT_LABEL = { startgg: 'start.gg', challonge: 'Challonge', challengermode: 'Challengermode', nxgen: 'NXGEN', faceit: 'FACEIT', league: 'a Sheet / feed' };
 
-  // ── data ─────────────────────────────────────────────────────────────────────────────────
+  // ── data: the website event ──────────────────────────────────────────────────────────────
   function loadedLeague(s) {
     var se = s.siteEvent || {};
     if (!se.leagueId) return null;
@@ -143,108 +175,288 @@
     return m.result && m.result.scoreA != null && m.result.scoreB != null ? 'completed' : 'scheduled';
   }
 
-  // ── render ───────────────────────────────────────────────────────────────────────────────
-  // ── start.gg: the tournaments you admin, beside the website's events ───────────────────
-  // Fetched from the app's own /api/startgg/my-tournaments while a start.gg token is saved, at
-  // most every 10 minutes (Refresh forces it). Rows load through the start.gg loader.
+  // ── data: the other providers' lists ─────────────────────────────────────────────────────
+  // Each connected provider's own list (your tournaments / competitions / events), fetched from the
+  // app's /api routes at most every 10 minutes (Refresh forces it). Rows are one shape for all.
   var BASE = window.SCENE_BASE_URL || 'http://127.0.0.1:3000';
-  var sgg = { at: 0, list: [], loading: false, error: '' };
-  function fetchSgg(force) {
-    var s = cur();
-    if (!(s.startgg && s.startgg.hasToken) || sgg.loading) return;
-    if (!force && sgg.at && Date.now() - sgg.at < 10 * 60 * 1000) return;
-    sgg.loading = true;
-    fetch(BASE + '/api/startgg/my-tournaments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-      .then(function (x) { sgg.list = x.ok ? (x.d.tournaments || []) : []; sgg.error = x.ok ? '' : (x.d.error || 'start.gg did not answer'); })
-      .catch(function (e) { sgg.error = (e && e.message) || 'start.gg did not answer'; })
-      .then(function () { sgg.loading = false; sgg.at = Date.now(); if (host) host._listSig = ''; render(cur()); });
+  var lists = {};   // key -> { at, rows, loading, error, hint }
+  function post(path, body) {
+    return fetch(BASE + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok && d.ok !== false, d: d || {} }; }); });
   }
-  function sggRows(s) {
-    if (!(s.startgg && s.startgg.hasToken)) return [];
-    var now = Date.now();
-    return sgg.list.map(function (t) {
-      var start = t.startAt ? t.startAt * 1000 : null, end = t.endAt ? t.endAt * 1000 : null;
-      var live = !!(start && start <= now && (!end || end >= now));
-      return {
-        id: 'sgg:' + t.slug, source: 'startgg', slug: t.slug, kind: 'tournament', name: t.name || t.tournamentName || '',
-        season: (t.eventCount || 0) + ' event' + (t.eventCount === 1 ? '' : 's'), game: '', gameText: (t.games || []).join(', '),
-        host: [t.city, t.countryCode].filter(Boolean).join(', '), live: live, status: end && end < now ? 'completed' : 'active',
-        nextMatchAt: start && start > now ? start : null, startsAt: start, updatedAt: start || 0, teams: t.numAttendees || 0, teamsWord: 'entrants',
-        logo: t.image || '', url: 'https://www.start.gg/' + String(t.slug || '').replace(/^\/+/, ''), consoleUrl: '',
-      };
+  function isDoneState(st) { return /complet|ended|finish|closed|archiv|cancel/i.test(String(st || '')); }
+  function isLiveState(st) { return /underway|in.?progress|ongoing|live|started|running/i.test(String(st || '')); }
+  var MAP = {
+    startgg: function (t) {
+      var now = Date.now(), start = t.startAt ? t.startAt * 1000 : null, end = t.endAt ? t.endAt * 1000 : null;
+      return { id: 'startgg:' + t.slug, source: 'startgg', key: t.slug, kind: 'tournament', name: t.name || t.tournamentName || '',
+        season: (t.eventCount || 0) + ' event' + (t.eventCount === 1 ? '' : 's'), gameText: (t.games || []).join(', '),
+        host: [t.city, t.countryCode].filter(Boolean).join(', '), live: !!(start && start <= now && (!end || end >= now)),
+        status: end && end < now ? 'completed' : 'active', nextMatchAt: start && start > now ? start : null, startsAt: start, updatedAt: start || 0,
+        teams: t.numAttendees || 0, teamsWord: 'entrants', logo: t.image || '', url: 'https://www.start.gg/' + String(t.slug || '').replace(/^\/+/, '') };
+    },
+    challonge: function (t) {
+      var start = t.startedAt ? Date.parse(t.startedAt) : null;
+      return { id: 'challonge:' + t.slug, source: 'challonge', key: t.slug, kind: 'tournament', name: t.name || t.slug,
+        season: String(t.type || '').replace(/\b\w/g, function (c) { return c.toUpperCase(); }), gameText: t.gameName || '', host: t.subdomain || '',
+        live: t.state === 'underway', status: isDoneState(t.state) ? 'completed' : 'active', startsAt: start, updatedAt: start || 0,
+        teams: t.participantsCount || 0, teamsWord: 'entrants', logo: t.logo || '', url: t.url || '' };
+    },
+    faceit: function (c) {
+      return { id: 'faceit:' + c.id, source: 'faceit', key: c.id, ftype: c.type || 'championship', kind: c.type === 'hub' ? 'league' : 'tournament',
+        name: c.name || 'FACEIT competition', season: c.type === 'hub' ? 'Hub' : 'Championship', gameText: c.game || '', host: [c.organizer, c.region].filter(Boolean).join(' · '),
+        live: isLiveState(c.status), status: isDoneState(c.status) ? 'completed' : 'active', teams: c.slots || 0, teamsWord: 'slots', logo: c.avatar || '', url: c.url || '' };
+    },
+    nxgen: function (e) {
+      var start = e.eventDate ? Date.parse(e.eventDate) : null, now = Date.now();
+      return { id: 'nxgen:' + e.slug, source: 'nxgen', key: e.slug, kind: 'tournament', name: e.name || e.slug, season: e.activity || '',
+        live: isLiveState(e.status), status: isDoneState(e.status) ? 'completed' : 'active', nextMatchAt: start && start > now ? start : null,
+        startsAt: start, updatedAt: start || 0, teams: e.participantCount || 0, teamsWord: 'teams', logo: e.coverImage || '', url: '' };
+    },
+    challengermode: function (t) {
+      return { id: 'challengermode:' + t.id, source: 'challengermode', key: t.id, kind: 'tournament', name: t.name || 'Challengermode tournament',
+        game: t.gameId || '', gameText: t.gameName || '', live: isLiveState(t.state), status: isDoneState(t.state) ? 'completed' : 'active',
+        teams: t.entrants || 0, teamsWord: 'teams', url: t.url || '' };
+    },
+  };
+  function fetchList(key, force) {
+    var s = cur(), L = lists[key] || (lists[key] = { at: 0, rows: [], loading: false, error: '', hint: '' });
+    if (!PROV[key].has(s) || L.loading) return;
+    if (!force && L.at && Date.now() - L.at < 10 * 60 * 1000) return;
+    var req = null;
+    if (key === 'startgg') req = post('/api/startgg/my-tournaments', {}).then(function (x) { return { ok: x.ok, rows: x.d.tournaments || [], error: x.d.error }; });
+    else if (key === 'challonge') req = post('/api/challonge/my-tournaments', {}).then(function (x) { return { ok: x.ok, rows: x.d.tournaments || [], error: x.d.error }; });
+    else if (key === 'faceit') req = post('/api/faceit/my-competitions', {}).then(function (x) {
+      return { ok: x.ok, rows: x.d.competitions || [], error: x.d.error, hint: x.d.needsOrganizer ? 'Add your FACEIT organiser name in the FACEIT card to list your competitions here. Searching still works.' : '' };
     });
+    else if (key === 'nxgen') req = post('/api/nxgen/events', { limit: 30, includePast: true }).then(function (x) { return { ok: x.ok, rows: x.d.events || [], error: x.d.error }; });
+    else if (key === 'challengermode') {
+      var space = (s.challengermode && s.challengermode.spaceId) || '';
+      if (!space) { L.hint = 'Add your Challengermode Space id in its card to list your tournaments here, or paste a tournament link.'; L.at = Date.now(); return; }
+      req = post('/api/challengermode/tournaments', { spaceId: space }).then(function (x) { return { ok: x.ok, rows: x.d.tournaments || [], error: x.d.error }; });
+    }
+    if (!req) return;
+    L.loading = true;
+    req.then(function (r) {
+      L.rows = r.ok ? r.rows.map(MAP[key]).filter(function (c) { return c && c.key; }) : [];
+      L.error = r.ok ? '' : (r.error || PROV[key].label + ' did not answer');
+      L.hint = r.hint || '';
+    }).catch(function (e) { L.error = (e && e.message) || PROV[key].label + ' did not answer'; })
+      .then(function () { L.loading = false; L.at = Date.now(); if (host) host._listSig = ''; lastSig = ''; render(cur()); });
   }
-  // Website events and start.gg tournaments as one list.
+  // Typing 3+ letters also searches ALL of start.gg and FACEIT (debounced), beside your own lists.
+  var remote = { q: '', startgg: [], faceit: [], loading: false, timer: 0 };
+  function scheduleRemoteSearch() {
+    clearTimeout(remote.timer);
+    var q = String(view.q || '').trim(), s = cur();
+    if (q.length < 3 || classify(q)) { remote.q = ''; remote.startgg = []; remote.faceit = []; return; }
+    remote.timer = setTimeout(function () {
+      remote.q = q; remote.loading = true;
+      var jobs = [];
+      if (PROV.startgg.has(s)) jobs.push(post('/api/startgg/search-tournaments', { query: q, filter: 'all' }).then(function (x) { remote.startgg = x.ok ? (x.d.tournaments || []).map(MAP.startgg) : []; }).catch(function () {}));
+      if (PROV.faceit.has(s)) jobs.push(post('/api/faceit/search', { name: q, limit: 15 }).then(function (x) { remote.faceit = x.ok ? (x.d.competitions || []).map(MAP.faceit) : []; }).catch(function () {}));
+      Promise.all(jobs).then(function () { remote.loading = false; if (view.q.trim() === q && host) { host._listSig = ''; renderList(cur()); } });
+      if (!jobs.length) remote.loading = false;
+      renderList(cur());
+    }, 450);
+  }
+  // Website events and every connected provider's list, as one list.
   function allEvents(s) {
-    var site = (Array.isArray(s.cloudCompetitions) ? s.cloudCompetitions : []).map(function (c) { return Object.assign({ source: 'nameless' }, c); });
-    return site.concat(sggRows(s));
+    var site = (Array.isArray(s.cloudCompetitions) ? s.cloudCompetitions : []).map(function (c) { return Object.assign({ source: 'nameless', key: c.id }, c); });
+    var out = site;
+    PROV_ORDER.forEach(function (k) { if (k !== 'nameless' && PROV[k].has(s) && lists[k]) out = out.concat(lists[k].rows); });
+    return out;
   }
 
+  // ── pasted links ──────────────────────────────────────────────────────────────────────────
+  // Which provider a pasted link (or a bare Challengermode id) belongs to, and what its loader takes.
+  var CM_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+  function classify(raw) {
+    var t = String(raw || '').trim();
+    if (!t) return null;
+    if (/^[0-9a-f-]{36}$/i.test(t) && CM_ID.test(t)) return { src: 'challengermode', id: t, url: t };
+    if (!/^https?:\/\//i.test(t) && !/^(www\.)?[a-z0-9-]+\.(gg|com|pro)\//i.test(t)) return null;
+    var u; try { u = new URL(/^https?:\/\//i.test(t) ? t : 'https://' + t); } catch (e) { return null; }
+    var h = u.hostname.toLowerCase().replace(/^www\./, ''), parts = u.pathname.split('/').filter(Boolean);
+    if (h === 'docs.google.com' && /\/spreadsheets\/d\//.test(u.pathname)) return { src: 'sheet', url: u.toString() };
+    if (h === 'start.gg' || h === 'smash.gg' || h.endsWith('.start.gg')) return { src: 'startgg', url: u.toString() };
+    if (h === 'challonge.com' || h.endsWith('.challonge.com')) {
+      var slug = parts[parts.length - 1] || '', sub = h.endsWith('.challonge.com') ? h.split('.')[0] : '';
+      return slug ? { src: 'challonge', slug: sub && sub !== 'challonge' ? sub + '-' + slug : slug, url: u.toString() } : null;
+    }
+    if (h === 'faceit.com' || h.endsWith('.faceit.com')) return { src: 'faceit', url: u.toString() };
+    if (h === 'nxgen.pro' || h.endsWith('.nxgen.pro')) return { src: 'nxgen', slug: parts[parts.length - 1] || '', url: u.toString() };
+    if (h === 'challengermode.com' || h.endsWith('.challengermode.com')) { var m = CM_ID.exec(u.pathname); return m ? { src: 'challengermode', id: m[0], url: u.toString() } : null; }
+    return { src: 'feed', url: u.toString() };
+  }
+  function needsConnect(src) { return !!(PROV[src] && !PROV[src].has(cur())); }
+
+  // ── loading ───────────────────────────────────────────────────────────────────────────────
+  function startLoad(id, label) {
+    pending = id; pendingAt = Date.now();
+    note = { text: 'Loading from ' + label + ': teams first, then matches and the bracket...', bad: false };
+    lastSig = ''; if (host) host._listSig = '';
+    render(cur());
+    // A provider that never answers must not leave the row on "Loading..." forever.
+    setTimeout(function () {
+      if (pending === id && Date.now() - pendingAt >= 44000) { pending = ''; note = { text: label + ' is taking a long time. It may still finish; if nothing appears, try Load again.', bad: true }; lastSig = ''; if (host) host._listSig = ''; render(cur()); }
+    }, 45000);
+  }
+  function loadRow(c) {
+    if (!c) return;
+    if (c.source === 'nameless') return loadSite(c.key || c.id);
+    if (needsConnect(c.source)) { connectProv(c.source); note = { text: 'Connect ' + PROV[c.source].label + ' first, then press Load again.', bad: true }; lastSig = ''; render(cur()); return; }
+    startLoad(c.id, PROV[c.source].label);
+    if (c.source === 'startgg') tx('load_startgg_url', { url: 'https://www.start.gg/' + String(c.key || '').replace(/^\/+/, '') });
+    else if (c.source === 'challonge') tx('load_challonge_tournament', { slug: c.key });
+    else if (c.source === 'faceit') tx('load_faceit_event', { id: c.key, competitionType: c.ftype || 'championship' });
+    else if (c.source === 'nxgen') tx('load_nxgen_event', { slug: c.key });
+    else if (c.source === 'challengermode') tx('load_challengermode_tournament', { id: c.key });
+  }
+  function loadLink(link) {
+    if (!link) return;
+    if (needsConnect(link.src)) { connectProv(link.src); note = { text: 'Connect ' + PROV[link.src].label + ' first; the link stays in the box.', bad: true }; lastSig = ''; render(cur()); return; }
+    var id = 'link:' + (link.url || link.id);
+    startLoad(id, PLAT_LABEL[link.src] || link.src);
+    if (link.src === 'startgg') tx('load_startgg_url', { url: link.url });
+    else if (link.src === 'challonge') tx('load_challonge_tournament', { slug: link.slug });
+    else if (link.src === 'faceit') tx('load_faceit_event', { id: link.url });
+    else if (link.src === 'nxgen') tx('load_nxgen_event', { slug: link.slug });
+    else if (link.src === 'challengermode') tx('load_challengermode_tournament', { id: link.id });
+    else tx('competition_link', { type: link.src === 'sheet' ? 'sheet' : 'feed', url: link.url, goLive: true, asEvent: true });
+  }
+  function loadSite(id) {
+    pending = 'nameless:' + (id || ''); pendingAt = Date.now();
+    note = { text: '', bad: false };
+    tx('site_event_load', { id: id || '' });
+    if (host) host._listSig = '';
+    lastSig = '';
+    render(cur());
+  }
+  function isLoaded(s, c) {
+    var ae = s.activeEvent || {};
+    if (c.source === 'nameless') return c.key === (s.siteEvent || {}).id || c.id === (s.siteEvent || {}).id;
+    if (ae.platform !== c.source || !c.key) return false;
+    var slug = String(ae.slug || ''), key = String(c.key).replace(/^tournament\//, '');
+    return slug === String(c.key) || slug.indexOf(key) >= 0;
+  }
+
+  // ── render ───────────────────────────────────────────────────────────────────────────────
   function render(s) {
     s = s || {};
     var h = ensureHost();
     if (!h) return;
     var meta = s.cloudEventsMeta || {};
-    var list = Array.isArray(s.cloudCompetitions) ? s.cloudCompetitions : [];
     var se = s.siteEvent || {};
     var lg = loadedLeague(s);
-    var plat = (s.activeEvent && s.activeEvent.platform) || '';
+    var ae = s.activeEvent || {};
+    var plat = ae.platform || '';
     var cap = s.leagueCapture || {};
-    var sig = JSON.stringify([meta, se, plat, pending, note, lg && lg.schedule, lg && (lg.teams || []).length, cap.active && cap.matchId, cap.games, otherOpen(), (s.compSync || {})[se.leagueId], sgg.error]);
-    fetchSgg(false);
+    PROV_ORDER.forEach(function (k) { if (k !== 'nameless') fetchList(k, false); });
+    var connected = PROV_ORDER.map(function (k) { return PROV[k].has(s) ? k : ''; }).join(',');
+    var sig = JSON.stringify([meta, se, ae, pending, note, lg && lg.schedule, lg && (lg.teams || []).length, cap.active && cap.matchId, cap.games, otherOpen(), (s.compSync || {})[se.leagueId],
+      connected, s.startgg && [s.startgg.selectedEvent, s.startgg.tournamentSlug], PROV_ORDER.map(function (k) { var L = lists[k]; return L ? [L.error, L.hint, L.loading] : 0; })]);
     var merged = allEvents(s);
-    var listSig = JSON.stringify([merged, se.id, pending, s.activeEvent && s.activeEvent.slug]);
+    var listSig = JSON.stringify([merged, se.id, pending, ae.platform, ae.slug, view.q, connected, remote.q, remote.startgg.length, remote.faceit.length]);
 
     var sec = h.parentNode;
-    var signedIn = meta.signedIn === true;
-    // Other platforms fold away while the website runs the event; another platform loaded opens them.
-    var other = otherOpen() || (plat && plat !== 'nameless') || meta.signedIn === false;
+    var other = otherOpen();
     sec.classList.toggle('sev-on', true);
     sec.classList.toggle('sev-other-open', !!other);
     sec.classList.toggle('sev-site-loaded', plat === 'nameless' && !!se.id);
+    sec.classList.toggle('sev-has-event', !!plat);
 
-    var browser = h.querySelector('.sev-browser');
-    browser.hidden = !merged.length;
     if (h._listSig !== listSig) { h._listSig = listSig; renderList(s); }
+    // Which provider's own queue / matches block is under the loaded event.
+    var mb = h.querySelector('.sev-matchbox');
+    Object.keys(QUEUE_BLOCKS).forEach(function (k) { var b = $(QUEUE_BLOCKS[k]); if (b && b.parentNode === mb) b.hidden = plat !== k; });
     if (sig === lastSig) return;
     lastSig = sig;
 
-    var head = '<div class="sev-head"><div class="sev-head-t"><b>Your events</b><span>' + (merged.length ? merged.length + ' from the Nameless website' + (sggRows(s).length ? ' and start.gg' : '') : 'From the Nameless website') + '</span></div>'
+    // Left: head + connect row.
+    var nConn = PROV_ORDER.filter(function (k) { return PROV[k].has(s); }).length;
+    var conn = PROV_ORDER.filter(function (k) { return PROV[k].has(s); }).map(function (k) { return PROV[k].label; });
+    var head = '<div class="sev-head"><div class="sev-head-t"><b>Find an event</b><span>' + (nConn
+      ? (conn.length > 2 ? 'From ' + conn.length + ' providers' : 'From ' + conn.join(' and ')) + ', or paste any event link.'
+      : 'Paste an event link from any provider, or connect one below.') + '</span></div>'
       + '<div class="sev-head-a">'
-      + (signedIn ? '<button type="button" class="btn btn-ghost btn-sm" data-sev="refresh" title="Check the website and start.gg now">Refresh</button>' : '')
-      + '<button type="button" class="btn btn-secondary btn-sm" data-sev="create" title="Leagues and tournaments are created and edited on the website; the app fills in teams, matches, scores and standings by itself.">Create</button>'
-      + '</div></div>'
-      // While another platform's event is loaded its loaders ARE the event view: there is nothing to
-      // go back to, so the button says what is loaded instead of a Back that does nothing.
-      // Signed out, the platform loaders are the only way in and always shown: no toggle to offer.
-      + (meta.signedIn === false ? ''
-        : plat && plat !== 'nameless'
-          ? '<div class="sev-otherbtn is-on is-static">Loaded from ' + esc(PLAT_LABEL[plat] || plat) + '<span>Load a website event to switch back</span></div>'
-          : '<button type="button" class="sev-otherbtn' + (other ? ' is-on' : '') + '" data-sev="other">'
-            + (other ? 'Back to your events' : 'Load from another platform') + '<span>' + (other ? '' : 'start.gg, Challonge, FACEIT, NXGEN, Sheets') + '</span></button>');
-    if (note.text) head += '<div class="sev-note' + (note.bad ? ' bad' : '') + '">' + esc(note.text) + '</div>';
-    if (meta.error && signedIn) head += '<div class="sev-note bad">Could not get your events from the website: ' + esc(meta.error) + '</div>';
-    if (sgg.error && s.startgg && s.startgg.hasToken) head += '<div class="sev-note bad">start.gg: ' + esc(sgg.error) + '</div>';
-    if (!meta.loaded) {
-      head += '<div class="sev-empty">Checking the website for your events...</div>';
-    } else if (!signedIn) {
-      head += '<div class="sev-empty"><b>Sign in to see your events</b><span>Sign in with your Nameless account and every league and tournament you run shows up here, ready to load.</span>'
-        + '<div class="sev-empty-a"><button type="button" class="btn btn-primary btn-sm" data-sev="signin">Sign in</button></div></div>';
-    } else if (!list.length) {
-      head += '<div class="sev-empty"><b>No events yet</b><span>Create a league or tournament on the website and it appears here within a minute. Events you are staff on (owner, admin, moderator or caster) show up too.</span>'
-        + '<div class="sev-empty-a"><button type="button" class="btn btn-primary btn-sm" data-sev="create">Create an event</button></div></div>';
-    }
+      + '<button type="button" class="btn btn-ghost btn-sm" data-sev="refresh" title="Check every connected provider now">Refresh</button>'
+      + (meta.signedIn ? '<button type="button" class="btn btn-secondary btn-sm" data-sev="create" title="Leagues and tournaments are created and edited on the Nameless website; the app fills in teams, matches, scores and standings by itself.">Create</button>' : '')
+      + '</div></div>';
+    if (note.text) head += '<div class="sev-note' + (note.bad ? ' bad' : '') + '" role="status">' + esc(note.text) + '</div>';
+    if (meta.error && meta.signedIn) head += '<div class="sev-note bad">Could not get your events from the Nameless website: ' + esc(meta.error) + '</div>';
+    PROV_ORDER.forEach(function (k) {
+      var L = lists[k];
+      if (L && L.error && PROV[k].has(s)) head += '<div class="sev-note bad">' + esc(PROV[k].label) + ': ' + esc(L.error) + '</div>';
+    });
     h.querySelector('.sev-headbox').innerHTML = head;
-    // Right pane: the website event you are producing; or, while another platform is in use, its
-    // own loaders (the legacy pane); or a pointer to the list when nothing is loaded yet.
-    var showLegacy = !!other;
-    h.querySelector('.sev-legacy').hidden = !showLegacy;
-    h.querySelector('.sev-loadedbox').innerHTML = lg && plat === 'nameless' && !showLegacy ? loadedPanel(s, lg, se, cap)
-      : (!showLegacy ? '<div class="sev-pick"><b>No event loaded</b><span>Pick one from your events' + (h.classList.contains('is-narrow') ? ' above' : ' on the left') + ' and press Load: teams, rosters, matches and standings fill in by themselves, and the live match goes on the scoreboard.</span></div>' : '');
+    var missing = PROV_ORDER.filter(function (k) { return !PROV[k].has(s); });
+    var hints = PROV_ORDER.map(function (k) { var L = lists[k]; return L && L.hint && PROV[k].has(s) ? '<div class="sev-hint">' + esc(L.hint) + ' <button type="button" class="sev-link" data-sev="connect" data-prov="' + k + '">Open ' + esc(PROV[k].label) + '</button></div>' : ''; }).join('');
+    h.querySelector('.sev-connect').innerHTML = hints + (missing.length
+      ? '<div class="sev-conn"><span>Connect to list your events from</span><div>' + missing.map(function (k) {
+        return '<button type="button" class="sev-chip sev-chip--add" data-sev="connect" data-prov="' + k + '">' + (k === 'nameless' ? 'Sign in: Nameless' : esc(PROV[k].label)) + '</button>';
+      }).join('') + '</div></div>' : '');
+    var ob = h.querySelector('.sev-otherbtn');
+    ob.classList.toggle('is-on', !!other);
+    ob.innerHTML = other ? 'Close the platform loaders' : 'Platform loaders (advanced)<span>team queue, sheets, the old tabs</span>';
+
+    // Right: the loaded event, the name on air, finesse, matches.
+    h.querySelector('.sev-loadedbox').innerHTML = eventCard(s, plat, lg, se, cap);
+    h.querySelector('.sev-fin-x').innerHTML = finesse(s, plat, lg, se, cap);
+    h.querySelector('.sev-nlmatches').innerHTML = plat === 'nameless' && lg && !loadedFolded() ? nlMatches(s, lg, se, cap) : '';
+    h.querySelector('.sev-legacy').hidden = !other;
   }
 
-  // ── The list: search, quick filters and date groups ─────────────────────────────────────
+  // One card for whatever is loaded, from any provider.
+  var ICON_EXT = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
+  function eventCard(s, plat, lg, se, cap) {
+    var ae = s.activeEvent || {};
+    if (!plat || !(ae.name || lg)) {
+      return '<div class="sev-card is-empty"><b>No event loaded</b><span>Find your event' + (host && host.classList.contains('is-narrow') ? ' above' : ' on the left') + ' and press Load, or paste a link into the search box. Teams, rosters, matches and standings fill in by themselves, and the live match goes on the scoreboard.</span></div>';
+    }
+    var name = ae.name || (lg && lg.name) || 'Event';
+    var parts = [];
+    if (ae.gameName) parts.push(ae.gameName);
+    var n = ae.numEntrants || (lg ? (lg.teams || []).length : 0);
+    if (n) parts.push(n + ' ' + (plat === 'nameless' || plat === 'sheet' || plat === 'feed' ? 'teams' : 'entrants'));
+    if (ae.format && ae.format !== 'league') parts.push(ae.format);
+    var sync = lg ? (s.compSync || {})[lg.id] || {} : (s.competition && s.competition.leagueId ? (s.compSync || {})[s.competition.leagueId] || {} : {});
+    if (sync.lastError) parts.push('<span class="bad">' + esc(sync.lastError) + '</span>');
+    else if (sync.lastOkAt && (plat === 'nameless' || plat === 'sheet' || plat === 'feed')) parts.push('synced ' + esc(new Date(sync.lastOkAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })));
+    if (plat === 'nameless' && lg) {
+      var live = (lg.schedule || []).filter(function (m) { return mStatus(m) === 'live'; }).length;
+      if (live) parts.push('<b class="sev-livecount">' + live + ' live</b>');
+    }
+    var logo = ae.logo || gameLogo(s, s.activeGame);
+    var url = ae.url || (plat === 'nameless' && lg && lg.source && lg.source.consoleUrl) || '';
+    return '<div class="sev-live sev-card">'
+      + (logo ? '<img class="sev-card-logo' + (ae.logo ? '' : ' game-logo-white') + '" alt="" src="' + esc(logo) + '">' : '<span class="sev-card-logo"></span>')
+      + '<div class="sev-card-t"><span class="sev-card-prov">' + esc(PLAT_LABEL[plat] || plat) + '</span><b title="' + esc(name) + '">' + esc(name) + '</b><span>' + parts.map(function (p) { return /^<span|^<b/.test(p) ? p : esc(p); }).join(' · ') + '</span></div>'
+      + '<div class="sev-card-a">'
+      + '<button type="button" class="btn btn-ghost btn-sm" data-sev="reload" title="Fetch this event again from ' + esc(PLAT_LABEL[plat] || plat) + '">Refresh</button>'
+      + (url && /^https?:/.test(url) ? '<button type="button" class="sev-ext" data-sev="open" data-url="' + esc(url) + '" title="Open on ' + esc(PLAT_LABEL[plat] || plat) + '" aria-label="Open the event page">' + ICON_EXT + '</button>' : '')
+      + '<button type="button" class="btn btn-ghost btn-sm" data-sev="unload" title="Stop using this event: its matches, queue and auto-follow stop. Teams stay in your library.">Unload</button>'
+      + '</div></div>';
+  }
+
+  // The provider's own fine-tuning, under the name on air.
+  function finesse(s, plat, lg, se, cap) {
+    if (plat === 'nameless' && lg) return nlSettings(s, lg, se, cap);
+    if (plat === 'startgg') {
+      var sg = s.startgg || {}, ev = sg.selectedEvent || {};
+      var evName = ev.name || ev.eventName || '';
+      if (!sg.tournamentSlug) return '';
+      return '<div class="sev-fin"><div class="sev-fin-row"><span class="sev-fin-l">Event</span><b>' + esc(evName || 'Whole tournament') + '</b>'
+        + '<button type="button" class="btn btn-ghost btn-sm" data-sev="sgg-switch" title="Pick another event of this tournament (bracket, teams and queue follow it)">Switch event</button></div>'
+        + '<span class="sev-fin-hint">Stream / station, auto-follow and the queue are below.</span></div>';
+    }
+    if (plat === 'sheet' || plat === 'feed') {
+      return '<div class="sev-fin"><span class="sev-fin-hint">The ticker, schedule and standings follow this ' + (plat === 'sheet' ? 'sheet' : 'feed') + ', and it is read again every few minutes. Edit the matches and results there.</span></div>';
+    }
+    return '';
+  }
+
+  // ── The list: search, provider chips, quick filters and date groups ───────────────────
   var DAY = 86400000;
   function startOfDay(t) { var d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
   function isDone(c) { return c.status === 'completed' || c.status === 'archived'; }
@@ -254,11 +466,12 @@
     var t = c.nextMatchAt || c.startsAt;
     if (!t) return 'nodate';
     var today = startOfDay(Date.now());
+    if (t < today) return 'nodate';
     if (t < today + DAY) return 'today';
     if (t < today + 7 * DAY) return 'week';
     return 'later';
   }
-  var BUCKETS = [['live', 'Live now'], ['today', 'Today'], ['week', 'Next 7 days'], ['later', 'Later'], ['nodate', 'No matches scheduled'], ['done', 'Finished']];
+  var BUCKETS = [['live', 'Live now'], ['today', 'Today'], ['week', 'Next 7 days'], ['later', 'Later'], ['nodate', 'No date'], ['done', 'Finished']];
   var FILTERS = [['all', 'All'], ['live', 'Live'], ['week', '7 days'], ['upcoming', 'Upcoming'], ['done', 'Finished']];
   function passFilter(c, f) {
     var b = bucketOf(c);
@@ -270,17 +483,27 @@
   }
   function matchesQuery(s, c, q) {
     if (!q) return true;
-    var hay = [c.name, c.season, c.host, gameName(s, c.game), c.game, c.gameText, c.kind, c.source === 'startgg' ? 'start.gg startgg' : 'nameless', STATUS[c.status] || c.status].join(' ').toLowerCase();
+    var hay = [c.name, c.season, c.host, gameName(s, c.game), c.game, c.gameText, c.kind, PLAT_LABEL[c.source] || c.source, STATUS[c.status] || c.status].join(' ').toLowerCase();
     return q.toLowerCase().split(/\s+/).filter(Boolean).every(function (w) { return hay.indexOf(w) >= 0; });
   }
 
   function renderList(s) {
     var h = host; if (!h) return;
     var list = allEvents(s);
-    var se = s.siteEvent || {};
-    // Toolbar: filter counts follow the search and the game/type pickers, so a number is what you get.
+    var link = classify(view.q);
+    var q = link ? '' : view.q;
+    // Provider chips: All + every provider with events in the list.
+    var bySrc = {};
+    list.forEach(function (c) { if (matchesQuery(s, c, q)) bySrc[c.source] = (bySrc[c.source] || 0) + 1; });
+    var srcs = PROV_ORDER.filter(function (k) { return bySrc[k]; });
+    if (view.src && !bySrc[view.src] && !PROV[view.src]) view.src = '';
+    var nAll = Object.keys(bySrc).reduce(function (a, k) { return a + bySrc[k]; }, 0);
+    h.querySelector('.sev-provs').innerHTML = srcs.length > 1 ? ['<button type="button" class="sev-chip' + (!view.src ? ' is-on' : '') + '" data-sevsrc="">All<em>' + nAll + '</em></button>'].concat(srcs.map(function (k) {
+      return '<button type="button" class="sev-chip' + (view.src === k ? ' is-on' : '') + '" data-sevsrc="' + k + '">' + esc(PROV[k].label) + '<em>' + bySrc[k] + '</em></button>';
+    })).join('') : '';
+    var src = srcs.length > 1 ? view.src : '';
     var base = list.filter(function (c) {
-      return (!view.src || c.source === view.src) && (!view.game || c.game === view.game) && (!view.kind || c.kind === view.kind) && matchesQuery(s, c, view.q);
+      return (!src || c.source === src) && (!view.game || c.game === view.game) && (!view.kind || c.kind === view.kind) && matchesQuery(s, c, q);
     });
     h.querySelector('.sev-seg').innerHTML = FILTERS.map(function (f) {
       var n = base.filter(function (c) { return passFilter(c, f[0]); }).length;
@@ -293,9 +516,6 @@
     gs.innerHTML = '<option value="">All games</option>' + gKeys.map(function (g) { return '<option value="' + esc(g) + '">' + esc(gameName(s, g) || g) + ' (' + games[g] + ')</option>'; }).join('');
     gs.value = games[view.game] ? view.game : '';
     gs.hidden = gKeys.length < 2;
-    var ss = h.querySelector('.sev-src');
-    ss.value = view.src;
-    ss.hidden = !(list.some(function (c) { return c.source === 'nameless'; }) && list.some(function (c) { return c.source === 'startgg'; }));
     var ks = h.querySelector('.sev-kind');
     ks.value = view.kind;
     ks.hidden = !(list.some(function (c) { return c.kind === 'league'; }) && list.some(function (c) { return c.kind === 'tournament'; }));
@@ -303,52 +523,98 @@
     var shown = base.filter(function (c) { return passFilter(c, view.f); });
     lastShown = shown;
     var out = '';
-    if (!shown.length) {
-      out = '<div class="sev-none">No events match' + (view.q ? ' "' + esc(view.q) + '"' : '') + '. <button type="button" class="sev-link" data-sev="clear">Clear the filters</button></div>';
-    } else {
-      var soon = function (a, b) { return (b.id === se.id) - (a.id === se.id) || (a.nextMatchAt || a.startsAt || 9e15) - (b.nextMatchAt || b.startsAt || 9e15) || String(a.name).localeCompare(String(b.name)); };
+    // A pasted link: one row that loads it, whatever the filters say.
+    if (link) out += linkRow(s, link);
+    if (!shown.length && !link) {
+      out += list.length
+        ? '<div class="sev-none">No events match' + (view.q ? ' "' + esc(view.q) + '"' : '') + '. <button type="button" class="sev-link" data-sev="clear">Clear the filters</button></div>'
+        : '<div class="sev-none">Nothing to list yet. Paste an event link above, or connect a provider below.</div>';
+    } else if (shown.length) {
+      var soon = function (a, b) { return isLoaded(s, b) - isLoaded(s, a) || (a.nextMatchAt || a.startsAt || 9e15) - (b.nextMatchAt || b.startsAt || 9e15) || String(a.name).localeCompare(String(b.name)); };
       BUCKETS.forEach(function (bk) {
         var rows = shown.filter(function (c) { return bucketOf(c) === bk[0]; });
         if (!rows.length) return;
         if (bk[0] === 'done') rows.sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
         else rows.sort(soon);
-        // Finished events fold away unless you asked for them.
         var fold = bk[0] === 'done' && view.f !== 'done' && !view.q && !view.showDone;
         out += '<div class="sev-group sev-group--' + bk[0] + '"><div class="sev-group-h">' + bk[1] + '<em>' + rows.length + '</em>'
           + (bk[0] === 'done' && view.f !== 'done' && !view.q ? '<button type="button" class="sev-link" data-sev="done">' + (fold ? 'Show' : 'Hide') + '</button>' : '') + '</div>'
-          + (fold ? '' : '<div class="sev-rows">' + rows.map(function (c) { return row(s, c, se); }).join('') + '</div>') + '</div>';
+          + (fold ? '' : '<div class="sev-rows">' + rows.map(function (c) { return row(s, c); }).join('') + '</div>') + '</div>';
       });
+    }
+    // Search of ALL of start.gg / FACEIT, below your own events (minus ones already listed).
+    if (q && q.trim().length >= 3) {
+      var have = {}; list.forEach(function (c) { have[c.id] = 1; });
+      [['startgg', 'More on start.gg'], ['faceit', 'More on FACEIT']].forEach(function (g) {
+        if (!PROV[g[0]].has(s)) return;
+        var rows = (remote[g[0]] || []).filter(function (c) { return !have[c.id]; }).slice(0, 12);
+        if (rows.length) out += '<div class="sev-group sev-group--remote"><div class="sev-group-h">' + g[1] + '<em>' + rows.length + '</em></div><div class="sev-rows">' + rows.map(function (c) { return row(s, c); }).join('') + '</div></div>';
+      });
+      if (remote.loading) out += '<div class="sev-searching">Searching start.gg and FACEIT...</div>';
     }
     h.querySelector('.sev-listbox').innerHTML = out;
   }
 
-  var ICON_EXT = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
-  function row(s, c, se) {
-    var ae = s.activeEvent || {};
-    var loaded = c.source === 'startgg' ? (ae.platform === 'startgg' && String(ae.slug || '').indexOf(String(c.slug || '').replace(/^tournament\//, '')) >= 0) : c.id === se.id;
-    var busy = pending === c.id;
+  function linkRow(s, link) {
+    var label = PLAT_LABEL[link.src] || link.src;
+    var id = 'link:' + (link.url || link.id);
+    var busy = pending === id;
+    var need = needsConnect(link.src);
+    return '<div class="sev-group sev-group--link"><div class="sev-group-h">Pasted link</div><div class="sev-rows"><div class="sev-row is-link">'
+      + '<span class="sev-row-logo sev-row-logo--link">' + esc(label.charAt(0)) + '</span>'
+      + '<div class="sev-row-main"><b>Load this ' + esc(label) + ' ' + (link.src === 'sheet' || link.src === 'feed' ? '' : 'event') + '</b><span class="sev-row-l3" title="' + esc(link.url) + '">' + esc(link.url) + '</span></div>'
+      + '<div class="sev-row-a">' + (need ? '<button type="button" class="btn btn-secondary btn-sm" data-sev="connect" data-prov="' + link.src + '">Connect ' + esc(PROV[link.src].label) + '</button>'
+        : '<button type="button" class="btn btn-primary btn-sm" data-sev="loadlink"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Loading...' : 'Load') + '</button>') + '</div>'
+      + '</div></div></div>';
+  }
+
+  function row(s, c) {
+    var loaded = isLoaded(s, c);
+    var busy = pending === c.id || pending === 'nameless:' + c.key;
     var logo = c.logo || gameLogo(s, c.game);
     var gLogo = gameLogo(s, c.game);
     var sub = [c.kind === 'tournament' ? 'Tournament' : 'League', c.season, c.host, c.teams ? c.teams + ' ' + (c.teamsWord || 'teams') : ''].filter(Boolean).join(' · ');
     var nextTxt = c.live ? '<span class="sev-badge live">Live</span>'
       : isDone(c) ? '<span class="sev-dim">Finished</span>'
       : c.nextMatchAt ? '<span title="Next match">' + esc(when(c.nextMatchAt)) + '</span>'
-      : '<span class="sev-dim">' + esc(STATUS[c.status] || 'No matches yet') + '</span>';
+      : c.startsAt ? '<span>' + esc(when(c.startsAt)) + '</span>'
+      : '<span class="sev-dim">' + esc(STATUS[c.status] || 'No date yet') + '</span>';
     var gTxt = gameName(s, c.game) || c.gameText || c.game || '';
     return '<div class="sev-row' + (loaded ? ' is-loaded' : '') + (c.live ? ' is-live' : '') + '">'
       + (logo ? '<img class="sev-row-logo' + (c.logo ? '' : ' game-logo-white') + '" alt="" src="' + esc(logo) + '">' : '<span class="sev-row-logo"></span>')
       + '<div class="sev-row-main"><b title="' + esc(c.name) + '">' + esc(c.name || 'Untitled event') + '</b>'
       +   '<span class="sev-row-l2"><span class="sev-row-next">' + nextTxt + '</span>'
       +     (gTxt ? '<span class="sev-row-game" title="' + esc(c.gameText || gTxt) + '">' + (gLogo ? '<img alt="" src="' + esc(gLogo) + '">' : '') + '<em>' + esc(gTxt) + '</em></span>' : '') + '</span>'
-      +   '<span class="sev-row-l3">' + (c.source === 'startgg' ? '<i class="sev-src-tag">start.gg</i>' : '') + esc(sub) + '</span></div>'
+      +   '<span class="sev-row-l3"><i class="sev-src-tag sev-src-tag--' + esc(c.source) + '">' + esc(PROV[c.source] ? PROV[c.source].label : c.source) + '</i>' + esc(sub) + '</span></div>'
       + '<div class="sev-row-a">'
       + (loaded ? '<span class="sev-loaded">Loaded</span>'
                 : '<button type="button" class="btn ' + (c.live ? 'btn-primary' : 'btn-secondary') + ' btn-sm" data-sev="load" data-id="' + esc(c.id) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Loading...' : 'Load') + '</button>')
-      + (c.consoleUrl || c.url ? '<button type="button" class="sev-ext" data-sev="open" data-url="' + esc(c.consoleUrl || c.url) + '" title="' + (c.source === 'startgg' ? 'Open on start.gg' : 'Manage on the website') + '" aria-label="Open the event page">' + ICON_EXT + '</button>' : '')
+      + (c.consoleUrl || c.url ? '<button type="button" class="sev-ext" data-sev="open" data-url="' + esc(c.consoleUrl || c.url) + '" title="Open on ' + esc(PLAT_LABEL[c.source] || c.source) + '" aria-label="Open the event page">' + ICON_EXT + '</button>' : '')
       + '</div></div>';
   }
+  function rowById(id) {
+    var s = cur();
+    var all = allEvents(s).concat(remote.startgg, remote.faceit);
+    return all.find(function (c) { return c.id === id; }) || null;
+  }
 
-  function loadedPanel(s, lg, se, cap) {
+  // ── The website event: settings and matches ──────────────────────────────────────────────
+  var FOLD_KEY = 'ne_sev_loaded_folded';
+  function loadedFolded() { try { return localStorage.getItem(FOLD_KEY) === '1'; } catch (e) { return false; } }
+  function nlSettings(s, lg, se, cap) {
+    var onAir = cap.active && cap.leagueId === lg.id ? cap.matchId : '';
+    return '<div class="sev-fin">'
+      + '<div class="sev-switches">'
+      + '<label class="sev-sw"><label class="switch"><input type="checkbox" data-sevset="autoFollow"' + (se.autoFollow !== false ? ' checked' : '') + '><span class="slider"></span></label><span><b>Auto-follow</b> When the website marks a match on your stream live, it goes on the scoreboard. A series you are in the middle of is never switched away.</span></label>'
+      + '<label class="sev-sw"><label class="switch"><input type="checkbox" data-sevset="autoReport"' + (se.autoReport !== false ? ' checked' : '') + '><span class="slider"></span></label><span><b>Send scores to the website</b> Each game result goes up as it ends, and the final score moves the bracket and standings on. Needs organizer or moderator access.</span></label>'
+      + '</div>'
+      + streamPicker(lg, se)
+      + (onAir ? onAirDetails(lg, (lg.schedule || []).find(function (m) { return m.id === onAir; })) : '')
+      + (se.lastReport ? '<div class="sev-note' + (se.lastReportOk === false ? ' bad' : '') + '">' + esc(se.lastReport) + '</div>' : '')
+      + '<button type="button" class="sev-link" data-sev="fold">' + (loadedFolded() ? 'Show matches' : 'Hide matches') + '</button>'
+      + '</div>';
+  }
+  function nlMatches(s, lg, se, cap) {
     var sched = (lg.schedule || []).slice();
     var live = [], next = [], done = [];
     sched.forEach(function (m) {
@@ -359,7 +625,7 @@
     next.sort(function (a, b) { return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0; });
     done.sort(function (a, b) { return key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0; });
     var onAir = cap.active && cap.leagueId === lg.id ? cap.matchId : '';
-    var row = function (m) {
+    var mrow = function (m) {
       var st = mStatus(m), a = teamOf(lg, m.teamA), b = teamOf(lg, m.teamB);
       var score = m.result && m.result.scoreA != null ? '<b class="sev-score">' + esc(m.result.scoreA) + ' - ' + esc(m.result.scoreB) + '</b>' : '<span class="sev-vs">vs</span>';
       var logo = function (t) { return t && t.logo ? '<img alt="" src="' + esc(t.logo) + '">' : '<i></i>'; };
@@ -380,31 +646,11 @@
     };
     var group = function (title, rows, empty, max) {
       return '<div class="sev-mg"><div class="sev-mg-h">' + title + (rows.length ? ' <em>' + rows.length + '</em>' : '') + '</div>'
-        + (rows.length ? rows.slice(0, max).map(row).join('') + (rows.length > max ? '<div class="sev-more">' + (rows.length - max) + ' more on the website</div>' : '') : '<div class="sev-mg-empty">' + empty + '</div>') + '</div>';
+        + (rows.length ? rows.slice(0, max).map(mrow).join('') + (rows.length > max ? '<div class="sev-more">' + (rows.length - max) + ' more on the website</div>' : '') : '<div class="sev-mg-empty">' + empty + '</div>') + '</div>';
     };
-    var sync = (s.compSync || {})[lg.id] || {};
-    var syncLine = sync.lastError ? '<span class="bad">' + esc(sync.lastError) + '</span>'
-      : sync.lastOkAt ? 'Synced ' + esc(new Date(sync.lastOkAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) + (sync.summary ? ' · ' + esc(sync.summary) : '') : '';
-    var folded = loadedFolded();
-    var liveLine = live.length ? ' · <b class="sev-livecount">' + live.length + ' live</b>' : '';
-    return '<div class="sev-live' + (folded ? ' is-folded' : '') + '">'
-      + '<div class="sev-live-h"><div><b>' + esc((s.activeEvent && s.activeEvent.name) || lg.name) + '</b><span>' + syncLine + liveLine + '</span></div>'
-      + '<div class="sev-live-h-a"><button type="button" class="btn btn-ghost btn-sm" data-sev="fold">' + (folded ? 'Show matches' : 'Hide matches') + '</button>'
-      + '<button type="button" class="btn btn-ghost btn-sm" data-sev="unload" title="Stop following this event (it stays on the website)">Unload</button></div></div>'
-      + '<div class="sev-switches">'
-      + '<label class="sev-sw"><label class="switch"><input type="checkbox" data-sevset="autoFollow"' + (se.autoFollow !== false ? ' checked' : '') + '><span class="slider"></span></label><span><b>Auto-follow</b> When the website marks a match on your stream live, it goes on the scoreboard. A series you are in the middle of is never switched away.</span></label>'
-      + '<label class="sev-sw"><label class="switch"><input type="checkbox" data-sevset="autoReport"' + (se.autoReport !== false ? ' checked' : '') + '><span class="slider"></span></label><span><b>Send scores to the website</b> Each game result goes up as it ends, and the final score moves the bracket and standings on. Needs organizer or moderator access.</span></label>'
-      + '</div>'
-      + streamPicker(lg, se)
-      + (onAir ? onAirDetails(lg, (lg.schedule || []).find(function (m) { return m.id === onAir; })) : '')
-      + (se.lastReport ? '<div class="sev-note' + (se.lastReportOk === false ? ' bad' : '') + '">' + esc(se.lastReport) + '</div>' : '')
-      + '<div class="sev-mgs">' + group('Live now', live, 'Nothing live. Matches the website marks in progress show here.', 6) + group('Up next', next, 'No matches scheduled.', 8) + group('Results', done, 'No results yet.', 5) + '</div>'
-      + '</div>';
+    return '<div class="sev-mgs">' + group('Live now', live, 'Nothing live. Matches the website marks in progress show here.', 6) + group('Up next', next, 'No matches scheduled.', 8) + group('Results', done, 'No results yet.', 5) + '</div>';
   }
-
-  // ── producer tools (the website's producer actions) ───────────────────────────────────────
-  // Which of the event's streams this desk produces: auto-follow then takes that stream's queue
-  // (the live match on it, else the next one queued on it).
+  // Which of the event's streams this desk produces: auto-follow then takes that stream's queue.
   function streamPicker(lg, se) {
     var streams = lg.streams || [];
     if (!streams.length) return '';
@@ -434,7 +680,7 @@
   function onAirDetails(lg, m) {
     if (!m || !m.site) return '';
     var x = m.site, a = tName(teamOf(lg, m.teamA)), b = tName(teamOf(lg, m.teamB));
-    var who = function (s) { return s === 'A' ? a : s === 'B' ? b : s === 'decider' ? 'Decider' : ''; };
+    var who = function (sd) { return sd === 'A' ? a : sd === 'B' ? b : sd === 'decider' ? 'Decider' : ''; };
     var rows = [];
     rows.push('<div><dt>Check-in</dt><dd>' + esc(a) + (x.checkIn && x.checkIn.a ? ' ready' : ' not checked in') + ' · ' + esc(b) + (x.checkIn && x.checkIn.b ? ' ready' : ' not checked in') + '</dd></div>');
     if (x.station) rows.push('<div><dt>Station</dt><dd>' + esc(x.station) + '</dd></div>');
@@ -470,39 +716,46 @@
   var ACT_DONE = { call: 'Called: both teams were pinged.', start: 'Marked in progress on the website.', queue: 'Stream queue updated.', feature: 'Featured match updated.', vod: 'VOD saved on the website.', message: 'Sent to the match chat.' };
   function onAction(d) {
     if (d.reqId) delete busy[d.reqId];
-    note = d.ok ? { text: ACT_DONE[d.action] || 'Done.', bad: false } : { text: d.message || 'The website said no.', bad: true };
-    lastSig = ''; render(cur());
-    setTimeout(function () { if (note.text) { note = { text: '', bad: false }; lastSig = ''; render(cur()); } }, d.ok ? 4000 : 9000);
+    flash(d.ok ? { text: ACT_DONE[d.action] || 'Done.', bad: false } : { text: d.message || 'The website said no.', bad: true }, d.ok ? 4000 : 9000);
+  }
+  function flash(n, ms) {
+    note = n; lastSig = ''; render(cur());
+    var mine = n;
+    setTimeout(function () { if (note === mine) { note = { text: '', bad: false }; lastSig = ''; render(cur()); } }, ms || 6000);
   }
 
   // ── actions ──────────────────────────────────────────────────────────────────────────────
-  function loadEvent(id) {
-    // A start.gg tournament goes through the start.gg loader (it may ask which of its events).
-    if (String(id || '').indexOf('sgg:') === 0) {
-      setOtherOpen(true);
-      var tab = document.querySelector('.ev-plat-tab[data-plat="startgg"]'); if (tab) tab.click();
-      tx('load_startgg_url', { url: 'https://www.start.gg/' + id.slice(4).replace(/^\/+/, '') });
-      note = { text: 'Loading from start.gg: teams first, then the bracket. If the tournament has more than one event, pick it below.', bad: false };
-      lastSig = ''; if (host) host._listSig = '';
-      render(cur());
-      return;
-    }
-    pending = id || '';
-    note = { text: '', bad: false };
-    tx('site_event_load', { id: pending });
-    if (host) host._listSig = '';
-    lastSig = '';
-    render(cur());
+  function reloadActive() {
+    var s = cur(), ae = s.activeEvent || {}, plat = ae.platform;
+    if (plat === 'nameless') { note = { text: 'Checking the website...', bad: false }; tx('site_event_refresh'); lastSig = ''; render(s); return; }
+    if (plat === 'startgg') { var sg = s.startgg || {}; var slug = sg.eventSlug || sg.tournamentSlug || ae.slug; if (slug) { startLoad('reload', 'start.gg'); tx('load_startgg_url', { url: 'https://www.start.gg/' + String(slug).replace(/^\/+/, '') }); } return; }
+    if (plat === 'challonge') { startLoad('reload', 'Challonge'); tx('load_challonge_tournament', { slug: (s.challonge && s.challonge.tournamentSlug) || ae.slug }); return; }
+    if (plat === 'nxgen') { startLoad('reload', 'NXGEN'); tx('load_nxgen_event', { slug: (s.nxgen && s.nxgen.eventSlug) || ae.slug }); return; }
+    if (plat === 'faceit') { startLoad('reload', 'FACEIT'); tx('load_faceit_event', { id: (s.faceit && s.faceit.competitionId) || ae.slug, competitionType: (s.faceit && s.faceit.competitionType) || 'championship' }); return; }
+    if (plat === 'challengermode') { startLoad('reload', 'Challengermode'); tx('load_challengermode_tournament', { id: (s.challengermode && s.challengermode.tournamentId) || ae.slug }); return; }
+    if ((plat === 'sheet' || plat === 'feed') && ae.url) { startLoad('reload', PLAT_LABEL[plat]); tx('competition_link', { type: plat, url: ae.url, goLive: true, asEvent: true }); }
+  }
+  function unload() {
+    var s = cur(), name = (s.activeEvent && s.activeEvent.name) || 'this event';
+    var go = function () { tx('event_unload'); flash({ text: 'Unloaded. Teams stay in your library.', bad: false }, 4000); };
+    if (typeof appConfirm === 'function') appConfirm('Unload ' + name + '? Its matches, queue and auto-follow stop. The teams stay in your library and the name on air stays until you change it.', 'Unload').then(function (ok) { if (ok) go(); });
+    else go();
   }
   function onClick(e) {
     var f = e.target.closest('[data-sevf]');
     if (f) { view.f = f.getAttribute('data-sevf'); view.showDone = false; saveView(); renderList(cur()); return; }
+    var sc = e.target.closest('[data-sevsrc]');
+    if (sc) { view.src = sc.getAttribute('data-sevsrc'); saveView(); renderList(cur()); return; }
     var b = e.target.closest('[data-sev]');
     if (!b) return;
     var act = b.getAttribute('data-sev');
     var s = cur();
     if (act === 'load') {
-      loadEvent(b.getAttribute('data-id'));
+      loadRow(rowById(b.getAttribute('data-id')));
+    } else if (act === 'loadlink') {
+      loadLink(classify(view.q));
+    } else if (act === 'connect') {
+      connectProv(b.getAttribute('data-prov'));
     } else if (act === 'clear') {
       view.q = ''; view.f = 'all'; view.game = ''; view.kind = ''; view.src = ''; saveView();
       var q = host.querySelector('.sev-q'); if (q) q.value = '';
@@ -528,21 +781,26 @@
       var min = host.querySelector('[data-sevmsg="' + b.getAttribute('data-id') + '"]');
       if (min && min.value.trim()) { runAct(b.getAttribute('data-id'), { action: 'message', text: min.value.trim() }); min.value = ''; }
     } else if (act === 'copy') {
-      try { navigator.clipboard.writeText(b.getAttribute('data-text') || ''); note = { text: 'Copied.', bad: false }; lastSig = ''; render(s); } catch (er) {}
+      try { navigator.clipboard.writeText(b.getAttribute('data-text') || ''); flash({ text: 'Copied.', bad: false }, 2500); } catch (er) {}
     } else if (act === 'refresh') {
-      note = { text: 'Checking the website...', bad: false };
-      tx('site_event_refresh');
-      fetchSgg(true);
-      render(s);
+      note = { text: 'Checking every connected provider...', bad: false };
+      if (s.cloudEventsMeta && s.cloudEventsMeta.signedIn) tx('site_event_refresh');
+      PROV_ORDER.forEach(function (k) { if (k !== 'nameless') fetchList(k, true); });
+      lastSig = ''; render(s);
+      setTimeout(function () { if (note.text === 'Checking every connected provider...') { note = { text: '', bad: false }; lastSig = ''; render(cur()); } }, 5000);
+    } else if (act === 'reload') {
+      reloadActive();
     } else if (act === 'unload') {
-      tx('site_event_unload');
+      unload();
+    } else if (act === 'sgg-switch') {
+      var sg = s.startgg || {};
+      if (sg.tournamentSlug) { startLoad('switch', 'start.gg'); tx('load_startgg_url', { url: 'https://www.start.gg/' + String(sg.tournamentSlug).replace(/^\/+/, '').replace(/^(?!tournament\/)/, 'tournament/') }); }
     } else if (act === 'create') {
       openUrl((s.cloudEventsMeta && s.cloudEventsMeta.createUrl) || 'https://www.namelessesports.com/compete/console/new');
     } else if (act === 'open') {
       openUrl(b.getAttribute('data-url'));
     } else if (act === 'signin') {
-      var si = $('btn-discord-login');
-      if (si) si.click(); else if (typeof window.openSettings === 'function') window.openSettings('profile');
+      connectProv('nameless');
     } else if (act === 'other') {
       var sec = host && host.parentNode;
       setOtherOpen(!(sec && sec.classList.contains('sev-other-open')));
@@ -554,25 +812,49 @@
     var t = e.target;
     if (t && t.classList.contains('sev-game')) { view.game = t.value; saveView(); renderList(cur()); return; }
     if (t && t.classList.contains('sev-kind')) { view.kind = t.value; saveView(); renderList(cur()); return; }
-    if (t && t.classList.contains('sev-src')) { view.src = t.value; saveView(); renderList(cur()); return; }
     if (t && t.hasAttribute('data-sevstream')) { tx('site_event_settings', { streamId: t.value }); return; }
     var k = t && t.getAttribute('data-sevset');
     if (!k) return;
     var d = {}; d[k] = !!e.target.checked;
     tx('site_event_settings', d);
   }
+  // The website event's load / refresh answer.
   function onResult(d) {
-    var s = (typeof currentState !== 'undefined' && currentState) || {};
     if (d.refreshed) note = { text: '', bad: false };
     else if (d.ok && d.leagueId) note = { text: 'Loaded: ' + (d.teams || 0) + ' teams, ' + (d.matches || 0) + ' matches. ' + (d.summary || ''), bad: false };
     else if (!d.ok) note = { text: d.error || 'That did not work.', bad: true };
     pending = '';
     lastSig = '';
     if (host) host._listSig = '';
-    render(s);
-    // The loaded event opens above the list: bring it into view.
-    if (d.ok && d.leagueId && host && host.classList.contains('is-narrow')) { var lb = host.querySelector('.sev-loadedbox'); if (lb && lb.firstChild) lb.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
-    if (d.ok && d.leagueId) setTimeout(function () { note = { text: '', bad: false }; lastSig = ''; render((typeof currentState !== 'undefined' && currentState) || {}); }, 8000);
+    render(cur());
+    if (d.ok && d.leagueId) settle();
+  }
+  // Every other provider's answer (16-websocket.js hands them all here). Only a load started on
+  // this page is narrated; the immediate "working on it" acks keep the row on Loading.
+  function onProvResult(type, d) {
+    if (!pending) return;
+    if (type === 'competition_result' && d.op !== 'link') return;
+    if (d.pending || d.loading) return;
+    if (type === 'event-result' && d.needsEventPick) {
+      pending = '';
+      note = { text: (d.tournamentName ? d.tournamentName + ' has ' : 'This tournament has ') + ((d.events || []).length || 'several') + ' events. Pick the one you are producing under the event card.', bad: false };
+      lastSig = ''; if (host) host._listSig = ''; render(cur());
+      var pk = $('dash-sgg-event-picker'); if (pk && pk.scrollIntoView) setTimeout(function () { pk.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 60);
+      return;
+    }
+    var ok = d.ok !== false && !d.error;
+    pending = '';
+    note = ok ? { text: (type === 'competition_result' ? 'Linked: ' + (d.teams || 0) + ' teams, ' + (d.matches || 0) + ' matches.' : (d.message || 'Loaded.')), bad: false }
+      : { text: d.message || d.error || 'That did not load.', bad: true };
+    lastSig = ''; if (host) host._listSig = '';
+    if (ok) { var q = host && host.querySelector('.sev-q'); if (q && classify(q.value)) { q.value = ''; view.q = ''; } }
+    render(cur());
+    if (ok) settle();
+  }
+  function settle() {
+    if (host && host.classList.contains('is-narrow')) { var lb = host.querySelector('.sev-loadedbox'); if (lb && lb.firstChild) lb.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+    var mine = note;
+    setTimeout(function () { if (note === mine) { note = { text: '', bad: false }; lastSig = ''; render(cur()); } }, 8000);
   }
 
   // A crest that will not load is hidden, never a broken icon.
@@ -582,8 +864,9 @@
   }, true);
 
   window.__siteEvents = {
-    render: render, onResult: onResult, onAction: onAction,
-    // Search ("Other platforms") lands on the loaders: open them first, or the flash hits a hidden box.
+    render: render, onResult: onResult, onAction: onAction, onProvResult: onProvResult,
+    // Search ("Platform loaders") lands on the old loaders: open them first, or the flash hits a hidden box.
     openOther: function () { setOtherOpen(true); lastSig = ''; render(cur()); },
+    _classify: classify,   // tests
   };
 })();

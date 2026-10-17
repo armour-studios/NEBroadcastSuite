@@ -212,20 +212,20 @@
 
     // ── Events ──────────────────────────────────────────────────────────────────
     { id: 'events', title: 'Events', page: 'principal',
-      summary: 'Your leagues and tournaments from the Nameless website and start.gg, loaded in one click.',
+      summary: 'Every event you run, from any provider, found and loaded in one place.',
       steps: [
         { target: '#sev-hub', nav: { view: 'event' }, placement: 'bottom',
-          title: 'Your events',
-          body: 'Leagues and tournaments you run on the Nameless website, plus the start.gg tournaments you admin. Create and edit them on the website; Load brings in the teams, rosters, matches, scores and standings, and puts the league on air.' },
+          title: 'Find an event',
+          body: 'Your events from every connected provider in one list: Nameless website leagues and tournaments, and your start.gg, Challonge, FACEIT, NXGEN and Challengermode events. Load brings in the teams, rosters, matches, scores and standings.' },
         { target: '.sev-tools', nav: { view: 'event' }, optional: true,
-          title: 'Find one fast',
-          body: 'Search by name, game or host, then narrow it with Live, 7 days, Upcoming or Finished. Events are grouped by when they play, and finished ones fold away. The list scrolls on its own, so the event you are running stays beside it.' },
+          title: 'Search, or paste a link',
+          body: 'Search by name, game or host; the chips narrow it to one provider, and Live, 7 days, Upcoming or Finished by date. Typing also searches all of start.gg and FACEIT. Paste any event link (or a Google Sheet) and it offers one Load.' },
         { target: '.sev-live', nav: { view: 'event' }, optional: true,
           title: 'The event you are running',
-          body: 'Its matches live, up next and finished. Put on scoreboard loads the teams, logos and rosters. Auto-follow does it for you when the website marks a match on your stream live, and Send scores reports each game back so the bracket moves on.' },
+          body: 'One card for whatever is loaded, with Refresh and Unload. Under it: the name on air, the settings for that provider (which event of a start.gg tournament, your stream, auto-follow) and its matches, ready to put on the scoreboard.' },
         { target: '.sev-otherbtn', nav: { view: 'event' }, optional: true, stay: true,
-          title: 'Other platforms',
-          body: 'An event on start.gg, Challonge, FACEIT, NXGEN or Challengermode, or a schedule in a Google Sheet: Load from another platform swaps the right side to those loaders. Back to your events returns.' }
+          title: 'Connect more providers',
+          body: 'Providers that are not connected yet show as buttons under the list: add the key once and their events list here too. The older per-platform loaders are still under Platform loaders (advanced).' }
       ] },
 
     // ── Replays ─────────────────────────────────────────────────────────────────

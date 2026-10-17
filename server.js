@@ -14661,6 +14661,21 @@ registerWsHandlers(Object.fromEntries(
 
 registerWsHandlers({
   // Make a league the live competition ('' = take it off air).
+  // The Event page's one Unload, whatever is loaded (any provider, a website event, a sheet / feed):
+  // the active event and its queue / polling (clear_active_event), the website event's auto-follow
+  // (site_event_unload: clear_active_event leaves it running), and the league that event put on air
+  // (ticker / schedule / standings stop following it). A league put on air separately stays.
+  event_unload(msg, ws) {
+    const se = state.siteEvent || {};
+    const plat = state.activeEvent && state.activeEvent.platform;
+    const live = state.competition && state.competition.leagueId;
+    const offAir = !!live && (live === se.leagueId || plat === 'sheet' || plat === 'feed' || plat === 'nameless');
+    if (WS_HANDLERS.site_event_unload) WS_HANDLERS.site_event_unload(msg, ws);
+    if (WS_HANDLERS.clear_active_event) WS_HANDLERS.clear_active_event(msg, ws);
+    if (offAir) competitionGoLive('');
+    saveAppState();
+    broadcastFullState();
+  },
   competition_set_live(msg, ws) {
     const d = msg.data || {};
     const lg = competitionGoLive(String(d.leagueId || ''));
@@ -14774,6 +14789,13 @@ registerWsHandlers({
         st.warnings = (out.warnings || []).slice(0, 20);
         leaguesVer++;
         if (d.goLive !== false) competitionGoLive(lg.id);
+        // Loaded from the Event page (asEvent): the sheet / feed IS the event, like a start.gg load —
+        // the event card, Refresh and Unload follow it, and the other platforms stop following theirs.
+        if (d.goLive !== false && d.asEvent) {
+          setActivePlatform(type);
+          state.activeEvent = { platform: type, slug: url, name: lg.name, gameName: (GAMES[lg.game] && GAMES[lg.game].name) || '',
+            numEntrants: (lg.teams || []).length, format: 'league', url, logo: lg.logo || '', loadedAt: Date.now() };
+        }
         saveAppState();
         broadcastFullState();
         compReply(ws, 'link', { ok: true, leagueId: lg.id, name: lg.name, created: !existing, live: d.goLive !== false,

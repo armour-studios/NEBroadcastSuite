@@ -53,6 +53,10 @@ async function connect() {
     let msg;
     try { msg = JSON.parse(data); } catch { return; }
     if (msg.type === 'pong') return;   // heartbeat reply — nothing else to do
+    // The Event page hears every provider's load answer: one status line for all of them (site-events.js).
+    if (/^(event-result|challonge-result|challengermode-result|nxgen-result|faceit-result|competition_result)$/.test(msg.type) && window.__siteEvents && typeof window.__siteEvents.onProvResult === 'function') {
+      try { window.__siteEvents.onProvResult(msg.type, msg.data || {}); } catch (e) { console.warn('[event hub]', e && e.message); }
+    }
 
     if (msg.type === 'full_state') {
       // Resilient render: a throw in ANY one renderer must NOT blank the rest of the cockpit
