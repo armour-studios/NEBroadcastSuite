@@ -1,6 +1,7 @@
 // backend/platforms/challonge.js — moved out of server.js (refactor step 3) unchanged; server.js creates it once
 // with createChallonge(ctx). ctx carries stable references plus live getters (ctx.<name>) for values
 // server.js replaces at runtime, and set_<name>(v) for the ones this code writes.
+const { challongeNotFound } = require('./challonge-id');
 module.exports = function createChallonge(ctx) {
   const { https, createChallongeClient, GAMES, state, saveTeams, adoptEventGame, pollLoop, saveAppState, broadcastFullState } = ctx;
   const retuneRoundLabel = (...a) => ctx.retuneRoundLabel(...a);   // created later in server.js: resolved on call
@@ -290,7 +291,7 @@ async function fetchChallongeTournamentData(slug) {
     client.get(`/tournaments/${slug}.json`),
     client.get(`/tournaments/${slug}/participants.json`),
     client.get(`/tournaments/${slug}/matches.json`)
-  ]);
+  ]).catch((e) => { throw (/^Not found/.test(e.message) ? new Error(challongeNotFound(slug)) : e); });
   return { tournament: tData.tournament, participants: pData, matches: mData };
 }
 

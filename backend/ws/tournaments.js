@@ -17,6 +17,8 @@ let
   syncLinkedChallongeTournament, syncSheets, touchMyEvents, wsSend;
 let ctx;
 
+// Any pasted Challonge link or 'subdomain/url' -> the API id ('leaguetrolli-LTPG2' for community tournaments).
+const { normalizeChallongeId } = require('../platforms/challonge-id');
 const handlers = {
   site_event_load(msg, ws) {
     const d = msg.data || {};
@@ -383,7 +385,7 @@ const handlers = {
   set_challonge_settings(msg, ws) {
     const p = msg.data || {};
     state.challonge.enabled = !!p.enabled;
-    state.challonge.tournamentSlug = (p.tournamentSlug || '').trim();
+    state.challonge.tournamentSlug = normalizeChallongeId(p.tournamentSlug);
     if (typeof p.apiKey === 'string' && p.apiKey.trim()) ctx.challongeApiKey = p.apiKey.trim();
     // Poll interval, floored at 15s. Challonge's free plan allows 500 requests a MONTH and each
     // poll costs three, so this is the dial a producer on a free key needs — see challongeSpend().
@@ -455,7 +457,7 @@ const handlers = {
   },
 
   load_challonge_tournament(msg, ws) {
-    const slug = (msg.data?.slug || state.challonge.tournamentSlug || '').trim();
+    const slug = normalizeChallongeId(msg.data?.slug || state.challonge.tournamentSlug);
     if (!slug) { ws.send(JSON.stringify({ type: 'challonge-result', data: { ok: false, message: 'No tournament slug provided.' } })); return; }
     if (!ctx.challongeApiKey) { ws.send(JSON.stringify({ type: 'challonge-result', data: { ok: false, message: 'Challonge API key not configured.' } })); return; }
     (async () => {
@@ -522,7 +524,7 @@ const handlers = {
   },
 
   import_challonge_teams(msg, ws) {
-    const slug = (msg.data?.slug || state.challonge.tournamentSlug || '').trim();
+    const slug = normalizeChallongeId(msg.data?.slug || state.challonge.tournamentSlug);
     if (!slug || !ctx.challongeApiKey) { ws.send(JSON.stringify({ type: 'challonge-result', data: { ok: false, message: 'API key and tournament slug required.' } })); return; }
     (async () => {
       try {
@@ -548,7 +550,7 @@ const handlers = {
     const evLink = (Array.isArray(state.myEvents) ? state.myEvents : []).find(e => e.id === eventId);
     if (!evLink) { ws.send(JSON.stringify({ type: 'link-result', data: { ok: false, message: 'Event not found.' } })); return; }
     if (!ctx.challongeApiKey) { ws.send(JSON.stringify({ type: 'link-result', data: { ok: false, message: 'Add your Challonge API key under Apps > Challonge first.' } })); return; }
-    const lSlug = (challongeSlug || '').trim();
+    const lSlug = normalizeChallongeId(challongeSlug);
     if (!lSlug) { ws.send(JSON.stringify({ type: 'link-result', data: { ok: false, message: 'No tournament slug provided.' } })); return; }
     (async () => {
       try {
