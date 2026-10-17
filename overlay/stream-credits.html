@@ -209,11 +209,11 @@
    a movie-credit ROLL of every team + player that competed (plus Twitch
    supporters and producer-added "credit sponsors"), and a fixed brand
    SPONSOR bar on the bottom.
-   Params: ?speed=N (px/s) | ?pause=N (ms) | ?loop=1 | ?preview=1
+   Params: ?speed=N (px/s) | ?loop=1 | ?preview=1  (?pause is no longer used: the roll starts below
+   the viewport, so there is no top frame to hold on)
    ──────────────────────────────────────────────────────────────── */
 const params    = new URLSearchParams(location.search);
 const SCROLL_SPEED = Math.max(5, Math.min(300, Number(params.get('speed') || 40)));
-const PAUSE_MS  = Math.max(0, Number(params.get('pause') || 2000));
 const LOOP      = params.has('loop');
 const PREVIEW   = params.has('preview');
 const WS_PORT   = 3001;
@@ -552,8 +552,7 @@ function render() {
   if (credSpon.length) track.appendChild(creditSponsorSection(credSpon));
 
   // Reset the roll (and take the end card back down — the roll is starting over).
-  hideEndCard();
-  _scrollY = 0; _scrollDir = 1; _pauseUntil = Date.now() + PAUSE_MS; track.style.transform = 'translateY(0)';
+  restartRoll(_obsHold);
 }
 
 /* Signature of everything the roll/bars show — so full_state ticks only re-render (and reset the
@@ -594,32 +593,48 @@ function fitHeaderTitle(el) {
 }
 
 /* ── Scroll animation ───────────────────────────────────────── */
+// The roll starts BELOW the viewport and every row scrolls on from the bottom and off the top.
+// It used to start with the teams already at the top, and an OBS browser source runs off-air, so by
+// the time the producer cut to the credits scene the teams had often scrolled past unseen.
 let _scrollY = 0, _scrollDir = 1, _pauseUntil = 0, _lastTs = null;
 function _viewportH() { return viewport.clientHeight || 700; }
 function _trackH()    { return track.scrollHeight || 700; }
+const START_HOLD_MS = 300;   // a beat of empty roll area before the first row rises in
+let _obsHold = false;        // OBS says this source is off-air: wait at the start until it goes live
+function restartRoll(hold) {
+  _scrollY = -_viewportH(); _scrollDir = 1;
+  _pauseUntil = hold ? Infinity : Date.now() + START_HOLD_MS;
+  if (track) track.style.transform = `translateY(${-_scrollY}px)`;
+  if (typeof hideEndCard === 'function') hideEndCard();
+}
+// OBS tells a browser source when its scene goes on / off program. Restart the roll each time the
+// credits go live, and hold it at the start while off-air, so the producer always gets the whole
+// roll from the first team. Inside gfx.html (the credits graphic layer) the event reaches the
+// wrapper page, so listen there too. Outside OBS nothing fires and the roll simply runs.
+function _onObsActive(e) {
+  const active = !!(e && e.detail && e.detail.active);
+  _obsHold = !active;
+  restartRoll(!active);
+}
+window.addEventListener('obsSourceActiveChanged', _onObsActive);
+try { if (window.parent && window.parent !== window) window.parent.addEventListener('obsSourceActiveChanged', _onObsActive); } catch (e) {}
 function animFrame(ts) {
   try {
     if (_lastTs === null) _lastTs = ts;
     const dt = Math.min(ts - _lastTs, 100) / 1000; _lastTs = ts;
     const maxScroll = Math.max(0, _trackH() - _viewportH());
-    // Non-loop finish: the roll used to FREEZE the instant the last row reached the top of the
-    // viewport, leaving the teams parked behind the end card — whose backdrop is a radial gradient,
-    // so they stayed visible around its translucent edges. Now the roll keeps travelling until the
-    // track has cleared the viewport completely, so the teams scroll away under "Thanks For
-    // Watching". The card still fades in at the same moment as before (roll bottoms out), and
-    // showEndCard() is idempotent, so it can be called on every frame of the run-off.
+    // The roll travels until the track has cleared the viewport completely (every row scrolls off
+    // the top). Non-loop: "Thanks For Watching" fades in once the last row is fully on screen
+    // (showEndCard() is idempotent) and the roll stops when it is gone. Loop: start again from below.
     const exitScroll = _trackH();
-    if (maxScroll > 0 && Date.now() >= _pauseUntil) {
-      _scrollY += SCROLL_SPEED * dt * _scrollDir;
-      if (_scrollDir === 1 && _scrollY >= maxScroll) {
-        if (LOOP) { _scrollY = maxScroll; _scrollDir = -1; _pauseUntil = Date.now() + PAUSE_MS; }
-        else {
-          showEndCard();
-          if (_scrollY >= exitScroll) { _scrollY = exitScroll; _pauseUntil = Date.now() + 999999; }
-        }
+    if (track.childElementCount && Date.now() >= _pauseUntil) {
+      _scrollY += SCROLL_SPEED * dt;
+      if (_scrollY >= maxScroll && !LOOP) showEndCard();
+      if (_scrollY >= exitScroll) {
+        if (LOOP) restartRoll(false);
+        else { _scrollY = exitScroll; _pauseUntil = Infinity; }
       }
-      if (_scrollDir === -1 && _scrollY <= 0) { _scrollY = 0; _scrollDir = 1; _pauseUntil = Date.now() + PAUSE_MS; }
-      track.style.transform = `translateY(-${_scrollY}px)`;
+      track.style.transform = `translateY(${-_scrollY}px)`;
     }
   } catch (e) { console.error('[credits] animFrame', e); }
   requestAnimationFrame(animFrame);
@@ -660,7 +675,7 @@ function onWsFrame(raw) {
     // Restart the roll from the top every time the scene is (re)triggered — without
     // this it sat wherever it last ended ('Thanks for watching') on the next push.
     const nowOn = !!((d.credits && d.credits.visible) || d.gfxActive === 'credits');
-    if (nowOn && !window._wasOn) { _scrollY = 0; _scrollDir = 1; _pauseUntil = Date.now() + PAUSE_MS; if (typeof track !== 'undefined' && track) track.style.transform = 'translateY(0)'; if (typeof hideEndCard === 'function') hideEndCard(); else document.querySelectorAll('.end-card, #end-card, .cr-endcard').forEach((e2) => e2.classList.remove('show')); }
+    if (nowOn && !window._wasOn) restartRoll(_obsHold);
     if (d.credits !== undefined || d.gfxActive !== undefined) window._wasOn = nowOn;
     const title = d.twitch?.channelInfo?.title || d.event?.title || d.eventName;
     if (title) { const _ht = document.getElementById('header-title'); _ht.textContent = title; fitHeaderTitle(_ht); }
