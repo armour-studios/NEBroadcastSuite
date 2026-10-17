@@ -54,6 +54,12 @@ g.document = {
 };
 g.location = { protocol: 'file:', hostname: '', href: 'file:///index.html', search: '', hash: '', reload: () => {} };
 g.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+// DOM constructors: Modern (the default layout, no stored choice) patches Element.prototype at boot.
+for (const C of ['Node', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLSelectElement', 'HTMLButtonElement']) {
+  if (g[C]) continue;
+  g[C] = function () {};
+  g[C].prototype = { scrollIntoView() {}, focus() {}, blur() {}, click() {}, addEventListener() {}, removeEventListener() {} };
+}
 g.sessionStorage = g.localStorage;
 g.WebSocket = class { constructor() {} send() {} close() {} };
 g.WebSocket.OPEN = 1;

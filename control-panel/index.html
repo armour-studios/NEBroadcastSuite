@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="styles.css">
 <!-- Interface style (Settings > Appearance): set before first paint so Modern never flashes Classic.
      Every Modern rule in ui-modern.css is scoped to html[data-ui="modern"]. -->
-<script>try{if(localStorage.getItem('ne_ui_style')==='modern')document.documentElement.setAttribute('data-ui','modern');}catch(e){}</script>
+<script>try{if(localStorage.getItem('ne_ui_style')!=='classic')document.documentElement.setAttribute('data-ui','modern');}catch(e){document.documentElement.setAttribute('data-ui','modern');}</script>
 <link rel="stylesheet" href="ui-modern.css">
 </head>
 <body>
