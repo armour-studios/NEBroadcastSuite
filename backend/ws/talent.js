@@ -692,10 +692,13 @@ const handlers = {
   // New room + password for a shared talent-group room (invalidates old links).
   regenerate_group_room(msg, ws) {
     const g = msg.data?.group;
-    if (g === 'casters') ensureCasterVdo(true);
-    else if (g === 'guests') ensureGuestsVdo(true);
-    else if (g === 'observers') ensureObserversVdo(true);
-    else if (g === 'interview') ensureInterviewVdo(true);
+    // force:false = make the room only if it does not exist (a member's Generate link); the default
+    // resets it (New room, behind its own confirm).
+    const force = msg.data?.force !== false;
+    if (g === 'casters') ensureCasterVdo(force);
+    else if (g === 'guests') ensureGuestsVdo(force);
+    else if (g === 'observers') ensureObserversVdo(force);
+    else if (g === 'interview') ensureInterviewVdo(force);
     else return;
     saveAppState();
     broadcastFullState();

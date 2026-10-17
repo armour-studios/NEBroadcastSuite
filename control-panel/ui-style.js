@@ -607,7 +607,7 @@
     // Live state is on the program bar and the Control room row; the card keeps its room for the name.
     ws.innerHTML = '<span class="mx-ws-logo' + (evLogo ? ' is-event' : '') + '">' + (logo ? '<img alt="">' : svg('event')) + '</span>'
       + '<span class="mx-ws-text"><span class="mx-ws-event"></span><span class="mx-ws-game"></span></span>';
-    if (logo) ws.querySelector('img').src = logo;
+    if (logo) { var wsImg = ws.querySelector('img'); wsImg.alt = eventName || gameName || ''; wsImg.src = logo; }
     ws.querySelector('.mx-ws-event').textContent = eventName || 'No event loaded';
     ws.querySelector('.mx-ws-game').textContent = gameName || 'No game picked';
     ws.addEventListener('click', function () { openDrawer('event') || go(ITEM.event.go); });

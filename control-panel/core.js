@@ -105,7 +105,9 @@ function gameLogo() {
 function setSideLogo(side, teamLogo) {
   const img = document.getElementById(`preview-logo-${side}`);
   if (!img) return;
-  img.src = teamLogo || gameLogo();
+  // Called on every state update: only touch src when it changes (re-setting a dead link re-requests it).
+  const want = teamLogo || gameLogo();
+  if (img.getAttribute('src') !== want) img.src = want;
   img.classList.toggle('game-logo-white', !teamLogo);
 }
 

@@ -79,6 +79,29 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 // ── Settings page: OBS-style category rail (left nav + filtered sections) ─────
 // The Settings page is one page of many `<section data-setcat="...">` blocks. The left rail filters
 // which category's sections are visible, so the long scroll becomes a tabbed, OBS-style dialog.
+// A remote logo that fails to load (offline, an expired start.gg / CDN link) shows a letter tile
+// with a hint instead of the broken-image icon, everywhere: event card, Match crests, dock tiles,
+// team lists (UX-35). error does not bubble, so this listens in the capture phase. The src is left
+// alone (the tile is drawn with CSS content), so code that compares src before re-setting it does
+// not re-request the dead link on every state update; a later good logo clears the tile on load.
+(function logoFallback() {
+  const tile = (txt) => 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#22262c"/><text x="32" y="41" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="26" font-weight="700" fill="#9aa1ab">' + txt.replace(/[<&>"]/g, '') + '</text></svg>');
+  document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (!img || img.tagName !== 'IMG') return;
+    const src = img.getAttribute('src') || '';
+    if (!/^https?:/i.test(src) || /^https?:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(src)) return;
+    const near = img.alt || (img.closest('[data-name]') && img.closest('[data-name]').getAttribute('data-name')) || '';
+    const letters = near.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+    img.dataset.logoBroken = '1';
+    img.style.content = 'url("' + tile(letters) + '")';
+    img.title = 'Logo could not load (offline or the link expired). Replace it in Teams.';
+  }, true);
+  document.addEventListener('load', (e) => {
+    const img = e.target;
+    if (img && img.tagName === 'IMG' && img.dataset.logoBroken === '1') { img.style.content = ''; delete img.dataset.logoBroken; img.removeAttribute('title'); }
+  }, true);
+})();
 // One display name per graphic (UX-41). Keys are the Graphics editor keys plus the trigger keys
 // the dock, bottom bar and rundown use (breakScreen = break, watchlist = spotlight, upcoming = schedule).
 const GFX_NAMES = {
@@ -2348,7 +2371,9 @@ function renderDccHostsGrid() {
         });
         return;
       }
-      if (gen)    { send('regenerate_group_room', { group: gen.dataset.genCfgroup }); setTimeout(refresh, 400); return; }
+      // A member with no join link: make the group room if there is none, never reset a live one
+      // (force:false), so talent already in it are not cut off (UX-38).
+      if (gen)    { send('regenerate_group_room', { group: gen.dataset.genCfgroup, force: false }); setTimeout(refresh, 400); return; }
       if (copy)   { const u = copy.dataset.copyUrl; if (u) navigator.clipboard?.writeText(u).catch(() => {}); return; }
       if (edit)   { if (typeof window._openCrewFormEdit === 'function') window._openCrewFormEdit(edit.dataset.editLib); return; }
       if (obsPush) {

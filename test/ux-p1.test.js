@@ -315,4 +315,15 @@ ok(/Twitch isn't connected\. <button/.test(read('control-panel/app/14-qrail-repl
   ok(/closeBrandEditorAsk/.test(ui), 'leaving from the sidebar asks before discarding edits');
 }
 
+// UX-35..38, 45: logo fallback, confirms before destructive clicks, honest program bar chips.
+{
+  const shell = read('control-panel/app/01-shell.js');
+  ok(/\(function logoFallback\(\) \{/.test(shell) && /document\.addEventListener\('error', \(e\) => \{/.test(shell) && /img\.dataset\.logoBroken = '1';/.test(shell) && /img\.style\.content = /.test(shell), 'UX-35 a remote logo that fails shows a letter tile');
+  ok(/async function deleteFacecamRow/.test(read('control-panel/app/06-settings.js')) && /customConfirm\('Delete Facecam'/.test(read('control-panel/app/06-settings.js')), 'UX-36 deleting a facecam asks first');
+  ok(/customConfirm\('Replace preset'/.test(read('control-panel/app/10-dashboard.js')) && /currentState\.presets\)/.test(read('control-panel/app/10-dashboard.js')), 'UX-37 saving over an existing preset asks first');
+  ok(/genCfgroup, force: false \}/.test(shell) && /const force = msg\.data\?\.force !== false;/.test(read('backend/ws/talent.js')), 'UX-38 a member Generate link never resets a live room');
+  const ck = read('control-panel/app/09-cockpit.js');
+  ok(/: 'off';/.test(ck) && /classList\.toggle\('tw-off', !twitchOn\)/.test(ck), 'UX-45 Clip dot grey when unavailable; viewer and ad chips hide without Twitch');
+}
+
 console.log('ux-p1: all ' + pass + ' checks passed');

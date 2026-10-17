@@ -2276,9 +2276,12 @@ function renderPresets(presets) {
   });
 }
 
-el('btn-save-preset')?.addEventListener('click', () => {
+el('btn-save-preset')?.addEventListener('click', async () => {
   const name = (el('input-preset-name')?.value || '').trim();
   if (!name) { showToast('Enter a preset name.', '#ef4444'); return; }
+  // The server matches names case-insensitively and overwrites: say so first (UX-37).
+  const existing = ((currentState && currentState.presets) || []).find((p) => p && String(p.name || '').toLowerCase() === name.toLowerCase());
+  if (existing && !(await customConfirm('Replace preset', 'Replace the preset "' + existing.name + '" with the current setup?', 'Replace'))) return;
   send('save_preset', { name });
   el('input-preset-name').value = '';
 });

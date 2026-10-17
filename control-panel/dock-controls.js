@@ -26,7 +26,8 @@
   function teamMark(side) {
     const img = document.getElementById('preview-logo-' + side);
     if (!img || !img.src) return '';
-    return `<img class="dkc-tile-logo${img.classList.contains('game-logo-white') ? ' is-game' : ''}" src="${esc(img.src)}" alt="">`;
+    const nm = (((typeof currentState !== 'undefined' && currentState && currentState.teams) || {})[side] || {}).name || '';   // alt names the letter tile if the logo cannot load
+    return `<img class="dkc-tile-logo${img.classList.contains('game-logo-white') ? ' is-game' : ''}" src="${esc(img.src)}" alt="${esc(nm)}">`;
   }
   // The same tag the overlays print (neTeamAbbr, 05-media-teams.js).
   function teamTag(t, fallback) {

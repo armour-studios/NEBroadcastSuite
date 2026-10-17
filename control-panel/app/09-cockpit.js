@@ -549,10 +549,14 @@ function renderQuickToolbar(data) {
     const btn = el('btn-bb-clip'); if (!btn) return;
     const bufActive = !!(data.obs && data.obs.replayBufferActive);
     const twitchOn = !!(data.twitch && data.twitch.connected);
-    const cls = bufActive && twitchOn ? 'green' : bufActive || twitchOn ? 'orange' : 'red';
+    const cls = bufActive && twitchOn ? 'green' : bufActive || twitchOn ? 'orange' : 'off';
     let dot = btn.querySelector('.bb-clip-dot');
     if (!dot) { dot = document.createElement('span'); dot.className = 'bb-clip-dot'; btn.insertBefore(dot, btn.firstChild); }
     dot.dataset.status = cls;
+    dot.title = cls === 'green' ? 'Replay buffer and Twitch ready' : !bufActive && !twitchOn ? 'Unavailable: the OBS replay buffer is off and Twitch is not connected'
+      : !bufActive ? 'Twitch clips only: the OBS replay buffer is off' : 'Replay buffer only: Twitch is not connected';
+    // Viewer count and ad timer mean nothing without Twitch: hide them instead of showing 0 and AD -.
+    ['tb-viewers', 'tb-adtimer'].forEach((id) => { const c = el(id); if (c) c.classList.toggle('tw-off', !twitchOn); });
     // OBS connected but buffer off -> nothing to clip; the button's real job is
     // starting the buffer. Label + click mode follow (see the click handler).
     const wantStart = !!(data.obs && data.obs.connected) && !bufActive;

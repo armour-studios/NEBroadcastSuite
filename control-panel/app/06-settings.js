@@ -2283,12 +2283,15 @@ function applyFacecamRow(side, idx) {
   }
 }
 
-function deleteFacecamRow(side, idx) {
+async function deleteFacecamRow(side, idx) {
   const nameEl     = el(`fc-${side}-${idx}-name`);
   const idEl       = el(`fc-${side}-${idx}-id`);
   const urlEl      = el(`fc-${side}-${idx}-url`);
   const name       = nameEl ? nameEl.value.trim() : '';
   const platformId = idEl   ? idEl.value.trim()   : '';
+  // A misclick mid-show used to drop the player's cam mapping with no prompt (UX-36).
+  if ((name || platformId || (urlEl && urlEl.value.trim()))
+    && !(await customConfirm('Delete Facecam', 'Remove ' + (name || platformId || 'this player') + '\'s camera mapping? Their cam stops showing on the overlay.', 'Delete'))) return;
   
   const key = name || platformId;
   if (key) {
