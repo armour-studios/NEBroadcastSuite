@@ -9383,6 +9383,14 @@ body.perf-noanim *, body.perf-noanim *::before, body.perf-noanim *::after {
   padding: 2px 0 10px; border-bottom: 1px solid var(--white-a06); }
 .td-presets-row .td-shift-chips { flex: 1; min-width: 0; }
 .td-presets-row .td-shift-actions { margin-left: auto; flex-shrink: 0; }
+/* Tonight strip: seats, cameras, off-air staff, and the two actions a producer needs before air. */
+.td-tonight { display: flex; align-items: center; gap: 10px 22px; flex-wrap: wrap; padding: 10px 14px; margin: 0 0 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface2); }
+.td-tn-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.td-tn-k { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.td-tn-stat b { font-size: 14px; font-weight: 800; color: var(--text); white-space: nowrap; }
+.td-tn-stat b[data-state="ok"] { color: #22c55e; }
+.td-tn-stat b[data-state="warn"] { color: #fbbf24; }
+.td-tn-act { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
 /* …and the three people lists (current shift / earlier credits / support) side by side. */
 .td-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
 .td-col { background: var(--white-a03); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; align-content: start; }
@@ -11823,10 +11831,10 @@ body.gfx-board-open { overflow: hidden; }
 @media (max-width: 700px) { .cx-row { grid-template-columns: 40px minmax(0, 1fr) auto; } .cx-act { grid-column: 2 / -1; justify-content: flex-start; } }
 #api-sec-control .cmp-table td:first-child code { white-space: nowrap; }
 /* Show Deck: a filled desk seat's camera actions (renderTalentDeck). */
-.td-cam { display: flex; gap: 4px; margin-top: 6px; min-width: 0; }
-.td-cam-btn { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; height: 26px; padding: 0 6px; border-radius: 7px; border: 1px solid var(--border); background: transparent; color: var(--label); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.td-cam { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; min-width: 0; }
+.td-cam-btn { flex: 1 0 auto; height: 26px; padding: 0 6px; border-radius: 7px; border: 1px solid var(--border); background: transparent; color: var(--label); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .td-cam-btn:hover { border-color: rgba(61,139,255,.55); color: var(--text); background: rgba(61,139,255,.08); }
-.td-cam-btn.td-cam-own { flex: 0 0 auto; }
+.td-cam-btn.td-cam-own { flex: 1 0 auto; }
 .td-cam-btn.td-cam-own.is-own { color: #fbbf24; border-color: rgba(245,158,11,.45); }
 .sev-src-tag { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .03em; padding: 1px 5px; margin-right: 6px; border-radius: 4px; background: rgba(61,139,255,.16); color: #9cc2ff; }
 .td-cam { align-items: center; }

@@ -3214,6 +3214,16 @@
         <button type="button" class="btn btn-ghost btn-sm" id="td-add-crew" title="Add a new crew member without leaving the Show Deck">+ Add Crew</button>
       </div>
     </div>
+    <!-- Tonight: is the show staffed and are the cameras up? Seats, camera check, every join link. -->
+    <div class="td-tonight" id="td-tonight">
+      <div class="td-tn-stat"><span class="td-tn-k">On the desk</span><b id="td-tn-seats">0 of 6</b></div>
+      <div class="td-tn-stat"><span class="td-tn-k">Cameras</span><b id="td-tn-cams">Not checked</b></div>
+      <div class="td-tn-stat"><span class="td-tn-k">Off-air staff</span><b id="td-tn-staff">0</b></div>
+      <div class="td-tn-act">
+        <button type="button" class="btn btn-ghost btn-sm" id="td-tn-check" title="Watch the camera rooms so each seat's dot shows whether their camera is connected">Check cameras</button>
+        <button type="button" class="btn btn-primary btn-sm" id="td-tn-links" title="Copy every desk seat's camera link in one go, ready to paste into your talent chat">Copy all camera links</button>
+      </div>
+    </div>
     <div class="td-presets-row">
       <span class="td-roster-lbl" title="Save &amp; re-apply a whole desk setup in one click">Presets</span>
       <div class="td-shift-chips" id="td-shift-chips"></div>

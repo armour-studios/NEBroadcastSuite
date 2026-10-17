@@ -482,6 +482,33 @@ function _activePageTab() {
   const TD_SUPPORT_LABEL = { caster: 'Caster', producer: 'Producer', admin: 'Tournament Admin', coordinator: 'Coordinator', replay: 'Replay Op', stats: 'Statistician', moderator: 'Moderator', graphics: 'Graphics', flex: 'Flex', socials: 'Social' };
   const TD_SUPPORT_GROUPS = Object.keys(TD_SUPPORT_LABEL);
   window._tdSig = '';
+  // Tonight strip (top of the deck): seats filled, cameras connected (from the seat dots while the
+  // monitor runs), off-air staff; Check cameras starts the monitor, Copy all camera links asks the
+  // server for every seat's join link (desk_cam_links) and copies them as one message.
+  window._tdTonightRefresh = function () {
+    const d = window._tdTonightData || { seats: 0, staff: 0 };
+    const seats = el('td-tn-seats'), cams = el('td-tn-cams'), staff = el('td-tn-staff'), chk = el('td-tn-check');
+    if (!seats) return;
+    seats.textContent = d.seats + ' of 6';
+    staff.textContent = String(d.staff);
+    const dots = [...document.querySelectorAll('#td-slots .td-cam-dot')];
+    const live = typeof _directorOn !== 'undefined' && _directorOn;
+    const on = dots.filter((x) => x.dataset.conn === '1').length;
+    cams.textContent = !dots.length ? 'No desk cameras' : live ? (on + ' of ' + dots.length + ' connected') : 'Not checked';
+    cams.dataset.state = !dots.length || !live ? '' : on === dots.length ? 'ok' : 'warn';
+    if (chk) { chk.textContent = live ? 'Checking' : 'Check cameras'; chk.disabled = !!live; }
+  };
+  if (!window._tdTonightWired) {
+    window._tdTonightWired = true;
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('#td-tn-check, #td-tn-links'); if (!b) return;
+      if (b.id === 'td-tn-check') {
+        const start = el('cf-dc-start');
+        if (start) start.click(); else if (typeof cfStartDirectorConsoles === 'function') { window._directorUserStopped = false; cfStartDirectorConsoles(); }
+        setTimeout(window._tdTonightRefresh, 400);
+      } else send('desk_cam_links', {});
+    });
+  }
   window.renderTalentDeck = function renderTalentDeck(data) {
     const wrap = el('td-slots');
     if (!wrap || !data) return;
@@ -530,12 +557,14 @@ function _activePageTab() {
         ${slot && cur ? `<div class="td-cam">${sidOf(slot) && camOf(slot) !== 'url' ? `<span class="cf-ln-conn td-cam-dot" data-stream="${esc(sidOf(slot))}" data-conn="0" title="Start monitoring (Live monitor) to see whether their camera is connected"></span>` : ''}`
           + (camOf(slot) === 'url' ? `<button type="button" class="td-cam-btn" data-tdcam="watch" data-slot="${slot}" title="Open ${esc(cur)}'s own camera link">Watch</button>`
             : `<button type="button" class="td-cam-btn" data-tdcam="copy" data-slot="${slot}" title="Copy the camera link: it opens ${esc(cur)}'s camera and mic straight into ${camOf(slot) === 'vdo' ? 'their own room' : 'this desk seat'}">Cam link</button><button type="button" class="td-cam-btn" data-tdcam="watch" data-slot="${slot}" title="Watch this seat's camera feed in a window">Watch</button>`)
-          + `<button type="button" class="td-cam-btn td-cam-own${camOf(slot) ? ' is-own' : ''}" data-tdcam="own" data-slot="${slot}" data-name="${esc(cur)}" title="${camOf(slot) ? (camOf(slot) === 'vdo' ? 'Using their own VDO.Ninja room. Click to change or go back to the desk room.' : 'Using their own camera link (no join link or connected dot for non-VDO.Ninja links). Click to change.') : 'Use their own camera link instead of the desk room'}">${camOf(slot) ? 'Own link' : 'Link'}</button></div>` : ''}</div>`;
+          + `<button type="button" class="td-cam-btn td-cam-own${camOf(slot) ? ' is-own' : ''}" data-tdcam="own" data-slot="${slot}" data-name="${esc(cur)}" title="${camOf(slot) ? (camOf(slot) === 'vdo' ? 'Using their own VDO.Ninja room. Click to change or go back to the desk room.' : 'Using their own camera link (no join link or connected dot for non-VDO.Ninja links). Click to change.') : 'Use their own camera link instead of the desk room'}">${camOf(slot) ? 'Own link' : 'Use own link'}</button></div>` : ''}</div>`;
     };
     wrap.innerHTML =
       cell('Host', 'td-host', roles.host || '', 'host')
       + [1, 2, 3, 4].map((n) => cell(labels[n] || ('Caster ' + n), 'td-c' + n, slotName(n), 'caster', n)).join('')
       + cell('Observer', 'td-obs', roles.observer || '', 'obs');
+    window._tdTonightData = { seats: ['host', 1, 2, 3, 4, 'obs'].filter((k) => k === 'host' ? !!roles.host : k === 'obs' ? !!roles.observer : !!slotName(k)).length, staff: supportList.length };
+    if (typeof window._tdTonightRefresh === 'function') window._tdTonightRefresh();
     if (typeof cfUpdateConnStatus === 'function') cfUpdateConnStatus();
     // Camera buttons on a filled seat: the join link is asked for on demand (it carries the room
     // password, so it never rides the state broadcast). Delegated once on the wrapper.

@@ -313,6 +313,11 @@ app.whenReady().then(async () => {
     await until(() => replies.some((m) => m.type === 'desk-cam-link'), 4000);
     const link = (replies.find((m) => m.type === 'desk-cam-link') || {}).data || {};
     check('Cam link hands the caster a join link into their own room', /push=e2ecam/.test(link.joinUrl || '') && /room=e2eroom/.test(link.joinUrl || ''), JSON.stringify(link));
+    replies.length = 0;
+    send('desk_cam_links', {});
+    await until(() => replies.some((m) => m.type === 'desk-cam-links'), 4000);
+    const all = ((replies.find((m) => m.type === 'desk-cam-links') || {}).data || {}).links || [];
+    check('Copy all camera links returns every seat with its join link', all.some((x) => x.slot === 1 && x.label && /push=e2ecam/.test(x.joinUrl || '')), JSON.stringify(all));
     const links = await request('GET', '/api/vdo/links?peek=1');
     check('the live monitor watches their room', !!(links.json && (links.json.customRooms || []).some((r) => r.room === 'e2eroom' && /director=e2eroom/.test(r.directorUrl))), JSON.stringify(links.json && links.json.customRooms));
     send('set_caster_cam_link', { slot: 1, url: 'https://player.twitch.tv/?channel=somecaster&parent=localhost' });

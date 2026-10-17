@@ -498,6 +498,15 @@ async function connect() {
         try { navigator.clipboard.writeText(d.joinUrl).then(done, () => { customPrompt('Camera link', 'Copy this link', d.joinUrl, 'Close'); }); }
         catch (er) { customPrompt('Camera link', 'Copy this link', d.joinUrl, 'Close'); }
       }
+    } else if (msg.type === 'desk-cam-links') {
+      // Tonight > Copy all camera links: one message per seat, ready to paste into the talent chat.
+      const links = ((msg.data && msg.data.links) || []).filter((x) => x && x.ok);
+      if (!links.length) { showToast('Nobody is on the desk yet. Seat your casters first.', '#fbbf24', 5000); return; }
+      const lines = links.map((x) => x.label + ' - ' + (x.name || '') + ': ' + (x.joinUrl || ('uses their own camera link (' + (x.viewUrl || '') + ')')));
+      const text = lines.join('\n');
+      const done = () => showToast('Copied ' + links.length + ' camera link' + (links.length === 1 ? '' : 's') + '. Paste them into your talent chat: each opens that caster\'s camera and mic straight into their seat.', '#22c55e', 7000);
+      try { navigator.clipboard.writeText(text).then(done, () => customPrompt('Camera links', 'Copy these links', text, 'Close')); }
+      catch (er) { customPrompt('Camera links', 'Copy these links', text, 'Close'); }
     } else if (msg.type === 'desk-cam-saved') {
       const d = msg.data || {};
       if (!d.ok) showToast(d.error || 'Could not save that camera link.', '#f56565', 6000);

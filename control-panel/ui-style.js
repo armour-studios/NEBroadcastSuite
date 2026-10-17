@@ -308,7 +308,7 @@
     { id: 'settings', rail: 'Settings', label: 'Settings', icon: 'settings', action: 'settings' }
   ];
   var TAB_NAMES = {
-    'Flows': 'Automations', 'NEURAL AI': 'AI director', 'Show Deck': 'Desk lineup', 'Assets': 'Media',
+    'Flows': 'Automations', 'NEURAL AI': 'AI director', 'Show Deck': 'Tonight', 'Assets': 'Media',
     'My Events': 'My events', 'Event Ops': 'Tools', 'Integrations': 'Connected apps', 'Highlights': 'Highlight reels'
   };
   var ITEM = {};

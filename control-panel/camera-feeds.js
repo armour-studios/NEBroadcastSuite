@@ -636,6 +636,7 @@ function _cfUpdateConnStatusNow() {
     cam.classList.toggle('live', camLive);
     const camTitle = camLive ? 'Camera live' : 'Camera not live'; if (cam.title !== camTitle) cam.title = camTitle;
   });
+  if (typeof window._tdTonightRefresh === 'function') window._tdTonightRefresh();
   // Live-update each talent host's connection count without a full re-render.
   if (live) {
     document.querySelectorAll('.qtalent-host').forEach((host) => {
