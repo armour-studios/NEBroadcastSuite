@@ -24,6 +24,7 @@
 - **Sign-in is required** (R2). The README now says so and explains the approval flow.
 - **Game artwork stays** (H1). Accepted. A trademark / not-affiliated notice and Riot's disclaimer were added to the README and Settings > About.
 - **Commercial fonts removed** (R3).
+- **The product is named Broadcast Studio.** Fixed: the installer, titles, About, README, notices, the Stream Deck plugin and the Overwolf relay. The app id, user-data folder, install folder and OBS collection name are unchanged, so updates are seamless.
 - **Modern is the default layout** (M10). Fixed: new installs and anyone who never picked a layout open in Modern; an explicit Classic choice is kept.
 
 **Fixed since the audit:**
@@ -75,7 +76,6 @@
 - **M13:** accessibility.
 - Secrets in the LAN broadcast. The VDO passwords are needed by the desk overlays, so this needs a design.
 - Unused npm dependencies (`three`, `graphql`); removing them touches `node_modules`.
-- The product name reads "Broadcast Studio" in 44 places versus "NE Broadcast Suite" (a branding call).
 
 ## What was run (all green)
 
