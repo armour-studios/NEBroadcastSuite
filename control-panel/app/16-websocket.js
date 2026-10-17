@@ -492,11 +492,18 @@ async function connect() {
       const d = msg.data || {};
       if (!d.ok) showToast(d.error || 'No camera link for that seat yet.', '#fbbf24', 5000);
       else if (window._tdCamWant === 'watch') { if (d.viewUrl) window.open(d.viewUrl, '_blank', 'noopener,width=960,height=560'); }
+      else if (!d.joinUrl) showToast((d.name || 'This caster') + ' uses their own camera link, so there is no join link to send: they go live through that link. Watch opens it.', '#fbbf24', 7000);
       else {
         const done = () => showToast('Copied. Send it to ' + (d.name || 'them') + ': it opens their camera and mic straight into desk seat ' + d.slot + '.', '#22c55e', 6000);
         try { navigator.clipboard.writeText(d.joinUrl).then(done, () => { customPrompt('Camera link', 'Copy this link', d.joinUrl, 'Close'); }); }
         catch (er) { customPrompt('Camera link', 'Copy this link', d.joinUrl, 'Close'); }
       }
+    } else if (msg.type === 'desk-cam-saved') {
+      const d = msg.data || {};
+      if (!d.ok) showToast(d.error || 'Could not save that camera link.', '#f56565', 6000);
+      else showToast(d.kind === 'room' ? (d.name || 'The caster') + ' is back on the desk room.'
+        : d.kind === 'vdo' ? (d.name || 'The caster') + ' now uses their own VDO.Ninja ' + (d.room ? 'room ' + d.room : 'link') + ' (stream ' + d.streamId + '). The desk overlay, Cam link, Watch and the monitor follow it.'
+        : (d.name || 'The caster') + ' now uses their own camera link on the desk overlay.', '#22c55e', 6000);
     } else if (msg.type === 'site-event-result') {
       if (window.__siteEvents) window.__siteEvents.onResult(msg.data || {});
     } else if (msg.type === 'site-event-action-result') {

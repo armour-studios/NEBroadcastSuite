@@ -11826,6 +11826,8 @@ body.gfx-board-open { overflow: hidden; }
 .td-cam { display: flex; gap: 4px; margin-top: 6px; min-width: 0; }
 .td-cam-btn { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; height: 26px; padding: 0 6px; border-radius: 7px; border: 1px solid var(--border); background: transparent; color: var(--label); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .td-cam-btn:hover { border-color: rgba(61,139,255,.55); color: var(--text); background: rgba(61,139,255,.08); }
+.td-cam-btn.td-cam-own { flex: 0 0 auto; }
+.td-cam-btn.td-cam-own.is-own { color: #fbbf24; border-color: rgba(245,158,11,.45); }
 .sev-src-tag { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .03em; padding: 1px 5px; margin-right: 6px; border-radius: 4px; background: rgba(61,139,255,.16); color: #9cc2ff; }
 .td-cam { align-items: center; }
 .td-cam-dot { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: #4b5563; margin: 0 2px; }

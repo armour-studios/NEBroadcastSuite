@@ -1,6 +1,7 @@
 // backend/vdo/talent.js — moved out of server.js (refactor step 3) unchanged; server.js creates it once
 // with createVdoTalent(ctx). ctx carries stable references plus live getters (ctx.<name>) for values
 // server.js replaces at runtime, and set_<name>(v) for the ones this code writes.
+const camLink = require('./cam-link');
 module.exports = function createVdoTalent(ctx) {
   const { https, state } = ctx;
 
@@ -345,12 +346,15 @@ function resolveLineupToList() {
     const room = rooms.find(r => r.id === entry.roomId) || null;
     const vdo = (room && room.vdo && room.vdo.room) ? room.vdo
               : ((state.casters.vdo && state.casters.vdo.room) ? state.casters.vdo : null);
-    const sid = entry.streamId || ('caster_' + (entry.slot || (i + 1)));
+    // The caster's own camera link (Show Deck seat > Link, or Crew): a VDO.Ninja link is read for its
+    // room and stream id, so the overlay, the camera dot, Copy camera link and the monitor follow it.
+    const own = camLink.parseCamLink(prof.vdoOverride || prof.camUrl);
+    const sid = (own && own.vdo && own.vdo.streamId) || entry.streamId || ('caster_' + (entry.slot || (i + 1)));
     const fakeCaster = { streamId: sid, handle: prof.handle, name: prof.name, camUrl: prof.camUrl, audio: entry.audio };
     // camUrl precedence: per-slot lineup override → the caster's explicit custom view link
     // (prof.camUrl / vdoOverride, pasted in the DCC) → the auto-generated room feed. A pasted link
     // must WIN over the generated room so producers can point a caster at any third-party feed.
-    const customLink = (entry.customCamUrl || prof.vdoOverride || prof.camUrl || '').toString().trim();
+    const customLink = (entry.customCamUrl || (own ? camLink.camViewUrl(own, vdoViewParams(casterAudioOverride(fakeCaster))) : '') || '').toString().trim();
     // Nameplate fields fall back to the CREW twin: the crew profile is where producers keep
     // gamertag/social/country (Show Deck / Crew page). Auto-filled station check-ins create
     // thin library entries — without this fallback their overlay nameplate showed a bare name
@@ -366,7 +370,8 @@ function resolveLineupToList() {
       country: prof.country || twin.country || '',
       slot: Number(entry.slot) || (i + 1),
       streamId: sid,
-      room: vdo ? vdo.room : '',
+      room: own && own.vdo ? own.vdo.room : (vdo ? vdo.room : ''),
+      camLink: own ? (own.vdo ? 'vdo' : 'url') : '',   // the panel's seat badge: Custom (VDO) / Custom link
       camUrl: customLink || (vdo ? buildCasterObsUrlFromVdo(fakeCaster, vdo) : ''),
     };
   });

@@ -2348,13 +2348,16 @@
     var head = $('gfx-scene-head');
     if (head) {
       var act = mk('div', 'mx-only mx-gfx-act');
-      act.innerHTML = '<button type="button" class="mx-btn mx-btn-quiet" data-gfxact="hide">Hide</button>'
+      act.innerHTML = '<button type="button" class="mx-btn mx-btn-quiet" data-gfxact="save" hidden title="Save your changes without changing what is on air">Save changes</button>'
+        + '<button type="button" class="mx-btn mx-btn-quiet" data-gfxact="hide">Hide</button>'
         + '<button type="button" class="mx-btn mx-btn-live" data-gfxact="show">Show on air</button>';
       head.appendChild(act);
       act.addEventListener('click', function (e) {
         var b = e.target.closest('[data-gfxact]');
         if (!b) return;
-        if (b.getAttribute('data-gfxact') === 'show') { var p = $('gfx-top-push'); if (p) p.click(); }
+        var a = b.getAttribute('data-gfxact');
+        if (a === 'show') { var p = $('gfx-top-push'); if (p) p.click(); }
+        else if (a === 'save') { var sv = $('gfx-foot-push'); if (sv) sv.click(); }
         else if (typeof window._gfxDoClear === 'function') window._gfxDoClear(currentGfxKey());
         setTimeout(refresh, 80);
       });
@@ -2390,6 +2393,12 @@
       var live = !!lb && !lb.classList.contains('is-off');
       var key = currentGfxKey();
       act.querySelector('[data-gfxact="hide"]').hidden = !live;
+      // Save mirrors the editor's own footer Save (graphics with a Save step: break, winner, intro,
+      // ticker), so it is reachable with the header pinned at the top.
+      var foot = $('gfx-foot-push');
+      var sv = act.querySelector('[data-gfxact="save"]');
+      if (sv) sv.hidden = !(foot && foot.getClientRects().length && getComputedStyle(foot).display !== 'none');
+      if (document.documentElement.getAttribute('data-gfx-key') !== key) document.documentElement.setAttribute('data-gfx-key', key || '');
       var sb = act.querySelector('[data-gfxact="show"]');
       var txt = key === 'preshow' ? 'Cut to this scene' : live ? 'Update on air' : 'Show on air';
       if (sb.textContent !== txt) sb.textContent = txt;

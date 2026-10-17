@@ -9,6 +9,7 @@ let
   ensureDirectorApiKey, ensureGuestsVdo, ensureObserversVdo, ensureTeamVdo, lanHost, lanSeats,
   playerStreamId, saveAppState, state, vdoBase, vdoSlug;
 let ctx;
+const camLink = require('../vdo/cam-link');
 
 module.exports = function registerVdoTalentRoutes(c) {
   ctx = c;
@@ -113,7 +114,20 @@ module.exports = function registerVdoTalentRoutes(c) {
         // Named caster rooms also get a director console.
         namedRooms: (state.casters.rooms || []).filter(r => r.vdo && r.vdo.room).map(r => ({
           id: r.id, name: r.name, room: r.vdo.room, directorUrl: buildDirectorUrl(r.vdo)
-        })) };
+        })),
+        // Desk casters on their OWN VDO.Ninja room (a custom camera link): one console per room.
+        customRooms: (() => {
+          const seen = new Set(), out = [];
+          (state.casters.lineup || []).forEach((e) => {
+            const prof = e && (state.casters.library || []).find((p) => p.id === e.libraryId);
+            const own = prof && camLink.parseCamLink(prof.vdoOverride || prof.camUrl);
+            if (!own || !own.vdo || !own.vdo.room) return;
+            const key = own.vdo.base + '|' + own.vdo.room;
+            if (seen.has(key)) return; seen.add(key);
+            out.push({ room: own.vdo.room, name: prof.name || own.vdo.room, directorUrl: camLink.camDirectorUrl(own, ensureDirectorApiKey()) });
+          });
+          return out;
+        })() };
 
       // Three shared talent-group rooms (Casters / Guests / Observers), members from the library by
       // kind. Auto-provision a group's room as soon as it has a member so the Director can see it.

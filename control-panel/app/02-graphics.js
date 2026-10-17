@@ -36,8 +36,8 @@ function gfxShow(key) {
   const SCENE_META = {
     // liveEdit: the title and message reach the overlay as you type (doBreakPreview), Apply or not.
     break:     { name: 'Break / Starting Soon', link: 'countdown.html',       hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
-    winner:    { name: 'Winner / Post-match',   link: 'winner.html',          hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true  },
-    intro:     { name: 'Team Line-up / Intro',  link: 'intro.html',           hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true  },
+    winner:    { name: 'Winner / Post-match',   link: 'winner.html',          hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
+    intro:     { name: 'Team Line-up / Intro',  link: 'intro.html',           hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
     ticker:    { name: 'Ticker',                link: 'ticker.html',          hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-ticker-apply' },
     // Standalone OBS scene (like duorow/quaddesk) — not a gfx.html layer, so "Push Live" can't mean
     // "toggle a layer" here. standaloneScene names the real OBS/vMix scene this graphic lives on;
@@ -664,7 +664,7 @@ function gfxShow(key) {
     // whose deep editor lives on the docked board. Spotlight/Schedule edit fully inline (their
     // front cards ARE the whole feature) so the board adds nothing there. Switching scenes also
     // closes any open board so a stale editor never lingers under the wrong scene.
-    const FULLBOARD_SCENES = ['bracket', 'standings', 'veto', 'draft'];
+    const FULLBOARD_SCENES = ['bracket', 'standings', 'veto', 'draft', 'spotlight'];
     const fbBtn = el('gfx-popout-summary-open');
     if (fbBtn) fbBtn.style.display = FULLBOARD_SCENES.includes(key) && el('gfx-popout-' + key) ? '' : 'none';
     document.querySelectorAll('.gfx-fullboard').forEach((m) => { m.style.display = 'none'; });

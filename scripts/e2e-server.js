@@ -299,6 +299,28 @@ app.whenReady().then(async () => {
   send('lol_ocr_displays');
   check('screen capture lists the displays', await until(() => replies.some((m) => m.type === 'lol_ocr_displays' && Array.isArray(m.displays) && m.displays.length > 0)));
 
+  // A desk caster's own camera link: mapped so the overlay, Cam link and the monitor follow it.
+  console.log('\ncaster camera link');
+  {
+    const seat = () => ((state.casters && state.casters.list) || []).find((x) => Number(x.slot) === 1) || {};
+    send('save_caster_to_library', { name: 'E2E Caster', kind: 'caster', deskSlot: 1 });
+    await until(() => seat().name === 'E2E Caster', 5000);
+    send('set_caster_cam_link', { slot: 1, url: 'https://vdo.ninja/?room=e2eroom&push=e2ecam&password=pw1' });
+    check('a VDO.Ninja link sets the seat stream id and room', await until(() => seat().streamId === 'e2ecam' && seat().room === 'e2eroom', 5000), JSON.stringify(seat()));
+    check('the overlay gets the VIEW of that stream, not the push page', /view=e2ecam/.test(seat().camUrl || '') && !/push=/.test(seat().camUrl || '') && seat().camLink === 'vdo', seat().camUrl);
+    replies.length = 0;
+    send('desk_cam_link', { slot: 1 });
+    await until(() => replies.some((m) => m.type === 'desk-cam-link'), 4000);
+    const link = (replies.find((m) => m.type === 'desk-cam-link') || {}).data || {};
+    check('Cam link hands the caster a join link into their own room', /push=e2ecam/.test(link.joinUrl || '') && /room=e2eroom/.test(link.joinUrl || ''), JSON.stringify(link));
+    const links = await request('GET', '/api/vdo/links?peek=1');
+    check('the live monitor watches their room', !!(links.json && (links.json.customRooms || []).some((r) => r.room === 'e2eroom' && /director=e2eroom/.test(r.directorUrl))), JSON.stringify(links.json && links.json.customRooms));
+    send('set_caster_cam_link', { slot: 1, url: 'https://player.twitch.tv/?channel=somecaster&parent=localhost' });
+    check('any other link shows as-is on the overlay', await until(() => seat().camLink === 'url' && /twitch/.test(seat().camUrl || ''), 5000), JSON.stringify(seat()));
+    send('set_caster_cam_link', { slot: 1, url: '' });
+    check('clearing it goes back to the desk room', await until(() => !seat().camLink && seat().room && seat().room !== 'e2eroom' && /view=/.test(seat().camUrl || ''), 5000), JSON.stringify(seat()));
+  }
+
   // Event hub: a JSON feed loaded from the Event page is THE event (card, Refresh, Unload), and the
   // one Unload clears it and takes its league off air.
   console.log('\nevent hub: feed as the event, one Unload');

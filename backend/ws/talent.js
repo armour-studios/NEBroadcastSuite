@@ -14,6 +14,7 @@ let
   unsuppressAutoFill, vdoBase, vdoRandom, vdoSlug, wsSend;
 let ctx;
 
+const camLink = require('../vdo/cam-link');
 const handlers = {
   // ── Casters / commentator lower-thirds ───────────────────────────────
   set_casters(msg, ws) {
@@ -710,12 +711,41 @@ const handlers = {
     const entry = i >= 0 ? lineup[i] : null;
     if (!entry) { wsSend(ws, 'desk-cam-link', { ok: false, slot, error: 'Nobody is in that seat.' }); return; }
     const prof = (state.casters.library || []).find((p) => p.id === entry.libraryId) || {};
+    // Their own camera link: VDO.Ninja gives a matching join link; any other link has none to send.
+    const own = camLink.parseCamLink(prof.vdoOverride || prof.camUrl);
+    if (own) {
+      const lang = state.vdo?.lang || 'en-US';
+      wsSend(ws, 'desk-cam-link', { ok: true, slot, name: prof.name || '', custom: own.vdo ? 'vdo' : 'url',
+        joinUrl: camLink.camJoinUrl(own, { lang, extra: state.vdo?.pushParams || '' }), viewUrl: camLink.camViewUrl(own, '') });
+      return;
+    }
     const room = (state.casters.rooms || []).find((r) => r.id === entry.roomId) || null;
     // No room yet (a fresh install): create the shared desk room now, so the button just works.
     let vdo = (room && room.vdo && room.vdo.room) ? room.vdo : ((state.casters.vdo && state.casters.vdo.room) ? state.casters.vdo : null);
     if (!vdo) { vdo = ensureCasterVdo(); resolveLineupToList(); saveAppState(); broadcastFullState(); }
     const fake = { streamId: entry.streamId || ('caster_' + (entry.slot || (i + 1))), handle: prof.handle, name: prof.name, camUrl: prof.camUrl, audio: entry.audio };
     wsSend(ws, 'desk-cam-link', { ok: true, slot, name: prof.name || '', joinUrl: buildCasterJoinUrlFromVdo(fake, vdo), viewUrl: buildCasterObsUrlFromVdo(fake, vdo) });
+  },
+
+  // A desk seat's own camera link (Show Deck > Link): saved on that caster's profile, so it follows
+  // them between seats and shifts. '' goes back to the desk room. VDO.Ninja links are mapped (room,
+  // stream id) by resolveLineupToList / desk_cam_link / /api/vdo/links; others show as-is.
+  set_caster_cam_link(msg, ws) {
+    const d = msg.data || {};
+    const slot = Number(d.slot);
+    const entry = (state.casters.lineup || []).find((e) => e && Number(e.slot) === slot && e.libraryId);
+    const prof = entry && (state.casters.library || []).find((p) => p.id === entry.libraryId);
+    if (!prof) { wsSend(ws, 'desk-cam-saved', { ok: false, slot, error: 'Nobody is in that seat.' }); return; }
+    const url = String(d.url || '').trim().slice(0, 1000);
+    if (url && !/^https?:\/\//i.test(url)) { wsSend(ws, 'desk-cam-saved', { ok: false, slot, error: 'Paste a full link starting with https://' }); return; }
+    prof.camUrl = url;
+    prof.vdoOverride = '';
+    resolveLineupToList();
+    saveAppState();
+    broadcastFullState();
+    const own = camLink.parseCamLink(url);
+    wsSend(ws, 'desk-cam-saved', { ok: true, slot, name: prof.name || '', kind: own ? (own.vdo ? 'vdo' : 'url') : 'room',
+      room: own && own.vdo ? own.vdo.room : '', streamId: own && own.vdo ? own.vdo.streamId : '' });
   },
 
   set_facecams_enabled(msg, ws) {

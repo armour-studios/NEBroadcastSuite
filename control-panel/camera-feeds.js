@@ -311,6 +311,10 @@ function cfDirectorConsoles() {
   (d.namedRooms || []).forEach((r) => {
     if (r && r.room && r.directorUrl) out.push({ key: 'named_' + r.id, label: String(r.name || 'Talent room').toUpperCase(), color: '#8b5cf6', room: r.room, url: r.directorUrl, kind: 'group' });
   });
+  // A desk caster's own VDO.Ninja room (custom camera link on their seat).
+  (d.customRooms || []).forEach((r) => {
+    if (r && r.room && r.directorUrl) out.push({ key: 'own_' + r.room, label: String(r.name || 'Caster room').toUpperCase() + ' (OWN ROOM)', color: '#f59e0b', room: r.room, url: r.directorUrl, kind: 'group' });
+  });
   // WEBSITE station rooms — the rooms the invite system actually fills. First-class console
   // tabs (full-width, same top toggles, same talent sidebar) pointed at the bound station.
   const stRooms = (window._cfStationDetail && window._cfStationDetail.rooms) || [];

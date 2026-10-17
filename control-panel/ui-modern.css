@@ -2354,3 +2354,18 @@ html[data-ui="modern"] .gfx-body > .gfx-sidenav > * { flex-shrink: 0 !important;
 
 /* In the Graphics drawer the picker sits in the drawer's own scroll: static, as before. */
 html[data-ui="modern"] .mx-dr-body .gfx-body > .gfx-sidenav { position: static !important; max-height: none !important; overflow: visible !important; }
+
+/* ── Graphics editor: fields near the top, the header pinned (redesign 2026-10-16) ── */
+/* On air now and the auto-cut switch share one line. */
+html[data-ui="modern"] .gfx-top { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+html[data-ui="modern"] .gfx-top > .mx-gfx-live { flex: 1 1 240px; margin: 0; padding-top: 9px; padding-bottom: 9px; }
+html[data-ui="modern"] .gfx-top > .gfx-top-bar { flex: 0 0 auto; margin: 0; padding: 0; }
+html[data-ui="modern"] .gfx-top > #gfx-eventbar { flex: 1 1 100%; }
+html[data-ui="modern"] .gfx-top > .gfx-body { flex: 1 1 100%; min-width: 0; }
+/* overflow: hidden made the column its own sticky container, so the header never pinned. clip still clips. */
+html[data-ui="modern"][data-mx-view="graphics"] #gfx-settings-col { overflow: clip; }
+/* The event bar only on graphics that use event data. */
+html[data-ui="modern"][data-mx-view="graphics"]:not([data-gfx-key="bracket"]):not([data-gfx-key="standings"]):not([data-gfx-key="schedule"]):not([data-gfx-key="ticker"]):not([data-gfx-key="spotlight"]) #gfx-eventbar { display: none !important; }
+/* The scene header (name, on-air state, Save / Hide / Show) stays at the top while you edit. */
+html[data-ui="modern"][data-mx-view="graphics"] .gfx-settings-col > .gfx-scene-head { position: sticky; top: 0; z-index: 6; background: var(--surface, #111317); padding-top: 12px; margin-top: -12px; box-shadow: 0 10px 14px -14px rgba(0,0,0,.8); }
+html[data-ui="modern"] .mx-gfx-act { display: flex; gap: 6px; margin-left: auto; }

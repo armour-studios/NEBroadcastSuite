@@ -496,7 +496,7 @@ function _activePageTab() {
     const shifts = (data.casters && data.casters.shifts) || [];
     const supportList = (data.casters && Array.isArray(data.casters.support)) ? data.casters.support : [];
     const stationRooms = (window._cfStationDetail && window._cfStationDetail.rooms) || [];
-    const sig = JSON.stringify({ c: crew.map((c) => [c.id, c.name, c.handle, c.group, c.country || '']), s: [1, 2, 3, 4].map(slotName), sid: ((data.casters && data.casters.list) || []).map((x) => x.slot + ':' + x.streamId), r: roles, l: labels, sh: shifts.map((s) => s.id + s.name), sup: supportList.map((s) => s.crewId + (s.role || '')), rm: stationRooms.map((r) => r.id + r.connected + '/' + r.slots) });
+    const sig = JSON.stringify({ c: crew.map((c) => [c.id, c.name, c.handle, c.group, c.country || '']), s: [1, 2, 3, 4].map(slotName), sid: ((data.casters && data.casters.list) || []).map((x) => x.slot + ':' + x.streamId + ':' + (x.camLink || '')), r: roles, l: labels, sh: shifts.map((s) => s.id + s.name), sup: supportList.map((s) => s.crewId + (s.role || '')), rm: stationRooms.map((r) => r.id + r.connected + '/' + r.slots) });
     if (sig === window._tdSig) return;
     window._tdSig = sig;
     const disp = (c) => c.handle || c.name;   // gamertag-first, matching the desk
@@ -519,13 +519,18 @@ function _activePageTab() {
     // Each seat's stream id (what the desk overlay views), for the camera-connected dot.
     const deskList = (data.casters && Array.isArray(data.casters.list)) ? data.casters.list : [];
     const sidOf = (n) => { const e = deskList.find((x) => Number(x.slot) === n); return e ? (e.streamId || '') : ''; };
+    // The seat's camera: the desk room (default), the caster's own VDO.Ninja room, or any other link.
+    const camOf = (n) => { const e = deskList.find((x) => Number(x.slot) === n); return e ? (e.camLink || '') : ''; };
     const cell = (label, id, cur, variant, slot) => {
       const curC = crew.find((c) => c.name === cur);
       // Fall back to the raw slot name when the occupant isn't a crew record (e.g. added straight to
       // the desk) so the slot still SHOWS who's in it — a blank slot you can't clear was the bug.
       return `<div class="td-slot td-slot--${variant}"><span class="td-slot-lbl">${esc(label)}</span>
         <input type="text" class="input-text td-sel" id="${id}" value="${esc(curC ? disp(curC) : (cur || ''))}" placeholder="Search crew…" autocomplete="off">
-        ${slot && cur ? `<div class="td-cam">${sidOf(slot) ? `<span class="cf-ln-conn td-cam-dot" data-stream="${esc(sidOf(slot))}" data-conn="0" title="Start monitoring (Live monitor) to see whether their camera is connected"></span>` : ''}<button type="button" class="td-cam-btn" data-tdcam="copy" data-slot="${slot}" title="Copy the camera link: it opens ${esc(cur)}'s camera and mic straight into this desk seat">Cam link</button><button type="button" class="td-cam-btn" data-tdcam="watch" data-slot="${slot}" title="Watch this seat's camera feed in a window">Watch</button></div>` : ''}</div>`;
+        ${slot && cur ? `<div class="td-cam">${sidOf(slot) && camOf(slot) !== 'url' ? `<span class="cf-ln-conn td-cam-dot" data-stream="${esc(sidOf(slot))}" data-conn="0" title="Start monitoring (Live monitor) to see whether their camera is connected"></span>` : ''}`
+          + (camOf(slot) === 'url' ? `<button type="button" class="td-cam-btn" data-tdcam="watch" data-slot="${slot}" title="Open ${esc(cur)}'s own camera link">Watch</button>`
+            : `<button type="button" class="td-cam-btn" data-tdcam="copy" data-slot="${slot}" title="Copy the camera link: it opens ${esc(cur)}'s camera and mic straight into ${camOf(slot) === 'vdo' ? 'their own room' : 'this desk seat'}">Cam link</button><button type="button" class="td-cam-btn" data-tdcam="watch" data-slot="${slot}" title="Watch this seat's camera feed in a window">Watch</button>`)
+          + `<button type="button" class="td-cam-btn td-cam-own${camOf(slot) ? ' is-own' : ''}" data-tdcam="own" data-slot="${slot}" data-name="${esc(cur)}" title="${camOf(slot) ? (camOf(slot) === 'vdo' ? 'Using their own VDO.Ninja room. Click to change or go back to the desk room.' : 'Using their own camera link (no join link or connected dot for non-VDO.Ninja links). Click to change.') : 'Use their own camera link instead of the desk room'}">${camOf(slot) ? 'Own link' : 'Link'}</button></div>` : ''}</div>`;
     };
     wrap.innerHTML =
       cell('Host', 'td-host', roles.host || '', 'host')
@@ -538,8 +543,19 @@ function _activePageTab() {
       wrap._tdCamWired = true;
       wrap.addEventListener('click', (e) => {
         const b = e.target.closest('[data-tdcam]'); if (!b) return;
+        const slot = Number(b.getAttribute('data-slot'));
+        if (b.getAttribute('data-tdcam') === 'own') {
+          // Their own camera link: VDO.Ninja (any room) keeps the overlay, dot, Cam link, Watch and the
+          // monitor working; any other video page shows as-is on the desk. Empty = the desk room again.
+          const e2 = ((currentState.casters && currentState.casters.list) || []).find((x) => Number(x.slot) === slot) || {};
+          const curLink = e2.camLink ? (e2.camUrl || '') : '';
+          customPrompt('Camera link for ' + (b.getAttribute('data-name') || 'this seat'),
+            'Paste their own camera link: a VDO.Ninja view or push link (any room, obs.ninja or self-hosted), or any other video page. Leave it empty to use the desk room.',
+            curLink, 'Save').then((v) => { if (v == null) return; send('set_caster_cam_link', { slot, url: String(v).trim() }); });
+          return;
+        }
         window._tdCamWant = b.getAttribute('data-tdcam');
-        send('desk_cam_link', { slot: Number(b.getAttribute('data-slot')) });
+        send('desk_cam_link', { slot });
       });
     }
     // The slots are re-rendered from scratch on every state change, so the dropdown is re-mounted
