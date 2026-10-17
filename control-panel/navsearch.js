@@ -90,6 +90,7 @@
     assets:    (v) => '#assets-subnav [data-assettab="' + v + '"]',
     stats:     (v) => '[data-stab="' + v + '"]',
     integ:     (v) => '[data-inttab="' + v + '"]',
+    card:      (v) => '.int-card[data-card="' + v + '"]',
     dash:      (v) => '[data-role="' + v + '"]',
     replays:   (v) => '[data-rpmain="' + v + '"]',
     rail:      (v) => '.qrail-tab[data-qtab="' + v + '"]',
@@ -126,6 +127,7 @@
     if (spec.assets)  { clickWhenReady(STEP_SEL.tab('media')); callWhenReady('_assetsShow', spec.assets); }
     if (spec.stats)   { clickWhenReady(STEP_SEL.tab('stats')); clickWhenReady(STEP_SEL.stats(spec.stats)); }
     if (spec.integ)   { clickWhenReady(STEP_SEL.tab('integrations')); clickWhenReady(STEP_SEL.integ(spec.integ)); }
+    if (spec.card)    { clickWhenReady(STEP_SEL.tab('integrations')); clickWhenReady(STEP_SEL.integ('store')); clickWhenReady(STEP_SEL.card(spec.card)); }
     if (spec.game)    { callWhenReady('_ghOpen', spec.game); }
     if (spec.dash)    { clickWhenReady(STEP_SEL.tab('principal')); callWhenReady('_dccSetRole', spec.dash); }
     if (spec.replays) { clickWhenReady(STEP_SEL.tab('replays')); clickWhenReady(STEP_SEL.replays(spec.replays)); }
@@ -183,30 +185,35 @@
   // The panel index. `k` is extra search vocabulary and is never displayed. `to` is the
   // destination spec (see nav()); entries whose target does not exist on this install are dropped
   // at build time rather than shipping a result that goes nowhere.
+  // Graphic names come from the panel's one registry (GFX_NAMES, app/01-shell.js), so a result
+  // reads exactly like the Graphics nav, the editor title and the dock.
+  const GN = (k, d) => (window.GFX_NAMES && window.GFX_NAMES[k]) || d;
   const FEATURES = [
     // Graphics scenes (Dashboard ▸ Graphics hub)
-    { n: 'Break / Starting Soon', w: 'Graphics', k: 'countdown timer standby intermission starting soon brb bottom bar replay', to: { gfx: 'break' } },
-    { n: 'Team Intro / Line-up', w: 'Graphics', k: 'lineup line-up starting roster real names footer lower third', to: { gfx: 'intro' } },
-    { n: 'Ticker', w: 'Graphics', k: 'crawl scores news bottom line lower third strap sponsor', to: { gfx: 'ticker' } },
-    { n: 'Desk Show', w: 'Graphics', k: 'preshow panel casters desk hosts', to: { gfx: 'preshow' } },
-    { n: 'Matchup', w: 'Graphics', k: 'head to head versus vs pre-match preview real names players', to: { gfx: 'matchup' } },
-    { n: 'Map Pool / Veto', w: 'Graphics', k: 'veto ban pick maps mapscreen series', to: { gfx: 'veto' } },
-    { n: 'Draft Board', w: 'Graphics', k: 'draft pick ban champion hero lol champselect', to: { gfx: 'draft' } },
-    { n: 'Winner', w: 'Graphics', k: 'winner champion victory congratulations', to: { gfx: 'winner' } },
-    { n: 'Bracket', w: 'Graphics', k: 'bracket tree elimination playoff swiss pools rounds', to: { gfx: 'bracket' } },
-    { n: 'Standings', w: 'Graphics', k: 'standings table leaderboard points league placement record', to: { gfx: 'standings' } },
-    { n: 'Schedule / Upcoming', w: 'Graphics', k: 'schedule upcoming next matches board', to: { gfx: 'schedule' } },
-    { n: 'Spotlight', w: 'Graphics', k: 'spotlight player spotlight team spotlight watchlist teams to watch stat card', to: { gfx: 'spotlight' } },
-    { n: 'Stream Credits', w: 'Graphics', k: 'credits roll thanks for watching staff supporters outro sponsors', to: { gfx: 'credits' } },
+    { n: GN('break', 'Break'), w: 'Graphics', k: 'break starting soon countdown timer standby intermission brb bottom bar replay', to: { gfx: 'break' } },
+    { n: GN('intro', 'Team Intro'), w: 'Graphics', k: 'team intro lineup line-up starting roster real names footer lower third', to: { gfx: 'intro' } },
+    { n: GN('ticker', 'Ticker'), w: 'Graphics', k: 'crawl scores news bottom line lower third strap sponsor', to: { gfx: 'ticker' } },
+    { n: GN('preshow', 'Desk Show'), w: 'Graphics', k: 'preshow panel casters desk hosts', to: { gfx: 'preshow' } },
+    { n: GN('matchup', 'Matchup'), w: 'Graphics', k: 'head to head versus vs pre-match preview real names players', to: { gfx: 'matchup' } },
+    { n: GN('veto', 'Map Pool'), w: 'Graphics', k: 'map pool veto ban pick maps mapscreen series score', to: { gfx: 'veto' } },
+    { n: GN('draft', 'Pick / Ban'), w: 'Graphics', k: 'draft board pick ban champion hero lol champselect', to: { gfx: 'draft' } },
+    { n: GN('winner', 'Winner'), w: 'Graphics', k: 'winner champion victory congratulations post-match', to: { gfx: 'winner' } },
+    { n: GN('bracket', 'Bracket'), w: 'Graphics', k: 'bracket tree elimination playoff swiss pools rounds', to: { gfx: 'bracket' } },
+    { n: GN('standings', 'Standings'), w: 'Graphics', k: 'standings table leaderboard points league placement record', to: { gfx: 'standings' } },
+    { n: GN('schedule', 'Schedule'), w: 'Graphics', k: 'schedule upcoming next matches board', to: { gfx: 'schedule' } },
+    { n: GN('spotlight', 'Teams to Watch'), w: 'Graphics', k: 'teams to watch watchlist spotlight teams team cards', to: { gfx: 'spotlight' } },
+    { n: GN('credits', 'Credits'), w: 'Graphics', k: 'stream credits roll thanks for watching staff supporters outro sponsors', to: { gfx: 'credits' } },
+    // Player Spotlight is its own overlay (one player's stat card), set up on Match > Game settings.
+    { n: 'Player Spotlight', w: 'Match', k: 'player spotlight stat card single player focus mvp', to: { mx: { tab: 'principal', view: 'match' }, flash: 'msp-spotlight' } },
     // Production panes
-    { n: 'Deck', w: 'Dashboard', k: 'deck buttons grid stream deck board triggers cockpit production', to: { mx: { tab: 'principal', view: 'live' } } },
+    { n: 'Deck', w: 'Dashboard', k: 'deck buttons grid board triggers cockpit production', to: { mx: { tab: 'principal', view: 'live' } } },
     { n: 'Match \u2014 Teams & Scorecard', w: 'Dashboard', k: 'match teams score series best of bo3 bo5 blue orange swap smash stocks scoreboard scorecard', to: { mx: { tab: 'principal', view: 'match' } } },
     { n: 'Rundown / Run of Show', w: 'Production', k: 'rundown run of show segments order', to: { prod: 'rundown' } },
     { n: 'Flows', w: 'Production', k: 'flows automation macro actions triggers', to: { prod: 'flows' } },
     { n: 'Hotkeys', w: 'Production', k: 'hotkeys keyboard shortcuts keys bindings', to: { prod: 'hotkeys' } },
     { n: 'NEURAL AI / Director', w: 'Production', k: 'ai director auto switch shield neural', to: { prod: 'director' } },
     // Dashboard
-    { n: 'Show Deck (tonight\u2019s desk)', w: 'Dashboard', k: 'show deck shift preset casters slots allocation handover roles rotation', to: { dash: 'showdeck' } },
+    { n: 'Show Deck (tonight\u2019s desk)', w: 'Dashboard', k: 'show deck tonight desk lineup shift preset casters slots allocation handover roles rotation camera links', to: { talent: 'showdeck' } },
     { n: 'Game Settings', w: 'Dashboard', k: 'game settings rocket league hud overlay style scoreboard style replay style overtime sponsor slots player cams smash stocks fighters tokon format layout', to: { tab: 'principal', flash: 'game-settings-section' } },
     { n: 'Sponsors (desk footer)', w: 'Dashboard', k: 'sponsors desk footer lower third logos active brand ad slots', to: { tab: 'principal', flash: 'adslot-footer' } },
     { n: 'On-Air Talent', w: 'Dashboard', k: 'hosts monitor talent connection status cams live on air', to: { dash: 'hosts' } },
@@ -226,12 +233,11 @@
     { n: 'Crew / Talent Profiles', w: 'Talent', k: 'crew casters host observer profiles staff country social gamertag', to: { talent: 'crew' } },
     { n: 'Camera Feeds', w: 'Production', k: 'cameras vdo ninja feeds rooms invite links talent rooms observers stations', to: { prod: 'cameras' } },
     // Video editor
-    { n: 'Replay Studio', w: 'Replays', k: 'replays replay studio player capture clips trim video editor highlights playlists montage buffer instant replay', to: { replays: 'editor' } },
-    { n: 'Exports', w: 'Replays', k: 'export render encode mp4', to: { replays: 'exports' } },
+    { n: 'Replay Studio', w: 'Replays', k: 'replays replay studio player capture clips trim video editor highlights playlists montage buffer instant replay export render encode mp4', to: { tab: 'replays' } },
     // Assets
     { n: 'Media Library', w: 'Assets', k: 'media images assets uploads library stingers', to: { assets: 'media' } },
     { n: 'Scene / Overlay Sources', w: 'Assets', k: 'scenes overlays browser source url obs background fill opacity edit html preview', to: { assets: 'overlays' } },
-    { n: 'Brand Kits & Producer Profiles', w: 'Assets', k: 'brand kit sponsors packages logo colours colors profile export zip', to: { assets: 'profiles' } },
+    { n: 'Brand Kits & Producer Profiles', w: 'Assets', k: 'brand kit sponsors packages logo colours colors profile export zip', to: { mx: { tab: 'principal', view: 'sponsors' } } },
     // Analytics
     { n: 'Analytics Overview', w: 'Analytics', k: 'analytics overview stats dashboard', to: { stats: 'overview' } },
     { n: 'Broadcasts', w: 'Analytics', k: 'broadcasts sessions history streams', to: { stats: 'broadcasts' } },
@@ -264,10 +270,41 @@
     { n: 'Rocket League Automation', w: 'Settings', k: 'rl rocket league kickoff scene scoreboard replay transitions stats api pause auto save replay clip each goal post game cut casters after scoreboard', to: { game: 'rocket-league:automation' } },
     { n: 'Replays & Clips', w: 'Settings', k: 'replay buffer clips montage encoder folders staging', to: { settings: 'replays', flash: 'set-sec-replays' } },
     { n: 'Brand Kits', w: 'Settings', k: 'brand kit sponsors packages logo colours colors', to: { settings: 'brandkits', flash: 'set-sec-brandkits' } },
+    { n: 'Interface style (Classic / Modern)', w: 'Settings', k: 'interface style layout classic modern ui look sidebar', to: { settings: 'appearance', flash: 'settings-ui-style' } },
+    { n: 'Performance', w: 'Settings', k: 'performance cpu fps smooth lag slow previews animations priority background load', to: { settings: 'performance' } },
+    { n: 'Match titles / VOD names', w: 'Settings', k: 'match titles stream title vod naming twitch title format', to: { settings: 'broadcast', flash: 'settings-match-titles' } },
+    { n: 'OBS password and connection', w: 'Apps', k: 'obs password websocket connect host port streamlabs vmix', to: { integ: 'switcher', flash: 'input-obs-password' } },
+    { n: 'Stream Deck (Elgato)', w: 'Apps', k: 'stream deck elgato streamdeck keys plugin buttons hardware', to: { card: 'streamdeck' } },
+    { n: 'Overwolf relay (Valorant, Rainbow Six)', w: 'Game setup', k: 'relay overwolf pair pairing companion valorant rainbow six r6 overwatch live data', to: { game: 'valorant' } },
     { n: 'Settings', w: 'Settings', k: 'settings preferences options organization org cloud account update bug report tour getting started', to: { tab: 'ajustes' } },
     { n: 'Roles & Permissions', w: 'Roles', k: 'roles permissions seats org members access', to: { tab: 'roles' } }
   ];
   FEATURES.forEach((f) => { f.group = 'Panels'; f.go = function () { nav(f.to); }; });
+
+  // Modern names (UX-39/41): the same rows, labelled with the names the Modern layout shows. Classic
+  // keeps its own names. The Modern name is also search vocabulary, so 'automations' finds Flows.
+  const isModern = () => document.documentElement.getAttribute('data-ui') === 'modern';
+  const N_MODERN = {
+    'Flows': 'Automations', 'NEURAL AI / Director': 'AI director', 'Rundown / Run of Show': 'Rundown',
+    'Show Deck (tonight\u2019s desk)': 'Tonight (desk lineup)', 'Integrations': 'Connected apps',
+    'Camera Feeds': 'Cameras', 'Brand Kits & Producer Profiles': 'Brand kits and profiles',
+  };
+  const W_MODERN = { Production: 'Rundown', Marketplace: 'Apps', 'Quick rail': 'Live dock', Assets: 'Media' };
+  const W_ROW_MODERN = { 'Camera Feeds': 'Talent', 'Brand Kits & Producer Profiles': 'Brand', 'Show Deck (tonight\u2019s desk)': 'Talent' };
+  FEATURES.forEach((f) => {
+    const mn = N_MODERN[f.n] || (/^Quick Rail \u2014 /.test(f.n) ? f.n.replace(/^Quick Rail/, 'Live dock') : '');
+    if (mn) { f.mn = mn; f.k = (f.k || '') + ' ' + mn.toLowerCase(); }
+    const mw = W_ROW_MODERN[f.n] || W_MODERN[f.w];
+    if (mw) f.mw = mw;
+  });
+  const shownName = (r) => (isModern() && r.mn) || r.n;
+  const shownWhere = (r) => (isModern() && r.mw) || r.w;
+  // Dock tabs the Modern layout hides: their rows would open nothing a Modern producer can see.
+  const railHidden = (r) => {
+    if (!r.to || !r.to.rail || !isModern()) return false;
+    const b = document.querySelector(STEP_SEL.rail(r.to.rail));
+    return !b || getComputedStyle(b).display === 'none';
+  };
 
   /* A result that goes nowhere is worse than no result, so the index is filtered against the DOM
    * once at startup: an entry whose destination control is missing (a pane this build doesn't
@@ -459,9 +496,12 @@
     function obs() {
       const o = st().obs || {};
       const out = [];
-      (o.availableScenes || []).forEach((s) => out.push({
-        n: s, sub: (o.currentScene === s ? 'On air' : 'OBS scene'), w: 'Scene', group: 'Dashboard',
-        k: 'obs scene', go: () => nav({ mx: { tab: 'principal', view: 'live' } })
+      // A scene result is an action: Enter cuts to it (Studio Mode: puts it in Preview), like the dock.
+      const studio = typeof window.studioModeOn === 'function' && window.studioModeOn();
+      (o.connected ? (o.availableScenes || []) : []).filter((s) => !/^═/.test(s)).forEach((s) => out.push({
+        n: s, sub: (o.currentScene === s ? 'On program now' : studio ? 'Put in Preview' : 'Cut to this scene'), w: 'Scene', group: 'Actions',
+        k: 'obs scene cut switch go to take',
+        go: () => { if (typeof window.cutOrPreviewScene === 'function') window.cutOrPreviewScene(s); }
       }));
       (o.audioInputs || []).forEach((a) => a && a.name && out.push({
         n: a.name, sub: a.muted ? 'Muted' : 'Audio input', w: 'Audio', group: 'Dashboard',
@@ -471,6 +511,41 @@
         n: s.source, sub: s.scene || 'OBS source', w: 'Source', group: 'Dashboard',
         k: 'obs source show hide ' + (s.scene || ''), go: () => nav({ mx: { tab: 'principal', view: 'live' } })
       }));
+      return out;
+    },
+
+    // Live actions, ranked first: show or hide a graphic, hide everything, add a minute to the
+    // break, clear the RL scoreboard. Each one sends what the dock's own control sends.
+    function actions() {
+      const s = st();
+      const out = [];
+      const ov = (typeof ONAIR_SCENES !== 'undefined' && ONAIR_SCENES) || window.ONAIR_SCENES || [];
+      const isOn = (x) => (typeof window.onairIsOn === 'function' ? window.onairIsOn(x, s) : false);
+      ov.forEach((x) => {
+        const on = isOn(x);
+        out.push({
+          n: (on ? 'Hide ' : 'Show ') + x.label, sub: on ? 'On air now' : 'Put on air', w: 'Graphic', group: 'Actions',
+          k: 'show hide on air off air put take graphic overlay ' + x.key + ' ' + x.label,
+          go: () => {
+            if (on) { if (typeof window.hideOnAir === 'function') window.hideOnAir(x.key); }
+            else if (typeof window.onairShow === 'function') window.onairShow(x);
+            else if (typeof send === 'function') send(x.msg, x.showData || { visible: true });
+          }
+        });
+      });
+      out.push({ n: 'Hide all graphics', sub: 'Take every graphic off air', w: 'Graphic', group: 'Actions', k: 'hide all clear everything off air panic clean',
+        go: () => { if (typeof window.hideEverything === 'function') window.hideEverything(); } });
+      if (typeof adjustTimer === 'function') {
+        out.push({ n: 'Break timer +1:00', sub: 'Add a minute to the break', w: 'Timer', group: 'Actions', k: 'break timer countdown add minute extend more time plus',
+          go: () => adjustTimer(60) });
+     }
+      if (s.activeGame === 'rocket-league') {
+        out.push({ n: 'Clear scoreboard', sub: 'Take the post-game board off the HUD', w: 'Rocket League', group: 'Actions', k: 'clear scoreboard post game board hud reset rl',
+          go: () => {
+            const ask = typeof appConfirm === 'function' ? appConfirm('Take the post-game scoreboard off the HUD now? The series score and team names are kept.', 'Clear scoreboard') : Promise.resolve(true);
+            Promise.resolve(ask).then((ok) => { if (ok && typeof send === 'function') send('clear_scoreboard', {}); });
+          } });
+      }
       return out;
     },
 
@@ -552,7 +627,7 @@
 
   // ── Query ──
   function collect() {
-    const rows = LIVE_FEATURES.slice();
+    const rows = LIVE_FEATURES.filter((r) => !railHidden(r));
     for (let i = 0; i < PROVIDERS.length; i++) {
       try {
         const got = PROVIDERS[i]();
@@ -605,6 +680,8 @@
     // Groups whose best hit is stronger come first, so typing a team name doesn't bury Teams
     // under Panels just because Panels is listed first.
     order.sort((a, b) => byGroup[b][0].s - byGroup[a][0].s);
+    // Live actions lead whenever one matches: mid-show, doing the thing beats going to its page.
+    if (byGroup.Actions) { order.splice(order.indexOf('Actions'), 1); order.unshift('Actions'); }
 
     const out = [];
     for (let g = 0; g < order.length && out.length < TOTAL_CAP; g++) {
@@ -670,10 +747,10 @@
         + ' class="navsearch-item' + (idx === active ? ' is-active' : '') + '" data-i="' + idx + '"'
         + ' aria-selected="' + (idx === active) + '">'
         + '<span class="navsearch-main">'
-          + '<b>' + S.highlight(r.n, q) + '</b>'
+          + '<b>' + S.highlight(shownName(r), q) + '</b>'
           + (r.sub ? '<i class="navsearch-sub">' + S.highlight(r.sub, q) + '</i>' : '')
         + '</span>'
-        + '<span class="navsearch-where">' + esc(r.w) + '</span>'
+        + '<span class="navsearch-where">' + esc(shownWhere(r)) + '</span>'
         + '</button>';
     }
     panel.innerHTML = html;

@@ -33,7 +33,9 @@ function idDefined(id) {
 function attrDefined(attr, val) {
   if (html.includes(attr + '="' + val + '"')) return true;
   // Generated markup: data-pd="${k}" with the key listed elsewhere in the script.
-  return js.includes(attr + '="' + val + '"') || (js.includes(attr + '="${') && js.includes("'" + val + "'"));
+  return js.includes(attr + '="' + val + '"') || (js.includes(attr + '="${') && js.includes("'" + val + "'"))
+    // Set from a registry: setAttribute('data-mx-item', n.id) over NAV entries { id: 'sponsors', ... }.
+    || (js.includes("setAttribute('" + attr + "'") && js.includes("id: '" + val + "'"));
 }
 function classDefined(cls) {
   return new RegExp('class="[^"]*\\b' + reEsc(cls) + '\\b').test(html) || new RegExp('[\'" ]' + reEsc(cls) + '[\'" ]').test(js);

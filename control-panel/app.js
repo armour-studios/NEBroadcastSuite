@@ -82,6 +82,16 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 // ── Settings page: OBS-style category rail (left nav + filtered sections) ─────
 // The Settings page is one page of many `<section data-setcat="...">` blocks. The left rail filters
 // which category's sections are visible, so the long scroll becomes a tabbed, OBS-style dialog.
+// One display name per graphic (UX-41). Keys are the Graphics editor keys plus the trigger keys
+// the dock, bottom bar and rundown use (breakScreen = break, watchlist = spotlight, upcoming = schedule).
+const GFX_NAMES = {
+  break: 'Break', winner: 'Winner', intro: 'Team Intro', matchup: 'Matchup', ticker: 'Ticker',
+  preshow: 'Desk Show', series: 'Series Score', veto: 'Map Pool', draft: 'Pick / Ban', seriesstats: 'Series Stats',
+  spotlight: 'Teams to Watch', standings: 'Standings', schedule: 'Schedule', bracket: 'Bracket', credits: 'Credits',
+  brdrop: 'Drop Map', brcompare: 'Comparison', brvictory: 'Victory Royale',
+  breakScreen: 'Break', watchlist: 'Teams to Watch', upcoming: 'Schedule',
+};
+window.GFX_NAMES = GFX_NAMES;
 // A producer's scene press. In OBS Studio Mode it stages the scene in Preview (Take airs it), the
 // way OBS's own buttons behave; otherwise it cuts Program. Automations still cut directly.
 function studioModeOn(s) { s = s || currentState || {}; return !!(s.obs && s.obs.studioMode && s.obs.connected) && !(s.switcher && s.switcher.target === 'vmix'); }
@@ -2856,30 +2866,30 @@ function gfxShow(key) {
   // Push to Live (top bar) is the only action they need.
   const SCENE_META = {
     // liveEdit: the title and message reach the overlay as you type (doBreakPreview), Apply or not.
-    break:     { name: 'Break / Starting Soon', link: 'countdown.html',       hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
-    winner:    { name: 'Winner / Post-match',   link: 'winner.html',          hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
-    intro:     { name: 'Team Line-up / Intro',  link: 'intro.html',           hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
-    ticker:    { name: 'Ticker',                link: 'ticker.html',          hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-ticker-apply' },
+    break:     { name: GFX_NAMES.break, link: 'countdown.html',       hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
+    winner:    { name: GFX_NAMES.winner,   link: 'winner.html',          hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
+    intro:     { name: GFX_NAMES.intro,  link: 'intro.html',           hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
+    ticker:    { name: GFX_NAMES.ticker,                link: 'ticker.html',          hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-ticker-apply' },
     // Standalone OBS scene (like duorow/quaddesk) — not a gfx.html layer, so "Push Live" can't mean
     // "toggle a layer" here. standaloneScene names the real OBS/vMix scene this graphic lives on;
     // the top-bar button cuts the switcher straight to it instead of calling doPush().
-    preshow:   { name: 'Desk Show',              link: 'preshow.html',         hasClear: false, hasQueue: false, hasPush: true, standaloneScene: 'Desk Show' },
-    series:    { name: 'Series Score',          link: 'series.html',          hasClear: true,  hasQueue: false, hasPush: true  },
-    matchup:   { name: 'Pre-Match Lineup',      link: 'matchup.html',         hasClear: true,  hasQueue: false, hasPush: true  },
-    seriesstats: { name: 'Series Stats',        link: 'rl-series-stats.html', hasClear: true,  hasQueue: false, hasPush: true,  popout: true, rlOnly: true },
-    veto:      { name: 'Map Pool',               link: 'mapscreen.html',       hasClear: true,  hasQueue: false, hasPush: true,  clearId: 'btn-hide-veto-gfx', pushId: 'btn-show-veto-gfx', popout: true },
-    draft:     { name: 'Pick / Ban',            link: 'draft.html',           hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
-    spotlight: { name: 'Spotlight',             link: 'watchlist.html',       hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
-    standings: { name: 'Standings',             link: 'standings.html',       hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-gfx-standings-push', clearId: 'btn-gfx-standings-clear', popout: true },
-    schedule:  { name: 'Schedule',              link: 'schedule.html',        hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-gfx-schedule-push', clearId: 'btn-hide-schedule-gfx', popout: true },
-    bracket:   { name: 'Bracket',               link: 'bracket.html',         hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
-    credits:   { name: 'Stream Credits',        link: 'stream-credits.html',  hasClear: true,  hasQueue: false, hasPush: true  },
+    preshow:   { name: GFX_NAMES.preshow,              link: 'preshow.html',         hasClear: false, hasQueue: false, hasPush: true, standaloneScene: 'Desk Show' },
+    series:    { name: GFX_NAMES.series,          link: 'series.html',          hasClear: true,  hasQueue: false, hasPush: true  },
+    matchup:   { name: GFX_NAMES.matchup,      link: 'matchup.html',         hasClear: true,  hasQueue: false, hasPush: true  },
+    seriesstats: { name: GFX_NAMES.seriesstats,        link: 'rl-series-stats.html', hasClear: true,  hasQueue: false, hasPush: true,  popout: true, rlOnly: true },
+    veto:      { name: GFX_NAMES.veto,               link: 'mapscreen.html',       hasClear: true,  hasQueue: false, hasPush: true,  clearId: 'btn-hide-veto-gfx', pushId: 'btn-show-veto-gfx', popout: true },
+    draft:     { name: GFX_NAMES.draft,            link: 'draft.html',           hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
+    spotlight: { name: GFX_NAMES.spotlight,             link: 'watchlist.html',       hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
+    standings: { name: GFX_NAMES.standings,             link: 'standings.html',       hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-gfx-standings-push', clearId: 'btn-gfx-standings-clear', popout: true },
+    schedule:  { name: GFX_NAMES.schedule,              link: 'schedule.html',        hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-gfx-schedule-push', clearId: 'btn-hide-schedule-gfx', popout: true },
+    bracket:   { name: GFX_NAMES.bracket,               link: 'bracket.html',         hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
+    credits:   { name: GFX_NAMES.credits,        link: 'stream-credits.html',  hasClear: true,  hasQueue: false, hasPush: true  },
     // Battle-royale scenes. Their CONTENT is driven from Match — Lobby (that's where the field
     // is), so these entries exist to make them pushable/clearable from the same Graphics rail as
     // everything else — hasApply is off because there's nothing here to save.
-    brdrop:    { name: 'Drop Map',              link: 'fn-dropmap.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
-    brcompare: { name: 'Comparison Card',       link: 'fn-compare.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
-    brvictory: { name: 'Victory Royale',        link: 'fn-victory.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
+    brdrop:    { name: GFX_NAMES.brdrop,              link: 'fn-dropmap.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
+    brcompare: { name: GFX_NAMES.brcompare,       link: 'fn-compare.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
+    brvictory: { name: GFX_NAMES.brvictory,        link: 'fn-victory.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
   };
 
   let currentKey = 'break';
@@ -3713,7 +3723,7 @@ function gfxShow(key) {
   document.querySelectorAll('#ev-subnav .ev-subnav-btn[data-evtab="spotlight"], #ev-subnav .ev-subnav-btn[data-evtab="brackets"]').forEach((b) => b.remove());
 
   // Queue buttons (hidden delegation targets wired here).
-  const QUEUE_LABELS = { break: 'Break / Starting Soon', winner: 'Winner Screen', intro: 'Team Line-up', veto: 'Map Veto' };
+  const QUEUE_LABELS = { break: GFX_NAMES.break, winner: GFX_NAMES.winner, intro: GFX_NAMES.intro, veto: GFX_NAMES.veto };
   ['break', 'winner', 'intro', 'veto'].forEach((scene) => {
     const btn = document.getElementById('btn-queue-' + scene);
     if (!btn) return;
@@ -7653,7 +7663,7 @@ el('check-swap-sides')?.addEventListener('change', function () {
 // ── Bottom-bar customize: pin any scene / overlay / trigger as a quick button ──
 // Pinned model: [{ t:'scene'|'overlay'|'trigger', k }]. Old string arrays migrate to scenes.
 const BB_PINNED_KEY = 'ne_bb_pinned_v2';
-const BB_TRIGGER_LABELS = { breakScreen: 'Countdown', winner: 'Winner', intro: 'Line-up', watchlist: 'Teams to Watch', spotlight: 'Teams to Watch', veto: 'Map Veto' };
+const BB_TRIGGER_LABELS = { breakScreen: GFX_NAMES.breakScreen, winner: GFX_NAMES.winner, intro: GFX_NAMES.intro, watchlist: GFX_NAMES.watchlist, spotlight: GFX_NAMES.spotlight, veto: GFX_NAMES.veto };
 // The Teams-to-Watch trigger used to be keyed 'spotlight'; saved pins / rundown segments still carry it.
 const trigStateKey = (k) => (k === 'spotlight' ? 'watchlist' : k);
 function bbPinned() {
@@ -8675,6 +8685,13 @@ function applyState(data) {
 
   // Main Banner (global fallback — uses data.mainBanner, not the kit-aware data.banner)
   const mainBanner = data.mainBanner || data.banner;
+  // Which banner is on air: this one only while no client kit is live (UX-42).
+  const bInUse = el('banner-default-inuse');
+  if (bInUse) {
+    const liveKit = data.activeBrandKitId && (data.brandKits || []).find((k) => k && k.id === data.activeBrandKitId);
+    bInUse.textContent = liveKit ? 'Not in use: ' + (liveKit.name || 'a brand kit') + ' is live, so its banner and interval apply' : 'In use now';
+    bInUse.dataset.on = liveKit ? '0' : '1';
+  }
   if (mainBanner) {
     const cbVisible = el('check-banner-visible');
     if (cbVisible && document.activeElement !== cbVisible) cbVisible.checked = !!mainBanner.visible;
@@ -18101,15 +18118,15 @@ document.addEventListener('click', (e) => {
 // Toggleable scenes: each drives a visibility flag in full_state via `msg`.
 const ONAIR_SCENES = [
   { key: 'casters',   label: 'Casters / Desk',   msg: 'set_casters_visibility', path: 'casters.visible' },
-  { key: 'break',     label: 'Break / Countdown', msg: 'set_break',             path: 'breakScreen.visible' },
-  { key: 'winner',    label: 'Winner',            msg: 'set_winner',            path: 'winner.visible' },
-  { key: 'intro',     label: 'Team Intro',        msg: 'set_intro',             path: 'intro.visible' },
+  { key: 'break',     label: GFX_NAMES.break,    msg: 'set_break',             path: 'breakScreen.visible' },
+  { key: 'winner',    label: GFX_NAMES.winner,    msg: 'set_winner',            path: 'winner.visible' },
+  { key: 'intro',     label: GFX_NAMES.intro,     msg: 'set_intro',             path: 'intro.visible' },
   // Matchup has no independent visible flag — it's active when gfxActive === 'matchup'.
   // check() is used for on-detection; showData/hideData carry the correct WS payload.
-  { key: 'matchup',   label: 'Matchup',           msg: 'set_gfx_active',        path: 'gfxActive',
+  { key: 'matchup',   label: GFX_NAMES.matchup,   msg: 'set_gfx_active',        path: 'gfxActive',
     check: (s) => !!(s && s.gfxActive === 'matchup'),
     showData: { scene: 'matchup' }, hideData: { scene: null } },
-  { key: 'veto',      label: 'Map Pool / Series', msg: 'set_veto',              path: 'veto.visible' },
+  { key: 'veto',      label: GFX_NAMES.veto,      msg: 'set_veto',              path: 'veto.visible' },
   { key: 'draft',     label: 'Pick / Ban',        msg: 'draft_visible',         path: 'draft.visible' },
   { key: 'seriesstats', label: 'Series Stats',    msg: 'set_series_stats',      path: 'seriesStats.visible' },
   { key: 'bracket',   label: 'Bracket',           msg: 'set_bracket_settings',  path: 'bracket.visible' },
@@ -18123,7 +18140,7 @@ const ONAIR_SCENES = [
     check: (s) => !!(s && s.gfxActive === 'spotlight') },
   { key: 'teamspot',  label: 'Team Spotlight',    msg: 'set_team_spotlight',    path: 'teamSpotlight.visible' },
   { key: 'banner',    label: 'Sponsor Banner',    msg: 'set_banner_visibility', path: 'banner.visible' },
-  { key: 'credits',   label: 'Stream Credits',    msg: 'set_credits',          path: 'credits.visible' }
+  { key: 'credits',   label: GFX_NAMES.credits,   msg: 'set_credits',          path: 'credits.visible' }
 ];
 window.ONAIR_SCENES = ONAIR_SCENES;   // TDZ-safe handle for early-init render hooks
 
@@ -20237,9 +20254,9 @@ const QK_PUT = [
   { label: 'Break',     trig: 'breakScreen', toggle: 'ck-break-toggle',     scene: 'break',    cfg: true },
   { label: 'Matchup',   trig: 'matchup',     toggle: 'ck-matchup-toggle',   scene: 'matchup' },
   { label: 'Winner',    trig: 'winner',      toggle: 'ck-winner-toggle',    scene: 'winner',   cfg: true, sideSel: 'ck-winner-side' },
-  { label: 'Line-up',   trig: 'intro',       toggle: 'ck-intro-toggle',     scene: 'intro',    cfg: true, sideSel: 'ck-intro-side' },
+  { label: GFX_NAMES.intro, trig: 'intro',       toggle: 'ck-intro-toggle',     scene: 'intro',    cfg: true, sideSel: 'ck-intro-side' },
   { label: 'Map Pool',  trig: 'veto',        toggle: 'ck-veto-toggle',      scene: 'veto' },
-  { label: 'Teams',     trig: 'watchlist',   toggle: 'ck-spotlight-toggle', scene: 'spotlight' },
+  { label: GFX_NAMES.watchlist, trig: 'watchlist',   toggle: 'ck-spotlight-toggle', scene: 'spotlight' },
   { label: 'Schedule',  trig: 'upcoming',    toggle: 'ck-schedule-toggle',  scene: 'schedule' },
   { label: 'Bracket',   gfx: 'bracket' },
   { label: 'Standings', gfx: 'standings' },
@@ -20469,7 +20486,7 @@ function renderQuickPanel(data) {
   const gfxEl = el('qk-now-gfx');
   if (gfxEl) {
     const g = (data.gfxActive && typeof data.gfxActive === 'string') ? data.gfxActive : '';
-    const nice = g ? (({ break: 'Break', winner: 'Winner', intro: 'Line-up', matchup: 'Matchup', veto: 'Map Pool', bracket: 'Bracket', standings: 'Standings', schedule: 'Schedule', spotlight: 'Spotlight', credits: 'Credits' })[g] || g) : '';
+    const nice = g ? (GFX_NAMES[g] || g) : '';
     if (nice) { gfxEl.textContent = nice; gfxEl.style.display = ''; } else { gfxEl.style.display = 'none'; }
   }
   // Run of Show cockpit — the production phase controller: what phase we're on, next, and back.
@@ -29080,7 +29097,7 @@ if (!localStorage.getItem(DECK_KEY)) {
     { id: deckId(), type: 'view', target: 'scoreboard', label: 'Scoreboard', color: '#3b82f6' },
     { id: deckId(), type: 'trigger', target: 'breakScreen', label: 'Countdown', color: '#f59e0b' },
     { id: deckId(), type: 'trigger', target: 'winner', label: 'Winner', color: '#22c55e' },
-    { id: deckId(), type: 'trigger', target: 'intro', label: 'Line-up', color: '#22c55e' },
+    { id: deckId(), type: 'trigger', target: 'intro', label: GFX_NAMES.intro, color: '#22c55e' },
   ];
 }
 window._deck = _deck;
@@ -29460,6 +29477,7 @@ function onairShow(s) { const trig = onairTrig(s.key); if (trig) send(trig.msg, 
 // Resolve whether a scene is currently on — prefers a custom check() over the dot-path, so scenes
 // like Matchup (detected via gfxActive, not a dedicated .visible flag) work correctly.
 function onairIsOn(s, state) { return s.check ? s.check(state) : !!gfxPathVal(state, s.path); }
+window.onairShow = onairShow; window.onairIsOn = onairIsOn;   // Ctrl+K actions (navsearch.js)
 // Auto-cut OBS — the Graphics top bar's armed "cut to this scene when a graphic goes live" switch.
 // Push Live, the Go-Live triggers and the trigger gear all fire this; every on-air surface has to,
 // or a graphic pushed from one board goes live on gfx.html while OBS stays on the previous scene.
@@ -29703,7 +29721,7 @@ function rdActive() {
 let _rdSegs = rdActive().segs;
 let _rdRunning = false, _rdIdx = -1, _rdTimer = null, _rdEditIdx = -1;
 function rdSave() { rdActive().segs = _rdSegs; try { localStorage.setItem(RDS_KEY, JSON.stringify(_rdStore)); } catch {} }
-const RD_TRIGGERS = [['breakScreen', 'Countdown'], ['winner', 'Winner'], ['intro', 'Line-up'], ['spotlight', 'Teams to Watch'], ['veto', 'Map Veto']];
+const RD_TRIGGERS = [['breakScreen', GFX_NAMES.breakScreen], ['winner', GFX_NAMES.winner], ['intro', GFX_NAMES.intro], ['spotlight', GFX_NAMES.spotlight], ['veto', GFX_NAMES.veto]];
 function rdTargetLabel(seg) {
   if (seg.type === 'scene') return seg.target || '(no scene)';
   if (seg.type === 'trigger') return (RD_TRIGGERS.find((t) => t[0] === seg.target) || [, seg.target])[1];

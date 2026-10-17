@@ -79,6 +79,16 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 // ── Settings page: OBS-style category rail (left nav + filtered sections) ─────
 // The Settings page is one page of many `<section data-setcat="...">` blocks. The left rail filters
 // which category's sections are visible, so the long scroll becomes a tabbed, OBS-style dialog.
+// One display name per graphic (UX-41). Keys are the Graphics editor keys plus the trigger keys
+// the dock, bottom bar and rundown use (breakScreen = break, watchlist = spotlight, upcoming = schedule).
+const GFX_NAMES = {
+  break: 'Break', winner: 'Winner', intro: 'Team Intro', matchup: 'Matchup', ticker: 'Ticker',
+  preshow: 'Desk Show', series: 'Series Score', veto: 'Map Pool', draft: 'Pick / Ban', seriesstats: 'Series Stats',
+  spotlight: 'Teams to Watch', standings: 'Standings', schedule: 'Schedule', bracket: 'Bracket', credits: 'Credits',
+  brdrop: 'Drop Map', brcompare: 'Comparison', brvictory: 'Victory Royale',
+  breakScreen: 'Break', watchlist: 'Teams to Watch', upcoming: 'Schedule',
+};
+window.GFX_NAMES = GFX_NAMES;
 // A producer's scene press. In OBS Studio Mode it stages the scene in Preview (Take airs it), the
 // way OBS's own buttons behave; otherwise it cuts Program. Automations still cut directly.
 function studioModeOn(s) { s = s || currentState || {}; return !!(s.obs && s.obs.studioMode && s.obs.connected) && !(s.switcher && s.switcher.target === 'vmix'); }

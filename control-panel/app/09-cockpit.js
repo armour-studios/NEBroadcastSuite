@@ -855,9 +855,9 @@ const QK_PUT = [
   { label: 'Break',     trig: 'breakScreen', toggle: 'ck-break-toggle',     scene: 'break',    cfg: true },
   { label: 'Matchup',   trig: 'matchup',     toggle: 'ck-matchup-toggle',   scene: 'matchup' },
   { label: 'Winner',    trig: 'winner',      toggle: 'ck-winner-toggle',    scene: 'winner',   cfg: true, sideSel: 'ck-winner-side' },
-  { label: 'Line-up',   trig: 'intro',       toggle: 'ck-intro-toggle',     scene: 'intro',    cfg: true, sideSel: 'ck-intro-side' },
+  { label: GFX_NAMES.intro, trig: 'intro',       toggle: 'ck-intro-toggle',     scene: 'intro',    cfg: true, sideSel: 'ck-intro-side' },
   { label: 'Map Pool',  trig: 'veto',        toggle: 'ck-veto-toggle',      scene: 'veto' },
-  { label: 'Teams',     trig: 'watchlist',   toggle: 'ck-spotlight-toggle', scene: 'spotlight' },
+  { label: GFX_NAMES.watchlist, trig: 'watchlist',   toggle: 'ck-spotlight-toggle', scene: 'spotlight' },
   { label: 'Schedule',  trig: 'upcoming',    toggle: 'ck-schedule-toggle',  scene: 'schedule' },
   { label: 'Bracket',   gfx: 'bracket' },
   { label: 'Standings', gfx: 'standings' },
@@ -1087,7 +1087,7 @@ function renderQuickPanel(data) {
   const gfxEl = el('qk-now-gfx');
   if (gfxEl) {
     const g = (data.gfxActive && typeof data.gfxActive === 'string') ? data.gfxActive : '';
-    const nice = g ? (({ break: 'Break', winner: 'Winner', intro: 'Line-up', matchup: 'Matchup', veto: 'Map Pool', bracket: 'Bracket', standings: 'Standings', schedule: 'Schedule', spotlight: 'Spotlight', credits: 'Credits' })[g] || g) : '';
+    const nice = g ? (GFX_NAMES[g] || g) : '';
     if (nice) { gfxEl.textContent = nice; gfxEl.style.display = ''; } else { gfxEl.style.display = 'none'; }
   }
   // Run of Show cockpit — the production phase controller: what phase we're on, next, and back.

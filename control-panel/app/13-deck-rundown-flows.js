@@ -18,7 +18,7 @@ if (!localStorage.getItem(DECK_KEY)) {
     { id: deckId(), type: 'view', target: 'scoreboard', label: 'Scoreboard', color: '#3b82f6' },
     { id: deckId(), type: 'trigger', target: 'breakScreen', label: 'Countdown', color: '#f59e0b' },
     { id: deckId(), type: 'trigger', target: 'winner', label: 'Winner', color: '#22c55e' },
-    { id: deckId(), type: 'trigger', target: 'intro', label: 'Line-up', color: '#22c55e' },
+    { id: deckId(), type: 'trigger', target: 'intro', label: GFX_NAMES.intro, color: '#22c55e' },
   ];
 }
 window._deck = _deck;
@@ -398,6 +398,7 @@ function onairShow(s) { const trig = onairTrig(s.key); if (trig) send(trig.msg, 
 // Resolve whether a scene is currently on — prefers a custom check() over the dot-path, so scenes
 // like Matchup (detected via gfxActive, not a dedicated .visible flag) work correctly.
 function onairIsOn(s, state) { return s.check ? s.check(state) : !!gfxPathVal(state, s.path); }
+window.onairShow = onairShow; window.onairIsOn = onairIsOn;   // Ctrl+K actions (navsearch.js)
 // Auto-cut OBS — the Graphics top bar's armed "cut to this scene when a graphic goes live" switch.
 // Push Live, the Go-Live triggers and the trigger gear all fire this; every on-air surface has to,
 // or a graphic pushed from one board goes live on gfx.html while OBS stays on the previous scene.
@@ -641,7 +642,7 @@ function rdActive() {
 let _rdSegs = rdActive().segs;
 let _rdRunning = false, _rdIdx = -1, _rdTimer = null, _rdEditIdx = -1;
 function rdSave() { rdActive().segs = _rdSegs; try { localStorage.setItem(RDS_KEY, JSON.stringify(_rdStore)); } catch {} }
-const RD_TRIGGERS = [['breakScreen', 'Countdown'], ['winner', 'Winner'], ['intro', 'Line-up'], ['spotlight', 'Teams to Watch'], ['veto', 'Map Veto']];
+const RD_TRIGGERS = [['breakScreen', GFX_NAMES.breakScreen], ['winner', GFX_NAMES.winner], ['intro', GFX_NAMES.intro], ['spotlight', GFX_NAMES.spotlight], ['veto', GFX_NAMES.veto]];
 function rdTargetLabel(seg) {
   if (seg.type === 'scene') return seg.target || '(no scene)';
   if (seg.type === 'trigger') return (RD_TRIGGERS.find((t) => t[0] === seg.target) || [, seg.target])[1];

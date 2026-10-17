@@ -3201,7 +3201,7 @@
   <div class="talent-deck" id="talent-deck">
     <div class="td-head">
       <div class="td-head-titles">
-        <span class="td-title">Show Deck</span>
+        <span class="td-title">Desk lineup</span>
         <span class="td-sub">Tonight's desk lineup &mdash; drives the caster overlays &amp; DCC</span>
       </div>
       <div class="td-head-opts">
@@ -5412,7 +5412,7 @@
               <button class="gfx-sidenav-btn" data-gfxscene="matchup">Matchup</button>
               <!-- Series lives inside Map Pool now (same underlying pick/ban data) — see the
                    Map Pool / Series mode toggle at the top of that scene's panel. -->
-              <button class="gfx-sidenav-btn" data-gfxscene="veto">Map Pool / Series</button>
+              <button class="gfx-sidenav-btn" data-gfxscene="veto" title="Map Pool, with the Series score mode inside">Map Pool</button>
               <button class="gfx-sidenav-btn" data-gfxscene="draft">Pick / Ban</button>
               <button class="gfx-sidenav-btn" data-gfxscene="seriesstats" id="gfx-tab-seriesstats">Series Stats</button>
             </div>
@@ -5434,7 +5434,7 @@
               <span class="gfx-nav-cat-label">Talent &amp; Features</span>
             </button>
             <div class="gfx-nav-group-items">
-              <button class="gfx-sidenav-btn" data-gfxscene="spotlight" id="gfx-tab-spotlight">Spotlight</button>
+              <button class="gfx-sidenav-btn" data-gfxscene="spotlight" id="gfx-tab-spotlight">Teams to Watch</button>
               <button class="gfx-sidenav-btn" data-gfxscene="winner">Winner</button>
               <button class="gfx-sidenav-btn" data-gfxscene="credits">Credits</button>
             </div>
@@ -6915,7 +6915,7 @@
         <p class="section-desc" style="margin:0;max-width:720px;">Automations — <strong>when</strong> something happens, <strong>do</strong> a sequence of actions (cut scenes, trigger graphics, push playlists, post chat…). Fire them manually, on game events, countdowns, scene changes and more. Run of Show segments can trigger a Flow too.</p>
       </div>
       <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;">
-        <input type="text" id="flow-search" class="input-text" placeholder="Search flows…" style="width:150px;">
+        <input type="text" id="flow-search" class="input-text" placeholder="Search…" style="width:150px;">
         <button class="btn btn-primary btn-sm" id="flow-new">+ New flow</button>
         <button class="btn btn-ghost btn-sm" id="flow-templates" title="Start from a template">Templates</button>
         <label class="btn btn-ghost btn-sm" title="Import flow JSON (one flow, or an array to bulk-import)" style="cursor:pointer;">
@@ -7394,7 +7394,7 @@
 
   <!-- Main Banner — fallback used when no client brand kit is active -->
   <section class="section">
-    <h3 class="section-title">Default banner</h3>
+    <h3 class="section-title">Default banner <span class="inuse-badge" id="banner-default-inuse"></span></h3>
     <p class="section-desc" style="margin-bottom:10px;">
       Used when no client kit is live. The software-wide sponsor banner. It's a standalone OBS browser source you can position freely — independent of
       the game overlays. Add the URL below as a source. Each kit also has its own banner source: kit card, More, Copy banner URL.
@@ -10654,7 +10654,7 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
       <button type="button" class="set-rail-btn" data-stab="games">Games</button>
       <button type="button" class="set-rail-btn" data-stab="replays">Replay Studio</button>
       <button type="button" class="set-rail-btn" data-stab="brandkits">Brand Kits</button>
-      <button type="button" class="set-rail-btn" data-stab="features">Features</button>
+      <button type="button" class="set-rail-btn" data-stab="features">Twitch &amp; chat games</button>
       <button type="button" class="set-rail-btn" data-stab="broadcast">Broadcast</button>
       <button type="button" class="set-rail-btn" data-stab="performance">Performance</button>
       <button type="button" class="set-rail-btn" data-stab="profile">Profile</button>
@@ -10802,7 +10802,7 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
     </div>
   </section>
 
-  <section class="section" data-setcat="appearance" id="section-custom-overlays">
+  <section class="section" data-setcat="games" id="section-custom-overlays">
     <h3 class="section-title">Custom Overlay URLs</h3>
     <p class="section-desc">Add your own browser-source URLs as named overlay layouts for any game. They appear in the Overlay layout dropdown alongside the built-in HUDs.</p>
     <div style="display:grid; grid-template-columns:160px 1fr 1.4fr auto; gap:8px; margin-bottom:12px; align-items:end;">
@@ -10934,11 +10934,14 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
     <h3 class="section-title">Broadcast Defaults</h3>
     <div class="settings-grid-2">
       <div class="field-row" style="margin:0;">
-        <label class="field-label" for="select-date-format">Date &amp; time format on overlays</label>
-        <select id="select-date-format" class="input-select" style="max-width:240px;">
-          <option value="us">US — Jul 12, 8:00 PM</option>
-          <option value="intl">International — 12 Jul, 20:00</option>
-        </select>
+        <label class="field-label" for="select-date-format">Date &amp; time on overlays</label>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <select id="select-date-format" class="input-select" style="max-width:240px;">
+            <option value="us">US — Jul 12, 8:00 PM</option>
+            <option value="intl">International — 12 Jul, 20:00</option>
+          </select>
+          <label class="qt-toggle" title="The on-screen clock (break timer wall clock, schedule times) in 24-hour time"><span>24-hour clock</span><span class="switch"><input type="checkbox" id="settings-clock-24h"><span class="slider"></span></span></label>
+        </div>
       </div>
       <div class="field-row" style="margin:0;">
         <label class="field-label" for="settings-default-bo">Default Best-of Format</label>
@@ -10948,12 +10951,6 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
           <option value="5">BO5</option>
           <option value="7">BO7</option>
         </select>
-      </div>
-      <div class="field-row" style="margin:0;">
-        <label class="field-label">Clock Format on Overlay</label>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <label class="qt-toggle"><span>24-hour</span><span class="switch"><input type="checkbox" id="settings-clock-24h"><span class="slider"></span></span></label>
-        </div>
       </div>
       <div class="field-row" style="margin:0;">
         <label class="field-label">Auto-reload Overlays on Reconnect</label>

@@ -35,30 +35,30 @@ function gfxShow(key) {
   // Push to Live (top bar) is the only action they need.
   const SCENE_META = {
     // liveEdit: the title and message reach the overlay as you type (doBreakPreview), Apply or not.
-    break:     { name: 'Break / Starting Soon', link: 'countdown.html',       hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
-    winner:    { name: 'Winner / Post-match',   link: 'winner.html',          hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
-    intro:     { name: 'Team Line-up / Intro',  link: 'intro.html',           hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
-    ticker:    { name: 'Ticker',                link: 'ticker.html',          hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-ticker-apply' },
+    break:     { name: GFX_NAMES.break, link: 'countdown.html',       hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
+    winner:    { name: GFX_NAMES.winner,   link: 'winner.html',          hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
+    intro:     { name: GFX_NAMES.intro,  link: 'intro.html',           hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
+    ticker:    { name: GFX_NAMES.ticker,                link: 'ticker.html',          hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-ticker-apply' },
     // Standalone OBS scene (like duorow/quaddesk) — not a gfx.html layer, so "Push Live" can't mean
     // "toggle a layer" here. standaloneScene names the real OBS/vMix scene this graphic lives on;
     // the top-bar button cuts the switcher straight to it instead of calling doPush().
-    preshow:   { name: 'Desk Show',              link: 'preshow.html',         hasClear: false, hasQueue: false, hasPush: true, standaloneScene: 'Desk Show' },
-    series:    { name: 'Series Score',          link: 'series.html',          hasClear: true,  hasQueue: false, hasPush: true  },
-    matchup:   { name: 'Pre-Match Lineup',      link: 'matchup.html',         hasClear: true,  hasQueue: false, hasPush: true  },
-    seriesstats: { name: 'Series Stats',        link: 'rl-series-stats.html', hasClear: true,  hasQueue: false, hasPush: true,  popout: true, rlOnly: true },
-    veto:      { name: 'Map Pool',               link: 'mapscreen.html',       hasClear: true,  hasQueue: false, hasPush: true,  clearId: 'btn-hide-veto-gfx', pushId: 'btn-show-veto-gfx', popout: true },
-    draft:     { name: 'Pick / Ban',            link: 'draft.html',           hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
-    spotlight: { name: 'Spotlight',             link: 'watchlist.html',       hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
-    standings: { name: 'Standings',             link: 'standings.html',       hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-gfx-standings-push', clearId: 'btn-gfx-standings-clear', popout: true },
-    schedule:  { name: 'Schedule',              link: 'schedule.html',        hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-gfx-schedule-push', clearId: 'btn-hide-schedule-gfx', popout: true },
-    bracket:   { name: 'Bracket',               link: 'bracket.html',         hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
-    credits:   { name: 'Stream Credits',        link: 'stream-credits.html',  hasClear: true,  hasQueue: false, hasPush: true  },
+    preshow:   { name: GFX_NAMES.preshow,              link: 'preshow.html',         hasClear: false, hasQueue: false, hasPush: true, standaloneScene: 'Desk Show' },
+    series:    { name: GFX_NAMES.series,          link: 'series.html',          hasClear: true,  hasQueue: false, hasPush: true  },
+    matchup:   { name: GFX_NAMES.matchup,      link: 'matchup.html',         hasClear: true,  hasQueue: false, hasPush: true  },
+    seriesstats: { name: GFX_NAMES.seriesstats,        link: 'rl-series-stats.html', hasClear: true,  hasQueue: false, hasPush: true,  popout: true, rlOnly: true },
+    veto:      { name: GFX_NAMES.veto,               link: 'mapscreen.html',       hasClear: true,  hasQueue: false, hasPush: true,  clearId: 'btn-hide-veto-gfx', pushId: 'btn-show-veto-gfx', popout: true },
+    draft:     { name: GFX_NAMES.draft,            link: 'draft.html',           hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
+    spotlight: { name: GFX_NAMES.spotlight,             link: 'watchlist.html',       hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
+    standings: { name: GFX_NAMES.standings,             link: 'standings.html',       hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-gfx-standings-push', clearId: 'btn-gfx-standings-clear', popout: true },
+    schedule:  { name: GFX_NAMES.schedule,              link: 'schedule.html',        hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-gfx-schedule-push', clearId: 'btn-hide-schedule-gfx', popout: true },
+    bracket:   { name: GFX_NAMES.bracket,               link: 'bracket.html',         hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
+    credits:   { name: GFX_NAMES.credits,        link: 'stream-credits.html',  hasClear: true,  hasQueue: false, hasPush: true  },
     // Battle-royale scenes. Their CONTENT is driven from Match — Lobby (that's where the field
     // is), so these entries exist to make them pushable/clearable from the same Graphics rail as
     // everything else — hasApply is off because there's nothing here to save.
-    brdrop:    { name: 'Drop Map',              link: 'fn-dropmap.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
-    brcompare: { name: 'Comparison Card',       link: 'fn-compare.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
-    brvictory: { name: 'Victory Royale',        link: 'fn-victory.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
+    brdrop:    { name: GFX_NAMES.brdrop,              link: 'fn-dropmap.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
+    brcompare: { name: GFX_NAMES.brcompare,       link: 'fn-compare.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
+    brvictory: { name: GFX_NAMES.brvictory,        link: 'fn-victory.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
   };
 
   let currentKey = 'break';
@@ -892,7 +892,7 @@ function gfxShow(key) {
   document.querySelectorAll('#ev-subnav .ev-subnav-btn[data-evtab="spotlight"], #ev-subnav .ev-subnav-btn[data-evtab="brackets"]').forEach((b) => b.remove());
 
   // Queue buttons (hidden delegation targets wired here).
-  const QUEUE_LABELS = { break: 'Break / Starting Soon', winner: 'Winner Screen', intro: 'Team Line-up', veto: 'Map Veto' };
+  const QUEUE_LABELS = { break: GFX_NAMES.break, winner: GFX_NAMES.winner, intro: GFX_NAMES.intro, veto: GFX_NAMES.veto };
   ['break', 'winner', 'intro', 'veto'].forEach((scene) => {
     const btn = document.getElementById('btn-queue-' + scene);
     if (!btn) return;

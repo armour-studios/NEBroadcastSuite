@@ -1506,7 +1506,7 @@ el('check-swap-sides')?.addEventListener('change', function () {
 // ── Bottom-bar customize: pin any scene / overlay / trigger as a quick button ──
 // Pinned model: [{ t:'scene'|'overlay'|'trigger', k }]. Old string arrays migrate to scenes.
 const BB_PINNED_KEY = 'ne_bb_pinned_v2';
-const BB_TRIGGER_LABELS = { breakScreen: 'Countdown', winner: 'Winner', intro: 'Line-up', watchlist: 'Teams to Watch', spotlight: 'Teams to Watch', veto: 'Map Veto' };
+const BB_TRIGGER_LABELS = { breakScreen: GFX_NAMES.breakScreen, winner: GFX_NAMES.winner, intro: GFX_NAMES.intro, watchlist: GFX_NAMES.watchlist, spotlight: GFX_NAMES.spotlight, veto: GFX_NAMES.veto };
 // The Teams-to-Watch trigger used to be keyed 'spotlight'; saved pins / rundown segments still carry it.
 const trigStateKey = (k) => (k === 'spotlight' ? 'watchlist' : k);
 function bbPinned() {

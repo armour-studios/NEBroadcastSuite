@@ -319,11 +319,16 @@
         { target: '#set-rail [data-stab="games"]', nav: { settings: 'games' }, placement: 'right',
           title: 'Games',
           body: 'One game strip controls every game-specific setting: connection, overlay, automation and scoring. Rocket League automation is set up here.' },
-        { target: '#set-rail [data-stab="brandkits"]', nav: { settings: 'brandkits' }, placement: 'right',
+        // Classic: Brand Kits is a Settings category. Modern: kits live on the Brand page (the
+        // category is hidden there), so the next step points at it instead. Each skips in the other layout.
+        { target: '#set-rail [data-stab="brandkits"]', nav: { settings: 'brandkits' }, placement: 'right', optional: true,
           title: 'Brand Kits',
           body: 'A brand kit holds a logo, colours, fonts and sponsor placements, and each kit can have packages for different sponsors or shows. Activating a kit changes the look of the whole broadcast in one click.' },
+        { target: '#sidebar [data-mx-item="sponsors"]', placement: 'right', optional: true,
+          title: 'Brand kits',
+          body: 'Brand kits are on the Brand page: a logo, colours, fonts and sponsor placements, with packages for different sponsors or shows. Activating a kit changes the look of the whole broadcast in one click.' },
         { target: '#set-rail [data-stab="features"]', nav: { settings: 'features' }, placement: 'right',
-          title: 'Features',
+          title: 'Twitch and chat games',
           body: 'Viewer features for Twitch: predictions, the giveaway wheel and chat mini-games.' },
         { target: '#set-rail [data-stab="profile"]', nav: { settings: 'profile' }, placement: 'right',
           title: 'Profile and organization',

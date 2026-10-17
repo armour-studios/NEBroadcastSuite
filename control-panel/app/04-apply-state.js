@@ -364,6 +364,13 @@ function applyState(data) {
 
   // Main Banner (global fallback — uses data.mainBanner, not the kit-aware data.banner)
   const mainBanner = data.mainBanner || data.banner;
+  // Which banner is on air: this one only while no client kit is live (UX-42).
+  const bInUse = el('banner-default-inuse');
+  if (bInUse) {
+    const liveKit = data.activeBrandKitId && (data.brandKits || []).find((k) => k && k.id === data.activeBrandKitId);
+    bInUse.textContent = liveKit ? 'Not in use: ' + (liveKit.name || 'a brand kit') + ' is live, so its banner and interval apply' : 'In use now';
+    bInUse.dataset.on = liveKit ? '0' : '1';
+  }
   if (mainBanner) {
     const cbVisible = el('check-banner-visible');
     if (cbVisible && document.activeElement !== cbVisible) cbVisible.checked = !!mainBanner.visible;

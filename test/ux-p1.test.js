@@ -178,9 +178,12 @@ ok(/Twitch isn't connected\. <button/.test(read('control-panel/app/14-qrail-repl
   const gp = (o, path) => path.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
   const sent = [];
   const win = { _gfxSceneName: (k) => ({ series: 'Series score', draft: 'Pick / Ban' })[k] || k };
-  const api = new Function('window', 'send', 'currentState', 'onairIsOn',
+  // The graphic names registry (app/01-shell.js) the On air list reads its labels from.
+  const shellSrc = read('control-panel/app/01-shell.js');
+  const GFX_NAMES = new Function(shellSrc.slice(shellSrc.indexOf('const GFX_NAMES = {'), shellSrc.indexOf('window.GFX_NAMES = GFX_NAMES;')) + '; return GFX_NAMES;')();
+  const api = new Function('window', 'send', 'currentState', 'onairIsOn', 'GFX_NAMES',
     reg + '; window.ONAIR_SCENES = ONAIR_SCENES; ' + fns + '; return { onAirNow, hideEverything, hideOnAir };')(
-    win, (t, d) => sent.push([t, d]), null, (x, st) => (x.check ? x.check(st) : !!gp(st, x.path)));
+    win, (t, d) => sent.push([t, d]), null, (x, st) => (x.check ? x.check(st) : !!gp(st, x.path)), GFX_NAMES);
   const labels = (st) => api.onAirNow(st).map((x) => x.label);
   ok(labels({ gfxActive: 'draft', draft: { visible: true } }).join() === 'Pick / Ban', 'Pick / Ban on air is listed once');
   ok(labels({ gfxActive: 'series' }).join() === 'Series score', 'a gfx layer with no entry of its own is listed');
@@ -259,7 +262,7 @@ ok(/Twitch isn't connected\. <button/.test(read('control-panel/app/14-qrail-repl
   const ui = read('control-panel/ui-style.js');
   ok(/o\.connected && scenes\.length < 3 \? .*data-cr="obs-build"/.test(ui) && /k === 'obs-build'\) \{ if \(typeof buildObsShowScenes === 'function'\) buildObsShowScenes\(\); \}/.test(ui), 'the guide offers Build show scenes when OBS has fewer than 3 scenes');
 }
-
+
 // UX-19: setup ticks are about tonight: last show's data is "carried over", the default game is not a pick.
 {
   const ui = read('control-panel/ui-style.js');
@@ -281,6 +284,26 @@ ok(/Twitch isn't connected\. <button/.test(read('control-panel/app/14-qrail-repl
   ok(/'Key saved, not tested'/.test(mk) && /'Development key expired'/.test(mk), 'UX-33 Riot: untested and expired development keys are not connected');
   const tn = read('backend/ws/tournaments.js');
   ok(/state\.riot\.keySavedAt = new Date\(\)\.toISOString\(\);\s*state\.riot\.lastOkAt = null;/.test(tn) && /if \(res\.ok\) state\.riot\.lastOkAt = state\.riot\.lastCheckAt;/.test(tn), 'UX-33 a new Riot key is untested until riot_test passes');
+}
+
+// UX-39..42: one name per graphic, search that acts and speaks Modern, settings filed once.
+{
+  const shell = read('control-panel/app/01-shell.js');
+  ok(/const GFX_NAMES = \{/.test(shell) && /spotlight: 'Teams to Watch'/.test(shell), 'UX-41 one display-name registry for graphics');
+  const gfx = read('control-panel/app/02-graphics.js');
+  ok(/intro:\s*\{ name: GFX_NAMES\.intro/.test(gfx) && /spotlight: \{ name: GFX_NAMES\.spotlight/.test(gfx), 'UX-41 editor titles read the registry');
+  ok(/label: GFX_NAMES\.intro, trig: 'intro'/.test(read('control-panel/app/09-cockpit.js')) && /key: 'intro',\s+label: GFX_NAMES\.intro/.test(read('control-panel/app/08-production.js')), 'UX-41 the dock and the On air list read the registry');
+  ok(/data-gfxscene="spotlight" id="gfx-tab-spotlight">Teams to Watch</.test(html), 'UX-40 the Teams to Watch nav button says so');
+  const ns = read('control-panel/navsearch.js');
+  ok(/n: 'Player Spotlight', w: 'Match'.*flash: 'msp-spotlight'/.test(ns), 'UX-40 Player Spotlight has its own search row');
+  ok(/function actions\(\)/.test(ns) && /order\.unshift\('Actions'\)/.test(ns) && /window\.cutOrPreviewScene\(s\)/.test(ns), 'UX-39 search actions lead and a scene result cuts');
+  ['Interface style', 'Performance', 'Match titles', 'OBS password', 'Stream Deck', 'Overwolf relay'].forEach((n) => ok(new RegExp("n: '" + n).test(ns), 'UX-39 search finds ' + n));
+  ok(/const N_MODERN = \{/.test(ns) && /shownWhere\(r\)/.test(ns) && /railHidden/.test(ns), 'UX-39 Modern names in results; hidden dock tabs dropped');
+  ok(/<span class="td-title">Desk lineup<\/span>/.test(html) && /placeholder="Search…"/.test(html), 'UX-41 Desk lineup title; no "Search flows" placeholder');
+  ok(/id="banner-default-inuse"/.test(html) && /'In use now'/.test(read('control-panel/app/04-apply-state.js')), 'UX-42 the default banner says whether it is in use');
+  ok(/data-setcat="games" id="section-custom-overlays"/.test(html), 'UX-42 custom overlay URLs live under Games');
+  ok((html.match(/id="settings-clock-24h"/g) || []).length === 1 && /Date &amp; time on overlays<\/label>\s*<div[^>]*>\s*<select id="select-date-format"[\s\S]{0,400}id="settings-clock-24h"/.test(html), 'UX-42 one Date & time field');
+  ok(/data-stab="features">Twitch &amp; chat games</.test(html), 'UX-42 Features is named for what it holds');
 }
 
 console.log('ux-p1: all ' + pass + ' checks passed');

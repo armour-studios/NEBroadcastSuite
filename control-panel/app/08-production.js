@@ -1379,15 +1379,15 @@ document.addEventListener('click', (e) => {
 // Toggleable scenes: each drives a visibility flag in full_state via `msg`.
 const ONAIR_SCENES = [
   { key: 'casters',   label: 'Casters / Desk',   msg: 'set_casters_visibility', path: 'casters.visible' },
-  { key: 'break',     label: 'Break / Countdown', msg: 'set_break',             path: 'breakScreen.visible' },
-  { key: 'winner',    label: 'Winner',            msg: 'set_winner',            path: 'winner.visible' },
-  { key: 'intro',     label: 'Team Intro',        msg: 'set_intro',             path: 'intro.visible' },
+  { key: 'break',     label: GFX_NAMES.break,    msg: 'set_break',             path: 'breakScreen.visible' },
+  { key: 'winner',    label: GFX_NAMES.winner,    msg: 'set_winner',            path: 'winner.visible' },
+  { key: 'intro',     label: GFX_NAMES.intro,     msg: 'set_intro',             path: 'intro.visible' },
   // Matchup has no independent visible flag — it's active when gfxActive === 'matchup'.
   // check() is used for on-detection; showData/hideData carry the correct WS payload.
-  { key: 'matchup',   label: 'Matchup',           msg: 'set_gfx_active',        path: 'gfxActive',
+  { key: 'matchup',   label: GFX_NAMES.matchup,   msg: 'set_gfx_active',        path: 'gfxActive',
     check: (s) => !!(s && s.gfxActive === 'matchup'),
     showData: { scene: 'matchup' }, hideData: { scene: null } },
-  { key: 'veto',      label: 'Map Pool / Series', msg: 'set_veto',              path: 'veto.visible' },
+  { key: 'veto',      label: GFX_NAMES.veto,      msg: 'set_veto',              path: 'veto.visible' },
   { key: 'draft',     label: 'Pick / Ban',        msg: 'draft_visible',         path: 'draft.visible' },
   { key: 'seriesstats', label: 'Series Stats',    msg: 'set_series_stats',      path: 'seriesStats.visible' },
   { key: 'bracket',   label: 'Bracket',           msg: 'set_bracket_settings',  path: 'bracket.visible' },
@@ -1401,7 +1401,7 @@ const ONAIR_SCENES = [
     check: (s) => !!(s && s.gfxActive === 'spotlight') },
   { key: 'teamspot',  label: 'Team Spotlight',    msg: 'set_team_spotlight',    path: 'teamSpotlight.visible' },
   { key: 'banner',    label: 'Sponsor Banner',    msg: 'set_banner_visibility', path: 'banner.visible' },
-  { key: 'credits',   label: 'Stream Credits',    msg: 'set_credits',          path: 'credits.visible' }
+  { key: 'credits',   label: GFX_NAMES.credits,   msg: 'set_credits',          path: 'credits.visible' }
 ];
 window.ONAIR_SCENES = ONAIR_SCENES;   // TDZ-safe handle for early-init render hooks
 

@@ -2597,7 +2597,10 @@
     var url = typeof window._gfxCurrentPreviewUrl === 'function' ? (window._gfxCurrentPreviewUrl() || '') : '';
     var f = gfxPv.querySelector('iframe');
     var nameEl = $('gfx-scene-head-name');
-    gfxPv.querySelector('.mx-gfx-pv-cap b').textContent = nameEl ? nameEl.textContent.trim() : '';
+    // The graphic's name only: the head also carries badges (Live edit) that are not part of it.
+    var nameTxt = '';
+    if (nameEl) { var nc = nameEl.cloneNode(true); Array.prototype.forEach.call(nc.querySelectorAll('.gfx-liveedit-badge'), function (x) { x.remove(); }); nameTxt = nc.textContent.trim(); }
+    gfxPv.querySelector('.mx-gfx-pv-cap b').textContent = nameTxt;
     gfxPv.classList.toggle('is-empty', !url);
     if (!url) { if (f.src) f.removeAttribute('src'); return; }
     if (f.getAttribute('src') !== url) { f.src = url; f.addEventListener('load', gfxPvFit, { once: true }); }
