@@ -696,7 +696,7 @@ el('btn-draft-front-clear-all')?.addEventListener('click', () => {
 el('draft-auto')?.addEventListener('change', function () { send('lol_draft_auto', { enabled: this.checked }); });
 // LoL champ-select automation status (off | no-client | connected | idle | drafting | error).
 function draftAutoStatusText(status, detail) {
-  const map = { off: '', 'no-client': '⚠ League client not detected', connected: 'Client connected', idle: 'Connected — waiting for champ select…', drafting: '● Drafting live', error: '⚠ Connection error' };
+  const map = { off: '', 'no-client': 'League client not detected', connected: 'Client connected', idle: 'Connected — waiting for champ select…', drafting: '● Drafting live', error: 'Connection error' };
   const base = (map[status] != null) ? map[status] : (status || '');
   return base ? (detail ? base + ' · ' + detail : base) : '';
 }
@@ -1608,7 +1608,7 @@ const SCENE_SOURCES = [
     { name: 'Teams to Watch', path: '/watchlist.html', live: null, desc: 'Multi-team grid/podium overlay with custom fields + roster.' },
   ]},
   { group: 'Background & Ambient', icon: 'sparkles', items: [
-    { name: 'Background', path: '/background.html', live: 'always', desc: 'OBS background layer — solid, gradient or image (Settings ▸ Background).' },
+    { name: 'Background', path: '/background.html', live: 'always', desc: 'OBS background layer: solid, gradient or image (set from a flow or the control API).' },
   ]},
   { group: 'Twitch Interactions', icon: 'chat', items: [
     { name: 'Twitch Alerts', path: '/twitch-alerts.html', live: null, desc: 'Follower, sub and donation alerts overlay.' },

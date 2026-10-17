@@ -17373,7 +17373,7 @@ el('btn-draft-front-clear-all')?.addEventListener('click', () => {
 el('draft-auto')?.addEventListener('change', function () { send('lol_draft_auto', { enabled: this.checked }); });
 // LoL champ-select automation status (off | no-client | connected | idle | drafting | error).
 function draftAutoStatusText(status, detail) {
-  const map = { off: '', 'no-client': '⚠ League client not detected', connected: 'Client connected', idle: 'Connected — waiting for champ select…', drafting: '● Drafting live', error: '⚠ Connection error' };
+  const map = { off: '', 'no-client': 'League client not detected', connected: 'Client connected', idle: 'Connected — waiting for champ select…', drafting: '● Drafting live', error: 'Connection error' };
   const base = (map[status] != null) ? map[status] : (status || '');
   return base ? (detail ? base + ' · ' + detail : base) : '';
 }
@@ -18285,7 +18285,7 @@ const SCENE_SOURCES = [
     { name: 'Teams to Watch', path: '/watchlist.html', live: null, desc: 'Multi-team grid/podium overlay with custom fields + roster.' },
   ]},
   { group: 'Background & Ambient', icon: 'sparkles', items: [
-    { name: 'Background', path: '/background.html', live: 'always', desc: 'OBS background layer — solid, gradient or image (Settings ▸ Background).' },
+    { name: 'Background', path: '/background.html', live: 'always', desc: 'OBS background layer: solid, gradient or image (set from a flow or the control API).' },
   ]},
   { group: 'Twitch Interactions', icon: 'chat', items: [
     { name: 'Twitch Alerts', path: '/twitch-alerts.html', live: null, desc: 'Follower, sub and donation alerts overlay.' },
@@ -25430,6 +25430,8 @@ function wireRlSceneAuto() {
   // RL auto-spectate + first-kickoff camera wiring REMOVED 2026-08 (the camera automation is gone).
   // Pause/resume now lives in the scorecard (scorecardHTML + wireScorecard) — see .js-rl-pause.
   // Enable/disable the animated replay transitions (shutter-slam wipes + Brazil flag) on the overlays.
+  const eeTog = el('chk-rl-easter-eggs');
+  if (eeTog && !eeTog._rlWired) { eeTog._rlWired = true; eeTog.addEventListener('change', function () { send('set_rl_easter_eggs', { on: this.checked }); }); }
   const rtTog = el('chk-rl-replay-transitions');
   if (rtTog && !rtTog._rlWired) {
     rtTog._rlWired = true;
@@ -26212,6 +26214,7 @@ function applyRlSceneAuto(data) {
   const hEn = el('chk-rl-hide-ui'); if (hEn && document.activeElement !== hEn) hEn.checked = !!(data && data.rlHudHidden);
   const rtOn = (data && data.rlReplayTransitions) !== false;
   const rtEn = el('chk-rl-replay-transitions'); if (rtEn && document.activeElement !== rtEn) rtEn.checked = rtOn;
+  const eeEn = el('chk-rl-easter-eggs'); if (eeEn && document.activeElement !== eeEn) eeEn.checked = !!(data && data.rlEasterEggs);
   const rtSel = el('sel-replay-style'); if (rtSel) rtSel.disabled = !rtOn;
   const srEn = el('chk-rl-sponsor-roll'); if (srEn && document.activeElement !== srEn) srEn.checked = !!(data && data.rlSponsorRoll);
   const wtEn = el('chk-worlds-ticker'); if (wtEn && document.activeElement !== wtEn) wtEn.checked = (data && data.worldsTicker) !== false;
@@ -29038,7 +29041,7 @@ function deckFire(b) {
   else if (b.type === 'countdown') { send('set_break', { visible: true, seconds: Math.max(1, b.hold || 60), title: b.label || 'STARTING SOON' }); }
 }
 
-const DECK_ICONS = { scene: '▦', trigger: '✦', view: '▣', audio: '♪', source: '▥', playout: '▶', flow: '⚡', countdown: '⏱' };
+const DECK_ICONS = { scene: '▦', trigger: '✦', view: '▣', audio: '♪', source: '▥', playout: '▶', flow: '↯', countdown: '◷' };
 function deckTargetLabel(b) {
   if (b.type === 'scene') return b.target || '(no scene)';
   if (b.type === 'trigger') { const m = (typeof BB_TRIGGER_LABELS !== 'undefined' && BB_TRIGGER_LABELS[b.target]) || b.target; return m; }

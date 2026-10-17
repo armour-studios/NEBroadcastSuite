@@ -639,7 +639,7 @@ function renderMyEvents() {
       linkRow = document.createElement('div'); linkRow.className = 'me-linking';
       const isSynced = !!(ev.challongeSync && ev.challongeSync.slug);
       linkRow.style.display = isSynced ? 'flex' : 'none';   // auto-open when already linked
-      const gear = mk('btn btn-ghost btn-sm me-gear', '⚙ Link platform', () => {
+      const gear = mk('btn btn-ghost btn-sm me-gear', 'Link platform', () => {
         const show = linkRow.style.display === 'none';
         linkRow.style.display = show ? 'flex' : 'none';
         gear.classList.toggle('is-on', show);

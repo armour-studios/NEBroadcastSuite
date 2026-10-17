@@ -243,7 +243,7 @@ function lgRenderTeams() {
     const pct = cap > 0 ? Math.min((starterUsed / cap) * 100, 110) : 0;
     const over = cap > 0 && starterUsed > cap;
     const capBar = isSalary && cap > 0 ? `<div class="lg2-cap-bar-wrap">
-      <div class="lg2-cap-label"><span>Rating used (starters)</span><span>${starterUsed} / ${cap}${over ? ' ⚠ over' : ''}</span></div>
+      <div class="lg2-cap-label"><span>Rating used (starters)</span><span>${starterUsed} / ${cap}${over ? ' (over the cap)' : ''}</span></div>
       <div class="lg2-cap-bar"><div class="lg2-cap-bar-fill${over ? ' over' : ''}" style="width:${Math.min(pct,100)}%"></div></div>
     </div>` : '';
     const st = stById[tm.id] || {};

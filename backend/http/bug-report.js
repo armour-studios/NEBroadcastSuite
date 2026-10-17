@@ -25,7 +25,7 @@ module.exports = function registerBugReportRoutes(c) {
     const hook = process.env.BUG_REPORT_WEBHOOK || '';
     const ghToken = process.env.GITHUB_TOKEN || '';
     const ghRepo = process.env.GITHUB_REPO || 'armour-studios/NEBroadcastSuite';
-    if (!hook && !ghToken && !cloud.authed()) return res.status(503).json({ ok: false, message: 'No bug-report destination configured (set BUG_REPORT_WEBHOOK and/or GITHUB_TOKEN in .env.local, or sign in to the cloud).' });
+    if (!hook && !ghToken && !cloud.authed()) return res.status(503).json({ ok: false, message: 'Sign in (Settings > Profile) to send a bug report.' });
     const b = req.body || {};
     const isFeature = b.type === 'feature';
     const title = String(b.title || '').trim().slice(0, 256);

@@ -256,7 +256,7 @@ function renderTeamSpotlightBar() {
   const sync = el('ts-bar-sync');
   if (sync) {
     if (!has) { sync.textContent = ''; sync.className = 'ts-bar-sync'; }
-    else if (ts.syncError) { sync.textContent = '⚠ ' + ts.syncError; sync.className = 'ts-bar-sync err'; }
+    else if (ts.syncError) { sync.textContent = 'Sync failed: ' + ts.syncError; sync.className = 'ts-bar-sync err'; }
     else if (ts.lastSync) { const sg = ts.sg || {}; const bits = []; if (sg.seed) bits.push('seed #' + sg.seed); if (sg.placement) bits.push(tsOrdinal(sg.placement)); if (sg.record && (sg.record.w || sg.record.l)) bits.push(sg.record.w + '–' + sg.record.l); sync.textContent = '● ' + (bits.join(' · ') || 'synced from start.gg'); sync.className = 'ts-bar-sync ok'; }
     else { sync.textContent = '… fetching'; sync.className = 'ts-bar-sync'; }
   }
@@ -522,7 +522,7 @@ function renderSpLink() {
   const ts = currentState.teamSpotlight || {};
   if (!ts.name) { panel.style.display = 'none'; _spLinkSig = ''; return; }
   panel.style.display = '';
-  const lbl = el('sp-link-lbl'); if (lbl) lbl.textContent = ts.entrantId ? 'start.gg link ✓' : '⚠ Link to start.gg';
+  const lbl = el('sp-link-lbl'); if (lbl) lbl.textContent = ts.entrantId ? 'start.gg link ✓' : 'Not linked to start.gg';
   const evs = currentState.myEvents || [];
   const sig = ts.name + '#' + (ts.eventSlug || '') + '#' + (ts.entrantId || '') + '#' + evs.map((e) => e.id).join(',');
   if (sig === _spLinkSig) return;   // don't rebuild the dropdowns every broadcast

@@ -3119,14 +3119,17 @@ function applyGame(game, bestOf, fmt){
 let brazilShown=false, brazilTimer=null;
 // does THIS goal MAKE the score 7-1 either way? Uses the pre-goal score (prevBlue/prevOrange)
 // + the scoring side, so the goal AFTER 7-1 (e.g. 8-1) is a normal goal again.
+// Opt-in (Settings > Games > Rocket League > Overlay): off by default, so a 7-1 is just a goal.
+function brazilEnabled(){ return !!(currentState && currentState.rlEasterEggs === true); }
 function isBrazilGoal(side){
+  if(!brazilEnabled()) return false;
   const cb = prevBlue==null?0:prevBlue, co = prevOrange==null?0:prevOrange;
   const nb = cb+(side===0?1:0), no = co+(side===1?1:0);
   return (nb===7&&no===1)||(nb===1&&no===7);
 }
 // the flag COLOURS stay the ENTIRE time the score is 7-1; the swipe plays only once.
 function checkBrazil(bs, os){
-  const is71 = (bs===7&&os===1)||(bs===1&&os===7);
+  const is71 = brazilEnabled() && ((bs===7&&os===1)||(bs===1&&os===7));
   document.documentElement.classList.toggle('brazil-mode', is71);   // colours track the live score
   if(is71){
     // ANY goal that results in 7-1 is a Brazil goal. If a goal cycle is already running, UPGRADE it to

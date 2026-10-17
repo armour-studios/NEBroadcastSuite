@@ -700,7 +700,7 @@ async function loadYouTubeStats(refresh) {
   try { r = await (await fetch('http://127.0.0.1:3000/api/youtube/stats' + (refresh ? '?refresh=1' : ''))).json(); } catch (e) {}
   if (!r || !r.ok) {
     const msg = (r && r.message) || 'Could not reach YouTube.';
-    const btn = (r && r.needsConnect) ? ' <button class="btn btn-secondary btn-sm" onclick="document.querySelector(\'.tab-btn[data-tab=ajustes]\')?.click()">Connect YouTube</button>' : '';
+    const btn = '';   // there is no YouTube connection in this version, so no Connect button to offer
     wrap.innerHTML = `<div class="an-chart-empty">${escapeHtml(msg)}${btn}</div>`;
     return;
   }

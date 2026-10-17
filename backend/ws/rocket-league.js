@@ -145,6 +145,12 @@ const handlers = {
     clearPostGameBoard();
   },
 
+  set_rl_easter_eggs(msg, ws) {
+    state.rlEasterEggs = !!(msg.data && msg.data.on);
+    saveAppState();
+    broadcastFullState();
+  },
+
   set_rl_replay_transitions(msg, ws) {
     state.rlReplayTransitions = !!(msg.data && msg.data.on);
     saveAppState();

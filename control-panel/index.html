@@ -1399,7 +1399,9 @@
                   <option value="cinema">Cinema — letterbox, scrolling type</option>
                   <option value="sweep">Sweep — angled panels, glitch type</option>
                 </select>
-                <p class="msp-hint">The full-screen wipe (and the Brazil flag) at the start of a goal replay, on every RL overlay that uses the shared transitions. Off = a clean cut, or use an OBS stinger instead — the HUD still hides for the replay either way.</p>
+                <p class="msp-hint">The full-screen wipe at the start of a goal replay, on every RL overlay that uses the shared transitions. Off = a clean cut, or use an OBS stinger instead — the HUD still hides for the replay either way.</p>
+                <label class="msp-toggle" style="margin-top:8px;"><input type="checkbox" id="chk-rl-easter-eggs"> 7-1 "Brazil" moment</label>
+                <p class="msp-hint">Off by default. When on, a goal that makes the score 7-1 plays a Brazil-flag swipe and turns the HUD green and yellow until the score changes.</p>
               </div>
 
             </div>
@@ -7507,7 +7509,8 @@
   <div class="ev-subnav" id="int-subnav">
     <button type="button" class="ev-subnav-btn active" data-inttab="store">Integrations</button>
     <button type="button" class="ev-subnav-btn" data-inttab="api">API</button>
-    <button type="button" class="ev-subnav-btn" data-inttab="plugins">Plugins <span class="mkt-soon-chip">Coming soon</span></button>
+    <!-- Plugins: not built yet, hidden until it works (the page stays for old deep links). -->
+    <button type="button" class="ev-subnav-btn" data-inttab="plugins" hidden>Plugins</button>
     <!-- Old name for the API page; kept hidden so saved deep links and nav search still resolve. -->
     <button type="button" class="ev-subnav-btn" data-inttab="developers" hidden>Developers</button>
     <!-- Per-app panels: reached from the Integrations cards (with a back bar), not the top row.
@@ -8300,8 +8303,8 @@
       </div>
       <div style="display: flex; flex-direction: column; gap: 10px; background: rgba(255,255,255,0.05); padding: 15px; border-radius: 8px;">
 
-        <!-- OAuth connect (coming soon) -->
-        <div class="oauth-connect-row">
+        <!-- OAuth connect (not built yet: hidden until it works) -->
+        <div class="oauth-connect-row" hidden>
           <div class="oauth-connect-info">
             <img src="../assets/platforms/startgg.png" height="22" alt="start.gg" style="width:auto;flex-shrink:0;opacity:.9;">
             <div>
@@ -8315,7 +8318,7 @@
           </button>
         </div>
 
-        <div class="oauth-divider"><span>or use API token manually</span></div>
+        <div class="oauth-divider" hidden><span>or use API token manually</span></div>
 
         <div style="display: flex; align-items: center; gap: 15px;">
           <label for="check-startgg-enabled" style="font-weight: 600; color: #e0e0e0; cursor: pointer;">Enable start.gg Sync</label>
@@ -8371,8 +8374,8 @@
       </div>
       <div style="display: flex; flex-direction: column; gap: 10px; background: rgba(255,255,255,0.05); padding: 15px; border-radius: 8px;">
 
-        <!-- OAuth connect (coming soon) -->
-        <div class="oauth-connect-row">
+        <!-- OAuth connect (not built yet: hidden until it works) -->
+        <div class="oauth-connect-row" hidden>
           <div class="oauth-connect-info">
             <img src="../assets/platforms/challonge.png" width="28" height="28" alt="Challonge" style="border-radius:5px;flex-shrink:0;">
             <div>
@@ -8386,7 +8389,7 @@
           </button>
         </div>
 
-        <div class="oauth-divider"><span>or use API key manually</span></div>
+        <div class="oauth-divider" hidden><span>or use API key manually</span></div>
 
         <!-- Enable toggle -->
         <div style="display: flex; align-items: center; gap: 15px;">
@@ -11910,7 +11913,7 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
                 <span id="embed-live-badge" style="display:none;font-size:10px;font-weight:700;background:#ef4444;color:#fff;padding:2px 6px;border-radius:4px;letter-spacing:.5px;">LIVE</span>
                 <span id="embed-viewer-count" style="display:none;font-size:11px;color:#9146ff;background:rgba(145,70,255,0.12);padding:2px 8px;border-radius:10px;"></span>
               </div>
-              <button id="btn-embed-settings" class="btn btn-ghost btn-xs" title="Stream settings" style="padding:3px 8px;font-size:11px;">⚙ Settings</button>
+              <button id="btn-embed-settings" class="btn btn-ghost btn-xs" title="Stream settings" style="padding:3px 8px;font-size:11px;">Settings</button>
             </div>
             <!-- Settings panel -->
             <div id="tw-embed-settings-panel" style="display:none;margin-top:8px;background:rgba(0,0,0,0.2);border-radius:8px;padding:10px 10px 4px;border:1px solid rgba(255,255,255,0.07);">

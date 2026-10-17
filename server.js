@@ -690,6 +690,7 @@ let state = {
   version: appVersion,
   view: 'hud',              // 'hud' | 'scoreboard' | 'goal'
   rlHudHidden: false,       // manual "hide UI" — blanks the live RL HUD overlay for a clean feed (not persisted)
+  rlEasterEggs: false,         // the 7-1 "Brazil" flag swipe + HUD colours on the RL HUD; opt-in (it can read as mocking the losing team) (persisted)
   rlReplayTransitions: true,   // play the animated shutter-slam replay intro/outro (+ Brazil flag) on the RL overlays; off = no wipe, HUD just hides/shows for the replay (persisted)
   rlSponsorRoll: false,        // occasionally roll the title-sponsor tab out from behind the bottom-right statcard on the RL HUD (persisted)
   // optional RLCS-style stats sidebar on the Worlds overlay (rl-worlds.html): ranked rows the producer
@@ -9053,7 +9054,7 @@ function lpSyncBudget() {
 }
 /** Every precondition Liquipedia's terms put on us, in one place. */
 function lpReady() {
-  if (!state.liquipedia.enabled) return 'Liquipedia is off — enable it in Settings ▸ Integrations.';
+  if (!state.liquipedia.enabled) return 'Liquipedia is off. Turn it on in its card under Apps > Liquipedia.';
   if (!liquipediaApiKey) return 'No Liquipedia API key. Access is not self-service — request one from Liquipedia, then paste it under Apps > Liquipedia.';
   if (!String(state.liquipedia.contact || '').trim()) return 'Liquipedia requires a contact (email or URL) in the User-Agent so they can reach the key holder. Add one under Apps > Liquipedia.';
   return null;
@@ -13474,19 +13475,19 @@ function buildGameAnnouncement(game) {
   const secs = Math.round((game.duration || 30000) / 1000);
   switch (game.type) {
     case 'trivia':
-      return `🎮 TRIVIA (${secs}s): "${game.question}" — Type A, B, C or D in chat!`;
+      return `TRIVIA (${secs}s): "${game.question}" — Type A, B, C or D in chat!`;
     case 'vote':
-      return `🎮 VOTE (${secs}s): "${game.question}" — ${(game.options || []).map((o, i) => `!vote ${i+1} = ${o.title}`).join(' | ')}`;
+      return `VOTE (${secs}s): "${game.question}" — ${(game.options || []).map((o, i) => `!vote ${i+1} = ${o.title}`).join(' | ')}`;
     case 'prediction':
-      return `🎮 PREDICTION (${secs}s): "${game.question}" — ${(game.options || []).map((o, i) => `!predict ${i+1} = ${o.title}`).join(' | ')}`;
+      return `PREDICTION (${secs}s): "${game.question}" — ${(game.options || []).map((o, i) => `!predict ${i+1} = ${o.title}`).join(' | ')}`;
     case 'spin':
-      return `🎮 RAFFLE (${secs}s): Type anything in chat to enter the spin!`;
+      return `RAFFLE (${secs}s): Type anything in chat to enter the spin!`;
     case 'number_guess':
-      return `🎮 GUESS THE NUMBER (${secs}s): "${game.question}" — Type !guess [number] in chat!`;
+      return `GUESS THE NUMBER (${secs}s): "${game.question}" — Type !guess [number] in chat!`;
     case 'fastest_finger':
-      return `🎮 FASTEST FINGER: First to type "${game.keywordDisplay}" in chat wins! GO! ⚡`;
+      return `FASTEST FINGER: First to type "${game.keywordDisplay}" in chat wins! GO!`;
     case 'score_prediction':
-      return `🎮 SCORE PREDICTION (${secs}s): "${game.question}" — Type !score [A]-[B] (e.g. !score 3-1) to predict!`;
+      return `SCORE PREDICTION (${secs}s): "${game.question}" — Type !score [A]-[B] (e.g. !score 3-1) to predict!`;
     default:
       return null;
   }
@@ -13510,32 +13511,32 @@ function announceGameResult(result) {
     const correct = result.answers?.[result.correctAnswerIndex] || '?';
     const winners = result.winners || [];
     msg = winners.length > 0
-      ? `🎮 Trivia over! Answer: "${correct}" | Winner${winners.length > 1 ? 's' : ''}: ${winners.slice(0, 3).map(w => '@' + w.username).join(', ')}`
-      : `🎮 Trivia over! Answer was "${correct}" — nobody got it!`;
+      ? `Trivia over! Answer: "${correct}" | Winner${winners.length > 1 ? 's' : ''}: ${winners.slice(0, 3).map(w => '@' + w.username).join(', ')}`
+      : `Trivia over! Answer was "${correct}" — nobody got it!`;
   } else if (result.type === 'prediction' || result.type === 'vote') {
     if (result.winner) {
-      msg = `🎮 ${result.type === 'vote' ? 'Vote' : 'Prediction'} over! "${result.winner.title}" wins with ${result.winner.votes} vote${result.winner.votes !== 1 ? 's' : ''}!`;
+      msg = `${result.type === 'vote' ? 'Vote' : 'Prediction'} over! "${result.winner.title}" wins with ${result.winner.votes} vote${result.winner.votes !== 1 ? 's' : ''}!`;
     }
   } else if (result.type === 'spin') {
     msg = result.winner
-      ? `🎮 Raffle spin over! Winner: @${result.winner.username} — congrats! 🎉`
-      : '🎮 Raffle spin over! No entries this round.';
+      ? `Raffle spin over! Winner: @${result.winner.username} — congrats!`
+      : 'Raffle spin over! No entries this round.';
   } else if (result.type === 'number_guess') {
     const w = result.winner;
     msg = w
-      ? `🎮 Number Guess over! The answer was ${result.targetNumber}. @${w.username} was closest (guessed ${w.guess})! 🏆`
-      : `🎮 Number Guess over! The answer was ${result.targetNumber}. No guesses submitted.`;
+      ? `Number Guess over! The answer was ${result.targetNumber}. @${w.username} was closest (guessed ${w.guess})!`
+      : `Number Guess over! The answer was ${result.targetNumber}. No guesses submitted.`;
   } else if (result.type === 'fastest_finger') {
     const w = result.winner;
     msg = w
-      ? `⚡ Fastest Finger: @${w.username} typed "${result.keywordDisplay}" first! 🏆`
-      : `⚡ Fastest Finger: Nobody typed "${result.keywordDisplay}" in time!`;
+      ? `Fastest Finger: @${w.username} typed "${result.keywordDisplay}" first!`
+      : `Fastest Finger: Nobody typed "${result.keywordDisplay}" in time!`;
   } else if (result.type === 'score_prediction') {
     const score = result.actualScore ? `${result.actualScore[0]}-${result.actualScore[1]}` : '?-?';
     const w = result.winner;
     msg = w
-      ? `🎮 Score Prediction: Final score was ${score}. @${w.username} predicted ${w.raw}! 🏆`
-      : `🎮 Score Prediction over! Final score: ${score}. No predictions matched.`;
+      ? `Score Prediction: Final score was ${score}. @${w.username} predicted ${w.raw}!`
+      : `Score Prediction over! Final score: ${score}. No predictions matched.`;
   }
   if (msg) chatManager.sendMessage(msg);
 }

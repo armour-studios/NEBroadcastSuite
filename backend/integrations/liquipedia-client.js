@@ -100,7 +100,7 @@ function buildUserAgent(contact) {
 function lpRequest(apiKey, datapoint, params, opts) {
   const o = opts || {};
   return new Promise((resolve, reject) => {
-    if (!apiKey) return reject(new Error('No Liquipedia API key — add one in Settings ▸ Integrations.'));
+    if (!apiKey) return reject(new Error('No Liquipedia API key. Add one in the Liquipedia card under Apps.'));
     const qs = new URLSearchParams();
     Object.keys(params || {}).forEach((k) => {
       const v = params[k];

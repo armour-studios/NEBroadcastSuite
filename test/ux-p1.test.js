@@ -17,8 +17,9 @@ const panelParts = fs.readdirSync(path.join(ROOT, 'control-panel', 'app')).map((
 // UX-10 / UX-11: no producer-facing string points at a screen that is gone. Comments are fine.
 {
   const strings = (src) => (src.match(/(['"`])(?:(?!\1)[^\\\n]|\\.)*\1/g) || []);
-  const stale = /Teams gear|OBS scene mapping(?!s)|Map a Commercial scene/;   // 'scene mappings' (plural) is a list of what a kit sets, not a place
-  const bad = [server, panelParts, read('control-panel/fix-bars.js')].flatMap((src) => strings(src).filter((s) => stale.test(s)));
+  const stale = /Teams gear|OBS scene mapping(?!s)|Map a Commercial scene|Settings (▸|>|→) ?(Integrations|Social|Google Sheets|Background)/;   // 'scene mappings' (plural) is a list of what a kit sets, not a place
+  const backendSrc = (function walk(d) { return fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(d + '/' + e.name) : (/\.js$/.test(e.name) ? [read(d + '/' + e.name)] : [])); })('backend').join('\n');
+  const bad = [server, panelParts, backendSrc, read('control-panel/fix-bars.js'), read('control-panel/stats-analytics.js')].flatMap((src) => strings(src).filter((s) => stale.test(s)));
   ok(!bad.length, 'no message names a screen that no longer exists: ' + bad.slice(0, 3).join(' | '));
   // The scene roles those messages name are on screen (not inside a hidden block).
   const card = html.slice(html.indexOf('id="sw-scene-roles"'), html.indexOf('id="sw-scene-roles"') + 4000);

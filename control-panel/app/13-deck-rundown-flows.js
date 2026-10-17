@@ -41,7 +41,7 @@ function deckFire(b) {
   else if (b.type === 'countdown') { send('set_break', { visible: true, seconds: Math.max(1, b.hold || 60), title: b.label || 'STARTING SOON' }); }
 }
 
-const DECK_ICONS = { scene: '▦', trigger: '✦', view: '▣', audio: '♪', source: '▥', playout: '▶', flow: '⚡', countdown: '⏱' };
+const DECK_ICONS = { scene: '▦', trigger: '✦', view: '▣', audio: '♪', source: '▥', playout: '▶', flow: '↯', countdown: '◷' };
 function deckTargetLabel(b) {
   if (b.type === 'scene') return b.target || '(no scene)';
   if (b.type === 'trigger') { const m = (typeof BB_TRIGGER_LABELS !== 'undefined' && BB_TRIGGER_LABELS[b.target]) || b.target; return m; }

@@ -1870,6 +1870,8 @@ function wireRlSceneAuto() {
   // RL auto-spectate + first-kickoff camera wiring REMOVED 2026-08 (the camera automation is gone).
   // Pause/resume now lives in the scorecard (scorecardHTML + wireScorecard) — see .js-rl-pause.
   // Enable/disable the animated replay transitions (shutter-slam wipes + Brazil flag) on the overlays.
+  const eeTog = el('chk-rl-easter-eggs');
+  if (eeTog && !eeTog._rlWired) { eeTog._rlWired = true; eeTog.addEventListener('change', function () { send('set_rl_easter_eggs', { on: this.checked }); }); }
   const rtTog = el('chk-rl-replay-transitions');
   if (rtTog && !rtTog._rlWired) {
     rtTog._rlWired = true;
@@ -2652,6 +2654,7 @@ function applyRlSceneAuto(data) {
   const hEn = el('chk-rl-hide-ui'); if (hEn && document.activeElement !== hEn) hEn.checked = !!(data && data.rlHudHidden);
   const rtOn = (data && data.rlReplayTransitions) !== false;
   const rtEn = el('chk-rl-replay-transitions'); if (rtEn && document.activeElement !== rtEn) rtEn.checked = rtOn;
+  const eeEn = el('chk-rl-easter-eggs'); if (eeEn && document.activeElement !== eeEn) eeEn.checked = !!(data && data.rlEasterEggs);
   const rtSel = el('sel-replay-style'); if (rtSel) rtSel.disabled = !rtOn;
   const srEn = el('chk-rl-sponsor-roll'); if (srEn && document.activeElement !== srEn) srEn.checked = !!(data && data.rlSponsorRoll);
   const wtEn = el('chk-worlds-ticker'); if (wtEn && document.activeElement !== wtEn) wtEn.checked = (data && data.worldsTicker) !== false;

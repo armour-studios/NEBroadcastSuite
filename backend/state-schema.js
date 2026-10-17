@@ -26,6 +26,7 @@ const STATE_SCHEMA = {
   view: S('live', false),
   rlHudHidden: S('live', false),
   rlReplayTransitions: S('live', 'plain', 'typed'),
+  rlEasterEggs: S('live', 'plain', 'typed'),
   rlSponsorRoll: S('live', 'plain', 'typed'),
   worldsSidebar: S('live', 'plain', 'custom'),
   worldsTicker: S('live', 'plain', 'typed'),

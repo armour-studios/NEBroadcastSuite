@@ -168,11 +168,20 @@ module.exports = function registerAuthRoutes(c) {
   }
 
   // POST /api/oauth/twitch/apply-token - Apply a token captured from the callback fragment.
+  // Only for a sign-in this app started: the state Twitch hands back must be a live session from
+  // /init. Without that check any web page could open the callback with its own token and link the
+  // app to someone else's Twitch account (login CSRF).
   app.post('/api/oauth/twitch/apply-token', express.json({ limit: '8kb' }), async (req, res) => {
     try {
       const accessToken = req.body && req.body.accessToken;
       if (!accessToken) return res.status(400).json({ error: 'Missing access token' });
+      const state = String((req.body && req.body.state) || '');
+      const sess = state ? oauthSessions.get(state) : null;
+      if (!sess || Date.now() > sess.expiresAt || sess.accessToken) {
+        return res.status(403).json({ error: 'This sign-in was not started from the app (or it expired). Press Continue with Twitch again.' });
+      }
       const user = await applyTwitchAccessToken(String(accessToken), '');
+      sess.accessToken = String(accessToken);   // one use; pollers resolve
       res.json({ ok: true, login: user.login, channelId: user.id });
     } catch (err) {
       console.error('[OAuth ApplyToken]', err.response?.data || err.message);
@@ -211,9 +220,9 @@ module.exports = function registerAuthRoutes(c) {
     if (code) {
       res.set('Content-Type', 'text/html');
       try {
-        // State must match a session we minted (CSRF guard); temp- prefixed panel fallbacks pass too.
+        // State must match a live session we minted (CSRF guard).
         const sess = oauthSessions.get(cbState);
-        if (!sess && !cbState.startsWith('temp-')) throw new Error('Unknown or expired sign-in session — start the connect again.');
+        if (!sess || Date.now() > sess.expiresAt) throw new Error('Unknown or expired sign-in session. Press Continue with Twitch again.');
         let d;
         try { d = await cloud.linkTwitch({ code, redirectUri: TWITCH_REDIRECT_URI }); }
         catch (e) {
@@ -292,7 +301,7 @@ module.exports = function registerAuthRoutes(c) {
       else {
         fetch('/api/oauth/twitch/apply-token', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ accessToken: token })
+          body: JSON.stringify({ accessToken: token, state: params.get('state') || '' })
         }).then(function(r){ return r.json().then(function(j){ return { ok: r.ok, j: j }; }); })
           .then(function(o){ if (o.ok && o.j && o.j.ok) ok(o.j.login); else fail((o.j && o.j.error) || 'Token validation failed.'); })
           .catch(function(){ fail('Could not reach Broadcast Studio. Is the app still running?'); });
@@ -446,12 +455,14 @@ module.exports = function registerAuthRoutes(c) {
   // POST /api/oauth/discord/init - Returns the Discord OAuth URL for the client to open
   app.post('/api/oauth/discord/init', (req, res) => {
     if (!DISCORD_CLIENT_ID) {
-      return res.status(500).json({ error: 'DISCORD_CLIENT_ID not configured — add it to .env.local' });
+      console.warn('[Discord] DISCORD_CLIENT_ID is missing from .env.local / .env.production');
+      return res.status(500).json({ error: 'Sign-in is not available in this copy of the app. Reinstall it from the official download, or report a bug.' });
     }
     // The callback can only exchange the code if it has a secret (local mode) or a backend to do it.
     // Fail HERE with a clear message instead of opening an OAuth flow that dead-ends at the callback.
     if (!cloud.configured() && !(process.env.DISCORD_CLIENT_SECRET || '')) {
-      return res.status(500).json({ error: 'Discord login can\'t finish: add DISCORD_CLIENT_SECRET to .env.local (Discord Developer Portal → your app → OAuth2 → Client Secret), or set BROADCAST_REMOTE_URL to use the Nameless backend. Then relaunch.' });
+      console.warn('[Discord] no DISCORD_CLIENT_SECRET and no BROADCAST_REMOTE_URL backend: sign-in cannot finish');
+      return res.status(500).json({ error: 'Sign-in could not finish because the Nameless sign-in service is not reachable. Check your internet connection and try again.' });
     }
     const stateParam = Math.random().toString(36).substring(2, 18);
     const _crypto = require('crypto');

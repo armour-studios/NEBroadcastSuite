@@ -245,7 +245,7 @@
     { n: 'Switcher (OBS / vMix)', w: 'Marketplace', k: 'obs vmix websocket switcher connect scenes audio sources mute setup', to: { integ: 'switcher' } },
     { n: 'Game setup', w: 'Settings', k: 'games setup connection gsi stats api overlay layout browser source automation scoring maps roles characters custom content rl cs2 valorant league apex fortnite', to: { settings: 'games' } },
     { n: 'Integrations', w: 'Marketplace', k: 'integrations store apps connect platforms browse', to: { integ: 'store' } },
-    { n: 'Plugins', w: 'Marketplace', k: 'plugins marketplace store buy sell extensions addons community packages', to: { integ: 'plugins' } },
+    // Plugins: hidden until it exists.
     { n: 'API', w: 'Marketplace', k: 'api key developers websocket custom overlay build sdk rest endpoints feed format google sheet columns bot script', to: { integ: 'api' } },
     { n: 'Chat Games', w: 'Marketplace', k: 'chat games minigames wheel predictions viewers', to: { tab: 'integrations', flash: 'integration-chatgames' } },
     // Quick rail

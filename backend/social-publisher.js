@@ -38,7 +38,7 @@ class SocialPublisher {
   // ── YouTube ─────────────────────────────────────────────────────────────────
   _ytOAuth() {
     if (!google) throw new Error('Run: npm install googleapis in the app directory');
-    if (!this.env.GOOGLE_CLIENT_ID) throw new Error('GOOGLE_CLIENT_ID not configured. Add it to .env.local (dev) or .env.production (build).');
+    if (!this.env.GOOGLE_CLIENT_ID) throw new Error('Google sign-in is not available in this copy of the app.');
     return new google.auth.OAuth2(
       this.env.GOOGLE_CLIENT_ID,
       this.env.GOOGLE_CLIENT_SECRET || '',   // Desktop apps: secret is not actually secret per Google docs
@@ -130,7 +130,7 @@ class SocialPublisher {
   // ── Twitter / X ─────────────────────────────────────────────────────────────
   getTwitterAuthUrl() {
     if (!TwitterApi) throw new Error('Run: npm install twitter-api-v2 in the app directory');
-    if (!this.env.TWITTER_CLIENT_ID) throw new Error('TWITTER_CLIENT_ID not configured. Add it to .env.local (dev) or .env.production (build).');
+    if (!this.env.TWITTER_CLIENT_ID) throw new Error('X (Twitter) sign-in is not available in this copy of the app.');
     // Use PKCE — clientSecret is optional for public native app clients
     const { url, codeVerifier, state } = TwitterApi.generateOAuth2AuthLink(
       'http://localhost:3000/api/social/callback/twitter',

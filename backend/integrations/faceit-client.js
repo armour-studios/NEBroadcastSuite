@@ -16,7 +16,7 @@ const FACEIT_BASE = 'https://open.faceit.com/data/v4';
 
 function faceitGet(apiKey, path) {
   return new Promise((resolve, reject) => {
-    if (!apiKey) return reject(new Error('FACEIT API key not configured — add it in Settings → Integrations.'));
+    if (!apiKey) return reject(new Error('No FACEIT API key. Add it in the FACEIT card under Apps.'));
     const url = new URL(FACEIT_BASE + path);
     const opts = {
       hostname: url.hostname,
@@ -33,7 +33,7 @@ function faceitGet(apiKey, path) {
       res.on('data', c => body += c);
       res.on('end', () => {
         if (res.statusCode === 401 || res.statusCode === 403) {
-          return reject(new Error('FACEIT rejected the API key — check it in Settings → Integrations (it must be a SERVER-side key).'));
+          return reject(new Error('FACEIT rejected the API key. Check it in the FACEIT card under Apps (it must be a server-side key).'));
         }
         if (res.statusCode === 404) return reject(new Error('Not found on FACEIT — check the championship/hub ID.'));
         if (res.statusCode === 429) return reject(new Error('FACEIT rate limit exceeded — retry in a moment.'));
