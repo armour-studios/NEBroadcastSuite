@@ -105,6 +105,8 @@
 
 ## Not covered yet (needs you or real hardware)
 
+- `scripts/e2e-gameconfig.js` and `scripts/e2e-vmix.js` were not run. They drive the running app on :3000 and change (then restore) its real settings, so they need the app open and your OK. They last passed on 2026-10-13.
+
 - A packaged build and install (R6).
 - Code signing.
 - Real-account checks: Twitch connect, refresh and predictions; start.gg queue; Discord sign-in on a fresh machine through the approval flow.
