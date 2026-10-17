@@ -24,8 +24,9 @@
    - Elements Modern MOVES (search box → command bar, Settings ▸ Brand Kits → Sponsors) leave a
      placeholder comment and go back on switching to Classic.
    - Everything Modern adds carries .mx-only, which Classic hides.
-   - The choice lives in localStorage (ne_ui_style); an inline <head> script applies it before
-     first paint, and other windows follow through the storage event.
+   - Modern is the default. The choice lives in localStorage (ne_ui_style), written only when the
+     producer picks a layout, so only an explicit 'classic' keeps Classic. An inline <head> script
+     applies it before first paint, and other windows follow through the storage event.
 */
 (function () {
   'use strict';
@@ -37,7 +38,7 @@
   var BASE = window.SCENE_BASE_URL || 'http://localhost:3000';
 
   function readStyle() {
-    try { return localStorage.getItem(KEY) === 'modern' ? 'modern' : 'classic'; } catch (e) { return 'classic'; }
+    try { return localStorage.getItem(KEY) === 'classic' ? 'classic' : 'modern'; } catch (e) { return 'modern'; }
   }
   function isModern() { return root.getAttribute('data-ui') === 'modern'; }
 

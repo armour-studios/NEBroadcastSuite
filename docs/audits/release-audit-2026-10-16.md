@@ -24,6 +24,7 @@
 - **Sign-in is required** (R2). The README now says so and explains the approval flow.
 - **Game artwork stays** (H1). Accepted. A trademark / not-affiliated notice and Riot's disclaimer were added to the README and Settings > About.
 - **Commercial fonts removed** (R3).
+- **Modern is the default layout** (M10). Fixed: new installs and anyone who never picked a layout open in Modern; an explicit Classic choice is kept.
 
 **Fixed since the audit:**
 - **R1:** version is 0.9.0 (package.json and the lockfile).
@@ -71,7 +72,6 @@
 - **M1:** `Origin: null` trust.
 - **M4:** plaintext cloud / social tokens.
 - **M9:** Overwolf relay distribution.
-- **M10:** default layout.
 - **M13:** accessibility.
 - Secrets in the LAN broadcast. The VDO passwords are needed by the desk overlays, so this needs a design.
 - Unused npm dependencies (`three`, `graphql`); removing them touches `node_modules`.
