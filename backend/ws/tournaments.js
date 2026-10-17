@@ -668,7 +668,10 @@ const handlers = {
   },
 
   load_nxgen_event(msg, ws) {
-    const slug = (msg.data?.slug || state.nxgen.eventSlug || '').trim();
+    // A pasted NXGEN link (nxgen.pro/events/<slug>/bracket) -> its event slug; a slug stays as it is.
+    let slug = (msg.data?.slug || state.nxgen.eventSlug || '').trim();
+    const nx = slug.match(/nxgen\.pro\/(?:[a-z]{2}\/)?(?:events?|tournaments?)\/([^/?#\s]+)/i);
+    if (nx) slug = decodeURIComponent(nx[1]);
     if (!slug) { ws.send(JSON.stringify({ type: 'nxgen-result', data: { ok: false, message: 'No event slug provided.' } })); return; }
     if (!ctx.nxgenApiKey) { ws.send(JSON.stringify({ type: 'nxgen-result', data: { ok: false, message: 'No NXGEN API key yet. Add it under Apps > NXGEN.' } })); return; }
     (async () => {

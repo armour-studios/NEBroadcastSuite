@@ -34,6 +34,22 @@ ok(c('0f8b6c2e-1234-4abc-9def-0123456789ab').src === 'challengermode', 'a bare C
 ok(c('https://docs.google.com/spreadsheets/d/abc123/edit#gid=0').src === 'sheet', 'Google Sheet');
 ok(c('https://yourleague.com/api/league.json').src === 'feed', 'any other https link is a feed');
 ok(c('rocket rush') === null && c('genesis') === null, 'plain search words are not links');
+// Pastes as they really arrive.
+const sub = c('leaguetrolli.challonge.com/LTPGAFDS2');
+ok(sub && sub.src === 'challonge' && sub.slug === 'leaguetrolli-LTPGAFDS2' && /^https:\/\//.test(sub.url), 'a community Challonge link without https:// is a link');
+ok(c('https://challonge.com/fr/abc123/standings').slug === 'abc123', 'Challonge locale and sub-page dropped');
+ok(c('Bracket here: https://challonge.com/abc123).').slug === 'abc123', 'a link inside pasted text, trailing punctuation trimmed');
+ok(c('<https://www.start.gg/tournament/genesis-x/event/melee-singles>').src === 'startgg', 'a link in angle brackets');
+ok(c('\u200bhttps://start.gg/tournament/x/overview\u200b').src === 'startgg', 'invisible characters from chat apps are ignored');
+ok(c('start.gg/tournament/genesis-x').src === 'startgg' && !c('start.gg/tournament/genesis-x').bad, 'start.gg without https://');
+ok(c('https://www.start.gg/user/abc123').bad, 'a start.gg profile link says what to paste instead');
+ok(c('https://smash.gg/tournament/old').url.indexOf('start.gg') >= 0, 'old smash.gg links load from start.gg');
+ok(!c('https://www.faceit.com/en/championship/0f8b6c2e-1234-4abc-9def-0123456789ab/Cup').bad && c('https://www.faceit.com/en/players/someone').bad, 'FACEIT needs a championship / hub id');
+ok(c('https://nxgen.pro/events/showdown/bracket').slug === 'showdown', 'NXGEN sub-page dropped');
+ok(c('https://battlefy.com/org/tourney/abc/info').src === 'unsupported' && /Battlefy/.test(c('https://battlefy.com/org/x').bad), 'Battlefy and other unsupported sites say so instead of failing as a feed');
+ok(c('team.liquid') === null && c('example.com') === null, 'a word with a dot or a bare site name stays a search');
+ok(/data-sev="loadlink"/.test(read('control-panel/site-events.js')) && /addEventListener\('paste'/.test(read('control-panel/site-events.js')), 'pasting a platform link loads it');
+ok(/tx\('load_challonge_tournament', \{ slug: link\.url \}\)/.test(read('control-panel/site-events.js')), 'the whole Challonge link goes to the server, which reads it');
 
 // Wiring: the panel hands every provider's answer to the hub; the server has one Unload.
 const ws = read('control-panel/app/16-websocket.js');

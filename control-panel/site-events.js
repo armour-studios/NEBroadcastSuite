@@ -120,6 +120,18 @@
     var q = host.querySelector('.sev-q');
     q.value = view.q;
     q.addEventListener('input', function () { view.q = q.value; scheduleRemoteSearch(); renderList(cur()); });
+    // Pasting a platform link loads it at once (the row shows Loading). Pasted text around a link,
+    // or a link for a provider not connected yet, stays in the box with its row to act on.
+    q.addEventListener('paste', function (e) {
+      var txt = (e.clipboardData && e.clipboardData.getData('text')) || '';
+      var link = classify(txt);
+      if (!link) return;
+      e.preventDefault();
+      q.value = link.url || txt.trim();
+      view.q = q.value;
+      renderList(cur());
+      if (!link.bad && link.src !== 'feed' && !needsConnect(link.src)) loadLink(link);
+    });
     q.addEventListener('keydown', function (e) {
       // Enter: a pasted link loads; one match loads; Esc clears.
       if (e.key === 'Escape') { q.value = ''; view.q = ''; renderList(cur()); }
@@ -271,23 +283,64 @@
   // ── pasted links ──────────────────────────────────────────────────────────────────────────
   // Which provider a pasted link (or a bare Challengermode id) belongs to, and what its loader takes.
   var CM_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+  // Pages a link can end on that are not the event itself (challonge.com/x/standings, .../bracket).
+  var SUBPAGES = /^(standings|bracket|brackets|module|participants|matches|schedule|overview|details|stations|log|settings|edit|register|registration|teams|results|stats|rules|info|leaderboard|live)$/i;
+  // Platforms people paste that this app cannot load: say so instead of trying them as a JSON feed.
+  var UNSUPPORTED = [[/(^|\.)battlefy\.com$/, 'Battlefy'], [/(^|\.)toornament\.com$/, 'Toornament'], [/(^|\.)liquipedia\.net$/, 'Liquipedia'],
+    [/(^|\.)twitch\.tv$/, 'Twitch'], [/(^|\.)(youtube\.com|youtu\.be)$/, 'YouTube'], [/(^|\.)discord\.(gg|com)$/, 'Discord'], [/(^|\.)matcherino\.com$/, 'Matcherino'], [/(^|\.)gamebattles\.majorleaguegaming\.com$/, 'GameBattles']];
+  // The first link-looking thing in what was pasted: a URL with or without https://, also when it
+  // arrives wrapped in text ("Bracket: https://..."), quotes, <angle brackets>, or with a trailing
+  // full stop / bracket. Invisible characters some chat apps add are dropped.
+  function findUrl(t) {
+    t = String(t || '').replace(/[​-‍﻿ ]/g, ' ').trim();
+    var m = t.match(/https?:\/\/[^\s<>"'`]+/i) || t.match(/(?:^|[\s(<"'])((?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"'`]*)/i);
+    if (!m) return '';
+    var u = (m[1] || m[0]).replace(/^[\s(<"']+/, '').replace(/[)>\].,;:!?'"]+$/, '');
+    return /^https?:\/\//i.test(u) ? u : 'https://' + u;
+  }
   function classify(raw) {
     var t = String(raw || '').trim();
     if (!t) return null;
-    if (/^[0-9a-f-]{36}$/i.test(t) && CM_ID.test(t)) return { src: 'challengermode', id: t, url: t };
-    if (!/^https?:\/\//i.test(t) && !/^(www\.)?[a-z0-9-]+\.(gg|com|pro)\//i.test(t)) return null;
-    var u; try { u = new URL(/^https?:\/\//i.test(t) ? t : 'https://' + t); } catch (e) { return null; }
-    var h = u.hostname.toLowerCase().replace(/^www\./, ''), parts = u.pathname.split('/').filter(Boolean);
-    if (h === 'docs.google.com' && /\/spreadsheets\/d\//.test(u.pathname)) return { src: 'sheet', url: u.toString() };
-    if (h === 'start.gg' || h === 'smash.gg' || h.endsWith('.start.gg')) return { src: 'startgg', url: u.toString() };
-    if (h === 'challonge.com' || h.endsWith('.challonge.com')) {
-      var slug = parts[parts.length - 1] || '', sub = h.endsWith('.challonge.com') ? h.split('.')[0] : '';
-      return slug ? { src: 'challonge', slug: sub && sub !== 'challonge' ? sub + '-' + slug : slug, url: u.toString() } : null;
+    if (/^[0-9a-f-]{36}$/i.test(t) && CM_ID.test(t)) return { src: 'challengermode', id: t.toLowerCase(), url: t };
+    var found = findUrl(t);
+    if (!found) return null;
+    // Typed words that merely contain a dot ("team.liquid") are a search, not a link: a link needs a path.
+    var u; try { u = new URL(found); } catch (e) { return null; }
+    var h = u.hostname.toLowerCase().replace(/^www\./, '');
+    var parts = u.pathname.split('/').filter(Boolean).map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } });
+    if (parts.length > 1 && /^[a-z]{2}(-[a-z]{2}|_[a-z]{2})?$/i.test(parts[0])) parts.shift();   // /en/, /fr/, /pt_BR/
+    var url = u.toString();
+    var bad = function (src, why) { return { src: src, url: url, bad: why }; };
+    if (h === 'docs.google.com') return /\/spreadsheets\/d\//.test(u.pathname) ? { src: 'sheet', url: url } : bad('sheet', 'That Google link is not a spreadsheet. Paste the sheet\'s own link (docs.google.com/spreadsheets/d/...).');
+    if (h === 'start.gg' || h === 'smash.gg' || h.endsWith('.start.gg')) {
+      return /^(tournament|league)$/i.test(parts[0] || '') && parts[1] ? { src: 'startgg', url: url.replace(/smash\.gg/i, 'start.gg') }
+        : bad('startgg', 'That start.gg link is not a tournament or league. Open the event on start.gg and copy the link from the address bar (start.gg/tournament/...).');
     }
-    if (h === 'faceit.com' || h.endsWith('.faceit.com')) return { src: 'faceit', url: u.toString() };
-    if (h === 'nxgen.pro' || h.endsWith('.nxgen.pro')) return { src: 'nxgen', slug: parts[parts.length - 1] || '', url: u.toString() };
-    if (h === 'challengermode.com' || h.endsWith('.challengermode.com')) { var m = CM_ID.exec(u.pathname); return m ? { src: 'challengermode', id: m[0], url: u.toString() } : null; }
-    return { src: 'feed', url: u.toString() };
+    if (h === 'challonge.com' || h.endsWith('.challonge.com')) {
+      var sub = h.endsWith('.challonge.com') ? h.slice(0, -'.challonge.com'.length) : '';
+      var cslug = (parts.filter(function (x) { return !SUBPAGES.test(x); })[0] || '').replace(/\.(json|svg)$/i, '');
+      if (!cslug || /^(tournaments|users|communities|search|organizations)$/i.test(cslug)) return bad('challonge', 'That Challonge link is not a tournament. Open the bracket on Challonge and copy its link.');
+      // The server reads the same link (backend/platforms/challonge-id.js); this is for display.
+      return { src: 'challonge', slug: sub && sub !== 'api' ? sub + '-' + cslug : cslug, url: url };
+    }
+    if (h === 'faceit.com' || h.endsWith('.faceit.com')) {
+      return CM_ID.test(u.pathname) ? { src: 'faceit', url: url }
+        : bad('faceit', 'That FACEIT link has no championship or hub id. Open the championship (or hub) page on FACEIT and copy its link.');
+    }
+    if (h === 'nxgen.pro' || h.endsWith('.nxgen.pro')) {
+      var ni = parts.findIndex(function (x) { return /^(events?|tournaments?)$/i.test(x); });
+      var nslug = ni >= 0 ? parts[ni + 1] : parts.filter(function (x) { return !SUBPAGES.test(x); }).slice(-1)[0];
+      return nslug ? { src: 'nxgen', slug: nslug, url: url } : bad('nxgen', 'That NXGEN link is not an event. Open the event on NXGEN and copy its link.');
+    }
+    if (h === 'challengermode.com' || h.endsWith('.challengermode.com')) {
+      var cm = CM_ID.exec(u.pathname);
+      return cm ? { src: 'challengermode', id: cm[0].toLowerCase(), url: url } : bad('challengermode', 'That Challengermode link has no tournament id. Open the tournament page and copy its link.');
+    }
+    for (var i = 0; i < UNSUPPORTED.length; i++) {
+      if (UNSUPPORTED[i][0].test(h)) return { src: 'unsupported', url: url, bad: UNSUPPORTED[i][1] + ' links cannot be loaded here. Supported: start.gg, Challonge, FACEIT, NXGEN, Challengermode, a Google Sheet or a JSON feed.' };
+    }
+    if (!parts.length && !u.search) return null;   // a bare site name: keep it as a search
+    return { src: 'feed', url: url };
   }
   function needsConnect(src) { return !!(PROV[src] && !PROV[src].has(cur())); }
 
@@ -315,11 +368,12 @@
   }
   function loadLink(link) {
     if (!link) return;
+    if (link.bad) { note = { text: link.bad, bad: true }; lastSig = ''; render(cur()); return; }
     if (needsConnect(link.src)) { connectProv(link.src); note = { text: 'Connect ' + PROV[link.src].label + ' first; the link stays in the box.', bad: true }; lastSig = ''; render(cur()); return; }
     var id = 'link:' + (link.url || link.id);
     startLoad(id, PLAT_LABEL[link.src] || link.src);
     if (link.src === 'startgg') tx('load_startgg_url', { url: link.url });
-    else if (link.src === 'challonge') tx('load_challonge_tournament', { slug: link.slug });
+    else if (link.src === 'challonge') tx('load_challonge_tournament', { slug: link.url });
     else if (link.src === 'faceit') tx('load_faceit_event', { id: link.url });
     else if (link.src === 'nxgen') tx('load_nxgen_event', { slug: link.slug });
     else if (link.src === 'challengermode') tx('load_challengermode_tournament', { id: link.id });
@@ -559,12 +613,19 @@
 
   function linkRow(s, link) {
     var label = PLAT_LABEL[link.src] || link.src;
+    if (link.bad) {
+      return '<div class="sev-group sev-group--link"><div class="sev-group-h">Pasted link</div><div class="sev-rows"><div class="sev-row is-link is-bad">'
+        + '<span class="sev-row-logo sev-row-logo--link">!</span>'
+        + '<div class="sev-row-main"><b>' + esc(link.bad) + '</b><span class="sev-row-l3" title="' + esc(link.url) + '">' + esc(link.url) + '</span></div>'
+        + '</div></div></div>';
+    }
     var id = 'link:' + (link.url || link.id);
     var busy = pending === id;
     var need = needsConnect(link.src);
     return '<div class="sev-group sev-group--link"><div class="sev-group-h">Pasted link</div><div class="sev-rows"><div class="sev-row is-link">'
       + '<span class="sev-row-logo sev-row-logo--link">' + esc(label.charAt(0)) + '</span>'
-      + '<div class="sev-row-main"><b>Load this ' + esc(label) + ' ' + (link.src === 'sheet' || link.src === 'feed' ? '' : 'event') + '</b><span class="sev-row-l3" title="' + esc(link.url) + '">' + esc(link.url) + '</span></div>'
+      + '<div class="sev-row-main"><b>' + (link.src === 'feed' ? 'Load as a JSON feed' : 'Load this ' + esc(label) + (link.src === 'sheet' ? '' : ' event')) + '</b><span class="sev-row-l3" title="' + esc(link.url) + '">'
+      + (link.src === 'feed' ? 'Only for a link that returns event data (JSON). ' : '') + esc(link.url) + '</span></div>'
       + '<div class="sev-row-a">' + (need ? '<button type="button" class="btn btn-secondary btn-sm" data-sev="connect" data-prov="' + link.src + '">Connect ' + esc(PROV[link.src].label) + '</button>'
         : '<button type="button" class="btn btn-primary btn-sm" data-sev="loadlink"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Loading...' : 'Load') + '</button>') + '</div>'
       + '</div></div></div>';

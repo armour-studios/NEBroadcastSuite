@@ -11777,6 +11777,9 @@ body.gfx-board-open { overflow: hidden; }
 .sev-src-tag--challengermode { background: rgba(255,214,0,.13); color: #ffe27a; }
 .sev-row.is-link { background: rgba(61,139,255,.06); }
 .sev-row-logo--link { display: flex !important; align-items: center; justify-content: center; font-weight: 800; color: var(--accent-2, #8ab4ff); }
+.sev-row.is-link.is-bad { background: rgba(245,158,11,.08); }
+.sev-row.is-bad .sev-row-logo--link { color: #fbbf24; }
+.sev-row.is-bad .sev-row-main b { font-weight: 600; white-space: normal; }
 /* The loaded event: one card for every provider. */
 .sev-live.sev-card { flex-direction: row; align-items: center; gap: 14px; padding: 14px 16px; }
 .sev-card-logo { width: 46px; height: 46px; border-radius: 10px; object-fit: contain; background: rgba(255,255,255,.04); flex: 0 0 46px; display: block; }
