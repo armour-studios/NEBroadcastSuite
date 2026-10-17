@@ -15457,7 +15457,7 @@ function startHttpServer(baseDir) {
     const rel = (reqPath === '/' ? '' : reqPath.replace(/^\/+/, ''));
     if (!rel || !/\.html$/i.test(rel)) return null;
     const full = path.join(overlayDir, rel);
-    if (!full.startsWith(overlayDir)) return null;   // path-traversal guard
+    if (full !== overlayDir && !full.startsWith(overlayDir + path.sep)) return null;   // path-traversal guard
     return fs.existsSync(full) ? full : null;
   };
   app.get(/^\/([^?]*\.html)?$/i, (req, res, next) => {

@@ -145,14 +145,15 @@ function health() {
   };
 }
 
-function _headers(auth = true) {
+function _headers(auth = true, device = true) {
   const headers = { 'Content-Type': 'application/json', 'x-app': 'NE-Broadcast-Suite', 'x-app-version': APP_VERSION };
-  if (DEVICE.id) { headers['x-device-id'] = DEVICE.id; headers['x-device-name'] = DEVICE.name; headers['x-device-platform'] = DEVICE.platform; }
+  if (device && DEVICE.id) { headers['x-device-id'] = DEVICE.id; headers['x-device-name'] = DEVICE.name; headers['x-device-platform'] = DEVICE.platform; }
   if (auth && session.token) headers.Authorization = `Bearer ${session.token}`;
   return headers;
 }
-function _client(auth = true) {
-  const headers = _headers(auth);
+// device=false: anonymous background feeds (promos, site home) carry no device id / PC name.
+function _client(auth = true, device = true) {
+  const headers = _headers(auth, device);
   const inst = axios.create({ baseURL: BASE, timeout: 12000, headers, httpsAgent: AGENT });
   // One hook for every cloud call in the app — individual callers keep their own try/catch and
   // stay unchanged; the breaker just observes them.
@@ -454,7 +455,7 @@ async function submitBugReport({ title, description, severity, area, appVersion,
 // Public promo feed for the in-app promo strip (no auth, no per-user data — see backend/promos.js).
 async function getPromos() {
   _require();
-  try { const { data } = await _client(false).get('/api/broadcast/promos'); return data; } catch (e) { throw _err(e); }
+  try { const { data } = await _client(false, false).get('/api/broadcast/promos'); return data; } catch (e) { throw _err(e); }
 }
 
 // Website events (docs/website-competitions-contract.md v2). Scoped to the signed-in person, not a
@@ -525,7 +526,7 @@ async function postLatencySamples(samples) {
 // signed-in producer's own communities and events (Bearer session, never cached by the site).
 async function getSiteHome() {
   _require();
-  try { const { data } = await _client(false).get('/api/broadcast/home'); return data; } catch (e) { throw _err(e); }
+  try { const { data } = await _client(false, false).get('/api/broadcast/home'); return data; } catch (e) { throw _err(e); }
 }
 async function getSiteMe() {
   _require();

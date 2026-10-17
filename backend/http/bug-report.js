@@ -306,6 +306,11 @@ module.exports = function registerBugReportRoutes(c) {
 
   // Serve assets
   app.use('/assets', express.static(path.join(baseDir, 'assets')));
+  // Settings > About > Open-source licences.
+  app.get('/legal/third-party-notices', (req, res) => {
+    res.type('text/plain; charset=utf-8');
+    res.sendFile(path.join(baseDir, 'THIRD_PARTY_NOTICES.txt'), (err) => { if (err && !res.headersSent) res.status(404).send('Licence notices are not included in this copy.'); });
+  });
 
   // Serve userData (clips, logos, exports) — with CORS so the control-panel can
   // draw clip frames to canvas for thumbnails (file:// → localhost cross-origin).
@@ -314,7 +319,7 @@ module.exports = function registerBugReportRoutes(c) {
   app.use('/data', (req, res, next) => {
     let p = '';
     try { p = decodeURIComponent(req.path || ''); } catch (_) { return res.status(400).end(); }
-    if (p.indexOf('/', 1) < 0 || /\.(json|bak|tmp|log|db|sqlite|env)$/i.test(p)) return res.status(404).end();
+    if (p.indexOf('/', 1) < 0 || /\.(json|jsonl|bak|tmp|log|db|sqlite|env)$/i.test(p) || /^\/(logs|telemetry)\//i.test(p)) return res.status(404).end();
     next();
   });
   app.use('/data', express.static(_ctx.dataDir, {

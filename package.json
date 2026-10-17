@@ -1,6 +1,6 @@
 {
   "name": "ne-broadcast-suite",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Professional Esports Broadcast Overlay Suite by Armour Studios",
   "author": "Armour Studios",
   "main": "main.js",
@@ -8,9 +8,9 @@
     "dev": "electron .",
     "start": "electron .",
     "dev:watch": "nodemon --watch server.js --watch backend --exec \"electron .\"",
-    "build": "node scripts/build-streamdeck-plugin.js && node scripts/gen-prod-env.js && electron-builder --win nsis",
-    "build:portable": "node scripts/build-streamdeck-plugin.js && node scripts/gen-prod-env.js && electron-builder --win portable",
-    "release": "node scripts/build-streamdeck-plugin.js && node scripts/gen-prod-env.js && node scripts/release.js",
+    "build": "node scripts/build-panel-app.js && node scripts/gen-third-party-notices.js && node scripts/build-streamdeck-plugin.js && node scripts/gen-prod-env.js && electron-builder --win nsis",
+    "build:portable": "node scripts/build-panel-app.js && node scripts/gen-third-party-notices.js && node scripts/build-streamdeck-plugin.js && node scripts/gen-prod-env.js && electron-builder --win portable",
+    "release": "node scripts/build-panel-app.js && node scripts/gen-third-party-notices.js && node scripts/build-streamdeck-plugin.js && node scripts/gen-prod-env.js && node scripts/release.js",
     "postinstall": "node node_modules/electron/install.js"
   },
   "dependencies": {
@@ -87,6 +87,7 @@
       "server.js",
       "launcher.html",
       ".env.production",
+      "THIRD_PARTY_NOTICES.txt",
       "backend/**/*",
       "obs/**/*",
       "overlay/**/*",

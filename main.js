@@ -301,6 +301,13 @@ function createControlPanel() {
     }
   });
   controlPanel.loadFile(path.join(__dirname, 'control-panel', 'index.html'));
+  // A framed page (or a bad link) must never replace the panel: whatever loads here gets the preload.
+  // Web links open in the browser instead.
+  controlPanel.webContents.on('will-navigate', (e, url) => {
+    if (String(url).startsWith('file:')) return;
+    e.preventDefault();
+    if (/^https?:\/\//i.test(url)) require('electron').shell.openExternal(url);
+  });
   // Tell the launcher when the studio is actually painted. Its load animation used to be a fixed
   // 5s sleep that started AFTER sign-in resolved — dead time bolted onto every launch whether the
   // panel was ready in 400ms or still loading at 6s. Now the animation covers this instead.
