@@ -219,7 +219,7 @@
           body: 'Your events from every connected provider in one list: Nameless website leagues and tournaments, and your start.gg, Challonge, FACEIT, NXGEN and Challengermode events. Load brings in the teams, rosters, matches, scores and standings.' },
         { target: '.sev-tools', nav: { view: 'event' }, optional: true,
           title: 'Search, or paste a link',
-          body: 'Search by name, game or host; the chips narrow it to one provider, and Live, 7 days, Upcoming or Finished by date. Typing also searches all of start.gg and FACEIT. Paste any event link (or a Google Sheet) and it offers one Load.' },
+          body: 'Search by name, game or host; the provider dropdown narrows it to one provider, and Live, 7 days, Upcoming or Finished by date. Typing also searches all of start.gg and FACEIT. Paste any event link (or a Google Sheet) and it offers one Load.' },
         { target: '.sev-live', nav: { view: 'event' }, optional: true,
           title: 'The event you are running',
           body: 'One card for whatever is loaded, with Refresh and Unload. Under it: the name on air, the settings for that provider (which event of a start.gg tournament, your stream, auto-follow) and its matches, ready to put on the scoreboard.' },

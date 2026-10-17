@@ -11745,8 +11745,6 @@ body.gfx-board-open { overflow: hidden; }
 .sev-live.is-folded .sev-mgs, .sev-live.is-folded .sev-switches { display: none; }
 
 /* ── Event hub: every provider in one list, one card for the loaded event (site-events.js) ── */
-.sev-provs { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 100%; }
-.sev-provs:empty { display: none; }
 .sev-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--label); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .sev-chip em { font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--muted); }
 .sev-chip:hover { color: var(--text); border-color: var(--border-strong, rgba(255,255,255,.2)); }

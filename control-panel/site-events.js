@@ -71,8 +71,8 @@
       +   '<div class="sev-tools">'
       +     '<div class="sev-search"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.5"/><line x1="13" y1="13" x2="17" y2="17"/></svg>'
       +       '<input type="search" class="sev-q" placeholder="Search your events, or paste any event link" aria-label="Search events or paste a link"></div>'
-      +     '<div class="sev-provs" role="tablist" aria-label="Provider"></div>'
       +     '<div class="sev-seg" role="tablist" aria-label="When"></div>'
+      +     '<select class="sev-sel sev-src" aria-label="Provider"></select>'
       +     '<select class="sev-sel sev-game" aria-label="Game"></select>'
       +     '<select class="sev-sel sev-kind" aria-label="Type"><option value="">All types</option><option value="league">Leagues</option><option value="tournament">Tournaments</option></select>'
       +   '</div>'
@@ -492,16 +492,18 @@
     var list = allEvents(s);
     var link = classify(view.q);
     var q = link ? '' : view.q;
-    // Provider chips: All + every provider with events in the list.
+    // Provider dropdown: All + every provider with events in the list (counts follow the search).
     var bySrc = {};
     list.forEach(function (c) { if (matchesQuery(s, c, q)) bySrc[c.source] = (bySrc[c.source] || 0) + 1; });
-    var srcs = PROV_ORDER.filter(function (k) { return bySrc[k]; });
-    if (view.src && !bySrc[view.src] && !PROV[view.src]) view.src = '';
+    var srcs = PROV_ORDER.filter(function (k) { return bySrc[k] || view.src === k; });
     var nAll = Object.keys(bySrc).reduce(function (a, k) { return a + bySrc[k]; }, 0);
-    h.querySelector('.sev-provs').innerHTML = srcs.length > 1 ? ['<button type="button" class="sev-chip' + (!view.src ? ' is-on' : '') + '" data-sevsrc="">All<em>' + nAll + '</em></button>'].concat(srcs.map(function (k) {
-      return '<button type="button" class="sev-chip' + (view.src === k ? ' is-on' : '') + '" data-sevsrc="' + k + '">' + esc(PROV[k].label) + '<em>' + bySrc[k] + '</em></button>';
-    })).join('') : '';
-    var src = srcs.length > 1 ? view.src : '';
+    var ps = h.querySelector('.sev-src');
+    ps.innerHTML = '<option value="">All providers (' + nAll + ')</option>' + srcs.map(function (k) {
+      return '<option value="' + k + '">' + esc(PROV[k].label) + ' (' + (bySrc[k] || 0) + ')</option>';
+    }).join('');
+    ps.value = srcs.indexOf(view.src) >= 0 ? view.src : '';
+    ps.hidden = srcs.length < 2;
+    var src = ps.hidden ? '' : ps.value;
     var base = list.filter(function (c) {
       return (!src || c.source === src) && (!view.game || c.game === view.game) && (!view.kind || c.kind === view.kind) && matchesQuery(s, c, q);
     });
@@ -744,8 +746,6 @@
   function onClick(e) {
     var f = e.target.closest('[data-sevf]');
     if (f) { view.f = f.getAttribute('data-sevf'); view.showDone = false; saveView(); renderList(cur()); return; }
-    var sc = e.target.closest('[data-sevsrc]');
-    if (sc) { view.src = sc.getAttribute('data-sevsrc'); saveView(); renderList(cur()); return; }
     var b = e.target.closest('[data-sev]');
     if (!b) return;
     var act = b.getAttribute('data-sev');
@@ -812,6 +812,7 @@
     var t = e.target;
     if (t && t.classList.contains('sev-game')) { view.game = t.value; saveView(); renderList(cur()); return; }
     if (t && t.classList.contains('sev-kind')) { view.kind = t.value; saveView(); renderList(cur()); return; }
+    if (t && t.classList.contains('sev-src')) { view.src = t.value; saveView(); renderList(cur()); return; }
     if (t && t.hasAttribute('data-sevstream')) { tx('site_event_settings', { streamId: t.value }); return; }
     var k = t && t.getAttribute('data-sevset');
     if (!k) return;
