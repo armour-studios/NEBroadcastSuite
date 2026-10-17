@@ -242,14 +242,16 @@
       return;
     }
     var n = themesOf(s, g).length;
+    // While the game is sending data the prompt below offers it: one Show over the game, not two.
+    var prompt = live && canOver && !isOver && !overGame.length;
     card.innerHTML = '<div class="mx-lo">'
       + '<button type="button" class="mx-lo-thumb" data-lp="overlays" title="Change the overlay style"><img src="' + esc(thumb(cur.path)) + '" alt="" loading="lazy"></button>'
       + '<span class="mx-lo-t">' + (gameLogo(s, g) ? '<span class="mx-lo-k"><img alt="" src="' + esc(gameLogo(s, g)) + '">' + esc(gameName(s, g)) + ' overlay</span>' : '<span class="mx-lo-k">' + esc(gameName(s, g)) + ' overlay</span>')
       + '<b>' + esc(cur.name) + '</b>'
       + '<span class="mx-lo-acts">' + (n > 1 ? '<button type="button" class="mx-link" data-lp="overlays">Change style (' + n + ')</button>' : '<button type="button" class="mx-link" data-lp="overlays">Open Overlays</button>')
-      + (canOver ? (isOver ? '<span class="mx-lo-on">Over the game</span>' : '<button type="button" class="mx-link" data-lp="over">Show over the game</button>') : '')
+      + (canOver ? (isOver ? '<span class="mx-lo-on">Over the game</span>' : prompt ? '' : '<button type="button" class="mx-link" data-lp="over">Show over the game</button>') : '')
       + '</span></span></div>'
-      + (live && canOver && !isOver && !overGame.length ? '<div class="mx-lp-prompt"><span>' + esc(gameName(s, g)) + ' is sending live data. Show the ' + esc(cur.name) + ' over the game?</span><button type="button" class="mx-btn mx-btn-sm mx-btn-primary" data-lp="over">Show over the game</button></div>' : '');
+      + (prompt ? '<div class="mx-lp-prompt"><span>' + esc(gameName(s, g)) + ' is sending live data. Show the ' + esc(cur.name) + ' over the game?</span><button type="button" class="mx-btn mx-btn-sm mx-btn-primary" data-lp="over">Show over the game</button></div>' : '');
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('#dbk-look-ov [data-lp]'); if (!b) return;
