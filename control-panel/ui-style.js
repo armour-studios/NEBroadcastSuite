@@ -851,6 +851,9 @@
       +       '<div class="mx-card-head"><span class="mx-card-title">Live now</span></div>'
       +       '<div class="mx-pgm"><span class="mx-pgm-dot"></span><span class="mx-pgm-text"><span class="mx-pgm-k">On program</span><b class="mx-pgm-v"></b></span></div>'
       +       '<div class="mx-pgm-scenes"></div>'
+      +       '<div class="mx-rl-act" hidden><span class="mx-rl-k">Rocket League</span>'
+      +         '<button type="button" class="mx-btn mx-btn-quiet" data-cr="rl-pause" title="Pause or resume the live match (Stats API)">Pause match</button>'
+      +         '<button type="button" class="mx-btn mx-btn-quiet" data-cr="rl-clear" title="Take the post-game scoreboard off the HUD now">Clear scoreboard</button></div>'
       +       '<div class="mx-live-sub"><span>Graphics showing</span><button type="button" class="mx-link" data-cr="clear" title="Hide every graphic">Hide all</button></div>'
       +       '<div class="mx-air-list"></div>'
       +       '<div class="mx-cams" hidden><div class="mx-live-sub"><span>Webcams</span><button type="button" class="mx-link" data-cr="cam-setup" title="Link player names to their cams, layout and sizes">Set up</button></div><div class="mx-cam-list"></div></div>'
@@ -950,7 +953,13 @@
     if (b) {
       var k = b.getAttribute('data-cr');
       var d = parseInt(b.getAttribute('data-d'), 10) || 0;
-      if (k === 'scene' && typeof send === 'function') { send('obs_switch_scene', { sceneName: b.getAttribute('data-scene') }); return; }
+      if (k === 'scene' && typeof send === 'function') {
+        // The same press as the dock and the Program rail: Studio Mode stages Preview, otherwise it cuts.
+        if (typeof window.cutOrPreviewScene === 'function') window.cutOrPreviewScene(b.getAttribute('data-scene'));
+        else send('obs_switch_scene', { sceneName: b.getAttribute('data-scene') });
+        setTimeout(renderControlRoom, 120); return;
+      }
+      if (k === 'take') { if (typeof window.takePreview === 'function') window.takePreview(); setTimeout(renderControlRoom, 120); return; }
       if (k === 'team') { var te = b.closest('.mx-team'); if (te.classList.contains('is-edit')) closeTeamPickers(); else openTeamPicker(te, state() || {}); return; }
       if (k === 'bo' && typeof send === 'function') send('set_best_of', { value: parseInt(b.getAttribute('data-n'), 10) });
       else if (k === 'score' && typeof send === 'function') send('adjust_series', { side: b.getAttribute('data-side'), delta: d });
@@ -967,11 +976,19 @@
       else if (k === 'app') { var card = b.getAttribute('data-card'); if (!openDrawer(card)) openApp(card); }
       else if (k === 'event') openDrawer('event') || go(ITEM.event.go);
       else if (k === 'clear') { var cl = $('gfx-top-clear'); if (cl) cl.click(); }
+      else if (k === 'rl-pause' && typeof send === 'function') send('set_rl_paused', { paused: !(state() || {}).rlPaused });
+      else if (k === 'rl-clear' && typeof send === 'function') {
+        var ask = typeof appConfirm === 'function' ? appConfirm('Take the post-game scoreboard off the HUD now? The series score and team names are kept.', 'Clear scoreboard') : Promise.resolve(true);
+        Promise.resolve(ask).then(function (ok) { if (ok) send('clear_scoreboard', {}); });
+      }
       else if (k === 'queue-on') { var q = $('sgg-queue-enabled'); if (q && !q.checked) q.click(); }
       else if (k === 'push') pushSet(b.getAttribute('data-set'));
       else if (k === 'setup-hide') { try { localStorage.setItem(SETUP_KEY, '1'); } catch (e2) {} cr._setupSig = ''; }
       else if (k === 'setup-go') { var dest = b.getAttribute('data-go'); if (ITEM[dest]) go(ITEM[dest].go); }
-      else if (k === 'off') { var src = b.__src; if (src && document.contains(src)) src.click(); }
+      else if (k === 'off') {
+        if (b.__key && typeof window.hideOnAir === 'function') window.hideOnAir(b.__key);
+        else { var src = b.__src; if (src && document.contains(src)) src.click(); }
+      }
       else if (k === 'cam-setup') { var gs = (state() || {}).activeGame; if (typeof window._ghOpen === 'function' && gs) window._ghOpen(gs + ':cameras'); }
       setTimeout(renderControlRoom, 80);
     }
@@ -1003,7 +1020,11 @@
         var logo = $('preview-logo-' + side);
         var img = el.querySelector('img');
         if (logo && logo.src && img.src !== logo.src) img.src = logo.src;
-        el.querySelector('.mx-team-name').textContent = t.name || (side === 'blue' ? 'Team A' : 'Team B');
+        var tnEl = el.querySelector('.mx-team-name'), tn = t.name || (side === 'blue' ? 'Team A' : 'Team B');
+        tnEl.textContent = tn;
+        // Long names step the type down so whole words fit on two lines (no mid-word breaks).
+        var longest = tn.split(/\s+/).reduce(function (m, w) { return Math.max(m, w.length); }, 0);
+        tnEl.setAttribute('data-len', tn.length > 22 || longest > 7 ? 'xl' : tn.length > 12 ? 'l' : '');
         el.querySelector('.mx-team-side').textContent = side === 'blue' ? labels.a : labels.b;
         var col = t.color || (side === 'blue' ? '#3d8bff' : '#ff8a3d');
         el.style.setProperty('--team', col);
@@ -1352,25 +1373,47 @@
     var scHost = cr.querySelector('.mx-pgm-scenes');
     var hidden = (typeof _progHidden !== 'undefined' && _progHidden && _progHidden.has) ? _progHidden : null;
     var scenes = obs.connected ? (obs.availableScenes || []).filter(function (n) { return !/^═/.test(n) && !(hidden && hidden.has(n)); }) : [];
-    var scSig = scenes.join('|') + '#' + cur;
+    // OBS Studio Mode: a press stages the scene in Preview (amber) and Take airs it, like OBS itself.
+    var studio = typeof window.studioModeOn === 'function' ? window.studioModeOn(s) : !!(obs.connected && obs.studioMode);
+    var pv = studio ? (obs.currentPreviewScene || '') : '';
+    var scSig = scenes.join('|') + '#' + cur + '#' + (studio ? 'S' + pv : '');
     if (scHost._sig !== scSig) {
       scHost._sig = scSig;
       scHost.textContent = '';
       scenes.forEach(function (n) {
-        var b = mk('button', 'mx-pgm-chip' + (n === cur ? ' is-on' : ''));
+        var b = mk('button', 'mx-pgm-chip' + (n === cur ? ' is-on' : '') + (studio && n === pv && n !== cur ? ' is-preview' : ''));
         b.type = 'button';
         b.setAttribute('data-cr', 'scene');
         b.setAttribute('data-scene', n);
         b.textContent = n;
-        b.title = n === cur ? 'On program now' : 'Cut program to ' + n;
+        b.title = n === cur ? 'On program now' : studio ? (n === pv ? 'In Preview: Take puts it on program' : 'Put ' + n + ' in Preview (Studio Mode)') : 'Cut program to ' + n;
         scHost.appendChild(b);
       });
+      if (studio && scenes.length) {
+        var tk = mk('button', 'mx-pgm-take');
+        tk.type = 'button';
+        tk.setAttribute('data-cr', 'take');
+        tk.disabled = !pv || pv === cur;
+        tk.textContent = 'Take';
+        tk.title = pv && pv !== cur ? 'Put ' + pv + ' on program' : 'Pick a scene to put in Preview first';
+        scHost.appendChild(tk);
+      }
       scHost.hidden = !scenes.length;
+    }
+    // Rocket League match controls in the hero (also on Match > scorecard): Pause and Clear scoreboard.
+    var rl = cr.querySelector('.mx-rl-act');
+    if (rl) {
+      var rlOn = s.activeGame === 'rocket-league' && !!s.rlConnected;
+      rl.hidden = !rlOn;
+      if (rlOn) { var pb = rl.querySelector('[data-cr="rl-pause"]'); pb.textContent = s.rlPaused ? 'Resume match' : 'Pause match'; pb.classList.toggle('is-on', !!s.rlPaused); }
     }
     var host = cr.querySelector('.mx-air-list');
     var wrap = $('qk-put');
     var items = [];
-    if (wrap) {
+    // What is on screen, from state (the same list as the dock, the Graphics strip and the badge).
+    if (typeof window.onAirNow === 'function') {
+      window.onAirNow(s).forEach(function (x) { items.push({ label: x.label, key: x.key }); });
+    } else if (wrap) {
       var chips = wrap.querySelectorAll('.qk-chip.on:not(.qk-chip--scene)');
       for (var i = 0; i < chips.length; i++) {
         var main = chips[i].querySelector('.qk-chip-main');
@@ -1386,14 +1429,15 @@
       var row = mk('div', 'mx-air-item');
       row.innerHTML = '<span class="mx-air-item-dot"></span><span class="mx-air-item-label"></span><button type="button" class="mx-link" data-cr="off">Hide</button>';
       row.querySelector('.mx-air-item-label').textContent = it.label;
-      row.querySelector('[data-cr="off"]').__src = it.src;
+      var off = row.querySelector('[data-cr="off"]');
+      off.__src = it.src; off.__key = it.key;
       host.appendChild(row);
     });
   }
   // The rail re-renders its chips; keep each Take off button pointing at the current element.
   function relink(host, items) {
     var btns = host.querySelectorAll('[data-cr="off"]');
-    for (var i = 0; i < btns.length && i < items.length; i++) btns[i].__src = items[i].src;
+    for (var i = 0; i < btns.length && i < items.length; i++) { btns[i].__src = items[i].src; btns[i].__key = items[i].key; }
   }
 
   // Series: the maps played so far with their scores (from Match / Graphics ▸ Map Pool).
@@ -1606,6 +1650,16 @@
     if (m === 'setup' || m === 'run') return m;
     return s && wizProgress(s).complete ? 'run' : 'setup';
   }
+  // Run the show: the hero (teams, score, Live now) is the first thing under the page title, and
+  // the brand kit bar sits under the live cards. Set up the show: the brand bar is back on top.
+  function placeBrandBar(mode) {
+    var bk = $('dash-brandkit');
+    if (!bk || !cr || bk.parentNode !== cr.parentNode) return;
+    if (mode === 'run') { if (cr.nextSibling !== bk) cr.parentNode.insertBefore(bk, cr.nextSibling); return; }
+    var first = ['dash-tour-cta', 'dash-nameless-cta'].map($).filter(function (n) { return n && n.parentNode === cr.parentNode; })
+      .concat([cr]).sort(function (a, b) { return a.compareDocumentPosition(b) & 4 ? -1 : 1; })[0];
+    if (first && first !== bk && bk.nextSibling !== first) cr.parentNode.insertBefore(bk, first);
+  }
   function setCrMode(m) { lsSet(CR_MODE_KEY, m); if (cr) { cr._wizSig = ''; cr._modeSig = ''; } renderControlRoom(); var sc = $('tab-scroll'); if (sc) sc.scrollTop = 0; }
   function wizStep() { var id = lsGet(WIZ_STEP_KEY, 'template'); return WIZ.some(function (w) { return w.id === id; }) ? id : 'template'; }
   function setWizStep(id) { lsSet(WIZ_STEP_KEY, id); if (cr) cr._wizSig = ''; renderControlRoom(); }
@@ -1631,6 +1685,8 @@
     if (cr._modeSig !== modeSig) {
       cr._modeSig = modeSig;
       cr.setAttribute('data-mode', mode);
+      document.documentElement.setAttribute('data-cr-mode', mode);
+      placeBrandBar(mode);
       Array.prototype.forEach.call(cr.querySelectorAll('.mx-modes [data-m]'), function (b) { b.classList.toggle('is-on', b.getAttribute('data-m') === mode); });
       cr.querySelector('.mx-modes-count').textContent = prog.complete ? 'Ready' : prog.done + ' of ' + prog.total;
       var ban = cr.querySelector('.mx-run-banner');

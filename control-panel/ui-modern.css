@@ -586,7 +586,7 @@ html[data-ui="modern"] .mx-team-logo {
 html[data-ui="modern"] .mx-team-logo img { max-width: 72%; max-height: 72%; object-fit: contain; }
 html[data-ui="modern"] .mx-team-text { position: relative; min-width: 0; }
 html[data-ui="modern"] .mx-team-side { font-size: 12px; font-weight: 700; color: var(--team, var(--muted)); margin-bottom: 4px; }
-html[data-ui="modern"] .mx-team-name { font-size: 22px; font-weight: 800; line-height: 1.15; color: var(--text); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+html[data-ui="modern"] .mx-team-name { font-size: 22px; font-weight: 800; line-height: 1.15; color: var(--text); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word; word-break: normal; }
 html[data-ui="modern"] .mx-score { display: flex; align-items: center; gap: 14px; }
 html[data-ui="modern"] .mx-score-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 html[data-ui="modern"] .mx-score-num {
@@ -2369,3 +2369,17 @@ html[data-ui="modern"][data-mx-view="graphics"]:not([data-gfx-key="bracket"]):no
 /* The scene header (name, on-air state, Save / Hide / Show) stays at the top while you edit. */
 html[data-ui="modern"][data-mx-view="graphics"] .gfx-settings-col > .gfx-scene-head { position: sticky; top: 0; z-index: 6; background: var(--surface, #111317); padding-top: 12px; margin-top: -12px; box-shadow: 0 10px 14px -14px rgba(0,0,0,.8); }
 html[data-ui="modern"] .mx-gfx-act { display: flex; gap: 6px; margin-left: auto; }
+
+/* Dashboard cockpit (Run the show): Studio Mode Preview chip + Take; the tour invite steps aside. */
+html[data-ui="modern"] .mx-pgm-chip.is-preview { background: rgba(245,158,11,.16); border-color: #f59e0b; color: #fbbf24; }
+html[data-ui="modern"] .mx-pgm-take { height: 32px; padding: 0 16px; border-radius: 9px; background: var(--mx-live); border: 1px solid var(--mx-live); color: #fff; font: inherit; font-size: 12.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
+html[data-ui="modern"] .mx-pgm-take:disabled { opacity: .4; cursor: default; }
+html[data-ui="modern"][data-cr-mode="run"][data-mx-view="live"] #dash-tour-cta { display: none !important; }
+html[data-ui="modern"] .mx-rl-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+html[data-ui="modern"] .mx-rl-act[hidden] { display: none; }
+html[data-ui="modern"] .mx-rl-k { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-right: auto; }
+html[data-ui="modern"] .mx-rl-act .mx-btn.is-on { color: #fbbf24; border-color: rgba(245,158,11,.45); }
+/* Run the show: the hero first, then the brand bar, then the cards (#mx-cr and #dash-grid are order 1). */
+html[data-ui="modern"][data-cr-mode="run"][data-mx-view="live"] #tab-principal-content > #dash-brandkit { order: 1; }
+html[data-ui="modern"] .mx-team-name[data-len="l"] { font-size: 18px; }
+html[data-ui="modern"] .mx-team-name[data-len="xl"] { font-size: 15px; }
