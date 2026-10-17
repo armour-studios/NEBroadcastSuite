@@ -250,6 +250,9 @@
       + '<b>' + esc(cur.name) + '</b>'
       + '<span class="mx-lo-acts">' + (n > 1 ? '<button type="button" class="mx-link" data-lp="overlays">Change style (' + n + ')</button>' : '<button type="button" class="mx-link" data-lp="overlays">Open Overlays</button>')
       + (canOver ? (isOver ? '<span class="mx-lo-on">Over the game</span>' : prompt ? '' : '<button type="button" class="mx-link" data-lp="over">Show over the game</button>') : '')
+      // The game's own settings (connection, overlay, automation...), one click from the overlay it drives.
+      + '<button type="button" class="mx-link mx-lo-set" data-lp="settings" data-game="' + esc(g) + '" title="' + esc(gameName(s, g)) + ' settings: connection, overlay, automation">'
+      +   '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Game settings</button>'
       + '</span></span></div>'
       + (prompt ? '<div class="mx-lp-prompt"><span>' + esc(gameName(s, g)) + ' is sending live data. Show the ' + esc(cur.name) + ' over the game?</span><button type="button" class="mx-btn mx-btn-sm mx-btn-primary" data-lp="over">Show over the game</button></div>' : '');
   }
@@ -257,6 +260,11 @@
     var b = e.target.closest && e.target.closest('#dbk-look-ov [data-lp]'); if (!b) return;
     var s = st(), cur = currentTheme(s, s.activeGame);
     if (b.getAttribute('data-lp') === 'overlays') { var n = document.querySelector('.mx-nav [data-mx-item="overlays"]'); if (n) n.click(); }
+    else if (b.getAttribute('data-lp') === 'settings') {
+      var gid = b.getAttribute('data-game') || '';
+      if (typeof window._ghOpen === 'function') window._ghOpen(gid);
+      else if (typeof window.openSettings === 'function') window.openSettings('games');
+    }
     else if (b.getAttribute('data-lp') === 'over' && cur) openOverGame(cur.path, cur.name);
   });
 
