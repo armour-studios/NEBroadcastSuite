@@ -14,7 +14,32 @@ let
   vmixDo, vmixMarkReplay, vmixPlace, willAirPrep;
 let ctx;
 
+// Auto-framing: a frames-only desk overlay reports its camera holes; the suite's locked camera
+// items in OBS follow them (backend/obs-show-suite.js). One run per page at a time, last report wins.
+const { reframeFromHoles } = require('../obs-show-suite');
+const _reframe = {};   // page -> { busy, next }
+function queueReframe(report) {
+  const page = String((report && report.page) || '');
+  const q = _reframe[page] || (_reframe[page] = { busy: false, next: null });
+  q.next = report;
+  if (q.busy) return;
+  q.busy = true;
+  (async () => {
+    while (q.next) {
+      const r = q.next; q.next = null;
+      try { if (ctx.obsClient && ctx.obsClient.isConnected() && !switcherIsVmix()) await reframeFromHoles(ctx.obsClient, r); } catch (e) { /* OBS busy or the scene is gone: the next report retries */ }
+    }
+    q.busy = false;
+  })();
+}
+
 const handlers = {
+  desk_holes(msg) {
+    const d = msg.data || {};
+    if (typeof d.page !== 'string' || !d.holes || typeof d.holes !== 'object') return;
+    queueReframe({ page: d.page.slice(0, 120), holes: d.holes, vw: Number(d.vw) || 1920, vh: Number(d.vh) || 1080 });
+  },
+
   push_to_obs_source(msg, ws) {
     const d = msg.data || {};
     if (!d.url || !d.sourceName) return;
@@ -134,8 +159,12 @@ const handlers = {
         }
         const parts = [];
         if (r.created.length) parts.push(`Created ${r.created.length} scene${r.created.length === 1 ? '' : 's'}`);
-        if (r.updated.length) parts.push(`${r.created.length ? 'refreshed' : 'Refreshed'} ${r.updated.length}`);
-        message = parts.join(', ') + '. Put your game capture under "NE Scoreboard" in "NE In Game"'
+        if (r.updated.length) parts.push(`${r.created.length ? 'refreshed' : 'Refreshed'} ${r.updated.length} (only missing layers added)`);
+        if (!parts.length) parts.push('Nothing to add');
+        message = parts.join(', ') + '.'
+          + (r.skipped.length ? ` Left alone because you made them yourself: ${r.skipped.slice(0, 4).join(', ')}${r.skipped.length > 4 ? '…' : ''}.` : '')
+          + (r.failed.length ? ` ${r.failed.length} layer${r.failed.length === 1 ? '' : 's'} could not be added (${r.failed[0].scene}${r.failed[0].layer ? ' > ' + r.failed[0].layer : ''}: ${r.failed[0].error}).` : '')
+          + ' Next: put your playlist in "=> Music" and check Game Capture in "In Game"'
           + (mappedKeys.length ? '; the app now cuts to these scenes automatically.' : '.');
         ok = true;
       } catch (e) { message = (e && e.message) || 'OBS error'; }

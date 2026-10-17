@@ -10174,21 +10174,26 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
       <div class="sw-setup">
         <div class="sw-setup-card">
           <b>Build show scenes</b>
-          <p>Adds NE In Game, Starting Soon, Casters, Replay, Post-Game, Bracket and Commercial to the scene collection you
-            already use, each sized to your canvas. Nothing of yours is changed; running it again only refreshes them.</p>
+          <p>Builds the whole production suite in your current scene collection: pre-show (Starting Soon, Matchup,
+            Full-screen Graphics, Commercial), gameplay (In Game, Cam PIP, Talent Bar, Replay, Post-Game, Pulse), nine desk
+            layouts with the cameras framed into them, and shared source scenes for each camera and your music. Sized to
+            your canvas. Your own scenes are never changed; running it again only adds what is missing.</p>
           <details class="int-keyhelp"><summary>What goes in them?</summary><div class="int-keyhelp-body">
-            Every show is built on two sources: <code>NE Scoreboard</code> (<code>live.html</code>, the HUD of the game set in
-            this app) and <code>NE Graphics</code> (<code>gfx.html</code>, everything you put on air from Graphics, always on top).
-            Afterwards put your game capture under <code>NE Scoreboard</code> in <code>NE In Game</code>. The automatic cuts
-            point at the new scenes wherever you have not picked one yourself. <b>vMix:</b> they are added as Web Browser
-            inputs, NE Graphics goes on overlay channel 4 and NE Scoreboard is layered onto your In Game input.
+            Every scene has <code>[GFX] Live Graphics</code> on top (<code>gfx.html</code>: everything you put on air from
+            Graphics, and the ticker). Gameplay scenes add <code>Game Capture</code> and <code>[GFX] Game HUD</code>
+            (<code>live.html</code>, the HUD of the game set here). Desk scenes use the <code>=&gt; Desk Cam 1-4</code> and
+            <code>=&gt; Player Cam</code> scenes, which follow the seats on Talent &gt; Tonight; swap the source inside one for
+            a webcam or NDI and every desk follows. Put your playlist in <code>=&gt; Music</code> once and every pre-show
+            scene plays it. Tip: in OBS make a new, empty scene collection first (Scene Collection &gt; New), then build;
+            this app never switches it for you. The automatic cuts point at the new scenes wherever you have not picked one
+            yourself. <b>vMix:</b> the core inputs are added as Web Browser inputs, Live Graphics goes on overlay channel 4.
           </div></details>
           <button class="btn btn-primary" id="btn-obs-build-scenes">Build show scenes</button>
         </div>
         <div class="sw-setup-card" id="sw-collection-card">
           <b>Full scene collection <span class="sw-tag">OBS, advanced</span></b>
-          <p>A ready-made OBS scene collection: 32 scenes (pre-game, game HUDs, desk and caster layouts, post-game) plus cam
-            framing scenes. Import it in OBS with Scene Collection &rarr; Import.</p>
+          <p>The same production suite as Build show scenes, as a file to import in OBS with Scene Collection &rarr;
+            Import (for a second PC, or to start clean).</p>
           <details class="int-keyhelp"><summary>Before you import</summary><div class="int-keyhelp-body">
             Saved as <code>NE Broadcast Suite.json</code> (your OBS scenes folder if found). Each caster slot is a permanent
             browser source (<code>castercam.html&#63;slot=N</code>) that follows the caster assignments here, with its own audio
