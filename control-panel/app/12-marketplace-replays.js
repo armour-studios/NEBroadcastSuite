@@ -162,24 +162,34 @@ function renderIntegrationStore(data) {
                    !swS.enabled ? 'Off' : swS.connected ? swName + ' connected' : swName + ' not reachable') ? 1 : 0;
   on += set('twitch', tw.connected ? 'on' : 'off', tw.connected ? 'Connected' : 'Not connected') ? 1 : 0;
   const sggOk = !!(sgg.hasToken && (sgg.lastSyncAt || sgg.selectedEvent));
-  on += set('startgg', sgg.hasToken ? (sggOk ? 'on' : 'warn') : 'off', sgg.hasToken ? (sggOk ? 'Connected' : 'Token saved') : 'No token') ? 1 : 0;
+  const sggFail = !!(sgg.hasToken && sgg.lastError && !sgg.connected);
+  on += set('startgg', sgg.hasToken ? (sggOk && !sggFail ? 'on' : 'warn') : 'off',
+                       sgg.hasToken ? (sggFail ? 'Sync failing' : sggOk ? 'Connected' : 'Token saved') : 'No token') ? 1 : 0;
   on += set('challonge', ch.hasKey ? (ch.connected ? 'on' : 'warn') : 'off',
                          ch.hasKey ? (ch.connected ? 'Connected' : 'Key saved') : 'No key') ? 1 : 0;
   on += set('nxgen', nx.hasKey ? (nx.connected ? 'on' : 'warn') : 'off',
                      nx.hasKey ? (nx.connected ? 'Connected' : 'Key saved') : 'No key') ? 1 : 0;
   on += set('faceit', fc.hasKey ? (fc.connected ? 'on' : 'warn') : 'off',
                       fc.hasKey ? (fc.connected ? 'Connected' : 'Key saved') : 'No key') ? 1 : 0;
-  on += set('challengermode', cm.hasKey ? 'on' : 'off', cm.hasKey ? 'Key saved' : 'No key') ? 1 : 0;
+  on += set('challengermode', cm.hasKey ? (cm.connected ? 'on' : 'warn') : 'off',
+                              cm.hasKey ? (cm.connected ? 'Connected' : (cm.lastError ? 'Sync failing' : 'Key saved')) : 'No key') ? 1 : 0;
   on += set('sheets', sh.hasKey ? (sh.connected ? 'on' : 'warn') : 'off',
                       sh.hasKey ? (sh.connected ? 'Connected' : 'Key saved') : 'No key') ? 1 : 0;
   const rt = data.riot || {};
-  on += set('riot', rt.hasKey ? (rt.lastError ? 'warn' : 'on') : 'off',
-                    rt.hasKey ? (rt.lastError ? 'Key rejected' : 'Key saved') : 'No key') ? 1 : 0;
+  // A development key stops working 24 hours after it was made; we only know when it was pasted.
+  const rtAgeH = rt.keySavedAt ? (Date.now() - Date.parse(rt.keySavedAt)) / 3600000 : 0;
+  const rtExpired = rt.keyKind === 'development' && rtAgeH >= 24;
+  const rtSt = !rt.hasKey ? 'off' : (rt.lastError || rtExpired || !rt.lastOkAt) ? 'warn' : 'on';
+  const rtTxt = !rt.hasKey ? 'No key' : rt.lastError ? 'Key rejected' : rtExpired ? 'Development key expired'
+    : !rt.lastOkAt ? 'Key saved, not tested'
+    : rt.keyKind === 'development' && rt.keySavedAt ? 'Key works (' + Math.max(0, Math.floor(24 - rtAgeH)) + ' h left)' : 'Key works';
+  on += set('riot', rtSt, rtTxt) ? 1 : 0;
   on += set('rl',  data.rlConnected ? 'on' : 'off', data.rlConnected ? 'Connected' : 'Waiting for game') ? 1 : 0;
   on += set('cs2', (data.csgo && data.csgo.connected) ? 'on' : 'off',
                    (data.csgo && data.csgo.connected) ? 'Connected' : 'Waiting for game') ? 1 : 0;
   const sd = !!(data.streamdeck && data.streamdeck.connected);
-  on += set('streamdeck', sd ? 'on' : 'off', sd ? 'Connected' : 'Not installed') ? 1 : 0;
+  if (sd) window._sdSeen = true;
+  on += set('streamdeck', sd ? 'on' : (window._sdSeen ? 'warn' : 'off'), sd ? 'Connected' : (window._sdSeen ? 'Disconnected' : 'Not connected')) ? 1 : 0;
   // Valorant only ever arrives through the Overwolf relay: say whether a relay is reporting at all.
   const valRelay = Object.values((data.gameRelay && data.gameRelay.relays) || {}).some((r) => r && r.game === 'val' && Date.now() - r.lastSeen < 30000);
   const vl = data.valorant || {};
@@ -188,7 +198,7 @@ function renderIntegrationStore(data) {
   const dt = data.dota || {};
   on += set('dota2', dt.connected ? 'on' : 'off', dt.connected ? 'Connected' : (dt.cfgPath ? 'Waiting for game' : 'Not set up')) ? 1 : 0;
   const sdStatus = el('streamdeck-conn-status');
-  if (sdStatus) sdStatus.textContent = sd ? 'Plugin connected — keys are live.' : 'Plugin not connected.';
+  if (sdStatus) sdStatus.textContent = sd ? 'Plugin connected — keys are live.' : (window._sdSeen ? 'The plugin was connected and dropped: the keys do nothing until the Elgato app reconnects.' : 'Plugin not connected.');
   const count = el('int-strip-count');
   if (count) {
     const all = grid.querySelectorAll('.int-card .int-card-status');

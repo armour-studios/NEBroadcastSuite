@@ -31,7 +31,19 @@
     dota2: 'Dota 2 (game state integration)', apex: 'Apex Legends LiveAPI', rainbow6: 'The Overwolf relay (Rainbow Six)',
   };
   const _feedSeen = {};   // games whose feed was live at some point this session
+  let _sdWasUp = false;   // the Stream Deck plugin connected at some point this session
   const CHECKS = [
+    {
+      // The Stream Deck plugin was connected and dropped (Elgato app closed or crashed): the keys
+      // look fine on the desk but do nothing.
+      id: 'streamdeck-lost', level: 'warn', pages: ['principal'], grace: 10000,
+      test: (s) => {
+        const up = !!(s.streamdeck && s.streamdeck.connected);
+        if (up) { _sdWasUp = true; return ''; }
+        return _sdWasUp ? 'The Stream Deck plugin disconnected, so its keys do nothing. Open the Elgato Stream Deck app; it reconnects by itself.' : '';
+      },
+      fixes: [{ label: 'Stream Deck settings', ghost: true, run: () => openApp('streamdeck') }],
+    },
     {
       // The ACTIVE switcher (OBS / Streamlabs, or vMix when it is the target) is down. It used to
       // look at OBS only, so a vMix drop raised nothing, and it never said why.

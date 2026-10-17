@@ -270,4 +270,17 @@ ok(/Twitch isn't connected\. <button/.test(read('control-panel/app/14-qrail-repl
   ok(/window\.__mxWizFlag\('look'\)/.test(read('control-panel/app/11-brand-games.js')), 'picking a brand kit anywhere counts');
 }
 
+// UX-30..33: the Connections cards and the top bar say what is really happening.
+{
+  const mk = read('control-panel/app/12-marketplace-replays.js');
+  const pr = read('control-panel/app/08-production.js');
+  ok(/sggFail \? 'Sync failing'/.test(mk) && /sgFail \? 'start\.gg: failing'/.test(pr), 'UX-30 a failing start.gg sync is not Connected / syncing');
+  ok(/window\._swEverUp = true/.test(pr) && /': lost, reconnecting'/.test(pr) && /const obsOk = !!_swA\.ready;/.test(pr), 'UX-31 a dropped switcher is red, never-connected amber, vMix counts');
+  ok(/window\._sdSeen \? 'Disconnected' : 'Not connected'/.test(mk) && /id: 'streamdeck-lost'/.test(read('control-panel/fix-bars.js')) && !/'Not installed'/.test(mk), 'UX-32 Stream Deck: Not connected, and a drop raises a fix bar');
+  ok(/cm\.hasKey \? \(cm\.connected \? 'on' : 'warn'\)/.test(mk), 'UX-33 Challengermode needs a connection, not just a key');
+  ok(/'Key saved, not tested'/.test(mk) && /'Development key expired'/.test(mk), 'UX-33 Riot: untested and expired development keys are not connected');
+  const tn = read('backend/ws/tournaments.js');
+  ok(/state\.riot\.keySavedAt = new Date\(\)\.toISOString\(\);\s*state\.riot\.lastOkAt = null;/.test(tn) && /if \(res\.ok\) state\.riot\.lastOkAt = state\.riot\.lastCheckAt;/.test(tn), 'UX-33 a new Riot key is untested until riot_test passes');
+}
+
 console.log('ux-p1: all ' + pass + ' checks passed');

@@ -2527,7 +2527,13 @@ function renderCockpitStatus(data) {
   if (hasRL)  chip('ck-chip-rl', 'RL API', !!data.rlConnected);
   if (hasGSI) chip('ck-chip-cs2', 'CS2', !!(data.csgo && data.csgo.connected));
   const obs = data.obs || {};
-  chip('ck-chip-obs', 'OBS', obs.connected ? true : (obs.enabled ? null : false));
+  // The active switcher (OBS / Streamlabs, or vMix when it is the target). Lost after it connected
+  // this session = red "reconnecting"; enabled but never connected yet = amber; switched off = grey.
+  const _swA = activeSwitcher(), _swD = _swA.vmix ? (data.vmix || {}) : obs;
+  if (_swA.ready) window._swEverUp = true;
+  const _swLost = !_swA.ready && _swD.enabled && window._swEverUp;
+  chip('ck-chip-obs', _swA.ready ? _swA.name : _swLost ? _swA.name + ': lost, reconnecting' : _swD.enabled ? _swA.name : _swA.name + ': off',
+    _swA.ready ? true : _swLost ? false : null);
   const vdoReady = !!(data.casters && data.casters.vdo && data.casters.vdo.room) ||
     ['blue', 'orange'].some((s) => data.teams && data.teams[s] && data.teams[s].vdo && data.teams[s].vdo.room);
   chip('ck-chip-vdo', vdoReady ? 'VDO' : 'VDO: not set up', vdoReady ? true : null);
@@ -2535,8 +2541,9 @@ function renderCockpitStatus(data) {
   chip('ck-chip-twitch', tw.connected ? 'Twitch' : 'Twitch: off', tw.connected ? true : false);
   const sg = data.startgg || {};
   const sgOn = sg.enabled || sg.queueEnabled;
-  chip('ck-chip-startgg', sg.connected ? 'start.gg' : (sgOn ? 'start.gg: syncing' : 'start.gg: off'),
-    sg.connected ? true : (sgOn && sg.hasToken ? null : false));
+  const sgFail = !!(sgOn && sg.hasToken && sg.lastError && !sg.connected);
+  chip('ck-chip-startgg', sg.connected ? 'start.gg' : sgFail ? 'start.gg: failing' : (sgOn ? 'start.gg: syncing' : 'start.gg: off'),
+    sg.connected ? true : sgFail ? false : (sgOn && sg.hasToken ? null : false));
   const ev = el('ck-chip-event');
   if (ev) {
     const hasEvent = !!data.eventName;
@@ -2563,12 +2570,12 @@ function renderCockpitStatus(data) {
     const _sw = activeSwitcher(), _swS = _sw.vmix ? (data.vmix || {}) : obs;
     const services = [
       { label: 'Server',   ok: true },
-      { label: _sw.name, ok: _swS.connected ? true : (_swS.enabled ? null : false),
-        status: _swS.connected ? (_swS.currentScene || 'connected') : (_swS.enabled ? 'connecting…' : 'off') },
+      { label: _sw.name, ok: _sw.ready ? true : (_swLost ? false : null),
+        status: _sw.ready ? (_swS.currentScene || 'connected') : (_swLost ? 'lost, reconnecting' : _swS.enabled ? 'connecting…' : 'off') },
       { label: 'Twitch',   ok: tw.connected ? true : false,
         status: tw.connected ? (tw.username || 'connected') : 'not connected' },
-      { label: 'start.gg', ok: sg.connected ? true : (sgOn && sg.hasToken ? null : false),
-        status: sg.connected ? 'connected' : (sgOn && sg.hasToken ? 'syncing…' : 'off') },
+      { label: 'start.gg', ok: sg.connected ? true : sgFail ? false : (sgOn && sg.hasToken ? null : false),
+        status: sg.connected ? 'connected' : sgFail ? 'failing: ' + String(sg.lastError).slice(0, 60) : (sgOn && sg.hasToken ? 'syncing…' : 'off') },
       // A saved room name says nothing about who is connected, so VDO is never green from it.
       { label: 'VDO',      ok: null,
         status: vdoReady ? 'rooms set up' : 'not configured' }
@@ -2583,7 +2590,7 @@ function renderCockpitStatus(data) {
     if (hasGSI) services.push({ label: 'CS2 GSI', ok: !!(data.csgo && data.csgo.connected), status: (data.csgo && data.csgo.connected) ? 'connected' : 'not connected' });
 
     // Signal level: 3 = OBS + ≥2 others; 2 = OBS OR ≥2 others; 1 = server only
-    const obsOk = !!obs.connected;
+    const obsOk = !!_swA.ready;
     const othersOk = [tw.connected, sg.connected, vdoReady].filter(Boolean).length;
     let level = 1;
     if (obsOk && othersOk >= 1) level = 3;

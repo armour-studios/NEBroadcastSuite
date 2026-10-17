@@ -1300,6 +1300,8 @@ let state = {
     keyKind: 'none',       // none | development | production — dev keys expire every 24 hours
     lastCheckAt: null,
     lastError: null,
+    keySavedAt: null,      // when the current key was pasted (a development key dies 24 h after it was made)
+    lastOkAt: null,        // last successful riot_test with this key
     lastPlayer: null       // last Riot ID looked up, for the panel's result line
   },
   challonge: {
@@ -4612,6 +4614,8 @@ function loadState() {
       if (saved.riot && typeof saved.riot === 'object') {
         if (riot.REGIONS.includes(saved.riot.region)) state.riot.region = saved.riot.region;
         if (riot.PLATFORMS[saved.riot.platform]) state.riot.platform = saved.riot.platform;
+        if (typeof saved.riot.keySavedAt === 'string') state.riot.keySavedAt = saved.riot.keySavedAt;
+        if (typeof saved.riot.lastOkAt === 'string') state.riot.lastOkAt = saved.riot.lastOkAt;
       }
       state.riot.keyKind = riot.keyKind(riotApiKey);
       if (saved.background && typeof saved.background === 'object') {
@@ -5066,7 +5070,7 @@ function buildSaveSnapshot() {
     nxgen: { enabled: state.nxgen.enabled, eventSlug: state.nxgen.eventSlug, selectedEvent: state.nxgen.selectedEvent, logoMap: state.nxgen.logoMap, autoFollow: state.nxgen.autoFollow },
     nxgenApiKey: encryptSecret(nxgenApiKey),
     liquipediaApiKey: encryptSecret(liquipediaApiKey),
-    riot: { region: state.riot.region, platform: state.riot.platform },
+    riot: { region: state.riot.region, platform: state.riot.platform, keySavedAt: state.riot.keySavedAt || null, lastOkAt: state.riot.lastOkAt || null },
     riotApiKey: encryptSecret(riotApiKey),
     // Persisted so the rolling hour survives a restart (Liquipedia's window keeps running
     // regardless) and so cached results are re-used, which their terms explicitly ask for.

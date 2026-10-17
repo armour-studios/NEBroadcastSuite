@@ -146,8 +146,12 @@ const handlers = {
     if (typeof d.apiKey === 'string' && d.apiKey.trim()) {
       ctx.riotApiKey = d.apiKey.trim();
       state.riot.lastError = null;
+      // A new key is untested until riot_test passes (the card says so, instead of "connected").
+      state.riot.keySavedAt = new Date().toISOString();
+      state.riot.lastOkAt = null;
+      state.riot.lastCheckAt = null;
     }
-    if (d.clearKey) { ctx.riotApiKey = ''; state.riot.lastError = null; state.riot.lastPlayer = null; state.riot.lastCheckAt = null; }
+    if (d.clearKey) { ctx.riotApiKey = ''; state.riot.lastError = null; state.riot.lastPlayer = null; state.riot.lastCheckAt = null; state.riot.keySavedAt = null; state.riot.lastOkAt = null; }
     state.riot.keyKind = riot.keyKind(ctx.riotApiKey);
     saveAppState();
     broadcastFullState();
@@ -163,7 +167,9 @@ const handlers = {
       const res = await riot.checkKey(ctx.riotApiKey, state.riot.platform);
       state.riot.lastCheckAt = new Date().toISOString();
       state.riot.lastError = res.ok ? null : res.error;
+      if (res.ok) state.riot.lastOkAt = state.riot.lastCheckAt;
       state.riot.keyKind = riot.keyKind(ctx.riotApiKey);
+      saveAppState();
       broadcastFullState();
       sendWs(ws, { type: 'riot-result', data: {
         ok: !!res.ok,
