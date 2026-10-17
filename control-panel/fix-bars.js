@@ -54,7 +54,9 @@
         if (!sw.enabled || sw.connected) return '';
         const name = vm ? 'vMix' : switcherName(s);
         const err = String(sw.lastError || '');
-        const why = /auth|password|identif/i.test(err) ? ' The password was refused: check it in Settings.'
+        // OBS errors arrive already explained (backend/integrations/obs-errors.js): show them as they are.
+        const why = /^(Nothing is answering|No reply from|Could not find|OBS refused)/.test(err) ? ' ' + err
+          : /auth|password|identif/i.test(err) ? ' The password was refused: check it in Settings.'
           : /ECONNREFUSED|not reachable|refused/i.test(err) ? (vm ? ' Start vMix and turn on its Web API (Settings > Web Controller).' : ' Start ' + name + ' and turn on its WebSocket server (Tools > WebSocket Server Settings).')
           : (err ? ' (' + err + ')' : '');
         return name + ' is not connected, so scene cuts, replays and Add to ' + name + ' do nothing.' + why;
