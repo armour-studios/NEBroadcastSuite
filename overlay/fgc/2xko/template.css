@@ -1,3 +1,14 @@
+/* Fonts: OFL fonts the app ships (assets/fonts: Rajdhani, Montserrat). The commercial fonts this
+   template came with are not licensed for redistribution and were removed. */
+@font-face {
+	font-family: 'FGC Condensed';
+	src: url('/assets/fonts/rajdhani-600.woff2') format('woff2');
+	font-weight: normal;
+	font-style: normal;
+}
+
+/* Fonts: OFL fonts the app ships (assets/fonts: Rajdhani, Montserrat). The commercial fonts this
+   template came with are not licensed for redistribution and were removed. */
 /* ==== SVG ELEMENTS COLOR SETTINGS ==== */
 
 /* == Player Plaques == */
@@ -180,22 +191,22 @@
 
 
 @font-face {
-	font-family: 'Shapiro 115 Plus Ext';
-	src: url('fonts/Shapiro-115-Plus-Extd.otf');
+	font-family: 'FGC Display Heavy';
+	src: url('/assets/fonts/montserrat-800.woff2') format('woff2');
 	font-weight: normal;
 	font-style: normal;
 }
 
 @font-face {
-	font-family: 'Shapiro 55 Middle Ext';
-	src: url('fonts/Shapiro 55 Middle Extd.otf');
+	font-family: 'FGC Display';
+	src: url('/assets/fonts/montserrat-700.woff2') format('woff2');
 	font-weight: normal;
 	font-style: normal;
 }
 
 @font-face {
-	font-family: 'Shapiro 45 Welter Text';
-	src: url('fonts/Shapiro 45 Welter Text.otf');
+	font-family: 'FGC Text';
+	src: url('/assets/fonts/montserrat-500.woff2') format('woff2');
 	font-weight: normal;
 	font-style: normal;
 }
@@ -203,7 +214,7 @@
 body {
 	margin: 0;
 	font-family: 'Titillium Web', sans-serif; /*<--- Default placeholder font*/
-	font-family: 'Akko Pro', sans-serif;
+	font-family: 'FGC Condensed', sans-serif;
 	color: white;
 	background: transparent;
 }
@@ -254,7 +265,7 @@ body {
 }
 
 .name {
-	font-family: 'Shapiro 55 Middle Ext';
+	font-family: 'FGC Display';
 	font-size: 20px;
 	white-space: nowrap;
 	text-align: center;
@@ -279,7 +290,7 @@ body {
 }
 
 .score {
-	font-family: 'Shapiro 115 Plus Ext';
+	font-family: 'FGC Display Heavy';
 	font-size: 24px;
 	text-align: center;
 }
@@ -311,7 +322,7 @@ body {
 	width: 240px;
 	height: 50px;
 	font-size: 20px;
-	font-family: 'Shapiro 45 Welter Text';
+	font-family: 'FGC Text';
 	padding: 2px 0px;
 	line-height: 1.2;
 }
@@ -319,7 +330,7 @@ body {
 #stageText, #matchTypeText {
 	width: 170px;
 	height: 32px;
-	font-family: 'Shapiro 45 Welter Text';
+	font-family: 'FGC Text';
 	font-size: 16px;
 	padding-left: 0px;
 	padding-right: 0px;
@@ -402,7 +413,7 @@ body {
 	justify-content: center;
 	align-items: center;
 	font-size: 16px;
-	font-family: 'Shapiro 55 Middle Ext';
+	font-family: 'FGC Display';
 }
 /* A near-full-width name (e.g. "NAMELESS ESPORTS") centers with almost no slack on either side,
    so it renders right up against the team logo image on the box's outer edge. The autofit script
@@ -427,7 +438,7 @@ body {
 	display: inline-flex;
 	align-items: center;
 	font-size: 16px;
-	font-family: 'Shapiro 55 Middle Ext';
+	font-family: 'FGC Display';
 }
 /* The record ("2-1") sits where the plaque's diagonal cut crosses, AND a second, separate white
    accent line sits further in — so simple centering (or even a full edge-hug) reads as touching
@@ -470,7 +481,7 @@ body {
 	background-color: transparent;
 	align-items: center;
 	gap: 6px;
-	font-family: 'Shapiro 45 Welter Text';
+	font-family: 'FGC Text';
 	font-size: 16px;
 	display: flex;
 	justify-content: center;
