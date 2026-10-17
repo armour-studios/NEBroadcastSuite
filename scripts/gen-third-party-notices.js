@@ -26,8 +26,8 @@ const VENDORED = [
 ];
 
 const out = [];
-out.push('NE Broadcast Suite: third-party notices');
-out.push('NE Broadcast Suite includes the open-source software and assets listed below. Each is the');
+out.push('Broadcast Studio: third-party notices');
+out.push('Broadcast Studio includes the open-source software and assets listed below. Each is the');
 out.push('property of its authors and is used under the licence shown. Full licence texts follow.');
 out.push('');
 out.push('== Code, fonts and assets included directly ==');

@@ -1,4 +1,4 @@
-# Elgato Marketplace listing — NE Broadcast Suite
+# Elgato Marketplace listing — Broadcast Studio
 
 ## Tagline (short summary)
 
@@ -6,7 +6,7 @@ Run your entire esports broadcast from your Stream Deck — scores, graphics, sw
 
 ## Description
 
-Turn your Stream Deck into a broadcast control surface for NE Broadcast Suite, the esports production studio for Rocket League, Valorant, CS2, League of Legends, Overwatch, Marvel Rivals and more.
+Turn your Stream Deck into a broadcast control surface for Broadcast Studio, the esports production studio for Rocket League, Valorant, CS2, League of Legends, Overwatch, Marvel Rivals and more.
 
 Every key is live. Score keys show the real series score in your team's colors. Scene keys light up when they're on program. The countdown key becomes a ticking clock. Your run of show displays the next segment by name before you press it. If the suite closes, every key grays out — and reconnects on its own the moment you're back.
 
@@ -49,9 +49,9 @@ Every key is live. Score keys show the real series score in your team's colors. 
 - Lock voting, pay out whoever leads the series (hold to confirm), or cancel and refund
 - Toggle slow mode, emote-only, followers-only, subscribers-only and unique chat; each key lights while its mode is on
 
-No configuration needed: the plugin finds NE Broadcast Suite automatically on the same PC, and every dropdown fills itself with your real scenes, automations, teams and audio inputs. Each key's settings show only the options that apply to what it does.
+No configuration needed: the plugin finds Broadcast Studio automatically on the same PC, and every dropdown fills itself with your real scenes, automations, teams and audio inputs. Each key's settings show only the options that apply to what it does.
 
-Requires NE Broadcast Suite for Windows. Get it at https://www.namelessesports.com
+Requires Broadcast Studio for Windows. Get it at https://www.namelessesports.com
 
 ## Category suggestions
 
@@ -59,4 +59,4 @@ Streaming, Broadcast, Esports
 
 ## Review notes (for the submission form, if asked)
 
-This plugin is a companion controller for the NE Broadcast Suite desktop application and communicates with it over a local WebSocket (localhost only, no external network access). Key images update at most once per 150 ms; the countdown clock updates once per second.
+This plugin is a companion controller for the Broadcast Studio desktop application and communicates with it over a local WebSocket (localhost only, no external network access). Key images update at most once per 150 ms; the countdown clock updates once per second.

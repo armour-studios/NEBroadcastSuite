@@ -463,7 +463,7 @@ el('btn-teams-export')?.addEventListener('click', () => {
     name: t.name || '', color: t.color || '', logo: t.logo || null, favorite: !!t.favorite,
     players: (t.players || []).map((p) => ({ name: p.name || '', role: p.role || '', country: p.country || '', startgg: p.startgg || '', sixmans: p.sixmans || '' }))
   }));
-  const payload = { app: 'NE Broadcast Suite', kind: 'teams-library', version: 1, exportedAt: new Date().toISOString(), teams: out };
+  const payload = { app: 'Broadcast Studio', kind: 'teams-library', version: 1, exportedAt: new Date().toISOString(), teams: out };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url; a.download = 'teams-library.json'; a.click();

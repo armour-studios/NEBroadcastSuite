@@ -19,7 +19,7 @@ module.exports = function registerGameFeedRoutes(c) {
   // Body: { relayId, version, game: 'ow'|'mr'|'val'|'r6'|'', name }
   app.post('/api/relay/hello', express.json({ limit: '4kb' }), (req, res) => {
     gameRelay.localHello(req.body || {});
-    res.json({ ok: true, app: 'NE Broadcast Suite' });
+    res.json({ ok: true, app: 'Broadcast Studio' });
   });
 
   // ── Overwolf GEP → Overwatch live game data ─────────────────────────────────

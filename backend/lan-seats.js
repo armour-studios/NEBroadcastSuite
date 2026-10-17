@@ -154,7 +154,7 @@ function clearAll(ls, facecams) {
 function helperScript({ producer, port, token, seatId, seatLabel, statsPort }) {
   const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
   return [
-    '# NE Broadcast Suite seat helper: ' + seatLabel,
+    '# Broadcast Studio seat helper: ' + seatLabel,
     '# Run on the PC at this seat. Leave it running. It tells the producer who is playing here.',
     '# Needs Rocket League Stats API on (TAGame/Config/DefaultStatsAPI.ini: PacketSendRate above 0).',
     '$Producer = ' + q('http://' + producer + ':' + port),

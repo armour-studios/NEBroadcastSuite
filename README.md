@@ -1,4 +1,4 @@
-# NE Broadcast Suite
+# Broadcast Studio
 
 **Professional esports broadcast overlay suite for Windows**, built by [Armour Studios](https://github.com/armour-studios) and brought to you by [Nameless Esports](https://www.namelessesports.com).
 
@@ -22,9 +22,9 @@ A desktop control room for live esports production. Run the app, put its overlay
 **Requirements:**
 - Windows 10 or 11 (64-bit)
 - OBS Studio 28 or later (obs-websocket 5 is built in), Streamlabs Desktop, or vMix
-- A Discord account, approved for NE Broadcast Suite access (see below)
+- A Discord account, approved for Broadcast Studio access (see below)
 
-**Install:** run `NE-Broadcast-Suite-Setup-<version>.exe`. It installs for your Windows account (no admin prompt) and opens the app. Updates download and install from inside the app.
+**Install:** run `Broadcast-Studio-Setup-<version>.exe`. It installs for your Windows account (no admin prompt) and opens the app. Updates download and install from inside the app.
 
 > Windows SmartScreen may say the installer is from an unknown publisher. Choose **More info**, then **Run anyway**.
 
@@ -113,9 +113,9 @@ Every built-in overlay is on the **Overlays** page with **Add to OBS**, **Copy O
 
 ## Trademarks
 
-Game titles, logos and artwork are trademarks and copyrights of their respective owners: Riot Games, Valve, Psyonix / Epic Games, Ubisoft, Electronic Arts, Blizzard, NetEase / Marvel, Nintendo, Bandai Namco, Capcom, Arc System Works, Moonton, Tencent, and others. NE Broadcast Suite is not endorsed by or affiliated with any of them.
+Game titles, logos and artwork are trademarks and copyrights of their respective owners: Riot Games, Valve, Psyonix / Epic Games, Ubisoft, Electronic Arts, Blizzard, NetEase / Marvel, Nintendo, Bandai Namco, Capcom, Arc System Works, Moonton, Tencent, and others. Broadcast Studio is not endorsed by or affiliated with any of them.
 
-NE Broadcast Suite isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+Broadcast Studio isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
 
 ---
 

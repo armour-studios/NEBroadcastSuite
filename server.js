@@ -9112,7 +9112,7 @@ async function lpFetchTournament(tournamentPage, force) {
 
 // ─── CS2 Game State Integration ──────────────────────────────────────────────
 const GSI_TOKEN = 'ne-broadcast-suite';
-const GSI_CFG = `"NE Broadcast Suite GSI"
+const GSI_CFG = `"Broadcast Studio GSI"
 {
   "uri"       "http://localhost:${HTTP_PORT}/gsi"
   "timeout"   "5.0"
@@ -10766,7 +10766,7 @@ function stopLolDraftAuto() {
 // All commands here are either harmless client render toggles (cl_drawhud / crosshair)
 // or sv_cheats-gated (inert online), so it's effectively private-match-only and VAC-safe.
 const SPECTATOR_CFG = [
-  '// cs2-spectator.cfg — clean observer view for NE Broadcast Suite (installed by the control panel).',
+  '// cs2-spectator.cfg — clean observer view for Broadcast Studio (installed by the control panel).',
   '// Runs when CS2 is started with Launch CS2 for observing (or: exec cs2-spectator in the console).',
   '// F9 = clean observer view, F10 = normal HUD. Both keys are SAVED by CS2, so after this file has',
   '// run once they work in every later session, however CS2 is started.',
@@ -10783,7 +10783,7 @@ const SPECTATOR_CFG = [
   'bind "F9" "sv_cheats 1; cl_drawhud 0; cl_draw_only_deathnotices 1"',
   'bind "F10" "cl_drawhud 1; cl_draw_only_deathnotices 0"',
   '',
-  'echo "[NE Broadcast Suite] observer config loaded -- F9 clean observer view, F10 normal HUD"',
+  'echo "[Broadcast Studio] observer config loaded -- F9 clean observer view, F10 normal HUD"',
   ''
 ].join('\n');
 

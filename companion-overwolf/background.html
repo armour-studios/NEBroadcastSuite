@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
-<!-- NE Broadcast Suite Relay — background page. Reads Overwolf's Game Events Provider for the running
-     game and posts it to NE Broadcast Suite: to this PC's app (127.0.0.1:3000), or to the app's relay
+<!-- Broadcast Studio Relay — background page. Reads Overwolf's Game Events Provider for the running
+     game and posts it to Broadcast Studio: to this PC's app (127.0.0.1:3000), or to the app's relay
      listener on another PC with a pairing code. Game logic lives in relay-core.js; the settings window
      (settings.html) talks to this page through window.relay. -->
 <head><meta charset="utf-8"><title>NE Relay</title></head>
@@ -52,7 +52,7 @@ function postTick() {
     else { status.fails++; status.lastError = r.status === 403 ? 'Wrong pairing code.' : ('The app answered ' + r.status + '.'); }
   }, function () {
     status.fails++;
-    status.lastError = config.mode === 'lan' ? 'Cannot reach ' + config.host + ':' + config.port + '. Is the relay listener on in the app?' : 'Cannot reach NE Broadcast Suite on this PC. Is it running?';
+    status.lastError = config.mode === 'lan' ? 'Cannot reach ' + config.host + ':' + config.port + '. Is the relay listener on in the app?' : 'Cannot reach Broadcast Studio on this PC. Is it running?';
   });
 }
 setInterval(postTick, 1000);
@@ -63,10 +63,10 @@ function hello(cfg) {
   if (!h) return Promise.resolve({ ok: false, error: 'Set the address and pairing code first.' });
   var payload = { code: h.code, relayId: relayId(), version: VERSION, game: session ? session.game.key : '', name: pcName };
   return send(h.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).then(function (r) {
-    if (r.status === 200 && r.body && r.body.ok) return { ok: true, app: r.body.app || 'NE Broadcast Suite', version: r.body.version || '' };
+    if (r.status === 200 && r.body && r.body.ok) return { ok: true, app: r.body.app || 'Broadcast Studio', version: r.body.version || '' };
     return { ok: false, error: r.status === 403 ? 'Wrong pairing code.' : ('The app answered ' + r.status + '.') };
   }, function () {
-    return { ok: false, error: (cfg || config).mode === 'lan' ? 'No answer from that address. Check the IP, the port and that the relay listener is on.' : 'NE Broadcast Suite is not running on this PC.' };
+    return { ok: false, error: (cfg || config).mode === 'lan' ? 'No answer from that address. Check the IP, the port and that the relay listener is on.' : 'Broadcast Studio is not running on this PC.' };
   });
 }
 function heartbeat() {

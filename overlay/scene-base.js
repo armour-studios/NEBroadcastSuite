@@ -1,7 +1,7 @@
 /* ─── Shared scene bootstrap — connects ported broadcast scenes to the WS bridge ───
  *
  * Ported from the EsportsDashBoard HTML packs, which polled localhost:8080/getFullJson.
- * Here every scene instead subscribes to NE Broadcast Suite's WS bridge (:3001) and renders
+ * Here every scene instead subscribes to Broadcast Studio's WS bridge (:3001) and renders
  * from `full_state` — the same data model the HUD/bracket/caster scenes already use.
  *
  *   SceneBase.connect(state => { ...render... })

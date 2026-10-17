@@ -2,6 +2,8 @@
 
 ## 0.9.0 (unreleased)
 
+**NE Broadcast Suite is now Broadcast Studio.** Updating keeps your install, shortcuts and settings.
+
 **Before you update:** this version needs **Windows 10 or 11** (Windows 7 and 8 are no longer supported). Your shows, teams, brand kits and settings carry over.
 
 ### New

@@ -1,6 +1,6 @@
-# NE Broadcast Suite — Cloud Backend Contract (Nameless)
+# Broadcast Studio — Cloud Backend Contract (Nameless)
 
-**Status:** draft v1 · **Client:** NE Broadcast Suite (Electron desktop, by Armour Studios) · **Backend:** Nameless platform (`BROADCAST_REMOTE_URL`, e.g. `https://namelessesports.com`)
+**Status:** draft v1 · **Client:** Broadcast Studio (Electron desktop, by Armour Studios) · **Backend:** Nameless platform (`BROADCAST_REMOTE_URL`, e.g. `https://namelessesports.com`)
 
 > **Deployment decision (2026-07-10):** the backend serves from the existing Nameless website project, additionally reachable at **https://studio.namelessesports.com** (Vercel domain alias on the same deployment). The future web app lives on that subdomain; its Discord redirect will be `https://studio.namelessesports.com/api/oauth/discord/callback`. The desktop app keeps `http://localhost:3000/api/oauth/discord/callback`.
 
@@ -105,7 +105,7 @@ A **profile** is the secret-free Producer Profile bundle the app already produce
 ```json
 { "id": "string", "name": "string", "ownerId": "string", "workspaceId": "string",
   "scope": "private|workspace|link", "rev": 7, "updatedAt": 1750000000000, "createdAt": 1740000000000,
-  "app": "NE Broadcast Suite", "format": "ne-broadcast-profile", "version": 1 }
+  "app": "Broadcast Studio", "format": "ne-broadcast-profile", "version": 1 }
 ```
 
 Concurrency: include `rev` (monotonic). `PUT` with a stale `rev` → `409 conflict` so the client can pull-merge-retry. The bundle's merge semantics are the client's (`applyProfileBundle`): libraries merge/de-dupe, settings overwrite.

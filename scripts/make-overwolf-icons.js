@@ -1,6 +1,6 @@
 // node_modules/electron/dist/electron scripts/make-overwolf-icons.js
 // Icons for the Overwolf relay (companion-overwolf/icons), drawn from the app icon so the relay
-// reads as part of NE Broadcast Suite in the Overwolf dock and store:
+// reads as part of Broadcast Studio in the Overwolf dock and store:
 //   icon.png         256x256 colour (dock, mouse-over)      icon_gray.png  256x256 greyscale (dock, idle)
 //   window_icon.png  32x32 (the settings window)            launcher_icon.ico  copied from the installer icon
 const path = require('path');

@@ -8,7 +8,7 @@ const logger = streamDeck.logger.createScope("suite");
 export type SuiteState = Record<string, any>;
 
 /**
- * The single WebSocket to the NE Broadcast Suite control bridge (ws://127.0.0.1:3001).
+ * The single WebSocket to the Broadcast Studio control bridge (ws://127.0.0.1:3001).
  * Every action fires through send() and re-renders off the merged state cache; the
  * server pushes a full snapshot on connect, then light live-tier frames on change.
  */

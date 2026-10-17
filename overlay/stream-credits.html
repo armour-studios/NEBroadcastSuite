@@ -466,7 +466,7 @@ function creditSponsorSection(sponsors) {
 }
 
 function renderSponsorBar(sponsors) {
-  if (!sponsors.length) { sponsorBar.classList.add('is-empty'); sponsorBar.innerHTML = '<span class="sponsor-bar-fallback">NE Broadcast Suite</span>'; return; }
+  if (!sponsors.length) { sponsorBar.classList.add('is-empty'); sponsorBar.innerHTML = '<span class="sponsor-bar-fallback">Broadcast Studio</span>'; return; }
   sponsorBar.classList.remove('is-empty');
   sponsorBar.innerHTML = `<span class="sponsor-bar-label">Sponsors</span><div class="sponsor-bar-logos">${sponsors.map((s) => `<img src="${s.logo}" alt="">`).join('')}</div>`;
 }

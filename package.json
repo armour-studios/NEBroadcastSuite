@@ -41,7 +41,7 @@
   },
   "build": {
     "appId": "es.jotasonder.rl-overlay",
-    "productName": "NE Broadcast Suite",
+    "productName": "Broadcast Studio",
     "asar": true,
     "asarUnpack": [
       "node_modules/tesseract.js/**",
@@ -65,13 +65,13 @@
       "runAfterFinish": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "NE Broadcast Suite",
+      "shortcutName": "Broadcast Studio",
       "installerIcon": "assets/installer/app.ico",
       "uninstallerIcon": "assets/installer/app.ico",
       "installerHeaderIcon": "assets/installer/app.ico",
-      "uninstallDisplayName": "NE Broadcast Suite",
+      "uninstallDisplayName": "Broadcast Studio",
       "deleteAppDataOnUninstall": false,
-      "artifactName": "NE-Broadcast-Suite-Setup-${version}.${ext}",
+      "artifactName": "Broadcast-Studio-Setup-${version}.${ext}",
       "include": "build/installer.nsh"
     },
     "publish": [

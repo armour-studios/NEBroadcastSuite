@@ -1,7 +1,7 @@
 {
   "name": "ne-broadcast-streamdeck",
   "version": "0.1.0",
-  "description": "Elgato Stream Deck plugin for NE Broadcast Suite",
+  "description": "Elgato Stream Deck plugin for Broadcast Studio",
   "type": "module",
   "private": true,
   "scripts": {

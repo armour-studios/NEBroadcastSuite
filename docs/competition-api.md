@@ -1,4 +1,4 @@
-# Competition data: connecting a league to NE Broadcast Suite
+# Competition data: connecting a league to Broadcast Studio
 
 This guide is for league organisers and the developers who run their tools. It explains how to get a league's teams, fixtures, results and standings into the broadcast app. Once they're in, the ticker, schedule board, standings, starting-soon and BRB scenes update on their own.
 

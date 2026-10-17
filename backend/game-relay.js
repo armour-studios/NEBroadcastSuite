@@ -99,7 +99,7 @@ module.exports = function createGameRelay(ctx) {
     const g = gr();
     if (req.method === 'GET' && url.pathname === '/relay/hello') {
       if (!sameCode(url.searchParams.get('code'), g.code)) return reply(403, { ok: false, error: 'Wrong pairing code' });
-      return reply(200, { ok: true, app: 'NE Broadcast Suite', version: ctx.appVersion() });
+      return reply(200, { ok: true, app: 'Broadcast Studio', version: ctx.appVersion() });
     }
     const m = url.pathname.match(/^\/relay\/(hello|ow|mr|val|r6)$/);
     if (req.method !== 'POST' || !m) return reply(404, { ok: false });
@@ -112,7 +112,7 @@ module.exports = function createGameRelay(ctx) {
       if (!sameCode(code, g.code)) return reply(403, { ok: false, error: 'Wrong pairing code' });
       if (m[1] === 'hello') {
         if (noteRelay(g, { ...d, via: 'lan' })) broadcastFullState();
-        return reply(200, { ok: true, app: 'NE Broadcast Suite', version: ctx.appVersion() });
+        return reply(200, { ok: true, app: 'Broadcast Studio', version: ctx.appVersion() });
       }
       const status = await forward(GAME_ROUTES[m[1]], body);
       const relayId = String(req.headers['x-ne-relay-id'] || '');

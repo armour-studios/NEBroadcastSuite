@@ -43,7 +43,7 @@ app.on('window-all-closed', () => {});
 
 app.whenReady().then(async () => {
   if (!(await serverUp())) {
-    console.error('No app answering on http://127.0.0.1:3000 — start NE Broadcast Suite first.');
+    console.error('No app answering on http://127.0.0.1:3000 — start Broadcast Studio first.');
     app.exit(2);
     return;
   }

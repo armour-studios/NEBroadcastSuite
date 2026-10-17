@@ -1,5 +1,5 @@
 /**
- * NE Broadcast Suite — OBS Scene Collection Generator v4
+ * Broadcast Studio — OBS Scene Collection Generator v4
  *
  * Generates the downloadable OBS scene collection that mirrors the suite's overlay set. A
  * plug-and-play starter template — a brand-new user imports this and everything the app can

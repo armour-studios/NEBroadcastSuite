@@ -1,5 +1,5 @@
-NE Broadcast Suite: third-party notices
-NE Broadcast Suite includes the open-source software and assets listed below. Each is the
+Broadcast Studio: third-party notices
+Broadcast Studio includes the open-source software and assets listed below. Each is the
 property of its authors and is used under the licence shown. Full licence texts follow.
 
 == Code, fonts and assets included directly ==

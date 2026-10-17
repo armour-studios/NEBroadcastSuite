@@ -257,7 +257,7 @@ function open(app, opts) {
   win.setMenuBarVisibility(false);
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   // Keep our taskbar name: the overlay's own <title> would otherwise replace it, and every HUD
-  // window would read "NE Broadcast Suite — Rocket League (Modern)".
+  // window would read "Broadcast Studio — Rocket League (Modern)".
   win.on('page-title-updated', (ev) => ev.preventDefault());
 
   const e = {

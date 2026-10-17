@@ -1,4 +1,4 @@
-/* NE Broadcast Suite — walkthrough content. The engine is tour.js; this file is only data.
+/* Broadcast Studio — walkthrough content. The engine is tour.js; this file is only data.
  *
  * Kept separate so test/tour-targets.test.js can load it in Node and check every selector
  * against the markup. Stale selectors are how the old tour broke: a page is redesigned, a step

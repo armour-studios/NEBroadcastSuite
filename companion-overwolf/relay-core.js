@@ -1,4 +1,4 @@
-/* relay-core.js — the game logic of the NE Broadcast Suite Relay, kept out of the Overwolf window so
+/* relay-core.js — the game logic of the Broadcast Studio Relay, kept out of the Overwolf window so
    it runs (and is tested) under plain Node too: test/overwolf-relay.test.js.
 
    Per game: which GEP features to ask for, how to fold info updates and events into one buffer,

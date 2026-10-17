@@ -1134,7 +1134,7 @@ el('bug-send')?.addEventListener('click', async () => {
         reporter: (el('bug-reporter')?.value || '').trim(),
         image: _bugMode === 'bug' ? (_bugImage || undefined) : undefined,
         consoleLog: el('bug-include-console')?.checked ? (getConsoleBufferText() || undefined) : undefined,
-        context: { game: gameName, page, app: 'NE Broadcast Suite' }
+        context: { game: gameName, page, app: 'Broadcast Studio' }
       })
     });
     const d = await r.json().catch(() => ({}));

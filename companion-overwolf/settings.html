@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html>
-<!-- NE Broadcast Suite Relay — the one window: where to send game data, and whether it is arriving.
+<!-- Broadcast Studio Relay — the one window: where to send game data, and whether it is arriving.
      Everything it does goes through the background page (window.relay in background.html). -->
 <head>
 <meta charset="utf-8">
-<title>NE Broadcast Suite Relay</title>
+<title>Broadcast Studio Relay</title>
 <style>
   :root { --bg: #111318; --panel: #181b22; --line: #2a2f3a; --text: #e6e9f0; --muted: #8b93a7; --accent: #5865f2; --ok: #22c55e; --bad: #ef4444; --warn: #f59e0b; }
   * { box-sizing: border-box; }
@@ -42,10 +42,10 @@
 </style>
 </head>
 <body>
-<header><b>NE Broadcast Suite Relay</b><span><button id="min" title="Minimise">&#8211;</button><button id="close" title="Close (the relay keeps running)">&#215;</button></span></header>
+<header><b>Broadcast Studio Relay</b><span><button id="min" title="Minimise">&#8211;</button><button id="close" title="Close (the relay keeps running)">&#215;</button></span></header>
 <main>
   <section class="card">
-    <p class="lbl">Where is NE Broadcast Suite running?</p>
+    <p class="lbl">Where is Broadcast Studio running?</p>
     <div class="seg" id="mode">
       <button data-mode="local">On this PC</button>
       <button data-mode="lan">On another PC</button>
@@ -58,9 +58,9 @@
       <div class="row">
         <label class="field"><span>Pairing code</span><input id="code" placeholder="ABCD-EFGH" spellcheck="false" maxlength="9"></label>
       </div>
-      <p class="hint">In NE Broadcast Suite: Games &rsaquo; Valorant (or Rainbow Six) &rsaquo; Overwolf relay. Turn on "Accept relays from other PCs" and copy the address, port and code shown there.</p>
+      <p class="hint">In Broadcast Studio: Games &rsaquo; Valorant (or Rainbow Six) &rsaquo; Overwolf relay. Turn on "Accept relays from other PCs" and copy the address, port and code shown there.</p>
     </div>
-    <p class="hint" id="local-hint">Game data goes straight to NE Broadcast Suite on this PC. Nothing to fill in.</p>
+    <p class="hint" id="local-hint">Game data goes straight to Broadcast Studio on this PC. Nothing to fill in.</p>
     <div class="row">
       <label class="field"><span>Name for this PC (shown in the app)</span><input id="name" placeholder="Observer PC" maxlength="40"></label>
     </div>
@@ -73,7 +73,7 @@
 
   <section class="card">
     <p class="lbl">Live status</p>
-    <div class="stat"><span>NE Broadcast Suite</span><b id="st-suite"><i class="dot"></i>Checking…</b></div>
+    <div class="stat"><span>Broadcast Studio</span><b id="st-suite"><i class="dot"></i>Checking…</b></div>
     <div class="stat"><span>Game</span><b id="st-game">No supported game running</b></div>
     <div class="stat"><span>Game data</span><b id="st-feed">–</b></div>
     <div class="stat"><span>Updates sent</span><b id="st-posts">0</b></div>

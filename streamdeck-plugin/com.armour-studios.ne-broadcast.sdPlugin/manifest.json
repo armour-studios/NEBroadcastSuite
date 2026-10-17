@@ -1,10 +1,10 @@
 {
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
-  "Name": "NE Broadcast Suite",
+  "Name": "Broadcast Studio",
   "Version": "1.1.0.0",
   "Author": "Armour Studios",
-  "Description": "Control NE Broadcast Suite from your Stream Deck: scores, series, graphics, scenes, studio mode, going live, breaks, rundown, automations, audio, replays, ads, predictions and chat modes.",
-  "Category": "NE Broadcast Suite",
+  "Description": "Control Broadcast Studio from your Stream Deck: scores, series, graphics, scenes, studio mode, going live, breaks, rundown, automations, audio, replays, ads, predictions and chat modes.",
+  "Category": "Broadcast Studio",
   "CategoryIcon": "imgs/plugin/category-icon",
   "Icon": "imgs/plugin/marketplace",
   "UUID": "com.armour-studios.ne-broadcast",
@@ -24,6 +24,7 @@
   },
   "ApplicationsToMonitor": {
     "windows": [
+      "Broadcast Studio.exe",
       "NE Broadcast Suite.exe"
     ]
   },

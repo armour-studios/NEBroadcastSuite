@@ -19,7 +19,7 @@ const CFG_FILE = 'gamestate_integration_ne_broadcast_suite.cfg';
 const APP_ID = 570;
 
 function cfgText(port, token) {
-  return `"NE Broadcast Suite Dota 2"
+  return `"Broadcast Studio Dota 2"
 {
   "uri"       "http://127.0.0.1:${port}/api/dota-gsi"
   "timeout"   "5.0"

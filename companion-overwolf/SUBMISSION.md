@@ -4,16 +4,16 @@ Package: `node scripts/pack-overwolf.js` → `companion-overwolf/dist/NE-Broadca
 Icons: `node_modules/electron/dist/electron scripts/make-overwolf-icons.js` (from assets/app-icon.png)
 
 ## App name
-NE Broadcast Suite Relay
+Broadcast Studio Relay
 
 ## Tagline / short description (under ~120 chars)
-Sends live match data from Overwatch 2, Marvel Rivals, Valorant and Rainbow Six to NE Broadcast Suite.
+Sends live match data from Overwatch 2, Marvel Rivals, Valorant and Rainbow Six to Broadcast Studio.
 
 ## Full description
-NE Broadcast Suite Relay is a small companion for broadcast producers running NE Broadcast Suite
+Broadcast Studio Relay is a small companion for broadcast producers running Broadcast Studio
 (a desktop esports production application). While a supported game is running on the observer or
 player PC, the relay reads the live game data that Overwolf's Game Events Provider exposes and
-forwards it to the producer's NE Broadcast Suite: on the same PC, or on the producer's PC over the
+forwards it to the producer's Broadcast Studio: on the same PC, or on the producer's PC over the
 local network after pairing with a code shown in the suite.
 
 The suite uses this data to drive tournament broadcast overlays: rosters and agent/hero/operator
@@ -47,7 +47,7 @@ Utilities / Broadcasting (or closest available: Esports Tools)
 - No hotkeys, no in-game overlay, no ads, no external services.
 
 ## Monetization
-None. Free companion for NE Broadcast Suite users.
+None. Free companion for Broadcast Studio users.
 
 ## Support contact
 armourstudiosllc@gmail.com
@@ -58,6 +58,6 @@ Overwolf app store. Producers and observer-PC operators install it from the stor
 ## Notes for reviewer
 A data relay for tournament broadcast production. It starts minimised with the supported games
 (background page), subscribes to the documented GEP features above and POSTs JSON either to
-http://127.0.0.1:3000 (NE Broadcast Suite on the same PC) or to the address and port the producer
+http://127.0.0.1:3000 (Broadcast Studio on the same PC) or to the address and port the producer
 enters, with a pairing code the suite generates. The only window is a desktop settings/status
 window opened from the dock. It has no interaction with gameplay.
