@@ -24599,8 +24599,10 @@ function openBrandEditor() {
   if (m.parentElement !== document.body) document.body.appendChild(m);
   m.style.display = 'flex';
   _brandEditorDirty = false;
+  // Modern: the same editor opens as a full page (section index + live preview), ui-style.js.
+  if (typeof window._bkPageOpen === 'function') window._bkPageOpen(m);
 }
-function closeBrandEditor() { const m = el('brand-editor-modal'); if (m) m.style.display = 'none'; _brandEditorDirty = false; }
+function closeBrandEditor() { const m = el('brand-editor-modal'); if (m) m.style.display = 'none'; _brandEditorDirty = false; if (typeof window._bkPageClose === 'function') window._bkPageClose(m); }
 // Unsaved edits: any edit the producer made (trusted events only, so loadBrandIntoForm filling the
 // form does not count). Closing asks first; a click outside the editor no longer closes it.
 (function () {

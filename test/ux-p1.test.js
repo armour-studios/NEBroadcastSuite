@@ -306,4 +306,13 @@ ok(/Twitch isn't connected\. <button/.test(read('control-panel/app/14-qrail-repl
   ok(/data-stab="features">Twitch &amp; chat games</.test(html), 'UX-42 Features is named for what it holds');
 }
 
+// Brand kit editor as a page (Modern): the same #brand-editor-modal node and handlers, laid out as a page.
+{
+  const bg = read('control-panel/app/11-brand-games.js');
+  ok(/window\._bkPageOpen\(m\)/.test(bg) && /window\._bkPageClose\(m\)/.test(bg), 'the kit editor hands itself to the page layout on open and close');
+  const ui = read('control-panel/ui-style.js');
+  ok(/window\._bkPageOpen = function \(m\) \{\s*if \(!isModern\(\)\) return;/.test(ui), 'only Modern gets the page layout; Classic keeps the dialog');
+  ok(/closeBrandEditorAsk/.test(ui), 'leaving from the sidebar asks before discarding edits');
+}
+
 console.log('ux-p1: all ' + pass + ' checks passed');

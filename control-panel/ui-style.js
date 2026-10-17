@@ -2612,6 +2612,109 @@
     if (f.src) f.removeAttribute('src');
   }
 
+  // ── Brand kit editor as a page ────────────────────────────────────────────────────────
+  // The kit editor (#brand-editor-modal, app/11-brand-games.js) is the same node with the same
+  // handlers; in Modern it fills the main column instead of floating as a small dialog: a section
+  // index on the left, the form in the middle, and a live preview of the kit (colours, logo,
+  // sponsor rail) on the right. Esc / the X / Save behave exactly as before.
+  var bkPage = null;
+  function bkPlace(m) {
+    var sc = $('tab-scroll'); if (!sc) return;
+    var r = sc.getBoundingClientRect(), bottom = r.bottom;
+    // The program bar sits over the bottom of the scroller: stop above it.
+    var air = $('mx-air'); if (air && air.offsetParent) bottom = Math.min(bottom, air.getBoundingClientRect().top);
+    m.style.top = Math.round(r.top) + 'px'; m.style.left = Math.round(r.left) + 'px';
+    m.style.width = Math.round(r.width) + 'px'; m.style.height = Math.round(bottom - r.top) + 'px';
+  }
+  function bkSections(body) {
+    var out = [{ label: 'Identity', node: body.firstElementChild }];
+    var lbl = body.querySelector('label[for="select-brand-game"]');
+    if (lbl) out.push({ label: 'Overlay design', node: lbl.closest('.field-row') || lbl });
+    Array.prototype.forEach.call(body.querySelectorAll('h4'), function (h) {
+      var t = (h.firstChild && h.firstChild.nodeType === 3 ? h.firstChild.textContent : h.textContent).replace(/\s+/g, ' ').trim();
+      if (t) out.push({ label: t.replace(/\s*\(.*$/, ''), node: h.closest('.brand-pkg-section') || h });
+    });
+    return out;
+  }
+  function bkPreview() {
+    if (!bkPage) return;
+    var pv = bkPage.pv;
+    var col = ($('input-brand-color') || {}).value || '#055fdb', acc = ($('input-brand-accent') || {}).value || '#e97139';
+    var name = (($('input-brand-name') || {}).value || '').trim() || 'Brand kit';
+    var label = (($('input-brand-sponsor-label') || {}).value || '').trim();
+    var presented = (($('input-brand-presented-label') || {}).value || '').trim() || 'PRESENTED BY';
+    var logo = $('brand-logo-preview');
+    var logoSrc = logo && logo.style.display !== 'none' && logo.getAttribute('src') ? logo.getAttribute('src') : '';
+    pv.style.setProperty('--bk-col', col); pv.style.setProperty('--bk-acc', acc);
+    pv.querySelector('.bkp-name').textContent = name;
+    pv.querySelector('.bkp-presented').textContent = presented;
+    var li = pv.querySelector('.bkp-logo');
+    if (logoSrc) { if (li.getAttribute('src') !== logoSrc) li.src = logoSrc; li.hidden = false; } else li.hidden = true;
+    pv.querySelector('.bkp-rail-lbl').textContent = label;
+    pv.querySelector('.bkp-rail-lbl').hidden = !label;
+    var logos = pv.querySelector('.bkp-rail-logos');
+    var imgs = Array.prototype.slice.call(document.querySelectorAll('#sponsors-list img')).map(function (i) { return i.getAttribute('src'); }).filter(Boolean).slice(0, 8);
+    var sig = imgs.join('|');
+    if (logos._sig !== sig) {
+      logos._sig = sig; logos.textContent = '';
+      imgs.forEach(function (src) { var im = mk('img'); im.src = src; im.alt = ''; logos.appendChild(im); });
+      if (!imgs.length) logos.appendChild(mk('span', 'bkp-empty', 'No sponsors in this package yet'));
+    }
+  }
+  function bkSyncNav() {
+    if (!bkPage) return;
+    var top = bkPage.body.getBoundingClientRect().top + 40, cur = 0;
+    bkPage.secs.forEach(function (s, i) { if (s.node && s.node.getBoundingClientRect().top <= top) cur = i; });
+    Array.prototype.forEach.call(bkPage.nav.children, function (b, i) { b.classList.toggle('is-on', i === cur); });
+  }
+  window._bkPageOpen = function (m) {
+    if (!isModern()) return;
+    var box = m.querySelector('.mp-box'), body = box && box.children[1];
+    if (!body) return;
+    m.classList.add('bk-page');
+    root.setAttribute('data-bk-page', '1');
+    if (!bkPage) {
+      body.classList.add('bk-body');
+      var nav = mk('nav', 'bk-nav'); nav.setAttribute('aria-label', 'Brand kit sections');
+      var pv = mk('aside', 'bk-pv');
+      pv.innerHTML = '<div class="bkp-k">Preview</div>'
+        + '<div class="bkp-card"><div class="bkp-bar"></div><div class="bkp-id"><img class="bkp-logo" alt="" hidden><div><b class="bkp-name"></b><span class="bkp-presented"></span></div></div>'
+        + '<div class="bkp-score"><span class="bkp-t bkp-a">BLU</span><span class="bkp-n">2</span><span class="bkp-n">1</span><span class="bkp-t bkp-b">ORG</span></div></div>'
+        + '<div class="bkp-k">Sponsor rail</div><div class="bkp-rail"><span class="bkp-rail-lbl"></span><div class="bkp-rail-logos"></div></div>'
+        + '<p class="bkp-note">An approximate look: colours, logo and the selected package\u2019s sponsors. Every overlay uses the kit once it is live.</p>';
+      box.insertBefore(nav, body);
+      box.insertBefore(pv, body.nextSibling);
+      bkPage = { m: m, box: box, body: body, nav: nav, pv: pv, secs: [] };
+      nav.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-i]'); if (!b) return;
+        var s = bkPage.secs[+b.getAttribute('data-i')];
+        if (s && s.node) body.scrollTo({ top: s.node.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 8, behavior: 'smooth' });
+      });
+      body.addEventListener('scroll', function () { requestAnimationFrame(bkSyncNav); }, { passive: true });
+      m.addEventListener('input', function () { requestAnimationFrame(bkPreview); }, true);
+      m.addEventListener('change', function () { setTimeout(bkPreview, 30); }, true);
+      var watch = function (n) { if (n && typeof MutationObserver === 'function') new MutationObserver(function () { requestAnimationFrame(bkPreview); }).observe(n, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'style'] }); };
+      watch($('sponsors-list')); watch($('brand-logo-preview'));
+      window.addEventListener('resize', function () { if (bkPage && m.classList.contains('bk-page')) bkPlace(m); });
+    }
+    // Sections are re-read on every open: the package block can add or drop headings.
+    bkPage.secs = bkSections(body);
+    bkPage.nav.textContent = '';
+    bkPage.secs.forEach(function (s, i) { var b = mk('button', 'bk-nav-btn', s.label); b.type = 'button'; b.setAttribute('data-i', i); bkPage.nav.appendChild(b); });
+    bkPlace(m);
+    body.scrollTop = 0;
+    bkPreview(); bkSyncNav();
+  };
+  // Leaving for another page from the sidebar closes the editor page (asking first if anything changed).
+  document.addEventListener('click', function (e) {
+    if (!root.hasAttribute('data-bk-page') || !e.target.closest('#sidebar [data-mx-item], #sidebar .tab-btn')) return;
+    if (typeof window.closeBrandEditorAsk === 'function') window.closeBrandEditorAsk();
+  }, true);
+  window._bkPageClose = function (m) {
+    if (m) { m.classList.remove('bk-page'); m.style.top = m.style.left = m.style.width = m.style.height = ''; }
+    root.removeAttribute('data-bk-page');
+  };
+
   // ── Hooks ──────────────────────────────────────────────────────────────────────────────
   // Anything that opens Settings at Brand Kits lands on the Sponsors page instead.
   function hookOpenSettings() {
