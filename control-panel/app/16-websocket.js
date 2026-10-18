@@ -498,6 +498,10 @@ async function connect() {
         try { navigator.clipboard.writeText(d.joinUrl).then(done, () => { customPrompt('Camera link', 'Copy this link', d.joinUrl, 'Close'); }); }
         catch (er) { customPrompt('Camera link', 'Copy this link', d.joinUrl, 'Close'); }
       }
+    } else if (msg.type === 'apex-postgame-result') {
+      const d = msg.data || {};
+      const st = el('apex-pg-status'); if (st) st.textContent = d.message || '';
+      showToast(d.message || (d.ok ? 'Done.' : 'That did not work.'), d.ok ? '#22c55e' : '#f56565', d.ok ? 5000 : 8000);
     } else if (msg.type === 'desk-cam-links') {
       // Tonight > Copy all camera links: one message per seat, ready to paste into the talent chat.
       const links = ((msg.data && msg.data.links) || []).filter((x) => x && x.ok);
