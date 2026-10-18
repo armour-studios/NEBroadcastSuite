@@ -151,3 +151,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   console.log('slobs-client: all assertions passed');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// Streamlabs' Remote Control page lists every address of the PC on one line; pasted whole into
+// the Address field it made "Invalid URL: ws://172.16.25.177, fe80::...:59650/api/websocket".
+{
+  const c = require('../backend/integrations/slobs-client');
+  const make = c.createSlobsClient || c.create || Object.values(c).find((v) => typeof v === 'function');
+  const p = make({});
+  assert.strictEqual(p._normalizeUrl('ws://172.16.25.177, fe80::4613:7a6c:6f84:a553:59650'), 'ws://172.16.25.177:59650/api/websocket');
+  assert.strictEqual(p._normalizeUrl('172.16.25.177, fe80::4613:7a6c:6f84:a553'), 'ws://172.16.25.177:59650/api/websocket');
+  assert.strictEqual(p._normalizeUrl('10.0.0.4 192.168.0.9'), 'ws://10.0.0.4:59650/api/websocket');
+  console.log('slobs-client: an address list pasted from Streamlabs keeps its IPv4 address');
+}

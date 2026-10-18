@@ -25241,7 +25241,12 @@ function getObsPayload() {
   // Streamlabs Desktop fills the same slot through its Remote Control API (own address + token).
   const appSel = el('select-obs-app');
   if (appSel) payload.app = appSel.value === 'streamlabs' ? 'streamlabs' : 'obs';
-  const sIp = (el('input-slobs-ip')?.value.trim() || '127.0.0.1').replace(/^wss?:\/\//i, '');
+  // Streamlabs' Remote Control page shows every address of the PC on one line ("172.16.25.177, fe80::...");
+  // keep the first IPv4 / host name (server-side slobs-client pickHost does the same for old saves).
+  const sIpRaw = (el('input-slobs-ip')?.value.trim() || '127.0.0.1').replace(/^wss?:\/\//i, '');
+  const sIpTok = sIpRaw.split(/[,;\s]+/).filter(Boolean);
+  const sIp = sIpTok.find((t) => /^\d{1,3}(\.\d{1,3}){3}$/.test(t)) || sIpTok.find((t) => /^[a-z0-9][a-z0-9.-]*$/i.test(t) && !/^[0-9a-f]{1,4}$/i.test(t)) || sIpTok[0] || '127.0.0.1';
+  if (sIp !== sIpRaw && el('input-slobs-ip')) el('input-slobs-ip').value = sIp;
   const sPort = el('input-slobs-port')?.value.trim() || '59650';
   payload.slobsUrl = `ws://${sIp}:${sPort}`;
   const tok = el('input-slobs-token')?.value.trim();

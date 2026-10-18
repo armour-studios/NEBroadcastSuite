@@ -67,6 +67,14 @@ function createSlobsClient({
 
   function normalizeUrl(url) {
     let u = (url || '').trim();
+    // Streamlabs' Remote Control page lists EVERY address of the PC on one line
+    // ("172.16.25.177, fe80::4613:7a6c:6f84:a553"); pasted whole, it made ws://a, b:59650 and every
+    // connect failed with "Invalid URL". Keep one usable address and the port that was given.
+    if (/[,;\s]/.test(u)) {
+      const port = (u.match(/:(\d{2,5})(?:\/|$)/) || [])[1] || '';
+      const host = pickHost(u.replace(/^(wss?|https?):\/\//i, '').replace(/\/.*$/, ''));
+      u = 'ws://' + host + (port && !/:\d+$/.test(host) ? ':' + port : '');
+    }
     if (!u) u = 'ws://127.0.0.1:59650/api/websocket';
     if (/^https?:\/\//i.test(u)) u = u.replace(/^http/i, 'ws');
     if (!/^wss?:\/\//i.test(u)) u = 'ws://' + u;
@@ -75,6 +83,18 @@ function createSlobsClient({
     // SockJS: the raw WebSocket endpoint sits under the /api prefix.
     if (!/\/api\/websocket\/?$/.test(u)) u = u.replace(/\/+$/, '').replace(/\/api$/, '') + '/api/websocket';
     return u;
+  }
+
+  // One address out of whatever was pasted: IPv4 or a host name first, then a routable IPv6 in
+  // brackets. A link-local fe80:: address needs a zone id a URL cannot carry, so it is skipped.
+  function pickHost(raw) {
+    const toks = String(raw || '').split(/[,;\s]+/).map((t) => t.trim()).filter(Boolean);
+    const v4 = toks.find((t) => /^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(t));
+    if (v4) return v4;
+    const name = toks.find((t) => /^[a-z0-9][a-z0-9.-]*(:\d+)?$/i.test(t) && !/^[0-9a-f]{1,4}$/i.test(t));
+    if (name) return name;
+    const v6 = toks.map((t) => t.replace(/^\[|\]$/g, '').replace(/%.*$/, '')).find((t) => t.includes(':') && !/^fe80:/i.test(t));
+    return v6 ? '[' + v6 + ']' : '127.0.0.1';
   }
 
   // ── JSON-RPC transport ──────────────────────────────────────────────────────────────────────
