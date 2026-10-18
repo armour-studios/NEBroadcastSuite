@@ -89,7 +89,9 @@ function createSlobsClient({
   // brackets. A link-local fe80:: address needs a zone id a URL cannot carry, so it is skipped.
   function pickHost(raw) {
     const toks = String(raw || '').split(/[,;\s]+/).map((t) => t.trim()).filter(Boolean);
-    const v4 = toks.find((t) => /^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(t));
+    // Home network address first (VPN adapters such as Radmin 26.x often come first in the list).
+    const rank = (t) => { const [a, b] = t.split(/[.:]/).map(Number); return (a === 192 && b === 168) || a === 10 || (a === 172 && b >= 16 && b <= 31) ? 0 : a === 169 && b === 254 ? 9 : 5; };
+    const v4 = toks.filter((t) => /^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(t)).sort((x, y) => rank(x) - rank(y))[0];
     if (v4) return v4;
     const name = toks.find((t) => /^[a-z0-9][a-z0-9.-]*(:\d+)?$/i.test(t) && !/^[0-9a-f]{1,4}$/i.test(t));
     if (name) return name;

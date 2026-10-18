@@ -1701,10 +1701,11 @@ function getObsPayload() {
   const appSel = el('select-obs-app');
   if (appSel) payload.app = appSel.value === 'streamlabs' ? 'streamlabs' : 'obs';
   // Streamlabs' Remote Control page shows every address of the PC on one line ("172.16.25.177, fe80::...");
-  // keep the first IPv4 / host name (server-side slobs-client pickHost does the same for old saves).
+  // keep the home-network IPv4 (else a host name); server-side slobs-client pickHost does the same for old saves.
   const sIpRaw = (el('input-slobs-ip')?.value.trim() || '127.0.0.1').replace(/^wss?:\/\//i, '');
   const sIpTok = sIpRaw.split(/[,;\s]+/).filter(Boolean);
-  const sIp = sIpTok.find((t) => /^\d{1,3}(\.\d{1,3}){3}$/.test(t)) || sIpTok.find((t) => /^[a-z0-9][a-z0-9.-]*$/i.test(t) && !/^[0-9a-f]{1,4}$/i.test(t)) || sIpTok[0] || '127.0.0.1';
+  const sRank = (t) => { const [a, b] = t.split('.').map(Number); return (a === 192 && b === 168) || a === 10 || (a === 172 && b >= 16 && b <= 31) ? 0 : a === 169 && b === 254 ? 9 : 5; };   // home network before VPN adapters
+  const sIp = sIpTok.filter((t) => /^\d{1,3}(\.\d{1,3}){3}$/.test(t)).sort((x, y) => sRank(x) - sRank(y))[0] || sIpTok.find((t) => /^[a-z0-9][a-z0-9.-]*$/i.test(t) && !/^[0-9a-f]{1,4}$/i.test(t)) || sIpTok[0] || '127.0.0.1';
   if (sIp !== sIpRaw && el('input-slobs-ip')) el('input-slobs-ip').value = sIp;
   const sPort = el('input-slobs-port')?.value.trim() || '59650';
   payload.slobsUrl = `ws://${sIp}:${sPort}`;

@@ -161,5 +161,6 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.strictEqual(p._normalizeUrl('ws://172.16.25.177, fe80::4613:7a6c:6f84:a553:59650'), 'ws://172.16.25.177:59650/api/websocket');
   assert.strictEqual(p._normalizeUrl('172.16.25.177, fe80::4613:7a6c:6f84:a553'), 'ws://172.16.25.177:59650/api/websocket');
   assert.strictEqual(p._normalizeUrl('10.0.0.4 192.168.0.9'), 'ws://10.0.0.4:59650/api/websocket');
+  assert.strictEqual(p._normalizeUrl('26.151.178.187, 192.168.4.47, fdfd::1a97:b2bb, fe80::7d6e:e957:6187:cd96'), 'ws://192.168.4.47:59650/api/websocket');
   console.log('slobs-client: an address list pasted from Streamlabs keeps its IPv4 address');
 }
