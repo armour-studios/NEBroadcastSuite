@@ -105,6 +105,7 @@
 .replay-skin{position:absolute;top:50%;left:50%;width:1920px;height:1080px;
   transform:translate(-50%,-50%);object-fit:cover;z-index:6;pointer-events:none;opacity:0;}
 .replay-skin.hidden{display:none;}
+.replay-skin.is-bg{z-index:0;}   /* a full background goes behind the text (markReplaySkin) */
 /* scrim: darkens the centre over the skin so the outline REPLAY text reads on ANY background
    (incl. a light/white skin) while the skin's edges still show. */
 .replay-scrim{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;
@@ -386,6 +387,26 @@
     track.innerHTML = '<span>' + chunk + '</span><span>' + chunk + '</span>';
   }
 
+  // Replay background: a FRAME (transparent centre) sits above the cover so its edges frame the
+  // text; a full BACKGROUND (opaque centre) goes behind the text, logo and scrim instead of covering
+  // them. Decided from the image's own pixels once it loads; unreadable = background.
+  function markReplaySkin(img) {
+    if (!img || img._skinFor === img.src) return;
+    var src = img.src; img._skinFor = src;
+    var decide = function () {
+      var frame = false;
+      try {
+        var c = document.createElement('canvas'); c.width = 48; c.height = 27;
+        var g = c.getContext('2d'); g.drawImage(img, 0, 0, 48, 27);
+        var d = g.getImageData(14, 8, 20, 11).data, a = 0;
+        for (var i = 3; i < d.length; i += 4) a += d[i];
+        frame = (a / (d.length / 4)) < 90;
+      } catch (e) { frame = false; }
+      if (img.src === src) { img.classList.toggle('is-frame', frame); img.classList.toggle('is-bg', !frame); }
+    };
+    if (img.complete && img.naturalWidth) decide(); else img.addEventListener('load', decide, { once: true });
+  }
+
   /* Paint + play one cover. mode 'full' = the intro (label + sponsor + scoring team), 'logo' = the
      outro (outro logo only), 'cover' = a one-off (the post-game board). */
   function play(mode, o) {
@@ -409,7 +430,7 @@
     if (im) { if (logo) { im.src = logo; im.classList.remove('hidden'); } else im.classList.add('hidden'); }
 
     var sk = el('rfx-skin'), swSk = el('rfx-sw-skin');
-    if (sk) { if (rp.skin) { sk.src = rp.skin; sk.classList.remove('hidden'); } else { sk.removeAttribute('src'); sk.classList.add('hidden'); } }
+    if (sk) { if (rp.skin) { if (sk.getAttribute('src') !== rp.skin) sk.src = rp.skin; sk.classList.remove('hidden'); markReplaySkin(sk); } else { sk.removeAttribute('src'); sk.classList.add('hidden'); sk._skinFor = null; } }
     if (swSk) swSk.style.backgroundImage = rp.skin ? 'url("' + rp.skin + '")' : '';
 
     var txt = el('rfx-text');

@@ -28,6 +28,7 @@ const STATE_SCHEMA = {
   rlReplayTransitions: S('live', 'plain', 'typed'),
   rlSponsorRoll: S('live', 'plain', 'typed'),
   scorebarDrop: S('library', 'plain', 'custom'),   // RL HUD drop-down messages can carry an image (QR code)
+  brandSlotValues: S('local', 'plain', 'custom'),   // applyBrandSlots ownership fingerprints (server-only)
   worldsSidebar: S('live', 'plain', 'custom'),
   worldsTicker: S('live', 'plain', 'typed'),
   rlScoreboardSeparate: S('live', 'plain', 'typed'),

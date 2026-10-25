@@ -691,6 +691,7 @@ body.drop-down .game-sub,body.drop-down .ot-subbar{top:calc(102px + var(--drop-c
 .replay-skin{position:absolute;top:50%;left:50%;width:1920px;height:1080px;
   transform:translate(-50%,-50%);object-fit:cover;z-index:6;pointer-events:none;opacity:0;}
 .replay-skin.hidden{display:none;}
+.replay-skin.is-bg{z-index:0;}   /* a full background goes behind the text (markReplaySkin) */
 /* scrim: darkens the centre over the skin so the outline REPLAY text reads on ANY background
    (incl. a light/white skin) while the skin's edges still show. */
 .replay-scrim{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;
@@ -2323,7 +2324,7 @@ function showReplay(mode){
   if(im){ if(logo){ im.src=logo; im.classList.remove('hidden'); } else im.classList.add('hidden'); }
   // optional full-frame brand skin behind the transition content (the swipe's background)
   const sk=el('replay-skin'), skin=(currentState.replay||{}).skin;
-  if(sk){ if(skin){ sk.src=skin; sk.classList.remove('hidden'); } else { sk.removeAttribute('src'); sk.classList.add('hidden'); } }
+  if(sk){ if(skin){ if(sk.getAttribute('src')!==skin) sk.src=skin; sk.classList.remove('hidden'); markReplaySkin(sk); } else { sk.removeAttribute('src'); sk.classList.add('hidden'); sk._skinFor=null; } }
   // small SCORING-TEAM logo under the REPLAY word (full swipe only) — falls back to the brand logo
   const tl=el('replay-team-logo');
   if(tl){
@@ -3001,6 +3002,25 @@ let _sbTickSig='';   // last LIVE ?only=scoreboard paint (see applyStateUpdate)
 let _firstFullState=true;   // true until the first full_state after this page loaded
 // Each section of a full_state renders on its own: one section throwing on odd data (a brand or
 // ticker shape) used to stop every section after it, every update, for the rest of the show.
+// Replay background: a FRAME (transparent centre) sits above the transition so its edges frame the text;
+// a full BACKGROUND image (opaque centre) goes behind the REPLAY text, logo and scrim instead of
+// covering them. Decided from the image's own pixels once it loads; unreadable = background.
+function markReplaySkin(img){
+  if(!img || img._skinFor===img.src) return;
+  const src=img.src; img._skinFor=src;
+  const decide=()=>{
+    let frame=false;
+    try{
+      const c=document.createElement('canvas'); c.width=48; c.height=27;
+      const g=c.getContext('2d'); g.drawImage(img,0,0,48,27);
+      const d=g.getImageData(14,8,20,11).data; let a=0;
+      for(let i=3;i<d.length;i+=4) a+=d[i];
+      frame=(a/(d.length/4))<90;   // mostly see-through middle
+    }catch(e){ frame=false; }
+    if(img.src===src){ img.classList.toggle('is-frame',frame); img.classList.toggle('is-bg',!frame); }
+  };
+  if(img.complete && img.naturalWidth) decide(); else img.addEventListener('load',decide,{once:true});
+}
 let _tunedFont=null;
 function safe(name, fn){ try{ fn(); }catch(e){ console.error('[rl-hud] '+name+' failed:', e); } }
 function applyFullState(data){

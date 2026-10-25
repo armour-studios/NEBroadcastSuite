@@ -692,6 +692,9 @@ let state = {
   // the scorebar every `every` seconds for `hold`. It shows the active brand's 'drop' sponsors, then
   // these producer messages (text, optional second line and image such as a QR code), in turn.
   scorebarDrop: { enabled: true, every: 120, hold: 12, messages: [] },
+  // Fingerprints of the images applyBrandSlots last put into the ad slots / replay background, so
+  // taking one out of the brand kit clears it on air while a manual upload is still kept.
+  brandSlotValues: { overtime: '', replayGoal: '', replayOutro: '', scoreboard: '', replaySkin: '' },
   rlSponsorRoll: false,        // occasionally roll the title-sponsor tab out from behind the bottom-right statcard on the RL HUD (persisted)
   // optional RLCS-style stats sidebar on the Worlds overlay (rl-worlds.html): ranked rows the producer
   // fills manually or pulls from league standings / series stats (persisted)
@@ -3134,15 +3137,27 @@ function applyBrandSlots() {
   ).filter(Boolean));
   // tagged → use it; no tag but the slot currently holds ANY brand sponsor → clear (the tick
   // was removed / the kit changed); otherwise keep (a manual Dashboard upload, not brand-owned).
-  const resolve = (cur, tagged) => (tagged != null ? tagged : (sponsorLogos.has(cur) ? null : cur));
-  state.overtime.logo = resolve(state.overtime.logo, b.spots.overtime);
-  state.replay.logo = resolve(state.replay.logo, b.spots.replayGoal);
-  state.replay.outroLogo = resolve(state.replay.outroLogo, b.spots.replayOutro);
-  state.scoreboardAd.logo = resolve(state.scoreboardAd.logo, b.spots.scoreboard);
+  // brandSlotValues remembers (as a fingerprint) what the brand last put in each slot. Without it,
+  // REMOVING an image from the kit left it on air: the old image was in no kit any more, so it
+  // passed for a manual upload and was kept (producer: "I removed the replay background but it
+  // didn't work").
+  const fp = (v) => (v ? v.length + ':' + String(v).slice(-48) : '');
+  const owned = state.brandSlotValues || (state.brandSlotValues = {});
+  const resolve = (key, cur, tagged, brandSet) => {
+    if (tagged != null) { owned[key] = fp(tagged); return tagged; }
+    const fromBrand = (cur && owned[key] && owned[key] === fp(cur)) || brandSet.has(cur);
+    owned[key] = '';
+    return fromBrand ? null : cur;
+  };
+  state.overtime.logo = resolve('overtime', state.overtime.logo, b.spots.overtime, sponsorLogos);
+  state.replay.logo = resolve('replayGoal', state.replay.logo, b.spots.replayGoal, sponsorLogos);
+  state.replay.outroLogo = resolve('replayOutro', state.replay.outroLogo, b.spots.replayOutro, sponsorLogos);
+  state.scoreboardAd.logo = resolve('scoreboard', state.scoreboardAd.logo, b.spots.scoreboard, sponsorLogos);
   // Replay transition BACKGROUND (skin): the active profile's image wins; a manual (non-brand) upload
-  // is kept when the active profile has none, and a previous profile's skin is cleared when you switch.
+  // is kept when the active profile has none; a previous profile's skin, or one just removed from
+  // this profile, is cleared.
   const allBrandSkins = new Set(savedBrandKits.flatMap((k) => (k.packages || []).map((p) => p.replaySkin).filter(Boolean)));
-  state.replay.skin = (b.replaySkin != null) ? b.replaySkin : (allBrandSkins.has(state.replay.skin) ? null : state.replay.skin);
+  state.replay.skin = resolve('replaySkin', state.replay.skin, b.replaySkin != null ? b.replaySkin : null, allBrandSkins);
 }
 
 // Banner images for broadcast.
@@ -4133,6 +4148,7 @@ function loadState() {
       if (typeof saved.followSetGame === 'boolean') state.followSetGame = saved.followSetGame;
       if (saved.worldsSidebar && typeof saved.worldsSidebar === 'object') state.worldsSidebar = sanitizeWorldsSidebar(saved.worldsSidebar);
       if (saved.scorebarDrop && typeof saved.scorebarDrop === 'object') state.scorebarDrop = sanitizeScorebarDrop(saved.scorebarDrop);
+      if (saved.brandSlotValues && typeof saved.brandSlotValues === 'object') Object.keys(state.brandSlotValues).forEach((k) => { if (typeof saved.brandSlotValues[k] === 'string') state.brandSlotValues[k] = saved.brandSlotValues[k].slice(0, 80); });
       // Merged field-by-field, not assigned wholesale: a state.json written before this feature
       // existed has no seriesStats at all, and one written by a newer build must not be able to
       // drop `games` into a non-array and break the overlay's reduce.

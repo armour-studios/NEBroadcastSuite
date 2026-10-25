@@ -199,6 +199,7 @@ img{display:block;}
 @keyframes rpStreak{0%,28%{opacity:0;left:-30%;}34%{opacity:.9;}56%{opacity:.9;left:120%;}62%,100%{opacity:0;left:120%;}}
 .replay-skin{position:absolute;top:50%;left:50%;width:1920px;height:1080px;transform:translate(-50%,-50%);object-fit:cover;z-index:6;pointer-events:none;opacity:0;}
 .replay-skin.hidden{display:none;}
+.replay-skin.is-bg{z-index:0;}   /* a full background goes behind the text (markReplaySkin) */
 .replay-scrim{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;
   background:radial-gradient(58% 86% at 50% 50%,rgba(4,6,10,.66) 0%,rgba(4,6,10,.3) 48%,transparent 74%);}
 .replay-stack{position:relative;z-index:4;display:flex;flex-direction:column;align-items:center;gap:24px;}
@@ -456,6 +457,25 @@ let replayTimer=null, outroPlayed=false, goalCycleActive=false, goalCycleTimer=n
 const REPLAY_MAX_MS=15000, REPLAY_WILLEND_DELAY_MS=1800;
 
 function applyReplayColor(side){ document.documentElement.style.setProperty('--replay-color', side===1?ORANGE:BLUE); }
+// Replay background: a FRAME (transparent centre) sits above the transition so its edges frame the text;
+// a full BACKGROUND image (opaque centre) goes behind the REPLAY text, logo and scrim instead of
+// covering them. Decided from the image's own pixels once it loads; unreadable = background.
+function markReplaySkin(img){
+  if(!img || img._skinFor===img.src) return;
+  const src=img.src; img._skinFor=src;
+  const decide=()=>{
+    let frame=false;
+    try{
+      const c=document.createElement('canvas'); c.width=48; c.height=27;
+      const g=c.getContext('2d'); g.drawImage(img,0,0,48,27);
+      const d=g.getImageData(14,8,20,11).data; let a=0;
+      for(let i=3;i<d.length;i+=4) a+=d[i];
+      frame=(a/(d.length/4))<90;   // mostly see-through middle
+    }catch(e){ frame=false; }
+    if(img.src===src){ img.classList.toggle('is-frame',frame); img.classList.toggle('is-bg',!frame); }
+  };
+  if(img.complete && img.naturalWidth) decide(); else img.addEventListener('load',decide,{once:true});
+}
 function showReplay(mode){
   if(currentState.rlReplayTransitions===false) return;   // producer disabled the animated replay transitions
   const w=el('replay-wipe'); if(!w) return;
@@ -464,7 +484,7 @@ function showReplay(mode){
   const rp=currentState.replay||{}, brandLogo=currentState.brand && currentState.brand.logo, hasSkin=!!rp.skin;
   const logo = logoOnly ? (rp.outroLogo || (hasSkin?null:(rp.logo||brandLogo||null))) : (rp.logo||brandLogo||null);
   const im=el('replay-logo'); if(im){ if(logo){ im.src=logo; im.classList.remove('hidden'); } else im.classList.add('hidden'); }
-  const sk=el('replay-skin'); if(sk){ if(rp.skin){ sk.src=rp.skin; sk.classList.remove('hidden'); } else { sk.removeAttribute('src'); sk.classList.add('hidden'); } }
+  const sk=el('replay-skin'); if(sk){ if(rp.skin){ if(sk.getAttribute('src')!==rp.skin) sk.src=rp.skin; sk.classList.remove('hidden'); markReplaySkin(sk); } else { sk.removeAttribute('src'); sk.classList.add('hidden'); sk._skinFor=null; } }
   if(logoOnly && !logo && !hasSkin) return;   // nothing to show on the outro
   w.classList.remove('hidden','play'); void w.offsetWidth; w.classList.add('play');
   clearTimeout(replayTimer);
