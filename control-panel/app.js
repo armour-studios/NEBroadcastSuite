@@ -6350,8 +6350,16 @@ const QRAIL_W_MIN = 190, QRAIL_W_MAX = 680, QRAIL_W_DEFAULT = 360;   // 320 left
 function qrailExpandedW() {
   const v = parseInt(localStorage.getItem(QRAIL_W_KEY) || '', 10);
   // Old saved values were 366+ (included 170px label column); clamp to new range.
-  return (v >= QRAIL_W_MIN && v <= QRAIL_W_MAX) ? v : QRAIL_W_DEFAULT;
+  const saved = (v >= QRAIL_W_MIN && v <= QRAIL_W_MAX) ? v : QRAIL_W_DEFAULT;
+  // A width dragged out on a big monitor squeezed the page on a laptop (449px of a 1280px window
+  // left the Dashboard cut off). Never more than 30% of the window; the saved width comes back
+  // when the window is big enough.
+  return Math.max(QRAIL_W_MIN, Math.min(saved, Math.round((window.innerWidth || 1600) * 0.3)));
 }
+window.addEventListener('resize', () => {
+  const shell = el('app-shell');
+  if (shell && !shell.classList.contains('qrail-collapsed')) setQrailExpandedW(qrailExpandedW(), false);
+});
 function setQrailExpandedW(px, persist) {
   const w = Math.max(QRAIL_W_MIN, Math.min(QRAIL_W_MAX, Math.round(px)));
   document.documentElement.style.setProperty('--qrail-w', w + 'px');
