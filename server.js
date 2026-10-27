@@ -365,7 +365,13 @@ const OVERLAY_LAYOUTS = {
     { id: 'ow-scoreboard', name: 'Overwatch Overlay', path: '/overwatch.html' }
   ],
   'valorant': [
-    { id: 'valorant-hud', name: 'Valorant HUD', path: '/valorant.html' }
+    { id: 'valorant-hud', name: 'Valorant HUD', path: '/valorant.html' },
+    // No relay / game data: the shared scorebars run from the Match panel (score, series, teams).
+    // Valorant's own round score sits top centre, so corner plates and the bottom bar stay clear of it.
+    { id: 'scorebar-split', name: 'Corner team plates (no game data)', path: '/scorebar.html?pos=split' },
+    { id: 'scorebar-bottom', name: 'In-game scorebar, bottom (no game data)', path: '/scorebar.html?pos=bottom' },
+    { id: 'head-to-head', name: 'Head-to-Head with cameras', path: '/duorow.html' },
+    { id: 'points-board', name: 'Standings / Points Board', path: '/standings.html' }
   ],
   'league': [
     { id: 'lol-hud', name: 'LoL In-Game HUD', path: '/lol-hud.html' }
