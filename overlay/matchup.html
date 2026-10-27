@@ -384,77 +384,86 @@
     }
 
     /* ═════════════════════════════════════════════════════════════════════════════════════════
-       VERSUS LOOK (default). Same markup and data as before, restyled after the SNK versus cards:
-       a solid dark stage with each team's colour glowing in from its own side, a big crisp crest,
-       the roster as one row under it, a large metallic VS with the round chip above it, and solid
-       name plates with the full team name on one line. ?look=classic keeps the previous card;
-       ?bg=0 drops the stage for a transparent source over gameplay.
+       VERSUS LOOK (default), after the SNK versus cards. Everything sits on fixed positions on the
+       1920x1080 canvas so it lines up: both crests and the VS on ONE line (--vs-y), the VS exactly
+       on the centre line, the round chip above it, score and best-of under it, and each team's
+       name card centred under its own crest. ?look=classic keeps the previous card; ?bg=0 drops
+       the stage for a transparent source over gameplay; ?game=0 hides the game mark.
     ═════════════════════════════════════════════════════════════════════════════════════════ */
+    body.look-vs { --vs-y: 440px; --crest: 400px; --half-w: 860px; }
     body.look-vs .mu-stage {
+      display: block;
       background:
-        radial-gradient(1100px 900px at 0% 62%, color-mix(in srgb, var(--team-a) 46%, transparent), transparent 62%),
-        radial-gradient(1100px 900px at 100% 62%, color-mix(in srgb, var(--team-b) 46%, transparent), transparent 62%),
+        radial-gradient(1000px 860px at 0% 45%, color-mix(in srgb, var(--team-a) 44%, transparent), transparent 62%),
+        radial-gradient(1000px 860px at 100% 45%, color-mix(in srgb, var(--team-b) 44%, transparent), transparent 62%),
         repeating-linear-gradient(115deg, rgba(255,255,255,.018) 0 2px, transparent 2px 22px),
-        radial-gradient(1200px 700px at 50% 40%, #121722, #05070b 75%);
+        radial-gradient(1200px 760px at 50% 38%, #131823, #05070b 76%);
     }
     body.look-vs.no-bg .mu-stage { background: none; }
-    body.look-vs .mu-half--a, body.look-vs .mu-half--b { background: none; }
+
+    /* Halves: fixed-width columns, each crest centred in its own half. */
+    body.look-vs .mu-half { position: absolute; top: 0; bottom: 0; width: var(--half-w); overflow: visible; background: none; }
+    body.look-vs .mu-half--a { left: 0; }
+    body.look-vs .mu-half--b { right: 0; }
     body.look-vs .mu-half::before { display: none; }
-    /* No faded crest watermark: it was most of the clutter. A fighter render (Smash) keeps its slot. */
     body.look-vs .mu-logo-bg:not(.is-fighter) { display: none !important; }
     body.look-vs .mu-stage.show .mu-logo-bg.is-fighter { opacity: .16; }
 
-    body.look-vs .mu-logo-block { top: 44%; gap: 26px; }
-    body.look-vs .mu-logo-fg, body.look-vs .mu-logo-abbr, body.look-vs .mu-fighter { width: 360px; height: 360px; }
-    body.look-vs .mu-logo-abbr { font-size: 140px; }
-    body.look-vs .mu-half--a .mu-logo-fg { filter: drop-shadow(0 0 46px color-mix(in srgb, var(--team-a) 55%, transparent)) drop-shadow(0 10px 26px rgba(0,0,0,.7)); }
-    body.look-vs .mu-half--b .mu-logo-fg { filter: drop-shadow(0 0 46px color-mix(in srgb, var(--team-b) 55%, transparent)) drop-shadow(0 10px 26px rgba(0,0,0,.7)); }
+    body.look-vs .mu-logo-block { position: absolute; left: 0; right: 0; top: calc(var(--vs-y) - var(--crest) / 2); transform: none; gap: 0; }
+    body.look-vs .mu-logo-fg, body.look-vs .mu-logo-abbr, body.look-vs .mu-fighter { width: var(--crest); height: var(--crest); }
+    body.look-vs .mu-logo-abbr { font-size: 148px; }
+    body.look-vs .mu-half--a .mu-logo-fg { filter: drop-shadow(0 0 50px color-mix(in srgb, var(--team-a) 55%, transparent)) drop-shadow(0 10px 26px rgba(0,0,0,.7)); }
+    body.look-vs .mu-half--b .mu-logo-fg { filter: drop-shadow(0 0 50px color-mix(in srgb, var(--team-b) 55%, transparent)) drop-shadow(0 10px 26px rgba(0,0,0,.7)); }
     body.look-vs .mu-logo-fg.logo-on-dark { filter: brightness(0) invert(1) drop-shadow(0 10px 26px rgba(0,0,0,.7)); }
 
-    /* Roster: one row of names under the crest, separated by thin rules. */
-    body.look-vs .mu-players { flex-direction: row; flex-wrap: nowrap; justify-content: center; gap: 0; max-width: 820px; }
-    body.look-vs .mu-player { font-size: 22px; white-space: nowrap; letter-spacing: .1em; line-height: 1.2; padding: 4px 16px; position: relative; }
+    /* Name card, centred under its own crest: name, team-colour rule, then the roster row and the
+       series pips (the roster lives in the crest block in the markup and is placed under the card). */
+    body.look-vs .mu-bottom {
+      position: absolute; left: 70px; right: 70px; top: calc(var(--vs-y) + var(--crest) / 2 + 40px); bottom: auto;
+      padding: 0; background: none; text-align: center; clip-path: none; border: 0;
+      display: flex; flex-direction: column; align-items: center;
+    }
+    body.look-vs .mu-bottom--b { text-align: center; }
+    body.look-vs .mu-teamname { white-space: nowrap; overflow: hidden; max-width: 100%; letter-spacing: .02em; line-height: 1;
+      text-shadow: 0 4px 18px rgba(0,0,0,.8) !important; }
+    body.look-vs .mu-bottom::after { content: ''; display: block; height: 5px; width: 120px; margin-top: 14px; border-radius: 3px; }
+    body.look-vs .mu-half--a .mu-bottom::after { background: var(--team-a); box-shadow: 0 0 18px var(--team-a); }
+    body.look-vs .mu-half--b .mu-bottom::after { background: var(--team-b); box-shadow: 0 0 18px var(--team-b); }
+    body.look-vs .mu-pips { order: 3; margin-top: 14px; justify-content: center; }
+    body.look-vs .mu-bottom::after { order: 2; }
+    body.look-vs .mu-bottom--b .mu-pips { flex-direction: row; justify-content: center; }
+    body.look-vs .mu-players { position: absolute; left: 0; right: 0; top: calc(var(--crest) + 40px + 150px);
+      flex-direction: row; flex-wrap: nowrap; justify-content: center; gap: 0; }
+    body.look-vs .mu-player { font-size: 22px; letter-spacing: .1em; line-height: 1.2; padding: 2px 16px; position: relative; white-space: nowrap; color: rgba(255,255,255,.85); }
     body.look-vs .mu-player + .mu-player::before { content: ''; position: absolute; left: 0; top: 22%; bottom: 22%; width: 2px; background: rgba(255,255,255,.22); }
 
-    /* Centre: no black pillar. Round chip, big VS, series score, best-of. */
-    body.look-vs .mu-center { background: none; box-shadow: none; justify-content: flex-start; padding-top: 330px; gap: 8px; }
-    body.look-vs .mu-center::before, body.look-vs .mu-center::after { display: none; }
-    body.look-vs .mu-divider { display: none; }
-    body.look-vs .mu-round { font-size: 16px; letter-spacing: .26em; color: #0b0d12; background: #fff; padding: 7px 18px 6px; border-radius: 3px; white-space: nowrap; margin-bottom: 6px; }
+    /* Centre column on the exact centre line; every piece is placed from --vs-y. */
+    body.look-vs .mu-center { position: absolute; left: 50%; top: 0; bottom: 0; width: 0; padding: 0; background: none; box-shadow: none; display: block; }
+    body.look-vs .mu-center::before, body.look-vs .mu-center::after, body.look-vs .mu-divider { display: none; }
+    body.look-vs .mu-center > * { position: absolute; left: 0; transform: translateX(-50%); white-space: nowrap; }
+    body.look-vs .mu-round { top: calc(var(--vs-y) - 176px); font-size: 16px; letter-spacing: .26em; color: #0b0d12; background: #fff;
+      padding: 7px 18px 6px; border-radius: 3px; margin: 0; }
     body.look-vs .mu-vs-text {
-      font-size: 250px; font-style: italic; letter-spacing: -.02em; line-height: .9; padding: 0 30px;
+      top: var(--vs-y); transform: translate(-50%, -50%); font-size: 230px; font-style: normal; letter-spacing: 0; line-height: 1;
       background: linear-gradient(180deg, #ffffff 0%, #e9edf5 42%, #9aa3b5 56%, #f4f6fb 100%);
       -webkit-background-clip: text; background-clip: text; color: transparent;
-      filter: drop-shadow(0 6px 30px rgba(0,0,0,.65)) drop-shadow(0 0 40px rgba(255,255,255,.12));
-      text-shadow: none;
+      filter: drop-shadow(0 6px 30px rgba(0,0,0,.65)) drop-shadow(0 0 40px rgba(255,255,255,.12)); text-shadow: none;
     }
-    body.look-vs .mu-score { font-size: 64px; margin-top: 4px; }
-    body.look-vs .mu-bo-label { font-size: 18px; letter-spacing: .3em; color: rgba(255,255,255,.8); margin-top: 6px; }
+    body.look-vs .mu-stage.show .mu-vs-text { animation: vsInC .85s cubic-bezier(.16,.84,.24,1) .05s both; }
+    @keyframes vsInC { from { opacity: 0; transform: translate(-50%, -50%) scale(.65); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+    body.look-vs .mu-score { top: calc(var(--vs-y) + 130px); font-size: 64px; display: flex; }
+    body.look-vs .mu-score.is-zero { display: none; }
+    body.look-vs .mu-bo-label { top: calc(var(--vs-y) + 214px); font-size: 18px; letter-spacing: .3em; color: rgba(255,255,255,.8); }
+    body.look-vs .mu-score.is-zero ~ .mu-bo-label { top: calc(var(--vs-y) + 140px); }
+    body.look-vs .mu-center-brand { top: calc(var(--vs-y) + 290px); margin: 0; max-width: 170px; max-height: 90px; }
+    body.look-vs .mu-stage.show .mu-center-brand { transform: translateX(-50%); }
 
-    /* Name plates: solid, slanted inner edge, team colour along the bottom; full name on one line. */
-    body.look-vs .mu-bottom {
-      left: 0; right: 0; bottom: 70px; padding: 22px 64px 26px; z-index: 6;
-      background: linear-gradient(90deg, rgba(8,10,16,.94), rgba(14,17,26,.88));
-      border-bottom: 6px solid var(--team-a);
-      clip-path: polygon(0 0, calc(100% - 40px) 0, 100% 100%, 0 100%);
-    }
-    body.look-vs .mu-bottom--b {
-      background: linear-gradient(270deg, rgba(8,10,16,.94), rgba(14,17,26,.88));
-      border-bottom-color: var(--team-b);
-      clip-path: polygon(0 0, 100% 0, 100% 100%, 40px 100%);
-    }
-    body.look-vs .mu-stage.has-sponsors .mu-bottom { bottom: 80px; }
-    body.look-vs .mu-stage.has-eventline:not(.has-sponsors) .mu-bottom { bottom: 64px; }
-    body.look-vs .mu-stage.has-sponsors.has-eventline .mu-bottom { bottom: 120px; }
-    body.look-vs .mu-teamname { white-space: nowrap; overflow: hidden; text-overflow: clip; letter-spacing: .02em; line-height: 1; }
-    body.look-vs .mu-half--a .mu-teamname, body.look-vs .mu-half--b .mu-teamname { text-shadow: 0 4px 18px rgba(0,0,0,.8); }
-    body.look-vs .mu-pips { margin-top: 12px; }
-    /* The game's own mark at the top centre, like the SNK cards (?game=0 hides it). */
+    /* Game mark at the top centre (?game=0 hides it). */
     .mu-gamelogo { display: none; }
-    body.look-vs .mu-gamelogo { display: block; position: absolute; top: 54px; left: 50%; transform: translateX(-50%); z-index: 12;
-      height: 90px; width: auto; max-width: 360px; object-fit: contain; opacity: 0; transition: opacity .6s ease .1s;
+    body.look-vs .mu-gamelogo { display: block; position: absolute; top: 44px; left: 50%; transform: translateX(-50%); z-index: 12;
+      height: 80px; width: auto; max-width: 340px; object-fit: contain; opacity: 0; transition: opacity .6s ease .1s;
       filter: brightness(0) invert(1) drop-shadow(0 4px 18px rgba(0,0,0,.6)); }
-    body.look-vs .mu-stage.show .mu-gamelogo:not([src=""]):not(.is-hidden) { opacity: .95; }
+    body.look-vs .mu-stage.show .mu-gamelogo { opacity: .95; }
     body.look-vs .mu-gamelogo.is-hidden { display: none; }
   </style>
 </head>
