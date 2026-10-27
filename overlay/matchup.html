@@ -382,6 +382,80 @@
       font-size: 18px; font-weight: 800; letter-spacing: .35em; text-transform: uppercase;
       color: #fff;
     }
+
+    /* ═════════════════════════════════════════════════════════════════════════════════════════
+       VERSUS LOOK (default). Same markup and data as before, restyled after the SNK versus cards:
+       a solid dark stage with each team's colour glowing in from its own side, a big crisp crest,
+       the roster as one row under it, a large metallic VS with the round chip above it, and solid
+       name plates with the full team name on one line. ?look=classic keeps the previous card;
+       ?bg=0 drops the stage for a transparent source over gameplay.
+    ═════════════════════════════════════════════════════════════════════════════════════════ */
+    body.look-vs .mu-stage {
+      background:
+        radial-gradient(1100px 900px at 0% 62%, color-mix(in srgb, var(--team-a) 46%, transparent), transparent 62%),
+        radial-gradient(1100px 900px at 100% 62%, color-mix(in srgb, var(--team-b) 46%, transparent), transparent 62%),
+        repeating-linear-gradient(115deg, rgba(255,255,255,.018) 0 2px, transparent 2px 22px),
+        radial-gradient(1200px 700px at 50% 40%, #121722, #05070b 75%);
+    }
+    body.look-vs.no-bg .mu-stage { background: none; }
+    body.look-vs .mu-half--a, body.look-vs .mu-half--b { background: none; }
+    body.look-vs .mu-half::before { display: none; }
+    /* No faded crest watermark: it was most of the clutter. A fighter render (Smash) keeps its slot. */
+    body.look-vs .mu-logo-bg:not(.is-fighter) { display: none !important; }
+    body.look-vs .mu-stage.show .mu-logo-bg.is-fighter { opacity: .16; }
+
+    body.look-vs .mu-logo-block { top: 44%; gap: 26px; }
+    body.look-vs .mu-logo-fg, body.look-vs .mu-logo-abbr, body.look-vs .mu-fighter { width: 360px; height: 360px; }
+    body.look-vs .mu-logo-abbr { font-size: 140px; }
+    body.look-vs .mu-half--a .mu-logo-fg { filter: drop-shadow(0 0 46px color-mix(in srgb, var(--team-a) 55%, transparent)) drop-shadow(0 10px 26px rgba(0,0,0,.7)); }
+    body.look-vs .mu-half--b .mu-logo-fg { filter: drop-shadow(0 0 46px color-mix(in srgb, var(--team-b) 55%, transparent)) drop-shadow(0 10px 26px rgba(0,0,0,.7)); }
+    body.look-vs .mu-logo-fg.logo-on-dark { filter: brightness(0) invert(1) drop-shadow(0 10px 26px rgba(0,0,0,.7)); }
+
+    /* Roster: one row of names under the crest, separated by thin rules. */
+    body.look-vs .mu-players { flex-direction: row; flex-wrap: nowrap; justify-content: center; gap: 0; max-width: 820px; }
+    body.look-vs .mu-player { font-size: 22px; white-space: nowrap; letter-spacing: .1em; line-height: 1.2; padding: 4px 16px; position: relative; }
+    body.look-vs .mu-player + .mu-player::before { content: ''; position: absolute; left: 0; top: 22%; bottom: 22%; width: 2px; background: rgba(255,255,255,.22); }
+
+    /* Centre: no black pillar. Round chip, big VS, series score, best-of. */
+    body.look-vs .mu-center { background: none; box-shadow: none; justify-content: flex-start; padding-top: 330px; gap: 8px; }
+    body.look-vs .mu-center::before, body.look-vs .mu-center::after { display: none; }
+    body.look-vs .mu-divider { display: none; }
+    body.look-vs .mu-round { font-size: 16px; letter-spacing: .26em; color: #0b0d12; background: #fff; padding: 7px 18px 6px; border-radius: 3px; white-space: nowrap; margin-bottom: 6px; }
+    body.look-vs .mu-vs-text {
+      font-size: 250px; font-style: italic; letter-spacing: -.02em; line-height: .9; padding: 0 30px;
+      background: linear-gradient(180deg, #ffffff 0%, #e9edf5 42%, #9aa3b5 56%, #f4f6fb 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      filter: drop-shadow(0 6px 30px rgba(0,0,0,.65)) drop-shadow(0 0 40px rgba(255,255,255,.12));
+      text-shadow: none;
+    }
+    body.look-vs .mu-score { font-size: 64px; margin-top: 4px; }
+    body.look-vs .mu-bo-label { font-size: 18px; letter-spacing: .3em; color: rgba(255,255,255,.8); margin-top: 6px; }
+
+    /* Name plates: solid, slanted inner edge, team colour along the bottom; full name on one line. */
+    body.look-vs .mu-bottom {
+      left: 0; right: 0; bottom: 70px; padding: 22px 64px 26px; z-index: 6;
+      background: linear-gradient(90deg, rgba(8,10,16,.94), rgba(14,17,26,.88));
+      border-bottom: 6px solid var(--team-a);
+      clip-path: polygon(0 0, calc(100% - 40px) 0, 100% 100%, 0 100%);
+    }
+    body.look-vs .mu-bottom--b {
+      background: linear-gradient(270deg, rgba(8,10,16,.94), rgba(14,17,26,.88));
+      border-bottom-color: var(--team-b);
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 40px 100%);
+    }
+    body.look-vs .mu-stage.has-sponsors .mu-bottom { bottom: 80px; }
+    body.look-vs .mu-stage.has-eventline:not(.has-sponsors) .mu-bottom { bottom: 64px; }
+    body.look-vs .mu-stage.has-sponsors.has-eventline .mu-bottom { bottom: 120px; }
+    body.look-vs .mu-teamname { white-space: nowrap; overflow: hidden; text-overflow: clip; letter-spacing: .02em; line-height: 1; }
+    body.look-vs .mu-half--a .mu-teamname, body.look-vs .mu-half--b .mu-teamname { text-shadow: 0 4px 18px rgba(0,0,0,.8); }
+    body.look-vs .mu-pips { margin-top: 12px; }
+    /* The game's own mark at the top centre, like the SNK cards (?game=0 hides it). */
+    .mu-gamelogo { display: none; }
+    body.look-vs .mu-gamelogo { display: block; position: absolute; top: 54px; left: 50%; transform: translateX(-50%); z-index: 12;
+      height: 90px; width: auto; max-width: 360px; object-fit: contain; opacity: 0; transition: opacity .6s ease .1s;
+      filter: brightness(0) invert(1) drop-shadow(0 4px 18px rgba(0,0,0,.6)); }
+    body.look-vs .mu-stage.show .mu-gamelogo:not([src=""]):not(.is-hidden) { opacity: .95; }
+    body.look-vs .mu-gamelogo.is-hidden { display: none; }
   </style>
 </head>
 <body>
@@ -390,6 +464,7 @@
     <!-- Sponsor rail, and the event name directly under it. The card used to wear a full-width
          slab across the top carrying the brand mark + event; the mark now sits above the VS in the
          centre pillar and the event reads along the bottom, so neither long bar is needed. -->
+    <img class="mu-gamelogo is-hidden" id="game-logo" src="" alt="">
     <div class="mu-sponsors" id="sponsors"></div>
     <div class="mu-eventline" id="tb-event"></div>
 
@@ -447,6 +522,10 @@
   <script>
     const el = (id) => document.getElementById(id);
     const QP = new URLSearchParams(location.search);
+    // The versus look is the default; ?look=classic is the previous card. ?bg=0 = transparent stage.
+    const LOOK_VS = QP.get('look') !== 'classic';
+    if (LOOK_VS) document.body.classList.add('look-vs');
+    if (QP.get('bg') === '0') document.body.classList.add('no-bg');
 
     // Long team names: shrink from the 88px design size until the name fits its half in at most two
 // lines. Without this a long single word ran off the screen edge and a long multi-word name grew
@@ -460,7 +539,8 @@ function fitTeamName(e) {
   e.style.fontSize = size + 'px';
   // offsetHeight, not scrollHeight: with line-height .88 the glyphs overhang the line box, so
   // scrollHeight reads a 2-line name as too tall and over-shrinks it.
-  const fits = () => e.scrollWidth <= e.clientWidth + 1 && e.offsetHeight <= size * 0.88 * MU_NAME_LINES + 4;
+  const lines = document.body.classList.contains('look-vs') ? 1 : MU_NAME_LINES;   // versus look: one line
+  const fits = () => e.scrollWidth <= e.clientWidth + 1 && e.offsetHeight <= size * (lines === 1 ? 1.05 : 0.88) * lines + 4;
   while (size > MU_NAME_MIN && !fits()) { size -= 4; e.style.fontSize = size + 'px'; }
   if (!fits()) e.style.overflowWrap = 'anywhere';
 }
@@ -470,6 +550,9 @@ window.__muFit = fitTeamNames;
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTeamNames);
 
 function splitTeamName(name) {
+      // Sports-style "TEXAS / OPTIC" split only on the classic card (or ?split=1): on the versus look
+      // "Horizon Esports" read as a tiny HORIZON over a huge ESPORTS.
+      if (typeof LOOK_VS !== 'undefined' && LOOK_VS && QP.get('split') !== '1') return { city: '', team: (name || '').trim().toUpperCase() };
       const parts = (name || '').trim().split(/\s+/);
       if (parts.length < 2) return { city: '', team: (name || '').toUpperCase() };
       return {
@@ -613,6 +696,12 @@ function splitTeamName(name) {
       evLine.textContent = titleText.toUpperCase();
       evLine.classList.toggle('is-empty', !titleText);
       el('stage').classList.toggle('has-eventline', !!titleText);
+
+      // Game mark (versus look): the active game's logo from the registry, forced white.
+      const gdef = (data.games || {})[data.activeGame] || {};
+      const glogo = (QP.get('game') !== '0' && gdef.logo) ? '/assets/' + gdef.logo : '';
+      const gEl = el('game-logo');
+      if (gEl) { if (glogo && gEl.getAttribute('src') !== glogo) gEl.setAttribute('src', glogo); gEl.classList.toggle('is-hidden', !glogo); }
 
       // Round/stage label — shown only in the center pillar (above the VS); no longer duplicated
       // under the event title in the top bar.
