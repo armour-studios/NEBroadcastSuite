@@ -439,7 +439,12 @@
 
     /* Centre column on the exact centre line; every piece is placed from --vs-y. */
     body.look-vs .mu-center { position: absolute; left: 50%; top: 0; bottom: 0; width: 0; padding: 0; background: none; box-shadow: none; display: block; }
-    body.look-vs .mu-center::before, body.look-vs .mu-center::after, body.look-vs .mu-divider { display: none; }
+    body.look-vs .mu-divider { display: none; }
+    /* Thin team-colour lines running from each crest in to the VS, on the crest/VS line. */
+    body.look-vs .mu-center::before, body.look-vs .mu-center::after { display: block; content: ''; position: absolute; top: var(--vs-y); height: 2px; width: 300px; bottom: auto; box-shadow: none; }
+    body.look-vs .mu-center::before { left: -460px; right: auto; background: linear-gradient(90deg, transparent, var(--team-a)); box-shadow: 0 0 12px var(--team-a); }
+    body.look-vs .mu-center::after { left: 160px; right: auto; background: linear-gradient(270deg, transparent, var(--team-b)); box-shadow: 0 0 12px var(--team-b); }
+    body.look-vs .mu-score .sep { font-size: 44px; margin: 0 6px; }
     body.look-vs .mu-center > * { position: absolute; left: 0; transform: translateX(-50%); white-space: nowrap; }
     body.look-vs .mu-round { top: calc(var(--vs-y) - 176px); font-size: 16px; letter-spacing: .26em; color: #0b0d12; background: #fff;
       padding: 7px 18px 6px; border-radius: 3px; margin: 0; }
@@ -465,6 +470,10 @@
       filter: brightness(0) invert(1) drop-shadow(0 4px 18px rgba(0,0,0,.6)); }
     body.look-vs .mu-stage.show .mu-gamelogo { opacity: .95; }
     body.look-vs .mu-gamelogo.is-hidden { display: none; }
+    /* A brand logo keeps its own colours and gets a little more room than a game mark. */
+    body.look-vs .mu-gamelogo.is-brand { height: 110px; max-width: 420px; top: 36px; filter: drop-shadow(0 6px 22px rgba(0,0,0,.65)); }
+    /* The brand logo is at the top now; no second copy in the centre stack. */
+    body.look-vs .mu-center-brand { display: none !important; }
   </style>
 </head>
 <body>
@@ -706,11 +715,16 @@ function splitTeamName(name) {
       evLine.classList.toggle('is-empty', !titleText);
       el('stage').classList.toggle('has-eventline', !!titleText);
 
-      // Game mark (versus look): the active game's logo from the registry, forced white.
+      // Top mark (versus look): the active brand kit's logo in its own colours; with no brand kit,
+      // the game's logo forced white. ?game=0 hides it.
       const gdef = (data.games || {})[data.activeGame] || {};
-      const glogo = (QP.get('game') !== '0' && gdef.logo) ? '/assets/' + gdef.logo : '';
+      const topLogo = QP.get('game') === '0' ? '' : (brandLogo || (gdef.logo ? '/assets/' + gdef.logo : ''));
       const gEl = el('game-logo');
-      if (gEl) { if (glogo && gEl.getAttribute('src') !== glogo) gEl.setAttribute('src', glogo); gEl.classList.toggle('is-hidden', !glogo); }
+      if (gEl) {
+        if (topLogo && gEl.getAttribute('src') !== topLogo) gEl.setAttribute('src', topLogo);
+        gEl.classList.toggle('is-hidden', !topLogo);
+        gEl.classList.toggle('is-brand', !!brandLogo);
+      }
 
       // Round/stage label — shown only in the center pillar (above the VS); no longer duplicated
       // under the event title in the top bar.
