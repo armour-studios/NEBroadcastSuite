@@ -511,6 +511,7 @@ class EventSubService {
 // Centralised handling of an expired/invalid Twitch token. The token is implicit-grant with no
 // refresh, so once it 401s every transport (EventSub WS, IRC, stream poll) would retry forever and
 // flood the console + hammer Twitch. Halt them all once and surface a reconnect prompt instead.
+let _lastAuthRecoverAt = 0;
 function markTwitchTokenInvalid(reason) {
   if (ctx._twitchTokenInvalid) return;
   ctx.setTwitchTokenInvalid(true);
@@ -521,6 +522,15 @@ function markTwitchTokenInvalid(reason) {
   try { streamStateManager.stopPolling(); } catch (e) {}
   try { broadcast(ctx.bridgeClients, { type: 'twitch_auth_invalid', data: { needsReconnect: true } }); } catch (e) {}
   try { broadcast(ctx.bridgeClients, { type: 'full_state', data: buildLiveState() }); } catch (e) {}
+  // An expired access token with a refresh token is not the end: refresh once, which also restarts
+  // everything halted above (refreshTwitchToken -> resumeTwitchTransports). Only a failed refresh
+  // leaves the producer to reconnect by hand.
+  // At most once a minute: a refreshed token that is refused too must not loop refresh -> 401.
+  if (state.twitch.refreshToken && typeof refreshTwitchToken === 'function' && Date.now() - _lastAuthRecoverAt > 60000) {
+    _lastAuthRecoverAt = Date.now();
+    refreshTwitchToken().then(() => console.log('[Twitch] token refreshed after the auth failure; Twitch is back'))
+      .catch((e) => console.warn('[Twitch] refresh after the auth failure failed, reconnect needed:', e.message));
+  }
 }
 
 const eventSubService = new EventSubService();

@@ -3,10 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <script src="sdpi-components.js"></script>
+  <script src="pi.js"></script>
 </head>
 <body>
+  <p class="pi-help">Sets a team's series score to an exact number.</p>
   <sdpi-item label="Team">
-    <sdpi-select setting="side" datasource="getSides" hot-reload loading="Connecting to suite..." placeholder="Pick a side"></sdpi-select>
+    <sdpi-select setting="side" datasource="getSides" hot-reload loading="Connecting to the app..." placeholder="Pick a side"></sdpi-select>
   </sdpi-item>
   <sdpi-item label="Score">
     <sdpi-select setting="score" default="0">

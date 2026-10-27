@@ -53,44 +53,9 @@ async function placeOverlay(obs, sceneName, name, url, nw, nh, inputNames) {
   return how;
 }
 
-// The two sources every show is built on. live.html shows the HUD of whichever game and layout is
-// active in the app; gfx.html is the Graphics panel's output and carries EVERY graphic (countdown,
-// winner, intro, bracket, standings, veto, ticker...). Never add those graphics as separate
-// sources next to gfx.html: they would show twice when pushed from the Graphics panel.
-const CORE = {
-  scoreboard: ['NE Scoreboard', '/live.html'],
-  graphics:   ['NE Graphics', '/gfx.html'],
-};
-// "Build show scenes": a small, readable set of scenes created INSIDE the producer's current scene
-// collection. Layers are listed bottom to top, and NE Graphics is always the top layer. `key` is the
-// app's broadcast moment (state.obs.scenes) the scene is wired to. The replay player and the caster
-// desk are full-screen scenes of their own, not gfx.html layers, so they get their own sources.
-const SHOW_SCENES = [
-  { scene: 'NE In Game',       key: 'inGame',  layers: [CORE.scoreboard, CORE.graphics] },
-  { scene: 'NE Starting Soon', key: 'break',   layers: [CORE.graphics] },
-  { scene: 'NE Casters',       key: 'casters', layers: [['NE Casters', '/duorow.html'], CORE.graphics] },
-  { scene: 'NE Replay',        key: 'replay',  layers: [['NE Replay Player', '/replay-player.html'], CORE.graphics] },
-  // The other moments the app cuts to: the HUD's post-game board, the bracket, an ad break.
-  { scene: 'NE Post-Game',     key: 'postGame',   layers: [CORE.scoreboard, CORE.graphics] },
-  { scene: 'NE Bracket',       key: 'bracket',    layers: [CORE.graphics] },   // the bracket is a gfx.html graphic: push it from Graphics
-  { scene: 'NE Commercial',    key: 'commercial', layers: [CORE.graphics] },
-];
+// "Build show scenes" builds the whole production suite (obs/show-suite.js): see
+// backend/obs-show-suite.js. Kept here under its old name for the callers.
+const { buildShowSuite } = require('./obs-show-suite');
+async function buildShowScenes(obs, base, currentMapping) { return buildShowSuite(obs, base, currentMapping); }
 
-// Returns { created, updated, mapping } where `mapping` is the broadcast moments to point at the
-// new scenes: only those with nothing mapped, or mapped to a scene OBS no longer has. A
-// producer's own choice is never overwritten.
-async function buildShowScenes(obs, base, currentMapping) {
-  const have = new Set(((await obs.call('GetSceneList')).scenes || []).map((s) => s.sceneName));
-  const inputNames = new Set(((await obs.call('GetInputList')).inputs || []).map((i) => i.inputName));
-  const created = [], updated = [], mapping = {};
-  const cur = currentMapping || {};
-  for (const def of SHOW_SCENES) {
-    if (!have.has(def.scene)) { await obs.call('CreateScene', { sceneName: def.scene }); created.push(def.scene); }
-    else updated.push(def.scene);
-    for (const [name, p] of def.layers) await placeOverlay(obs, def.scene, name, base + p, 1920, 1080, inputNames);
-    if (!cur[def.key] || !have.has(cur[def.key])) mapping[def.key] = def.scene;
-  }
-  return { created, updated, mapping };
-}
-
-module.exports = { workingScene, placeOverlay, buildShowScenes, SHOW_SCENES, CORE };
+module.exports = { workingScene, placeOverlay, buildShowScenes };

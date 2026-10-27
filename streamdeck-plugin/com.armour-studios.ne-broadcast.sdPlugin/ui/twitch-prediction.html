@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <script src="sdpi-components.js"></script>
+  <script src="pi.js"></script>
+</head>
+<body>
+  <p class="pi-help">A Twitch prediction on the current match, with the two team names as the outcomes. Paying out and cancelling need a hold.</p>
+  <sdpi-item label="Press">
+    <sdpi-select setting="op" default="start">
+      <option value="start">Start a prediction</option>
+      <option value="lock">Lock voting</option>
+      <option value="resolve">Pay out the winner</option>
+      <option value="cancel">Cancel and refund</option>
+    </sdpi-select>
+  </sdpi-item>
+  <sdpi-item label="Question" data-show="op=start">
+    <sdpi-textfield setting="title" placeholder="Who wins: {blue} or {orange}?"></sdpi-textfield>
+  </sdpi-item>
+  <sdpi-item label="Voting time" data-show="op=start">
+    <sdpi-textfield setting="duration" placeholder="2:00 (30 seconds to 30 minutes)"></sdpi-textfield>
+  </sdpi-item>
+  <sdpi-item label="Winner" data-show="op=resolve">
+    <sdpi-select setting="winner" default="leader">
+      <option value="leader">Whoever leads the series</option>
+      <option value="blue">Blue side</option>
+      <option value="orange">Orange side</option>
+    </sdpi-select>
+  </sdpi-item>
+</body>
+</html>

@@ -276,6 +276,17 @@ const ok = (cond, why) => { assert.ok(cond, why); pass++; };
   });
   ok(/data-ne-bridge'\) === '1'/.test(sb) && /viaBridge\(b\)/.test(sb) && /return open\(\)\.catch\(retry\)/.test(sb), 'scene-base rides a wrapper\'s socket and falls back to its own');
   ok(/ws\._pages\.add\(ws\._page\)/.test(src), 'the server counts every page on a shared socket');
+  // Pages with their own socket code ride it too (bridge-rider.js): gfx.html 3 -> 1 socket.
+  {
+    const br = fs.readFileSync(path.join(root, 'overlay', 'bridge-rider.js'), 'utf8');
+    ok(/data-ne-bridge'\) === '1'/.test(br) && /opts\.fallback\(\)/.test(br) && /addEventListener\('pagehide', unsub\)/.test(br), 'bridge-rider rides a wrapper\'s socket, falls back, unsubscribes on pagehide');
+    ['series.html', 'stream-credits.html'].forEach((f) => {
+      const h = fs.readFileSync(path.join(root, 'overlay', f), 'utf8');
+      ok(/<script src="bridge-rider\.js"><\/script>/.test(h) && /NeBridgeRide\(\{[^\n]*fallback: connect/.test(h), f + ' rides gfx.html\'s socket, own socket standalone');
+    });
+    const sc = fs.readFileSync(path.join(root, 'overlay', 'stream-credits.html'), 'utf8');
+    ok(/if \(window\.__neBridgeRide\) return;/.test(sc), 'credits watchdog stands down while riding the shared socket');
+  }
 
   // Custom overlay builder: an imported file is untrusted (no markup, no script URLs in the editor),
   // thumbnails never load live frames, deleting an overlay clears it in OBS.

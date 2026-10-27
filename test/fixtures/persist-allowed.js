@@ -7,7 +7,7 @@ const STATUS = 'live status, recomputed at runtime';
 module.exports = {
   activeGame: ENUM, 'themesByGame.rocket-league': ENUM, 'themesByGame.csgo': ENUM, colorMode: ENUM,
   'worldsSidebar.source': ENUM, 'seriesStats.design': ENUM, speedUnit: ENUM, 'perfMode.broadcastRate': ENUM,
-  'casters.nameMode': ENUM, 'ticker.source': ENUM, 'draftLook.layout': ENUM, 'draftLook.stripPos': ENUM,
+  'casters.nameMode': ENUM, 'ticker.source': ENUM, 'draftLook.layout': ENUM, 'draftLook.stripPos': ENUM, 'draftLook.owBanCount': ENUM,
   'dota.radiantSide': ENUM, lolHudMode: ENUM, 'br.game': ENUM, 'br.scoringPreset': ENUM,
   'replay.colorMode': ENUM, 'replay.style': ENUM, 'rlStatsScreen.design': ENUM, 'winner.style': ENUM,
   'intro.side': ENUM, 'owMatch.format': ENUM, 'owMatch.seriesLabel': ENUM, 'observedPlayer.side': ENUM,
@@ -16,7 +16,7 @@ module.exports = {
   'riot.platform': ENUM, 'faceit.competitionType': ENUM, 'obs.app': ENUM, 'switcher.target': ENUM,
   csgoProLayout: ENUM, 'clips.captureMode': ENUM, dateFormat: ENUM, 'background.type': ENUM, 'preshow.predictions': 'each pick is "", "blue" or "orange"',
   'observedPlayer.playerId': 'only kept with a valid side',
-  'credits.visible': HIDDEN, 'watchlist.visible': HIDDEN, 'teamSpotlight.visible': HIDDEN,
+  'credits.visible': HIDDEN, 'breakScreen.visible': HIDDEN, 'watchlist.visible': HIDDEN, 'teamSpotlight.visible': HIDDEN,
   'upcoming.visible': HIDDEN, 'standings.visible': HIDDEN, 'br.dropmap.visible': HIDDEN,
   'intro.showFooter': 'always reset to off (opt-in each show)',
   'clips.autoCapture': 'derived from captureMode',
@@ -30,5 +30,8 @@ module.exports = {
   rlReplayLenMs: 'only a measured length between 3 and 15 seconds is kept',
   'startgg.connected': STATUS, 'startgg.streamOffQueue': STATUS, 'siteEvent.lastReport': STATUS,
   'brawlhalla.lastError': STATUS, 'brawlhalla.lastLookupAt': STATUS,
-  'lanSeats.agent.token': 'pairing token, regenerated'
+  'lanSeats.agent.token': 'pairing token, regenerated',
+  'gameRelay.code': 'pairing code: only the XXXX-XXXX format is kept (the test writes another value)',
+  'ticker.obeysVisible': 'migration marker: always true after load',
+  'ticker.visible': 'a save without the marker (the test writes obeysVisible false) predates the overlay obeying the switch, so the ticker is switched on once'
 };

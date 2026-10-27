@@ -237,8 +237,55 @@ function roleLimitOk(game, ops, name, gameConfigs) {
   return count < 2;
 }
 
-function buildDraft(game) {
-  return (DRAFT_FORMATS[game] || []).map((s) => ({ action: s[0], teamIdx: s[1] }));
+// ── Bans per team: the producer can change how many characters each team bans. ─────────────────
+// Overwatch is capped at 2: the HUD and owMatch.bansByMap hold two ban slots per side.
+const BAN_MAX = { overwatch: 2 };
+const BAN_MAX_DEFAULT = 8;
+function isBanOnly(game) { const f = DRAFT_FORMATS[game] || []; return f.length > 0 && f.every((s) => s[0] === 'ban'); }
+function defaultBansPerTeam(game) { return (DRAFT_FORMATS[game] || []).filter((s) => s[0] === 'ban' && s[1] === 0).length; }
+// Ban-only games need at least one ban, or there is no draft left to run.
+function clampBans(game, n) {
+  const v = Math.round(Number(n));
+  if (!Number.isFinite(v)) return null;
+  return Math.max(isBanOnly(game) ? 1 : 0, Math.min(BAN_MAX[game] || BAN_MAX_DEFAULT, v));
+}
+// { game: { def, min, max } } for the control panel's "Bans per team" picker.
+function banLimits() {
+  const out = {};
+  // Overwatch's starting choice is one ban per team (state.draft.owBanCount 2), not its 4-ban format.
+  Object.keys(DRAFT_FORMATS).forEach((g) => { out[g] = { def: g === 'overwatch' ? 1 : defaultBansPerTeam(g), min: isBanOnly(g) ? 1 : 0, max: BAN_MAX[g] || BAN_MAX_DEFAULT }; });
+  return out;
+}
+
+// The draft order for a game, with an optional bans-per-team override (null = the game's own format).
+// Fewer bans drop each team's LAST ban steps, so the opening phase stays intact; more bans add
+// alternating ban pairs at the end of the first ban phase, before the first pick. Ban-only games
+// rebuild their order: Overwatch keeps its snake (A B B A), others alternate.
+function buildDraft(game, bansPerTeam) {
+  const base = DRAFT_FORMATS[game] || [];
+  const n = bansPerTeam == null ? null : clampBans(game, bansPerTeam);
+  let steps = base;
+  if (n != null && n !== defaultBansPerTeam(game)) {
+    if (isBanOnly(game)) {
+      const pattern = game === 'overwatch' ? [0, 1, 1, 0] : [0, 1];
+      steps = Array.from({ length: n * 2 }, (_, i) => ['ban', pattern[i % pattern.length]]);
+    } else {
+      const kept = [0, 0];
+      steps = base.filter((s) => s[0] !== 'ban' || kept[s[1]]++ < n);
+      const short = [0, 1].map((t) => Math.max(0, n - base.filter((s) => s[0] === 'ban' && s[1] === t).length));
+      const pairs = [];
+      for (let i = 0; i < Math.max(short[0], short[1]); i++) {
+        if (i < short[0]) pairs.push(['ban', 0]);
+        if (i < short[1]) pairs.push(['ban', 1]);
+      }
+      if (pairs.length) {
+        const at = steps.findIndex((s) => s[0] === 'pick');
+        const cut = at < 0 ? steps.length : at;
+        steps = [...steps.slice(0, cut), ...pairs, ...steps.slice(cut)];
+      }
+    }
+  }
+  return steps.map((s) => ({ action: s[0], teamIdx: s[1] }));
 }
 function resolveSide(teamIdx, teamStart) {
   const other = teamStart === 'a' ? 'b' : 'a';
@@ -247,5 +294,6 @@ function resolveSide(teamIdx, teamStart) {
 
 module.exports = {
   DRAFT_FORMATS, ROSTERS,
-  draftGames, hasDraft, roster, champions, mergedRosters, imageFor, roleFor, roleLimitOk, buildDraft, resolveSide
+  draftGames, hasDraft, roster, champions, mergedRosters, imageFor, roleFor, roleLimitOk, buildDraft, resolveSide,
+  defaultBansPerTeam, clampBans, banLimits
 };

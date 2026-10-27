@@ -40,7 +40,8 @@ function startServerProcess(baseDir) {
     'dialog.showOpenDialog': (o) => h.dialog.showOpenDialog(o || {}),
     'dialog.showSaveDialog': (o) => h.dialog.showSaveDialog(o || {}),
     'dialog.showMessageBox': (o) => h.dialog.showMessageBox(o || {}),
-    'shell.openExternal': (u) => h.shell.openExternal(String(u)),
+    // Only web links and the Steam launches the CS2 / Dota setups use.
+    'shell.openExternal': (u) => (/^(https?|steam):\/\//i.test(String(u)) ? h.shell.openExternal(String(u)) : Promise.resolve(false)),
     'shell.openPath': (p) => h.shell.openPath(String(p)),
     'secrets.decryptMany': (list) => (Array.isArray(list) ? list : []).map((s) => h.decryptSecret(s)),
     'secrets.encrypt': (plain) => h.encryptSecret(plain),

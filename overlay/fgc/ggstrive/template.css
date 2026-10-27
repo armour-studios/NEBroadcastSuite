@@ -1,3 +1,5 @@
+/* Fonts: OFL fonts the app ships (assets/fonts: Rajdhani, Montserrat). The commercial fonts this
+   template came with are not licensed for redistribution and were removed. */
 /* ==== SVG ELEMENTS COLOR SETTINGS ==== */
 
 /* == Player Plaques == */
@@ -174,22 +176,22 @@
 
 
 @font-face {
-	font-family: 'Akko Pro';
-	src: url('fonts/AKKOPRO-CONDENSED.otf');
+	font-family: 'FGC Condensed';
+	src: url('/assets/fonts/rajdhani-600.woff2') format('woff2');
 	font-weight: normal;
 	font-style: normal;
 }
 
 @font-face {
-	font-family: 'GGfont_STRIVE';
-	src: url('fonts/GGfont_STRIVE.otf');
+	font-family: 'FGC Display Heavy';
+	src: url('/assets/fonts/montserrat-800.woff2') format('woff2');
 	font-weight: normal;
 	font-style: normal;
 }
 
 @font-face {
-	font-family: 'Skip Std B';
-	src: url('fonts/Skip Std B.otf');
+	font-family: 'FGC Condensed Bold';
+	src: url('/assets/fonts/rajdhani-700.woff2') format('woff2');
 	font-weight: normal;
 	font-style: normal;
 }
@@ -197,7 +199,7 @@
 body {
 	margin: 0;
 	/* font-family: 'Titillium Web', sans-serif; <--- Default font*/
-	font-family: 'Skip Std B', sans-serif;
+	font-family: 'FGC Condensed Bold', sans-serif;
 	color: white;
 	background: transparent;
 }
@@ -273,7 +275,7 @@ body {
 }
 
 .score {
-	font-family: 'GGfont_STRIVE', sans-serif;
+	font-family: 'FGC Display Heavy', sans-serif;
 	font-size: 36px;
 	text-align: center;
 }
@@ -392,7 +394,7 @@ body {
 
 #team1Score,
 #team2Score {
-	font-family: 'GGfont_STRIVE', sans-serif;
+	font-family: 'FGC Display Heavy', sans-serif;
 	height: 36px;
 	width: 34px;
 	display: inline-flex;

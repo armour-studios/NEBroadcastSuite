@@ -4,15 +4,23 @@
 // read and written through ctx (_apexServer, bedwarsToken).
 let
   apexLive, app, applyValorantGep, broadcastFullState, express, flowBus, path,
-  startValorantWatchdog, state;
+  startValorantWatchdog, state, gameRelay;
 let ctx;
 
 module.exports = function registerGameFeedRoutes(c) {
   ctx = c;
   ({
     apexLive, app, applyValorantGep, broadcastFullState, express, flowBus, path,
-    startValorantWatchdog, state
+    startValorantWatchdog, state, gameRelay
   } = c);
+
+  // ── Overwolf relay heartbeat (relay on THIS PC) ─────────────────────────────
+  // A relay on another PC reports through the opt-in LAN listener instead (backend/game-relay.js).
+  // Body: { relayId, version, game: 'ow'|'mr'|'val'|'r6'|'', name }
+  app.post('/api/relay/hello', express.json({ limit: '4kb' }), (req, res) => {
+    gameRelay.localHello(req.body || {});
+    res.json({ ok: true, app: 'Broadcast Studio' });
+  });
 
   // ── Overwolf GEP → Overwatch live game data ─────────────────────────────────
   // Called by the companion Overwolf app on the spectator PC (same relay pattern as

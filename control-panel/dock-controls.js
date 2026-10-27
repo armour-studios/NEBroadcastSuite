@@ -26,13 +26,16 @@
   function teamMark(side) {
     const img = document.getElementById('preview-logo-' + side);
     if (!img || !img.src) return '';
-    return `<img class="dkc-tile-logo${img.classList.contains('game-logo-white') ? ' is-game' : ''}" src="${esc(img.src)}" alt="">`;
+    const nm = (((typeof currentState !== 'undefined' && currentState && currentState.teams) || {})[side] || {}).name || '';   // alt names the letter tile if the logo cannot load
+    return `<img class="dkc-tile-logo${img.classList.contains('game-logo-white') ? ' is-game' : ''}" src="${esc(img.src)}" alt="${esc(nm)}">`;
   }
+  // The same tag the overlays print (neTeamAbbr, 05-media-teams.js).
   function teamTag(t, fallback) {
     t = t || {};
-    if (t.abbr) return String(t.abbr).toUpperCase().slice(0, 6);
+    if (typeof window.neTeamAbbr === 'function') return window.neTeamAbbr(t) || String(fallback).toUpperCase();
+    if (t.abbr) return String(t.abbr).toUpperCase().slice(0, 4);
     const w = String(t.name || fallback).trim().split(/\s+/).filter(Boolean);
-    return (w.length > 1 ? w.map((x) => x[0]).join('').slice(0, 4) : (w[0] || fallback).slice(0, 6)).toUpperCase();
+    return (w.length > 1 ? w.map((x) => x[0]).join('').slice(0, 4) : (w[0] || fallback).slice(0, 3)).toUpperCase();
   }
   function breakLeft(b) {
     if (!b) return null;
@@ -44,6 +47,7 @@
 
   // The On Air pane's graphics chips are the single source of truth for "what can go on air"; the
   // Controls tab mirrors them and presses the real chip.
+  function onAirList(s) { return typeof window.onAirNow === 'function' ? window.onAirNow(s) : []; }
   function graphicChips() {
     return Array.from(document.querySelectorAll('#qk-put .qk-chip[data-id]:not(.qk-chip--scene)')).map((c) => ({
       id: c.dataset.id, label: ((c.querySelector('.qk-chip-main') || {}).textContent || '').trim(), on: c.classList.contains('on'),
@@ -56,11 +60,11 @@
     return JSON.stringify([
       (s.teams && s.teams.blue && [s.teams.blue.name, s.teams.blue.abbr, s.teams.blue.color]) || 0,
       (s.teams && s.teams.orange && [s.teams.orange.name, s.teams.orange.abbr, s.teams.orange.color]) || 0,
-      s.series, s.game && s.game.number, s.bestOf,
+      s.series, s.game && s.game.number, s.bestOf, s.activeGame, s.view, !!s.rlPaused, !!s.rlConnected,
       !!b.visible, b.endsAt || 0, b.frozenSeconds, b.title,
       !!(s.ticker && s.ticker.visible), !!(s.casters && s.casters.visible), !!((s.mainBanner || s.banner || {}).visible),
-      graphicChips().map((c) => c.id + (c.on ? '+' : '-')).join(','),
-      !!obs.connected, obs.currentScene, (obs.availableScenes || []).join('|'),
+      graphicChips().map((c) => c.id + (c.on ? '+' : '-')).join(','), onAirList(s).map((x) => x.key).join(','),
+      !!obs.connected, obs.currentScene, (obs.availableScenes || []).join('|'), !!obs.studioMode, obs.currentPreviewScene || '',
       !!(s.commercial && s.commercial.active),
       !!(s.ai && s.ai.shield), (s.director || {}).enabled !== false,
       flowList(s).map((f) => f.id + ':' + f.name).join('|'),
@@ -130,6 +134,7 @@
     const flows = flowList(s);
     const shield = !!(s.ai && s.ai.shield);
     const scenes = (obs.availableScenes || []).filter((n) => !/^═/.test(n));
+    const studio = !!(obs.connected && obs.studioMode && !(s.switcher && s.switcher.target === 'vmix'));
     const sw = (key, label, on, sub) => `<button type="button" class="dkc-switch${on ? ' is-on' : ''}" data-act="${key}" aria-pressed="${on}">
         <span class="dkc-switch-txt">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="dkc-switch-knob"></span></button>`;
 
@@ -160,6 +165,10 @@
             ${Array.from({ length: bestOf }, (_, i) => i + 1).map((n) => `<button type="button" class="dkc-seg-btn${n === gnum ? ' is-on' : ''}" data-act="game-set" data-n="${n}" aria-pressed="${n === gnum}" title="Game ${n} of ${bestOf}">${n}</button>`).join('')}
           </div>
         </div>
+        ${s.activeGame === 'rocket-league' ? `<div class="dkc-row dkc-rl">
+          <button type="button" class="dkc-btn${s.view === 'scoreboard' ? ' is-hot' : ''}" data-act="rl-clear" title="Take the post-game scoreboard off the HUD now. The series score and team names stay.">${s.view === 'scoreboard' ? 'Clear post-game board' : 'Clear scoreboard'}</button>
+          <button type="button" class="dkc-btn" data-act="rl-pause" ${s.rlConnected ? '' : 'disabled'} title="${s.rlConnected ? 'Pause or resume the match in Rocket League' : 'Rocket League is not connected'}">${s.rlPaused ? 'Resume match' : 'Pause match'}</button>
+        </div>` : ''}
       </section>
 
       <section class="dkc-card dkc-break">
@@ -199,19 +208,20 @@
       </section>
 
       <section class="dkc-card">
-        <div class="dkc-head"><span>Graphics</span>${chips.some((c) => c.on) ? '<button type="button" class="dkc-link" data-act="gfx-clear">Hide all</button>' : ''}</div>
+        <div class="dkc-head"><span>Graphics</span>${onAirList(s).length ? '<button type="button" class="dkc-link" data-act="gfx-clear" title="Take everything off air: ' + esc(onAirList(s).map((x) => x.label).join(', ')) + '">Hide all</button>' : ''}</div>
         ${chips.length ? `<div class="dkc-chips">${chips.map((c) => `<button type="button" class="dkc-chip${c.on ? ' is-on' : ''}" data-act="gfx" data-id="${esc(c.id)}" title="${c.on ? 'Take off air' : 'Put on air'}">${esc(c.label)}</button>`).join('')}</div>`
           : '<p class="dkc-empty">No graphics set up yet.</p>'}
       </section>
 
       <section class="dkc-card">
-        <div class="dkc-head"><span>OBS</span><span class="dkc-sub">${obs.connected ? 'Connected' : 'Not connected'}</span></div>
-        ${obs.connected ? (scenes.length ? `<div class="dkc-chips">${scenes.map((n) => `<button type="button" class="dkc-chip dkc-scene${n === obs.currentScene ? ' is-live' : ''}" data-act="scene" data-scene="${esc(n)}" title="Cut to ${esc(n)}">${esc(n)}</button>`).join('')}</div>` : '<p class="dkc-empty">No scenes in OBS.</p>')
+        <div class="dkc-head"><span>OBS</span><span class="dkc-sub">${obs.connected ? (studio ? '<span class="dkc-studio" title="OBS is in Studio Mode: a scene press puts it in Preview, Take puts Preview on air">Studio Mode</span>' : 'Connected') : 'Not connected'}</span></div>
+        ${obs.connected ? (scenes.length ? `<div class="dkc-chips">${scenes.map((n) => `<button type="button" class="dkc-chip dkc-scene${n === obs.currentScene ? ' is-live' : ''}${studio && n === obs.currentPreviewScene && n !== obs.currentScene ? ' is-preview' : ''}" data-act="scene" data-scene="${esc(n)}" title="${studio ? 'Put ' + esc(n) + ' in Preview' : 'Cut to ' + esc(n)}">${esc(n)}</button>`).join('')}</div>` : '<p class="dkc-empty">No scenes in OBS.</p>')
           : '<p class="dkc-empty">Connect OBS to cut scenes from here.</p>'}
+        ${studio ? `<div class="dkc-row"><span class="dkc-sub">Preview: ${esc(obs.currentPreviewScene || 'none')}</span><span class="dkc-gap"></span><button type="button" class="dkc-btn dkc-btn-live" data-act="take" ${obs.currentPreviewScene && obs.currentPreviewScene !== obs.currentScene ? '' : 'disabled'} title="Put the Preview scene on air">Take</button></div>` : ''}
         <div class="dkc-row">
           <button type="button" class="dkc-btn" data-act="replay" ${obs.connected ? '' : 'disabled'} title="Save the last moments from the replay buffer">Save replay</button>
           <span class="dkc-gap"></span>
-          <button type="button" class="dkc-btn ${s.commercial && s.commercial.active ? 'dkc-btn-live' : ''}" data-act="ad" ${obs.connected ? '' : 'disabled'} title="Cut to your ad scene, press again to come back">${s.commercial && s.commercial.active ? 'End ad break' : 'Ad break'}</button>
+          <button type="button" class="dkc-btn ${s.commercial && s.commercial.active ? 'dkc-btn-live' : ''}" data-act="ad" ${obs.connected ? '' : 'disabled'} title="Cuts OBS to your ad scene (this does not run a Twitch ad; that is the AD chip in the top bar). Press again to come back.">${s.commercial && s.commercial.active ? 'Back from ad scene' : 'Cut to ad scene'}</button>
         </div>
       </section>
 
@@ -264,6 +274,9 @@
     if (act === 'score') tx('adjust_series', { side: b.dataset.side, delta: Number(b.dataset.d) });
     else if (act === 'game-set') { const d = Number(b.dataset.n) - ((s.game && s.game.number) || 1); if (d) tx('adjust_game_number', { delta: d }); }
     else if (act === 'swap') tx('swap_teams', {});
+    // Rocket League: clear a post-game board that has not left by itself; pause / resume the match.
+    else if (act === 'rl-clear') tx('clear_scoreboard', {});
+    else if (act === 'rl-pause') tx('set_rl_paused', { paused: !s.rlPaused });
     // Break timer: drive app.js's producer timer so the top bar and the popover stay in step.
     else if (act === 'bt-set') { if (typeof setTimerSecs === 'function') setTimerSecs(Number(b.dataset.n)); else tx('set_break', { seconds: Number(b.dataset.n) }); tick(); }
     else if (act === 'bt-adj') {
@@ -300,7 +313,8 @@
       if (real) real.click();
     }
     else if (act === 'gfx-clear') { const c = document.getElementById('gfx-top-clear'); if (c) c.click(); }
-    else if (act === 'scene') tx('obs_switch_scene', { sceneName: b.dataset.scene });
+    else if (act === 'scene') { if (typeof window.cutOrPreviewScene === 'function') window.cutOrPreviewScene(b.dataset.scene); else tx('obs_switch_scene', { sceneName: b.dataset.scene }); }
+    else if (act === 'take') tx('switcher_take', { transition: 'Cut' });
     else if (act === 'replay') tx('obs_save_replay', {});
     else if (act === 'shield') tx('set_ai_shield', { on: !(s.ai && s.ai.shield) });
     else if (act === 'director') tx('set_director', { enabled: (s.director || {}).enabled === false });

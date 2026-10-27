@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <script src="sdpi-components.js"></script>
+  <script src="pi.js"></script>
+</head>
+<body>
+  <p class="pi-help">Turns a Twitch chat mode on or off. Lights while it is on.</p>
+  <sdpi-item label="Mode">
+    <sdpi-select setting="mode" default="slow">
+      <option value="slow">Slow mode</option>
+      <option value="emote">Emote-only</option>
+      <option value="follower">Followers-only</option>
+      <option value="subscriber">Subscribers-only</option>
+      <option value="unique">Unique chat (no repeats)</option>
+    </sdpi-select>
+  </sdpi-item>
+  <sdpi-item label="Wait" data-show="mode=slow">
+    <sdpi-textfield setting="seconds" placeholder="Seconds between messages, e.g. 10"></sdpi-textfield>
+  </sdpi-item>
+  <sdpi-item label="Followed for" data-show="mode=follower">
+    <sdpi-textfield setting="minutes" placeholder="Minutes, 0 = any follower"></sdpi-textfield>
+  </sdpi-item>
+</body>
+</html>

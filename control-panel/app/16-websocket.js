@@ -6,6 +6,19 @@
 // getOrCreateWsToken/verifyClient) — fetched once from the HTTP API (same trust boundary
 // as the rest of the control panel's localhost:3000 calls) and cached for reconnects.
 let _wsToken = null;
+// The panel loads while the server process is still starting, so preview iframes pointed at :3000
+// (the bracket preview in index.html, the dashboard live.html frame) can hit ERR_CONNECTION_REFUSED
+// and sit on an error page. The first time the socket opens the server is up: reload them once.
+let _framesRetried = false;
+function retryServerFrames() {
+  if (_framesRetried) return;
+  _framesRetried = true;
+  document.querySelectorAll('iframe[src]').forEach((f) => {
+    const src = f.getAttribute('src') || '';
+    if (/^https?:\/\/(127\.0\.0\.1|localhost):3000\//.test(src)) f.src = src;
+  });
+}
+let _wsRetryMs = 250;
 async function connect() {
   if (!_wsToken) {
     try {
@@ -17,10 +30,12 @@ async function connect() {
   ws = new WebSocket(WS_URL + (_wsToken ? ('?token=' + encodeURIComponent(_wsToken)) : ''));
 
   ws.onopen = () => {
+    _wsRetryMs = 250;   // connected: the next drop retries quickly again
     setStatus(true);
     // Identify as the control panel so it isn't counted as a live overlay browser source.
     try { ws.send(JSON.stringify({ type: 'register', role: 'control' })); } catch (e) {}
     send('request_state');
+    retryServerFrames();
     // Heartbeat: prove the RECEIVE direction is alive. A half-open socket can still send
     // (so overlays/commands appear to work) while broadcasts silently stop arriving — which
     // froze the panel. Any inbound message refreshes _lastRx; if none for 25s, force-reconnect.
@@ -38,6 +53,10 @@ async function connect() {
     let msg;
     try { msg = JSON.parse(data); } catch { return; }
     if (msg.type === 'pong') return;   // heartbeat reply — nothing else to do
+    // The Event page hears every provider's load answer: one status line for all of them (site-events.js).
+    if (/^(event-result|challonge-result|challengermode-result|nxgen-result|faceit-result|competition_result)$/.test(msg.type) && window.__siteEvents && typeof window.__siteEvents.onProvResult === 'function') {
+      try { window.__siteEvents.onProvResult(msg.type, msg.data || {}); } catch (e) { console.warn('[event hub]', e && e.message); }
+    }
 
     if (msg.type === 'full_state') {
       // Resilient render: a throw in ANY one renderer must NOT blank the rest of the cockpit
@@ -146,7 +165,7 @@ async function connect() {
       if (panel && panel.style.display !== 'none' && el('tab-stats-content')?.classList.contains('active')) renderAdProof(msg.data);
     } else if (msg.type === 'lol_draft_status') {
       const s = el('draft-auto-status');
-      if (s && el('draft-game')?.value === 'league') { const d = msg.data || {}; s.textContent = d.status === 'off' ? '' : draftAutoStatusText(d.status, d.detail); }
+      if (s && draftGameOf(currentState) === 'league') { const d = msg.data || {}; s.textContent = d.status === 'off' ? '' : draftAutoStatusText(d.status, d.detail); }
     } else if (msg.type === 'lol_update') {
       applyLolState({ lol: msg.data });    // keep the League connection chip live at the poll rate
     } else if (msg.type === 'apex_update') {
@@ -393,13 +412,19 @@ async function connect() {
       const r = el('sheets-result');
       if (r) { r.textContent = msg.data.message || ''; r.style.color = msg.data.ok ? '#9ae6b4' : '#f56565'; }
       if (msg.data.notify && typeof showToast === 'function') showToast(msg.data.message || '', msg.data.ok ? '#22c55e' : '#f56565');
+    } else if (msg.type === 'rl-statsapi-result') {
+      const st = el('rl-statsapi-status');
+      if (st) { st.textContent = msg.data.message || ''; st.style.color = msg.data.ok ? 'var(--good,#48bb78)' : 'var(--danger-2,#f56565)'; st.dataset.result = '1'; }
+      showToast(msg.data.message || '', msg.data.ok ? '#22c55e' : '#f56565', msg.data.ok ? 6000 : 9000);
     } else if (msg.type === 'vmix-result') {
       const elx = el('vmix-result');
       if (elx) { elx.textContent = msg.data.message || ''; elx.style.color = msg.data.ok ? '#9ae6b4' : '#f56565'; }
+      if (msg.data.toast && msg.data.message) showToast(msg.data.message, msg.data.ok ? '#22c55e' : '#f56565', msg.data.ok ? 3000 : 8000);
     } else if (msg.type === 'autofollow-pushed') {
       showToast(msg.data.message || 'Auto-follow updated the match.', '#8b5cf6', 6000);
     } else if (msg.type === 'obs-ensure-result') {
       showToast(msg.data.message || (msg.data.ok ? 'Added to OBS.' : 'OBS error'), msg.data.ok ? '#22c55e' : '#c53030', 6000);
+      if (typeof window.__mxObsAddResult === 'function') window.__mxObsAddResult(msg.data);   // setup guide step 2
       // The BR overlay pack shows the outcome inline too — a toast disappears, and "did the
       // scene build work" is something a producer re-checks while setting up.
       const packSt = el('mlb-pack-status');
@@ -467,6 +492,7 @@ async function connect() {
       const d = msg.data || {};
       if (!d.ok) showToast(d.error || 'No camera link for that seat yet.', '#fbbf24', 5000);
       else if (window._tdCamWant === 'watch') { if (d.viewUrl) window.open(d.viewUrl, '_blank', 'noopener,width=960,height=560'); }
+      else if (!d.joinUrl) showToast((d.name || 'This caster') + ' uses their own camera link, so there is no join link to send: they go live through that link. Watch opens it.', '#fbbf24', 7000);
       else {
         const done = () => showToast('Copied. Send it to ' + (d.name || 'them') + ': it opens their camera and mic straight into desk seat ' + d.slot + '.', '#22c55e', 6000);
         try { navigator.clipboard.writeText(d.joinUrl).then(done, () => { customPrompt('Camera link', 'Copy this link', d.joinUrl, 'Close'); }); }
@@ -479,6 +505,21 @@ async function connect() {
       const d = msg.data || {};
       const st = el('apex-pg-status'); if (st) st.textContent = d.message || '';
       showToast(d.message || (d.ok ? 'Done.' : 'That did not work.'), d.ok ? '#22c55e' : '#f56565', d.ok ? 5000 : 8000);
+    } else if (msg.type === 'desk-cam-links') {
+      // Tonight > Copy all camera links: one message per seat, ready to paste into the talent chat.
+      const links = ((msg.data && msg.data.links) || []).filter((x) => x && x.ok);
+      if (!links.length) { showToast('Nobody is on the desk yet. Seat your casters first.', '#fbbf24', 5000); return; }
+      const lines = links.map((x) => x.label + ' - ' + (x.name || '') + ': ' + (x.joinUrl || ('uses their own camera link (' + (x.viewUrl || '') + ')')));
+      const text = lines.join('\n');
+      const done = () => showToast('Copied ' + links.length + ' camera link' + (links.length === 1 ? '' : 's') + '. Paste them into your talent chat: each opens that caster\'s camera and mic straight into their seat.', '#22c55e', 7000);
+      try { navigator.clipboard.writeText(text).then(done, () => customPrompt('Camera links', 'Copy these links', text, 'Close')); }
+      catch (er) { customPrompt('Camera links', 'Copy these links', text, 'Close'); }
+    } else if (msg.type === 'desk-cam-saved') {
+      const d = msg.data || {};
+      if (!d.ok) showToast(d.error || 'Could not save that camera link.', '#f56565', 6000);
+      else showToast(d.kind === 'room' ? (d.name || 'The caster') + ' is back on the desk room.'
+        : d.kind === 'vdo' ? (d.name || 'The caster') + ' now uses their own VDO.Ninja ' + (d.room ? 'room ' + d.room : 'link') + ' (stream ' + d.streamId + '). The desk overlay, Cam link, Watch and the monitor follow it.'
+        : (d.name || 'The caster') + ' now uses their own camera link on the desk overlay.', '#22c55e', 6000);
     } else if (msg.type === 'site-event-result') {
       if (window.__siteEvents) window.__siteEvents.onResult(msg.data || {});
     } else if (msg.type === 'site-event-action-result') {
@@ -651,7 +692,10 @@ async function connect() {
   ws.onclose = () => {
     setStatus(false);
     clearInterval(_hbTimer);
-    setTimeout(connect, 3000);
+    // Quick retries first: at launch the panel opens before the server is listening, and a flat
+    // 3s wait added up to 3s of "disconnected" after the server was already up. Backs off to 3s.
+    setTimeout(connect, _wsRetryMs);
+    _wsRetryMs = Math.min(3000, Math.round(_wsRetryMs * 1.7));
   };
 
   ws.onerror = () => ws.close();

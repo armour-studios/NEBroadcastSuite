@@ -51,6 +51,26 @@
       });
     });
   }
+  // Pinned headers (the Graphics editor's scene header with Show / Hide / Save): set only `top`, so
+  // they stop just under the page's pinned title bar instead of sliding beneath it.
+  var PIN_TOP = ['#gfx-scene-head'];
+  function pinTops() {
+    PIN_TOP.forEach(function (sel) {
+      var el = document.querySelector(sel);
+      if (!el || !el.getClientRects().length || getComputedStyle(el).position !== 'sticky') return;
+      var sc = scroller(el), head = 0;
+      if (!sc) return;
+      [].forEach.call(sc.children, function (c) {
+        if (c.contains(el) || !c.getClientRects().length) return;
+        var cs = getComputedStyle(c);
+        if (cs.position === 'sticky' && (parseFloat(cs.top) || 0) === 0) head = Math.max(head, c.offsetHeight);
+      });
+      var want = head + 'px';
+      if (el.style.top !== want) el.style.setProperty('top', want, 'important');
+    });
+  }
+  var _fit = fit;
+  fit = function () { _fit(); pinTops(); };
   function queue() { if (!queued) { queued = true; requestAnimationFrame(fit); } }
   // Scroll events do not bubble, but they do reach a capturing listener on the document.
   document.addEventListener('scroll', queue, true);

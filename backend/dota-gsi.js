@@ -19,7 +19,7 @@ const CFG_FILE = 'gamestate_integration_ne_broadcast_suite.cfg';
 const APP_ID = 570;
 
 function cfgText(port, token) {
-  return `"NE Broadcast Suite Dota 2"
+  return `"Broadcast Studio Dota 2"
 {
   "uri"       "http://127.0.0.1:${port}/api/dota-gsi"
   "timeout"   "5.0"
@@ -78,6 +78,7 @@ function resolveGsiDir(input) {
 
 function install(dir, port, token) {
   if (!dir) throw new Error('Dota 2 was not found. Enter your Dota 2 folder (…\\steamapps\\common\\dota 2 beta).');
+  if (process.env.NE_GAME_FILES_READONLY === '1') throw new Error('Game files are read-only in this session (NE_GAME_FILES_READONLY).');   // click-everything harnesses
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, CFG_FILE);
   fs.writeFileSync(file, cfgText(port, token));

@@ -34,30 +34,31 @@ function gfxShow(key) {
   // already saves live as you edit it (series/matchup/veto/draft/spotlight/bracket) have no Apply —
   // Push to Live (top bar) is the only action they need.
   const SCENE_META = {
-    break:     { name: 'Break / Starting Soon', link: 'countdown.html',       hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true  },
-    winner:    { name: 'Winner / Post-match',   link: 'winner.html',          hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true  },
-    intro:     { name: 'Team Line-up / Intro',  link: 'intro.html',           hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true  },
-    ticker:    { name: 'Ticker',                link: 'ticker.html',          hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-ticker-apply' },
+    // liveEdit: the title and message reach the overlay as you type (doBreakPreview), Apply or not.
+    break:     { name: GFX_NAMES.break, link: 'countdown.html',       hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
+    winner:    { name: GFX_NAMES.winner,   link: 'winner.html',          hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
+    intro:     { name: GFX_NAMES.intro,  link: 'intro.html',           hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
+    ticker:    { name: GFX_NAMES.ticker,                link: 'ticker.html',          hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-ticker-apply' },
     // Standalone OBS scene (like duorow/quaddesk) — not a gfx.html layer, so "Push Live" can't mean
     // "toggle a layer" here. standaloneScene names the real OBS/vMix scene this graphic lives on;
     // the top-bar button cuts the switcher straight to it instead of calling doPush().
-    preshow:   { name: 'Desk Show',              link: 'preshow.html',         hasClear: false, hasQueue: false, hasPush: true, standaloneScene: 'Desk Show' },
-    series:    { name: 'Series Score',          link: 'series.html',          hasClear: true,  hasQueue: false, hasPush: true  },
-    matchup:   { name: 'Pre-Match Lineup',      link: 'matchup.html',         hasClear: true,  hasQueue: false, hasPush: true  },
-    seriesstats: { name: 'Series Stats',        link: 'rl-series-stats.html', hasClear: true,  hasQueue: false, hasPush: true,  popout: true, rlOnly: true },
-    veto:      { name: 'Map Pool',               link: 'mapscreen.html',       hasClear: true,  hasQueue: false, hasPush: true,  clearId: 'btn-hide-veto-gfx', pushId: 'btn-show-veto-gfx', popout: true },
-    draft:     { name: 'Pick / Ban',            link: 'draft.html',           hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
-    spotlight: { name: 'Spotlight',             link: 'watchlist.html',       hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
-    standings: { name: 'Standings',             link: 'standings.html',       hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-gfx-standings-push', clearId: 'btn-gfx-standings-clear', popout: true },
-    schedule:  { name: 'Schedule',              link: 'schedule.html',        hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-gfx-schedule-push', clearId: 'btn-hide-schedule-gfx', popout: true },
-    bracket:   { name: 'Bracket',               link: 'bracket.html',         hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
-    credits:   { name: 'Stream Credits',        link: 'stream-credits.html',  hasClear: true,  hasQueue: false, hasPush: true  },
+    preshow:   { name: GFX_NAMES.preshow,              link: 'preshow.html',         hasClear: false, hasQueue: false, hasPush: true, standaloneScene: 'Desk Show' },
+    series:    { name: GFX_NAMES.series,          link: 'series.html',          hasClear: true,  hasQueue: false, hasPush: true  },
+    matchup:   { name: GFX_NAMES.matchup,      link: 'matchup.html',         hasClear: true,  hasQueue: false, hasPush: true  },
+    seriesstats: { name: GFX_NAMES.seriesstats,        link: 'rl-series-stats.html', hasClear: true,  hasQueue: false, hasPush: true,  popout: true, rlOnly: true },
+    veto:      { name: GFX_NAMES.veto,               link: 'mapscreen.html',       hasClear: true,  hasQueue: false, hasPush: true,  clearId: 'btn-hide-veto-gfx', pushId: 'btn-show-veto-gfx', popout: true },
+    draft:     { name: GFX_NAMES.draft,            link: 'draft.html',           hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
+    spotlight: { name: GFX_NAMES.spotlight,             link: 'watchlist.html',       hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
+    standings: { name: GFX_NAMES.standings,             link: 'standings.html',       hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-gfx-standings-push', clearId: 'btn-gfx-standings-clear', popout: true },
+    schedule:  { name: GFX_NAMES.schedule,              link: 'schedule.html',        hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-gfx-schedule-push', clearId: 'btn-hide-schedule-gfx', popout: true },
+    bracket:   { name: GFX_NAMES.bracket,               link: 'bracket.html',         hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
+    credits:   { name: GFX_NAMES.credits,        link: 'stream-credits.html',  hasClear: true,  hasQueue: false, hasPush: true  },
     // Battle-royale scenes. Their CONTENT is driven from Match — Lobby (that's where the field
     // is), so these entries exist to make them pushable/clearable from the same Graphics rail as
     // everything else — hasApply is off because there's nothing here to save.
-    brdrop:    { name: 'Drop Map',              link: 'fn-dropmap.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
-    brcompare: { name: 'Comparison Card',       link: 'fn-compare.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
-    brvictory: { name: 'Victory Royale',        link: 'fn-victory.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
+    brdrop:    { name: GFX_NAMES.brdrop,              link: 'fn-dropmap.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
+    brcompare: { name: GFX_NAMES.brcompare,       link: 'fn-compare.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
+    brvictory: { name: GFX_NAMES.brvictory,        link: 'fn-victory.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
   };
 
   let currentKey = 'break';
@@ -112,7 +113,7 @@ function gfxShow(key) {
       // Scenes without an Apply step broadcast every edit AS YOU TYPE (their inputs send
       // straight to the server) — badge them so the producer knows typing is on-air-visible
       // whenever the scene is live. Standalone scenes (preshow) cut via the switcher instead.
-      const liveEdit = !meta.hasApply && !meta.standaloneScene;
+      const liveEdit = (meta.liveEdit || !meta.hasApply) && !meta.standaloneScene;
       headName.innerHTML = esc(meta.name || key)
         + (liveEdit ? ' <span class="gfx-liveedit-badge" title="No Apply step — edits in this panel reach the overlay immediately while it is on air">Live edit</span>' : '');
       const VIS_PATHS = {
@@ -186,6 +187,15 @@ function gfxShow(key) {
   // (the scene's own standalone overlay URL is unaffected either way, per its own visible flag).
   function doPush(key) {
     const meta = SCENE_META[key] || {};
+    // The ticker runs alongside whatever graphic is on (gfx.html shows it on its own switch): turning
+    // it on must not take the live graphic off, which is what claiming the layer did.
+    if (key === 'ticker') {
+      gfxShow(key);
+      if (currentState && currentState.ticker) currentState.ticker.visible = true;
+      gfxFootStatus('Ticker on air.', true);
+      refreshTopBar(key);
+      return;
+    }
     const prev = currentState && currentState.gfxActive;
     if (prev && prev !== key && SCENE_META[prev]) {
       gfxHide(prev);
@@ -246,11 +256,16 @@ function gfxShow(key) {
   document.getElementById('gfx-top-clear')?.addEventListener('click', async () => {
     // Only prompt when a graphic is actually on air — clearing nothing is harmless. (The qrail
     // "clear all" link funnels through this button too, so this guard covers both entry points.)
-    if (currentState && currentState.gfxActive) {
-      const ok = await appConfirm('Take every on-air graphic down? A graphic is live right now.', 'Clear all');
+    // The same set as every other Hide all (onAirNow / hideEverything): the ticker, sponsor
+    // banner and desk lower third come down too, not just the graphic.
+    const live = typeof onAirNow === 'function' ? onAirNow(currentState) : [];
+    if (live.length > 1 || (currentState && currentState.gfxActive)) {
+      const ok = await appConfirm('Take everything off air? On now: ' + live.map((x) => x.label).join(', ') + '.', 'Hide all');
       if (!ok) return;
     }
-    clearAllGfxScenes(); gfxFootStatus('All scenes cleared.', false);
+    clearAllGfxScenes();
+    if (typeof hideEverything === 'function') hideEverything();
+    gfxFootStatus('Everything is off air.', false);
   });
   // Hidden delegation targets kept for rundown and external callers.
   document.getElementById('gfx-top-queue')?.addEventListener('click', () => el('btn-queue-' + currentKey)?.click());
@@ -423,8 +438,21 @@ function gfxShow(key) {
             + row('Status', d.complete ? 'Complete' : 'In progress')
           : empty('Not started. Choose who goes first, then start.');
       }
+      // A game without a draft format (Rocket League, CS2…) can't start one: say so rather than
+      // starting some other game's board.
+      const draftGame = typeof draftGameOf === 'function' ? draftGameOf(data) : d.game;
+      const noGame = el('draft-front-nogame');
+      if (noGame) {
+        noGame.hidden = !!draftGame;
+        if (!draftGame) {
+          const gName = (data.games && data.games[data.activeGame] && data.games[data.activeGame].name) || 'This game';
+          const list = (data.draftGames || []).map((g) => (data.games && data.games[g] && data.games[g].name) || g).join(', ');
+          const txt = gName + ' has no pick / ban. It works for ' + list + '.';
+          if (noGame.textContent !== txt) noGame.textContent = txt;
+        }
+      }
       const startBtn = el('btn-draft-front-start');
-      if (startBtn) startBtn.textContent = started ? 'Restart' : 'Start pick / ban';
+      if (startBtn) { startBtn.textContent = started ? 'Restart' : 'Start pick / ban'; startBtn.disabled = !draftGame; }
       const hasOps = !!(d.ops && d.ops.length);
       const undoBtn = el('btn-draft-front-undo'); if (undoBtn) undoBtn.disabled = !hasOps;
       // Reset stays live once started: with no bans it still re-applies Goes first / ban count.
@@ -445,14 +473,14 @@ function gfxShow(key) {
   el('gfx-popout-summary')?.addEventListener('click', (e) => {
     if (e.target.closest('#btn-draft-front-start')) {
       const go = () => {
-        const game = currentState?.activeGame || '';
+        const game = draftGameOf(currentState);
+        if (!game) return;
         // Overwatch bans already show on the scoreboard bar, so starting them must NOT throw the
         // full-screen ban scene on air — the producer pushes it with Push Live when they want it.
         // Other games keep the old behaviour: the board is the only place their picks show.
         const isOw = game === 'overwatch';
         const payload = { game, teamStart: el('draft-front-start')?.value || 'a',
-          title: el('draft-front-title')?.value || '', subtitle: el('draft-front-subtitle')?.value || '',
-          owBanCount: Number(el('draft-front-owbans')?.value) || 2 };
+          title: el('draft-front-title')?.value || '', subtitle: el('draft-front-subtitle')?.value || '' };
         if (!isOw) payload.visible = true;
         send('draft_start', payload);
         if (!isOw) doPush('draft');
@@ -471,7 +499,6 @@ function gfxShow(key) {
     sel.value = b.dataset.v; sel.dispatchEvent(new Event('change', { bubbles: true }));
   });
   _segPick('draft-front-first-seg', 'draft-front-start');
-  _segPick('draft-front-owbans-seg', 'draft-front-owbans');
   // Board look (layout / strip edge / shot clock): presentation only, so each change goes straight to air.
   const _draftLookSeg = (segId, key) => el(segId)?.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-v]'); if (!b) return;
@@ -637,7 +664,7 @@ function gfxShow(key) {
     // whose deep editor lives on the docked board. Spotlight/Schedule edit fully inline (their
     // front cards ARE the whole feature) so the board adds nothing there. Switching scenes also
     // closes any open board so a stale editor never lingers under the wrong scene.
-    const FULLBOARD_SCENES = ['bracket', 'standings', 'veto', 'draft'];
+    const FULLBOARD_SCENES = ['bracket', 'standings', 'veto', 'draft', 'spotlight'];
     const fbBtn = el('gfx-popout-summary-open');
     if (fbBtn) fbBtn.style.display = FULLBOARD_SCENES.includes(key) && el('gfx-popout-' + key) ? '' : 'none';
     document.querySelectorAll('.gfx-fullboard').forEach((m) => { m.style.display = 'none'; });
@@ -865,7 +892,7 @@ function gfxShow(key) {
   document.querySelectorAll('#ev-subnav .ev-subnav-btn[data-evtab="spotlight"], #ev-subnav .ev-subnav-btn[data-evtab="brackets"]').forEach((b) => b.remove());
 
   // Queue buttons (hidden delegation targets wired here).
-  const QUEUE_LABELS = { break: 'Break / Starting Soon', winner: 'Winner Screen', intro: 'Team Line-up', veto: 'Map Veto' };
+  const QUEUE_LABELS = { break: GFX_NAMES.break, winner: GFX_NAMES.winner, intro: GFX_NAMES.intro, veto: GFX_NAMES.veto };
   ['break', 'winner', 'intro', 'veto'].forEach((scene) => {
     const btn = document.getElementById('btn-queue-' + scene);
     if (!btn) return;

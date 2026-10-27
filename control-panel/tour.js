@@ -1,4 +1,4 @@
-/* NE Broadcast Suite — walkthroughs.
+/* Broadcast Studio — walkthroughs.
  *
  * Two parts:
  *  - The hub: a library of short chapters (Quick start, then one per page / area), with saved

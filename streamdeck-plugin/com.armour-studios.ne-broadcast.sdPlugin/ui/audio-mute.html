@@ -3,10 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <script src="sdpi-components.js"></script>
+  <script src="pi.js"></script>
 </head>
 <body>
+  <p class="pi-help">Mutes or unmutes an audio input in OBS. Lights red while muted.</p>
   <sdpi-item label="Audio input">
-    <sdpi-select setting="input" datasource="getAudioInputs" hot-reload loading="Loading inputs..." placeholder="Pick an input"></sdpi-select>
+    <sdpi-select setting="input" datasource="getAudioInputs" hot-reload show-refresh loading="Loading inputs..." placeholder="Pick an input"></sdpi-select>
   </sdpi-item>
 </body>
 </html>

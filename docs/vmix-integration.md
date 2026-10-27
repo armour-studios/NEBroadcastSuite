@@ -1,7 +1,7 @@
 # vMix Integration — Research & Implementation Map
 
 Goal: add **vMix** as a supported production switcher that is a **full alternative to OBS** — a producer
-picks *one* backend per setup and drives the same NE Broadcast Suite actions (scene cuts, trigger
+picks *one* backend per setup and drives the same Broadcast Studio actions (scene cuts, trigger
 graphics, stream/record, replay, tally) against it. This doc is research + a phased build plan. Nothing
 here is built yet.
 

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>NE Broadcast Suite — Series Scoreboard</title>
+<title>Broadcast Studio — Series Scoreboard</title>
 <!--
   SERIES SCOREBOARD overlay (browser source, 1920×1080) — the "smaller lower third" companion to
   the full-screen Map Pool board (mapscreen.html): a compact, transparent, bottom-anchored card
@@ -63,6 +63,7 @@
   </div>
 
   <script src="scene-base.js"></script>
+  <script src="bridge-rider.js"></script>
   <script>
 // Producer- and API-supplied names go into innerHTML below; escape them so a team called
 // "A<B" or a name carrying a quote cannot truncate the element or break an attribute.
@@ -131,6 +132,7 @@ function _esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){retur
       $('wrap').classList.toggle('show', (m.seriesVisible !== false) && (total > 0 || data.gfxActive === 'series'));
     }
 
+    function onFrame(data) { let m; try { m = JSON.parse(data); } catch { return; } if (m.type === 'full_state') { SceneBase.applySceneConfig('series', m.data); render(m.data); } }
     // The bridge requires a token when LAN-exposed (WS_HOST != loopback) — fetched once from the
     // HTTP API this page was loaded from and cached for reconnects; a no-op on the default loopback bridge.
     let _wsToken = null;
@@ -141,11 +143,12 @@ function _esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){retur
       }
       const ws = new WebSocket(WS + (_wsToken ? ('?token=' + encodeURIComponent(_wsToken)) : ''));
       ws.onopen = () => ws.send(JSON.stringify({ type: 'request_state' }));
-      ws.onmessage = ({ data }) => { let m; try { m = JSON.parse(data); } catch { return; } if (m.type === 'full_state') { SceneBase.applySceneConfig('series', m.data); render(m.data); } };
+      ws.onmessage = ({ data }) => onFrame(data);
       ws.onclose = () => setTimeout(connect, 800);
       ws.onerror = () => { try { ws.close(); } catch {} };
     }
-    connect();
+    // Inside gfx.html: ride its one shared socket (bridge-rider.js); standalone: open our own.
+    NeBridgeRide({ onOpen: (send) => send({ type: 'request_state' }), onMessage: onFrame, fallback: connect });
   </script>
 </body>
 </html>

@@ -299,6 +299,77 @@ app.whenReady().then(async () => {
   send('lol_ocr_displays');
   check('screen capture lists the displays', await until(() => replies.some((m) => m.type === 'lol_ocr_displays' && Array.isArray(m.displays) && m.displays.length > 0)));
 
+  // A desk caster's own camera link: mapped so the overlay, Cam link and the monitor follow it.
+  console.log('\ncaster camera link');
+  {
+    const seat = () => ((state.casters && state.casters.list) || []).find((x) => Number(x.slot) === 1) || {};
+    send('save_caster_to_library', { name: 'E2E Caster', kind: 'caster', deskSlot: 1 });
+    await until(() => seat().name === 'E2E Caster', 5000);
+    send('set_caster_cam_link', { slot: 1, url: 'https://vdo.ninja/?room=e2eroom&push=e2ecam&password=pw1' });
+    check('a VDO.Ninja link sets the seat stream id and room', await until(() => seat().streamId === 'e2ecam' && seat().room === 'e2eroom', 5000), JSON.stringify(seat()));
+    check('the overlay gets the VIEW of that stream, not the push page', /view=e2ecam/.test(seat().camUrl || '') && !/push=/.test(seat().camUrl || '') && seat().camLink === 'vdo', seat().camUrl);
+    replies.length = 0;
+    send('desk_cam_link', { slot: 1 });
+    await until(() => replies.some((m) => m.type === 'desk-cam-link'), 4000);
+    const link = (replies.find((m) => m.type === 'desk-cam-link') || {}).data || {};
+    check('Cam link hands the caster a join link into their own room', /push=e2ecam/.test(link.joinUrl || '') && /room=e2eroom/.test(link.joinUrl || ''), JSON.stringify(link));
+    replies.length = 0;
+    send('desk_cam_links', {});
+    await until(() => replies.some((m) => m.type === 'desk-cam-links'), 4000);
+    const all = ((replies.find((m) => m.type === 'desk-cam-links') || {}).data || {}).links || [];
+    check('Copy all camera links returns every seat with its join link', all.some((x) => x.slot === 1 && x.label && /push=e2ecam/.test(x.joinUrl || '')), JSON.stringify(all));
+    const links = await request('GET', '/api/vdo/links?peek=1');
+    check('the live monitor watches their room', !!(links.json && (links.json.customRooms || []).some((r) => r.room === 'e2eroom' && /director=e2eroom/.test(r.directorUrl))), JSON.stringify(links.json && links.json.customRooms));
+    send('set_caster_cam_link', { slot: 1, url: 'https://player.twitch.tv/?channel=somecaster&parent=localhost' });
+    check('any other link shows as-is on the overlay', await until(() => seat().camLink === 'url' && /twitch/.test(seat().camUrl || ''), 5000), JSON.stringify(seat()));
+    send('set_caster_cam_link', { slot: 1, url: '' });
+    check('clearing it goes back to the desk room', await until(() => !seat().camLink && seat().room && seat().room !== 'e2eroom' && /view=/.test(seat().camUrl || ''), 5000), JSON.stringify(seat()));
+  }
+
+  // Event hub: a JSON feed loaded from the Event page is THE event (card, Refresh, Unload), and the
+  // one Unload clears it and takes its league off air.
+  console.log('\nevent hub: feed as the event, one Unload');
+  {
+    const doc = { format: 'ne-competition', version: 1, competition: { id: 'e2e-hub', name: 'E2E Hub League', game: 'rocket-league' },
+      teams: [{ id: 'a', name: 'Alpha Hub' }, { id: 'b', name: 'Bravo Hub' }],
+      matches: [{ id: 'm1', teamA: 'a', teamB: 'b', scheduledAt: new Date(Date.now() + 86400000).toISOString(), bestOf: 3 }] };
+    const feed = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(doc)); });
+    await new Promise((r) => feed.listen(0, '127.0.0.1', r));
+    const url = 'http://127.0.0.1:' + feed.address().port + '/league.json';
+    send('competition_link', { type: 'feed', url, goLive: true, asEvent: true });
+    const loaded = await until(() => state.activeEvent && state.activeEvent.platform === 'feed', 8000);
+    check('a feed loaded from the Event page becomes the active event', loaded, JSON.stringify(state.activeEvent));
+    check('its name and teams are on the event card', state.activeEvent && state.activeEvent.name === 'E2E Hub League' && state.activeEvent.numEntrants === 2, JSON.stringify(state.activeEvent));
+    check('and its league is on air', !!(state.competition && state.competition.leagueId));
+    send('event_unload');
+    check('Unload clears the active event', await until(() => state.activeEvent && !state.activeEvent.platform, 5000), JSON.stringify(state.activeEvent));
+    check('and takes the league it put on air off', !(state.competition && state.competition.leagueId));
+    feed.close();
+  }
+
+  // A brand switch replaces the show text the package captured; Undo puts it back (UX-12).
+  console.log('\nbrand switch undo');
+  {
+    const msgs = () => (state.ticker && state.ticker.messages) || [];
+    send('set_ticker', { messages: ['Kit line'] });
+    await until(() => msgs()[0] === 'Kit line');
+    send('save_brand_kit', { name: 'E2E Undo Kit' });
+    await until(() => (state.brandKits || []).some((k) => k.name === 'E2E Undo Kit'));
+    const kit = (state.brandKits || []).find((k) => k.name === 'E2E Undo Kit') || {};
+    const pkgId = kit.activePackageId || ((kit.packages || [])[0] || {}).id;
+    send('capture_package_snapshot', { kitId: kit.id, packageId: pkgId });
+    await until(() => ((state.brandKits || []).find((k) => k.id === kit.id) || { packages: [] }).packages.some((p) => p.showSnapshot));
+    send('set_ticker', { messages: ['Show line'] });
+    await until(() => msgs()[0] === 'Show line');
+    const before = state.activeBrandKitId || null;
+    send('activate_brand_kit', { id: kit.id });
+    check('a switch to a package with a captured setup replaces the ticker', await until(() => msgs()[0] === 'Kit line'), JSON.stringify(msgs()));
+    check('Undo is offered for a while', (state.brandUndoUntil || 0) > Date.now());
+    send('undo_brand_switch');
+    check('Undo puts the show text back', await until(() => msgs()[0] === 'Show line'), JSON.stringify(msgs()));
+    check('and the kit that was active before', (state.activeBrandKitId || null) === before && !state.brandUndoUntil);
+  }
+
   if (SERVER_PROCESS && host.inMainProcess) {
     console.log('\nserver process');
     check('the server runs in its own process (it could not start, so the host fell back to main)', false);

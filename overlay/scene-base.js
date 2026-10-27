@@ -1,7 +1,7 @@
 /* ─── Shared scene bootstrap — connects ported broadcast scenes to the WS bridge ───
  *
  * Ported from the EsportsDashBoard HTML packs, which polled localhost:8080/getFullJson.
- * Here every scene instead subscribes to NE Broadcast Suite's WS bridge (:3001) and renders
+ * Here every scene instead subscribes to Broadcast Studio's WS bridge (:3001) and renders
  * from `full_state` — the same data model the HUD/bracket/caster scenes already use.
  *
  *   SceneBase.connect(state => { ...render... })
@@ -666,6 +666,7 @@
           // Identify as a live overlay browser source (feeds the pre-flight "overlays reachable" check).
           try { ws.send(JSON.stringify({ type: 'register', role: 'overlay', page: global.location.pathname })); } catch (e) {}
           ws.send(JSON.stringify({ type: 'request_state' }));
+          _holeSig = '';   // a (re)connected app has not heard where the holes are
           // Re-sample the server clock on every (re)connect — a machine that slept, or one whose
           // clock drifts, would otherwise keep an hours-old skew for the rest of the broadcast.
           this.syncClock();
@@ -678,6 +679,30 @@
         ws.onclose = () => { if (!_opened) _wsToken = null; retry(); };
         ws.onerror = () => { try { ws.close(); } catch {} };
       };
+      // Frames-only desk overlays (?cams=off) tell the app where their camera holes are, so the
+      // cameras the app framed in OBS (backend/obs-show-suite.js reframeFromHoles) stay on them when
+      // the layout moves: a seat filled or emptied, a Presented-by sponsor shown, a tagline added.
+      // Only the real OBS source reports: never a preview or an embedded copy (demo data, other size).
+      const _q = new URLSearchParams(global.location.search);
+      const HOLE_REPORT = _q.get('cams') === 'off' && !_q.has('preview') && global.top === global;
+      let _holeSig = '', _holeTimer = null;
+      const reportHoles = () => {
+        if (!HOLE_REPORT || _holeTimer) return;
+        _holeTimer = setTimeout(() => {
+          _holeTimer = null;
+          if (!ws || ws.readyState !== 1) return;
+          const holes = {};
+          document.querySelectorAll('.cam-hole[id], .sp-cam-hole[id], .sp-player-hole[id]').forEach((h) => {
+            const r = h.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) holes[h.id] = [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+          });
+          const sig = JSON.stringify(holes) + '|' + global.innerWidth + 'x' + global.innerHeight;
+          if (sig === _holeSig) return;
+          _holeSig = sig;
+          try { ws.send(JSON.stringify({ type: 'desk_holes', data: { page: global.location.pathname, holes, vw: global.innerWidth, vh: global.innerHeight } })); } catch (e) {}
+        }, 150);
+      };
+      if (HOLE_REPORT) setInterval(reportHoles, 3000);   // fonts / images settling after a render
       const handleFrame = (data) => {
           let msg;
           try { msg = JSON.parse(data); } catch { return; }
@@ -733,12 +758,13 @@
             _lastFull = msg.data;
             try { onState(msg.data); } catch (e) { console.error('[scene] render error', e); }
             refreshInk();
+            reportHoles();
           } else if (msg.type === 'state_update' && _liveKeys && _lastFull && msg.data) {
             // Partial live tick — merge only the keys this scene asked for, then re-render off the
             // last full payload so brand/teams/settings are all still present.
             let touched = false;
             _liveKeys.forEach((k) => { if (k in msg.data) { _lastFull[k] = msg.data[k]; touched = true; } });
-            if (touched) { try { onState(_lastFull); } catch (e) { console.error('[scene] live render error', e); } refreshInk(); }
+            if (touched) { try { onState(_lastFull); } catch (e) { console.error('[scene] live render error', e); } refreshInk(); reportHoles(); }
           }
       };
       // Inside a wrapper source that shares its socket (gfx.html sets data-ne-bridge and exposes

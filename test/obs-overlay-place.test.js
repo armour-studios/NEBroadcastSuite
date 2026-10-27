@@ -2,7 +2,7 @@
 // "Add to OBS" + "Build show scenes" against a fake obs-websocket that models scenes, inputs,
 // item order (index 0 = bottom), studio mode and the canvas size.
 const assert = require('assert');
-const { workingScene, placeOverlay, buildShowScenes, SHOW_SCENES } = require('../backend/obs-overlay-place');
+const { workingScene, placeOverlay } = require('../backend/obs-overlay-place');
 
 function fakeObs(opts = {}) {
   const scenes = new Map();   // name -> [{id, source, enabled, transform}]
@@ -98,38 +98,7 @@ const order = (obs, s) => obs.scenes.get(s).map((x) => x.source);
   await placeOverlay(obs, 'S', 'NE A', 'http://x/a', 1920, 1080);
   assert.strictEqual(obs.scenes.get('S')[0].transform.boundsType, 'OBS_BOUNDS_SCALE_INNER', 'unknown canvas: fitted');
 
-  // Build show scenes: creates five scenes with shared inputs, graphics on top, maps empty moments.
-  obs = fakeObs({ scenes: ['My Scene'] });
-  let r = await buildShowScenes(obs, 'http://localhost:3000', { inGame: 'My Scene' });
-  assert.strictEqual(r.created.length, SHOW_SCENES.length);
-  assert.deepStrictEqual(order(obs, 'NE In Game'), ['NE Scoreboard', 'NE Graphics']);
-  assert.deepStrictEqual(order(obs, 'NE Starting Soon'), ['NE Graphics']);
-  assert.deepStrictEqual(order(obs, 'NE Replay'), ['NE Replay Player', 'NE Graphics']);
-  assert.strictEqual(obs.inputs.get('NE Scoreboard').url, 'http://localhost:3000/live.html');
-  // Graphics that live inside gfx.html are never added as separate sources (they would show twice).
-  const GFX_LAYERS = ['/countdown.html', '/winner.html', '/intro.html', '/bracket.html', '/standings.html', '/mapscreen.html', '/ticker.html'];
-  for (const [, settings] of obs.inputs) assert.ok(!GFX_LAYERS.some((p) => settings.url.endsWith(p)), 'no gfx.html layer as its own source: ' + settings.url);
-  // Every scene ends with NE Graphics on top.
-  for (const def of SHOW_SCENES) assert.strictEqual(order(obs, def.scene).slice(-1)[0], 'NE Graphics');
-  assert.ok(!r.mapping.inGame, 'a producer mapping to an existing scene is kept');
-  assert.strictEqual(r.mapping.casters, 'NE Casters');
-  assert.strictEqual(obs.inputs.get('NE Graphics').url, 'http://localhost:3000/gfx.html');
-  const inputCount = obs.inputs.size;
-  assert.ok(obs.scenes.has('My Scene') && order(obs, 'My Scene').length === 0, 'the producer scene is untouched');
-
-  // Second run: nothing duplicated, nothing remapped; a user layer added on top is pushed under ours.
-  obs.scenes.get('NE In Game').push({ id: 999, source: 'Game Capture', enabled: true });
-  r = await buildShowScenes(obs, 'http://localhost:3000', { inGame: 'My Scene', casters: 'NE Casters', break: 'NE Starting Soon', replay: 'NE Replay', postGame: 'NE Post-Game', bracket: 'NE Bracket', commercial: 'NE Commercial' });
-  assert.strictEqual(r.created.length, 0);
-  assert.strictEqual(r.updated.length, SHOW_SCENES.length);
-  assert.deepStrictEqual(r.mapping, {});
-  assert.strictEqual(obs.inputs.size, inputCount);
-  assert.strictEqual(order(obs, 'NE In Game').slice(-1)[0], 'NE Graphics');
-  assert.strictEqual(obs.scenes.get('NE In Game').length, 3);
-
-  // A mapping that points at a scene OBS no longer has is repaired.
-  r = await buildShowScenes(obs, 'http://localhost:3000', { inGame: 'Deleted Scene' });
-  assert.strictEqual(r.mapping.inGame, 'NE In Game');
+  // Build show scenes: see test/obs-show-suite.test.js.
 
   // Never touches profiles, collections or settings.
   assert.ok(!obs.calls.some((c) => /Profile|SceneCollection|SetVideoSettings|SetStreamServiceSettings/.test(c)));

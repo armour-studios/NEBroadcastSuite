@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>NE Broadcast Suite — Team Spotlight</title>
+<title>Broadcast Studio — Team Spotlight</title>
 <link rel="stylesheet" href="fonts.css">
 <style>
   :root { --accent: #b14bff; --accent-2: #4bc3ff; }
@@ -132,6 +132,8 @@
     // ?embed=1 → in-builder WYSIWYG: always render the live state, ignoring the on-air toggle.
     var EMBED = SceneBase.qp('embed') === '1';
     var stage = el('ts-stage');
+    // Off in the panel means off on air (it used to show regardless). Previews always draw.
+    if (ts.visible === false && !SceneBase.preview && !EMBED) { stage.classList.remove('show'); return; }
     stage.classList.add('show');
 
     document.documentElement.style.setProperty('--accent', SceneBase.brandColor(data));

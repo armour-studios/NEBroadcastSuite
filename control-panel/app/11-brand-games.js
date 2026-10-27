@@ -557,8 +557,9 @@ function renderBrands(data) {
       psel.title = "Switch this profile's live package";
       psel.innerHTML = k.packages.map((p) => `<option value="${p.id}">${p.name}</option>`).join('');
       psel.value = k.activePackageId || k.packages[0].id;
-      psel.addEventListener('change', () => {
-        send('activate_brand_package', { kitId: k.id, packageId: psel.value });
+      psel.addEventListener('change', async () => {
+        const prevPkg = k.activePackageId || k.packages[0].id;
+        if (!(await switchBrand('package', { kitId: k.id, packageId: psel.value }, () => { psel.value = prevPkg; }))) return;
         const pname = (k.packages.find((p) => p.id === psel.value) || {}).name || 'package';
         // Switching a NON-active profile's package changes nothing on screen (by design — it
         // takes effect when that profile activates). Say so, or it reads as "not switching".
@@ -573,7 +574,7 @@ function renderBrands(data) {
     const actBtn = document.createElement('button');
     actBtn.className = 'btn btn-primary btn-sm'; actBtn.textContent = isActive ? 'Active' : 'Activate';
     actBtn.disabled = isActive;
-    actBtn.addEventListener('click', () => send('activate_brand_kit', { id: k.id }));
+    actBtn.addEventListener('click', () => switchBrand('kit', { id: k.id }));
     // Capture the CURRENT show setup into this profile's live package: scene presets, ticker,
     // event name, board titles, caster lineup + slot labels, OBS moment mappings. Activating
     // the kit/package later restores it all. (Facecams/replay-cam toggles are deliberately
@@ -640,7 +641,60 @@ document.addEventListener('click', (e) => {
 
 // Compact Dashboard brand-kit strip (above Event): shows the active client + its sponsors, and lets
 // you search/switch/edit/add kits without leaving the Dashboard. Reuses the Profiles editor modal.
+// A brand or package switch can replace the live ticker, event name, board titles, desk lineup and
+// scene roles (the package's captured show setup, applyPackageSnapshot). While live it says what
+// will change and asks; afterwards the server offers Undo for 30 s (state.brandUndoUntil).
+function brandSwitchChanges(kitId, packageId) {
+  const k = ((currentState && currentState.brandKits) || []).find((x) => x.id === kitId);
+  if (!k) return [];
+  const pkgs = k.packages || [];
+  const p = pkgs.find((x) => x.id === (packageId || k.activePackageId)) || pkgs[0];
+  const s = p && p.showSnapshot;
+  if (!s) return [];
+  const out = [];
+  if (s.ticker && Array.isArray(s.ticker.messages)) out.push('ticker lines');
+  if (s.eventName) out.push('event name');
+  if (s.standingsTitle || s.standingsSubtitle || s.upcomingTitle) out.push('board titles');
+  if (s.lowerThird) out.push('desk lower third');
+  if (Array.isArray(s.lineup) && s.lineup.length) out.push('desk lineup');
+  if (s.obsScenes && Object.values(s.obsScenes).some(Boolean)) out.push('scene for each moment');
+  return out;
+}
+function brandShowIsLive() {
+  const s = currentState || {};
+  return !!((s.obs && (s.obs.streaming || s.obs.recording)) || s.gfxActive);
+}
+// type 'kit' ({ id }) or 'package' ({ kitId, packageId }). onCancel puts a select back.
+async function switchBrand(type, data, onCancel) {
+  const kitId = type === 'kit' ? data.id : data.kitId;
+  const applies = type === 'kit' || kitId === (currentState && currentState.activeBrandKitId);
+  const changes = (applies && kitId) ? brandSwitchChanges(kitId, type === 'package' ? data.packageId : null) : [];
+  if (changes.length && brandShowIsLive()) {
+    const ok = await appConfirm('You are live. Switching replaces the ' + changes.join(', ') + ' with the ones saved in this package. You can undo it for 30 seconds.', 'Switch');
+    if (!ok) { if (onCancel) onCancel(); return false; }
+  }
+  send(type === 'kit' ? 'activate_brand_kit' : 'activate_brand_package', data);
+  if (typeof window.__mxWizFlag === 'function') window.__mxWizFlag('look');   // Setup guide: look picked tonight
+  return true;
+}
+window.switchBrand = switchBrand;
+function renderBrandUndo(data) {
+  const until = Number(data && data.brandUndoUntil) || 0;
+  let bar = el('brand-undo-bar');
+  const on = until > Date.now();
+  if (!on) { if (bar) bar.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'brand-undo-bar';
+    bar.style.cssText = 'position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:9000; display:flex; gap:12px; align-items:center; padding:10px 14px; border-radius:10px; background:#1c2230; border:1px solid rgba(255,255,255,.14); box-shadow:0 8px 28px rgba(0,0,0,.45); color:#e8ecf3; font-size:13px;';
+    bar.innerHTML = '<span>The brand switch replaced your show text.</span><button type="button" class="btn btn-sm btn-primary" data-brand-undo>Undo</button>';
+    bar.querySelector('[data-brand-undo]').addEventListener('click', () => { send('undo_brand_switch'); bar.remove(); });
+    document.body.appendChild(bar);
+    setTimeout(() => { const b = el('brand-undo-bar'); if (b && Date.now() >= until) b.remove(); }, until - Date.now() + 50);
+  }
+}
 function renderDashBrandKit(data) {
+  renderBrandUndo(data);
   const panel = el('dash-brandkit'); if (!panel) return;
   const kits = data.brandKits || [];
   const activeId = data.activeBrandKitId || '';
@@ -677,7 +731,7 @@ function renderDashBrandKit(data) {
     mount.appendChild(buildSearchPicker({
       items, value: activeId, placeholder: 'No brand kit', emptyLabel: '— No brand kit —',
       className: 'dbk-kit-pick',
-      onPick: (id) => send('activate_brand_kit', { id: id || null }),
+      onPick: (id) => switchBrand('kit', { id: id || null }),
     }));
   }
 }
@@ -922,6 +976,7 @@ el('btn-rename-package')?.addEventListener('click', renameBrandPackage);
 el('btn-del-package')?.addEventListener('click', deleteBrandPackage);
 
 // Brand editor modal — opened by "+ New Brand Kit" and each kit's Edit button.
+let _brandEditorDirty = false;   // see the unsaved-edits tracker below
 function openBrandEditor() {
   const m = el('brand-editor-modal');
   if (!m) return;
@@ -929,8 +984,30 @@ function openBrandEditor() {
   // so it opens from anywhere — e.g. the Dashboard brand-kit strip — not just the Profiles page.
   if (m.parentElement !== document.body) document.body.appendChild(m);
   m.style.display = 'flex';
+  _brandEditorDirty = false;
+  // Modern: the same editor opens as a full page (section index + live preview), ui-style.js.
+  if (typeof window._bkPageOpen === 'function') window._bkPageOpen(m);
 }
-function closeBrandEditor() { const m = el('brand-editor-modal'); if (m) m.style.display = 'none'; }
+function closeBrandEditor() { const m = el('brand-editor-modal'); if (m) m.style.display = 'none'; _brandEditorDirty = false; if (typeof window._bkPageClose === 'function') window._bkPageClose(m); }
+// Unsaved edits: any edit the producer made (trusted events only, so loadBrandIntoForm filling the
+// form does not count). Closing asks first; a click outside the editor no longer closes it.
+(function () {
+  const m = el('brand-editor-modal'); if (!m) return;
+  const mark = (e) => { if (e.isTrusted) _brandEditorDirty = true; };
+  m.addEventListener('input', mark, true);
+  m.addEventListener('change', mark, true);
+  m.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('button');
+    if (b && !['brand-editor-close', 'btn-save-brand', 'btn-export-brand-editor'].includes(b.id) && !/save/i.test(b.id || '')) mark(e);
+  }, true);
+})();
+async function closeBrandEditorAsk() {
+  if (_brandEditorDirty) {
+    const name = (el('input-brand-name')?.value || '').trim() || 'this brand kit';
+    if (!(await appConfirm('Discard your changes to ' + name + '?', 'Discard'))) return;
+  }
+  resetBrandForm(); closeBrandEditor();
+}
 el('btn-open-new-brand')?.addEventListener('click', () => { resetBrandForm(); openBrandEditor(); });
 el('btn-import-brand-kit')?.addEventListener('click', () => send('import_brand_kit'));
 el('btn-export-brand-kit')?.addEventListener('click', () => {
@@ -943,19 +1020,27 @@ el('btn-export-brand-editor')?.addEventListener('click', () => {
   if (!editingBrandId) { showToast('Save this brand kit first — there is nothing on disk to export yet.', '#fbbf24', 5000); return; }
   send('export_brand_kit', { id: editingBrandId });
 });
-el('brand-editor-close')?.addEventListener('click', () => { resetBrandForm(); closeBrandEditor(); });
-el('brand-editor-modal')?.addEventListener('click', (e) => { if (e.target === el('brand-editor-modal')) { resetBrandForm(); closeBrandEditor(); } });
+el('brand-editor-close')?.addEventListener('click', closeBrandEditorAsk);
+document.addEventListener('keydown', (e) => {
+  const m = el('brand-editor-modal');
+  if (e.key === 'Escape' && m && m.style.display === 'flex' && !document.querySelector('dialog[open]')) closeBrandEditorAsk();
+});
 
 ['select-active-brand', 'select-active-brand-main'].forEach((sid) => {
   const sel = el(sid);
-  if (sel) sel.addEventListener('change', (e) => send('activate_brand_kit', { id: e.target.value || null }));
+  if (sel) sel.addEventListener('change', (e) => {
+    const prev = (currentState && currentState.activeBrandKitId) || '';
+    switchBrand('kit', { id: e.target.value || null }, () => { e.target.value = prev; });
+  });
 });
 // Package quick-switch (Profiles + Dashboard) — change the live sponsor package mid-show.
 ['select-active-package', 'select-active-package-main'].forEach((sid) => {
   const sel = el(sid);
   if (sel) sel.addEventListener('change', (e) => {
     const kitId = currentState && currentState.activeBrandKitId;
-    if (kitId) send('activate_brand_package', { kitId, packageId: e.target.value });
+    const k = ((currentState && currentState.brandKits) || []).find((x) => x.id === kitId);
+    const prev = (k && k.activePackageId) || '';
+    if (kitId) switchBrand('package', { kitId, packageId: e.target.value }, () => { e.target.value = prev; });
   });
 });
 
@@ -1046,6 +1131,24 @@ el('csgo-cine-shots')?.addEventListener('click', (e) => {
 // only so the message dispatcher's call site stays valid for older state payloads.
 function applyRlSpectatorUi() { /* removed — game handles UI hiding natively now */ }
 
+// "Turn on Stats API": the server finds the ini and edits it (backend/rl-statsapi-setup.js).
+el('btn-rl-statsapi-enable')?.addEventListener('click', () => {
+  const st = el('rl-statsapi-status'); if (st) { st.textContent = 'Looking for Rocket League...'; st.style.color = ''; }
+  send('rl_statsapi_enable');
+});
+function renderRlStatsApi(data) {
+  const st = el('rl-statsapi-status'), b = el('btn-rl-statsapi-enable');
+  const a = (data && data.rlStatsApi) || {};
+  if (b) b.textContent = a.state === 'on' ? 'Stats API is on' : 'Turn on Stats API';
+  if (b) b.disabled = a.state === 'on';
+  if (st && !st.dataset.result) {
+    st.textContent = a.state === 'on' ? 'On in ' + a.path + '. Restart Rocket League if it was open when this was set.'
+      : a.state === 'off' ? 'Off in ' + a.path + '. Press the button to turn it on.'
+      : a.state === 'missing' ? 'Rocket League was not found in Steam or Epic. Use the manual steps below.'
+      : 'Finds Rocket League in Steam or Epic, backs up DefaultStatsAPI.ini, and sets PacketSendRate=10.';
+  }
+}
+window.renderRlStatsApi = renderRlStatsApi;
 // Copy the DefaultStatsAPI.ini contents to the clipboard for the RL Stats API setup.
 el('btn-rl-copy-ini')?.addEventListener('click', async () => {
   const txt = (el('rl-ini-text')?.textContent || '').trim();
@@ -1058,7 +1161,72 @@ el('btn-rl-copy-ini')?.addEventListener('click', async () => {
   }
 });
 
+// ── Overwolf relay (companion-overwolf/) ─────────────────────────────────────────────────────────
+// One block, drawn into every .relay-slot (the Valorant and Rainbow Six connection panes): which
+// relays are reporting, and the opt-in listener for a relay on another PC (address, port, code).
+// Built once per slot and then only updated, so typing in the port field survives every broadcast.
+const RELAY_GAME_NAMES = { ow: 'Overwatch', mr: 'Marvel Rivals', val: 'Valorant', r6: 'Rainbow Six' };
+function relayAgo(ts) {
+  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  return s < 2 ? 'just now' : s < 60 ? s + 's ago' : s < 3600 ? Math.round(s / 60) + 'm ago' : Math.round(s / 3600) + 'h ago';
+}
+function buildRelayBlock(slot) {
+  slot.innerHTML =
+    '<div class="relay-block" style="margin-top:14px; max-width:760px;">'
+    + '<div class="field-label" style="margin-bottom:6px;">Overwolf relay</div>'
+    + '<div class="relay-list field-hint" style="margin:0 0 10px;"></div>'
+    + '<div class="field-row" style="align-items:center; gap:10px;">'
+    +   '<label class="switch"><input type="checkbox" class="relay-lan-on"><span class="slider"></span></label>'
+    +   '<span class="field-label" style="margin:0;">Accept relays from other PCs</span>'
+    + '</div>'
+    + '<p class="gh-hint" style="margin:6px 0 0;">For a relay on an observer PC. Only relay data is accepted on this port, and only with the pairing code. The rest of the app stays private to this PC.</p>'
+    + '<div class="relay-lan" style="margin-top:10px;" hidden>'
+    +   '<div class="field-row" style="gap:18px; flex-wrap:wrap; align-items:flex-end;">'
+    +     '<div><div class="field-hint" style="margin:0 0 3px;">Address</div><b class="relay-addr" style="user-select:text;"></b></div>'
+    +     '<div><div class="field-hint" style="margin:0 0 3px;">Port</div><input type="number" class="input-text relay-port" min="1024" max="65535" style="width:90px;"></div>'
+    +     '<div><div class="field-hint" style="margin:0 0 3px;">Pairing code</div><b class="relay-code" style="font-family:monospace; font-size:15px; letter-spacing:1px; user-select:text;"></b></div>'
+    +     '<button type="button" class="btn btn-ghost btn-sm relay-newcode" title="Relays paired with the old code stop until they get the new one">New code</button>'
+    +   '</div>'
+    +   '<div class="relay-err field-hint" style="color:#f56565; margin-top:6px;"></div>'
+    + '</div></div>';
+  slot.querySelector('.relay-lan-on').addEventListener('change', (e) => send('set_game_relay', { enabled: e.target.checked }));
+  slot.querySelector('.relay-port').addEventListener('change', (e) => send('set_game_relay', { port: Number(e.target.value) }));
+  slot.querySelector('.relay-newcode').addEventListener('click', () => {
+    if (confirm('Make a new pairing code? Relays on other PCs stop sending until you type the new code into them.')) send('set_game_relay', { newCode: true });
+  });
+}
+function renderGameRelay(data) {
+  const g = data.gameRelay || {};
+  document.querySelectorAll('.relay-slot').forEach((slot) => {
+    if (!slot.querySelector('.relay-block')) buildRelayBlock(slot);
+    const relays = Object.values(g.relays || {}).sort((a, b) => b.lastSeen - a.lastSeen);
+    const list = slot.querySelector('.relay-list');
+    list.innerHTML = relays.length ? relays.map((r) => {
+      const live = Date.now() - r.lastSeen < 30000;
+      return '<div style="display:flex; gap:8px; align-items:center; padding:2px 0;">'
+        + '<span class="conn-dot' + (live ? ' ok' : '') + '" style="flex:none;"></span>'
+        + '<b>' + escHtml(r.name || (r.via === 'lan' ? 'Another PC' : 'This PC')) + '</b>'
+        + '<span>' + escHtml(RELAY_GAME_NAMES[r.game] || 'no game running') + '</span>'
+        + '<span>' + (r.via === 'lan' ? 'over the network' : 'on this PC') + (r.version ? ' · v' + escHtml(r.version) : '') + '</span>'
+        + '<span style="margin-left:auto;">' + (live ? 'live' : 'last seen ' + relayAgo(r.lastSeen)) + '</span></div>';
+    }).join('') : 'No relay has reported yet. Start the game on the PC with the relay.';
+    const on = slot.querySelector('.relay-lan-on');
+    if (on && document.activeElement !== on) on.checked = !!g.enabled;
+    const lan = slot.querySelector('.relay-lan');
+    if (lan) lan.hidden = !g.enabled;
+    const addr = slot.querySelector('.relay-addr');
+    if (addr) addr.textContent = (g.addresses && g.addresses.length) ? g.addresses.join('  or  ') : 'No network address found';
+    const port = slot.querySelector('.relay-port');
+    if (port && document.activeElement !== port) port.value = g.port || 3006;
+    const code = slot.querySelector('.relay-code');
+    if (code) code.textContent = g.code || '…';
+    const err = slot.querySelector('.relay-err');
+    if (err) err.textContent = g.error || '';
+  });
+}
+
 function applyValorantState(data) {
+  renderGameRelay(data);
   const val = data.valorant || {};
   const conn = el('val-conn');
   if (conn) {
@@ -1072,8 +1240,56 @@ function applyValorantState(data) {
   }
 }
 
+// ── League broadcast controls: gold graph, Replay API interface hiding, spawn times ──
+const LOL_RULE_DEFAULTS = { 'dragon.first': 300, 'grubs.first': 480, 'grubs.despawn': 885, 'herald.first': 900, 'herald.despawn': 1485, 'baron.first': 1500 };
+const lolMmss = (s) => { s = Math.max(0, Math.round(Number(s) || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const lolSecs = (v) => { const m = String(v || '').trim().match(/^(\d+)(?::(\d{1,2}))?$/); return m ? Number(m[1]) * (m[2] != null ? 60 : 1) + Number(m[2] || 0) : null; };
+let _lolCtlWired = false;
+function wireLolControls() {
+  if (_lolCtlWired) return;
+  _lolCtlWired = true;
+  el('lol-show-gold')?.addEventListener('click', () => send('lol_show_panel', { panel: 'gold', seconds: 12 }));
+  el('lol-hide-panel')?.addEventListener('click', () => send('lol_show_panel', { panel: 'none' }));
+  el('lol-rui-enable')?.addEventListener('change', (e) => send('lol_replay_ui', { enabled: e.target.checked }));
+  document.querySelectorAll('#lol-rui-pieces input[data-piece]').forEach((c) => c.addEventListener('change', () => send('lol_replay_ui', { hide: { [c.dataset.piece]: c.checked } })));
+  el('lol-rules-save')?.addEventListener('click', () => {
+    const rules = {};
+    let bad = '';
+    document.querySelectorAll('.lol-rule').forEach((inp) => {
+      const v = lolSecs(inp.value);
+      if (v == null) { bad = inp.closest('label').textContent.trim(); return; }
+      const [obj, f] = inp.dataset.rule.split('.');
+      (rules[obj] = rules[obj] || {})[f] = v;
+    });
+    if (bad) { showToast('Use m:ss for ' + bad + ', e.g. 5:00', '#fbbf24'); return; }
+    send('lol_objective_rules', { rules });
+    showToast('Spawn times saved', '#22c55e');
+  });
+  el('lol-rules-reset')?.addEventListener('click', () => send('lol_objective_rules', { rules: null }));
+}
+function applyLolBroadcast(lol) {
+  wireLolControls();
+  const ru = lol.replayUi || {};
+  const en = el('lol-rui-enable');
+  if (en && document.activeElement !== en) en.checked = !!ru.enabled;
+  document.querySelectorAll('#lol-rui-pieces input[data-piece]').forEach((c) => { if (document.activeElement !== c) c.checked = !!(ru.hide && ru.hide[c.dataset.piece]); });
+  const st = el('lol-rui-status');
+  if (st) {
+    st.textContent = !ru.enabled ? 'Off: League shows its own interface.' : (ru.detail || 'Waiting for a League game on this PC.');
+    st.style.color = ru.enabled && ru.status === 'ok' ? '#22c55e' : (ru.enabled && ru.status && ru.status !== 'no-game' ? '#fbbf24' : '');
+  }
+  const rules = lol.objectiveRules || {};
+  document.querySelectorAll('.lol-rule').forEach((inp) => {
+    if (document.activeElement === inp) return;
+    const [obj, f] = inp.dataset.rule.split('.');
+    const v = rules[obj] && rules[obj][f] != null ? rules[obj][f] : LOL_RULE_DEFAULTS[inp.dataset.rule];
+    inp.value = lolMmss(v);
+  });
+}
+
 function applyLolState(data) {
   const lol = data.lol || {};
+  applyLolBroadcast(lol);
   const conn = el('lol-conn');
   if (conn) {
     const connected = !!lol.connected;
@@ -1790,6 +2006,8 @@ function wireRlSceneAuto() {
   // RL auto-spectate + first-kickoff camera wiring REMOVED 2026-08 (the camera automation is gone).
   // Pause/resume now lives in the scorecard (scorecardHTML + wireScorecard) — see .js-rl-pause.
   // Enable/disable the animated replay transitions (shutter-slam wipes + Brazil flag) on the overlays.
+  const eeTog = el('chk-rl-easter-eggs');
+  if (eeTog && !eeTog._rlWired) { eeTog._rlWired = true; eeTog.addEventListener('change', function () { send('set_rl_easter_eggs', { on: this.checked }); }); }
   const rtTog = el('chk-rl-replay-transitions');
   if (rtTog && !rtTog._rlWired) {
     rtTog._rlWired = true;
@@ -2572,6 +2790,7 @@ function applyRlSceneAuto(data) {
   const hEn = el('chk-rl-hide-ui'); if (hEn && document.activeElement !== hEn) hEn.checked = !!(data && data.rlHudHidden);
   const rtOn = (data && data.rlReplayTransitions) !== false;
   const rtEn = el('chk-rl-replay-transitions'); if (rtEn && document.activeElement !== rtEn) rtEn.checked = rtOn;
+  const eeEn = el('chk-rl-easter-eggs'); if (eeEn && document.activeElement !== eeEn) eeEn.checked = !!(data && data.rlEasterEggs);
   const rtSel = el('sel-replay-style'); if (rtSel) rtSel.disabled = !rtOn;
   const srEn = el('chk-rl-sponsor-roll'); if (srEn && document.activeElement !== srEn) srEn.checked = !!(data && data.rlSponsorRoll);
   const wtEn = el('chk-worlds-ticker'); if (wtEn && document.activeElement !== wtEn) wtEn.checked = (data && data.worldsTicker) !== false;
@@ -2719,7 +2938,7 @@ function applySceneControl(obs) {
     } else {
       btn.disabled = true;
       btn.style.opacity = '0.45';
-      btn.title = sceneName ? 'Connect to OBS to use' : 'No scene mapped (Apps > Streaming software)';
+      btn.title = sceneName ? 'Connect to OBS to use' : 'No scene picked (Apps > Streaming software > Scene for each moment)';
     }
     btnWrap.appendChild(btn);
   });
@@ -2736,7 +2955,7 @@ function applySceneControl(obs) {
   if (hint) {
     hint.textContent = !connected
       ? 'Not connected to OBS. Connect it under Apps > Streaming software.'
-      : (anyMapped ? '' : 'No scenes mapped yet. Set them under Apps > Streaming software.');
+      : (anyMapped ? '' : 'No scenes picked yet. Pick them under Apps > Streaming software > Scene for each moment.');
   }
 }
 
@@ -2893,6 +3112,7 @@ el('check-obs-autoreplay')?.addEventListener('change', () => send('set_obs_setti
 el('check-obs-kickoff')?.addEventListener('change', () => send('set_obs_settings', getObsPayload()));
 el('select-obs-kickoff-scene')?.addEventListener('change', () => send('set_obs_settings', getObsPayload()));
 el('check-commercial-auto-return')?.addEventListener('change', function () { send('set_commercial_auto_return', { enabled: this.checked }); });
+document.querySelectorAll('#sw-scene-roles select[data-scene-key]').forEach((sel) => sel.addEventListener('change', () => send('set_obs_settings', getObsPayload())));
 
 el('btn-obs-test')?.addEventListener('click', () => {
   send('set_obs_settings', getObsPayload());

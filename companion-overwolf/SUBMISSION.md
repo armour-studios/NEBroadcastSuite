@@ -1,60 +1,63 @@
-# Overwolf Dev Console Submission — copy-paste pack
+# Overwolf Dev Console Submission — copy-paste pack (v0.3.0)
+
+Package: `node scripts/pack-overwolf.js` → `companion-overwolf/dist/NE-Broadcast-Suite-Relay-<version>.opk`
+Icons: `node_modules/electron/dist/electron scripts/make-overwolf-icons.js` (from assets/app-icon.png)
 
 ## App name
-NE Broadcast Suite Relay
+Broadcast Studio Relay
 
 ## Tagline / short description (under ~120 chars)
-Relays live Overwatch match data to NE Broadcast Suite, a local esports broadcast production tool.
+Sends live match data from Overwatch 2, Marvel Rivals, Valorant and Rainbow Six to Broadcast Studio.
 
 ## Full description
-NE Broadcast Suite Relay is a lightweight background companion for broadcast producers
-running NE Broadcast Suite (a desktop esports production application). While Overwatch
-is running on the observer PC, the relay reads the live game data that Overwolf's Game
-Events Provider exposes — team rosters, hero selections, per-player statistics, map and
-game mode, and match/round start and end events — and forwards it over the local network
-to the producer's NE Broadcast Suite instance (an HTTP endpoint on the producer's own
-machine, default http://localhost:3000).
+Broadcast Studio Relay is a small companion for broadcast producers running Broadcast Studio
+(a desktop esports production application). While a supported game is running on the observer or
+player PC, the relay reads the live game data that Overwolf's Game Events Provider exposes and
+forwards it to the producer's Broadcast Studio: on the same PC, or on the producer's PC over the
+local network after pairing with a code shown in the suite.
 
-The suite uses this data to drive live broadcast overlays for tournament streams: an
-in-game HUD showing each player's hero, eliminations, damage and healing; automatic map
-and game-mode detection on the series scoreboard; flagging when a player selects a hero
-that was banned in the tournament ruleset; and scene automation cues on round and match
-boundaries.
+The suite uses this data to drive tournament broadcast overlays: rosters and agent/hero/operator
+picks, live scoreboards (kills, deaths, assists, credits, ultimate charge where the game shares it),
+round and map scores, the kill feed, spike/defuser events, and scene automation cues on round and
+match boundaries.
 
-The app has no user interface of its own, collects nothing beyond the Overwolf game
-events for the current session, sends data only to the address the producer configures
-(local network), and stores nothing.
+The relay has one small desktop window (where to send the data, a connection test and live status).
+It never draws over the game, collects nothing beyond the Overwolf game events of the current
+session, sends data only to the address the producer enters (this PC or their local network), and
+stores only that address, the pairing code and a name for the PC.
 
 ## Category
 Utilities / Broadcasting (or closest available: Esports Tools)
 
 ## Games
-- Overwatch 2 (game ID 10844)
-- Marvel Rivals (game ID 24890)
-- Valorant (game ID 21640)
+- Overwatch 2 (class id 10844)
+- Marvel Rivals (class id 24890)
+- Valorant (class id 21640)
+- Rainbow Six Siege (class id 10826)
+
+## Game events used, per game (all from Overwolf's documentation)
+- Overwatch 2: gep_internal, game_info, match_info, kill, death, assist, roster
+- Marvel Rivals: gep_internal, match_info, game_info
+- Valorant: gep_internal, me, game_info, match_info, kill, death
+- Rainbow Six Siege: gep_internal, game_info, match_info, match, roster, defuser
 
 ## Permissions used and why
-- GameInfo / game events (required): reading each title's GEP features — game_info,
-  match_info, roster, kill, death, assist for Overwatch; match_info/game_info for Marvel
-  Rivals; gep_internal, me, game_info, match_info, kill, death for Valorant — which are the
-  entire purpose of the app.
-- No hotkeys UI, no overlays drawn in-game, no ads, no external services: data goes only
-  to the user's own broadcast software on their LAN.
+- GameInfo: reading the games' Game Events Provider data, the entire purpose of the app.
+- Extensions: opening the settings window when the app is launched from the Overwolf dock.
+- No hotkeys, no in-game overlay, no ads, no external services.
 
 ## Monetization
-None. Free companion for NE Broadcast Suite users.
+None. Free companion for Broadcast Studio users.
 
 ## Support contact
 armourstudiosllc@gmail.com
 
 ## Distribution
-Distributed through the Overwolf app store. Broadcast producers and observer-PC
-operators will install it directly from the store listing; we are not requesting
-sideload/enterprise distribution. Development builds are tested via the standard
-dev-console flow.
+Overwolf app store. Producers and observer-PC operators install it from the store listing.
 
 ## Notes for reviewer
-This is a data relay for tournament broadcast production. It runs minimized in the
-background (start_window: background, no visible windows), subscribes to the documented
-Overwatch GEP features, and POSTs JSON to the user's locally hosted production suite.
-It never draws over the game and has no interaction with gameplay.
+A data relay for tournament broadcast production. It starts minimised with the supported games
+(background page), subscribes to the documented GEP features above and POSTs JSON either to
+http://127.0.0.1:3000 (Broadcast Studio on the same PC) or to the address and port the producer
+enters, with a pairing code the suite generates. The only window is a desktop settings/status
+window opened from the dock. It has no interaction with gameplay.

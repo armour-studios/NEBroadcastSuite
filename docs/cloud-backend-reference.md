@@ -4,7 +4,7 @@
 
 Companion to [`cloud-backend-contract.md`](./cloud-backend-contract.md). This is **backend** code for the Nameless API that lives at `BROADCAST_REMOTE_URL` — it is **not** part of the desktop app. The desktop app only makes HTTPS calls to these routes; **the routes are what read/write your Postgres database.** The app never connects to Postgres directly.
 
-> Data path: **NE Broadcast Suite (desktop)** → HTTPS `BROADCAST_REMOTE_URL/api/...` → **this Express/Node service** → **Postgres**.
+> Data path: **Broadcast Studio (desktop)** → HTTPS `BROADCAST_REMOTE_URL/api/...` → **this Express/Node service** → **Postgres**.
 
 ## 1. Postgres schema
 
@@ -162,7 +162,7 @@ app.get('/api/profiles', auth, async (req, res) => {
        FROM profiles
       WHERE workspace_id=$1 AND deleted_at IS NULL
       ORDER BY updated_at DESC`, [req.session.wid]);
-  res.json({ profiles: rows.map(r => ({ ...r, app:'NE Broadcast Suite', format:'ne-broadcast-profile', version:1 })) });
+  res.json({ profiles: rows.map(r => ({ ...r, app:'Broadcast Studio', format:'ne-broadcast-profile', version:1 })) });
 });
 
 app.post('/api/profiles', auth, async (req, res) => {
@@ -181,7 +181,7 @@ app.get('/api/profiles/:id', auth, async (req, res) => {
        FROM profiles WHERE id=$1 AND workspace_id=$2 AND deleted_at IS NULL`,
     [req.params.id, req.session.wid]);
   if (!p) return res.status(404).json({ error:{ code:'not_found', message:'no profile' } });
-  res.json({ profile: { id:p.id, name:p.name, scope:p.scope, rev:p.rev, updatedAt:p.updatedAt, app:'NE Broadcast Suite', format:'ne-broadcast-profile', version:1 }, bundle: p.bundle });
+  res.json({ profile: { id:p.id, name:p.name, scope:p.scope, rev:p.rev, updatedAt:p.updatedAt, app:'Broadcast Studio', format:'ne-broadcast-profile', version:1 }, bundle: p.bundle });
 });
 
 app.put('/api/profiles/:id', auth, async (req, res) => {

@@ -118,6 +118,10 @@ module.exports = function registerBrawlhallaRoutes(c) {
     const extraSubdomains = Array.isArray(req.body?.subdomains)
       ? req.body.subdomains.filter(s => s && typeof s === 'string').map(s => s.trim().toLowerCase())
       : [];
+    // The community of the tournament loaded last ("leaguetrolli-LTPG2": Challonge urls have no
+    // hyphens, so the part before one is the subdomain), so its tournaments list on the Event page.
+    const lastSub = String((state && state.challonge && state.challonge.tournamentSlug) || '').match(/^([a-z0-9]+)-[A-Za-z0-9_]+$/i);
+    if (lastSub && !extraSubdomains.includes(lastSub[1].toLowerCase())) extraSubdomains.push(lastSub[1].toLowerCase());
     if (!key) return res.status(400).json({ error: 'API key required' });
     try {
       const client = createChallongeClient(key);

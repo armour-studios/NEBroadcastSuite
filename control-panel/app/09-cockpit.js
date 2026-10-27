@@ -401,7 +401,7 @@ function renderDashMiniPanels(data) {
       const current = obs.currentScene || '';
       scenesList.innerHTML = scenes.slice(0, 10).map((s) => `<button class="dmobs-scene-btn${s === current ? ' on' : ''}" data-scene="${dEsc(s)}">${dEsc(s)}</button>`).join('');
       scenesList.querySelectorAll('.dmobs-scene-btn').forEach((b) => {
-        b.addEventListener('click', () => send('obs_switch_scene', { sceneName: b.dataset.scene }));
+        b.addEventListener('click', () => cutOrPreviewScene(b.dataset.scene));
       });
     }
   }
@@ -480,7 +480,7 @@ function renderQuickToolbar(data) {
       b.title = `Cut to "${sn}"` + (hk != null ? `  ·  hotkey ${hk}` : '') + '  ·  drag to reorder / rebind';
       b.dataset.scene = sn; b.dataset.bbtoken = token; if (hk != null) b.dataset.hk = hk;
       b.draggable = true;
-      b.addEventListener('click', () => send('obs_switch_scene', { sceneName: sn }));
+      b.addEventListener('click', () => cutOrPreviewScene(sn));
       return b;
     };
     const actionBtn = (p, info, hk, token) => {
@@ -549,10 +549,14 @@ function renderQuickToolbar(data) {
     const btn = el('btn-bb-clip'); if (!btn) return;
     const bufActive = !!(data.obs && data.obs.replayBufferActive);
     const twitchOn = !!(data.twitch && data.twitch.connected);
-    const cls = bufActive && twitchOn ? 'green' : bufActive || twitchOn ? 'orange' : 'red';
+    const cls = bufActive && twitchOn ? 'green' : bufActive || twitchOn ? 'orange' : 'off';
     let dot = btn.querySelector('.bb-clip-dot');
     if (!dot) { dot = document.createElement('span'); dot.className = 'bb-clip-dot'; btn.insertBefore(dot, btn.firstChild); }
     dot.dataset.status = cls;
+    dot.title = cls === 'green' ? 'Replay buffer and Twitch ready' : !bufActive && !twitchOn ? 'Unavailable: the OBS replay buffer is off and Twitch is not connected'
+      : !bufActive ? 'Twitch clips only: the OBS replay buffer is off' : 'Replay buffer only: Twitch is not connected';
+    // Viewer count and ad timer mean nothing without Twitch: hide them instead of showing 0 and AD -.
+    ['tb-viewers', 'tb-adtimer'].forEach((id) => { const c = el(id); if (c) c.classList.toggle('tw-off', !twitchOn); });
     // OBS connected but buffer off -> nothing to clip; the button's real job is
     // starting the buffer. Label + click mode follow (see the click handler).
     const wantStart = !!(data.obs && data.obs.connected) && !bufActive;
@@ -766,7 +770,7 @@ function renderQrailScenes(data) {
         b.className = 'qk-chip-main';
         b.textContent = mo ? mo.label : name;
         b.title = mo ? `Cut program to "${name}"  ·  ${mo.label} moment · hotkey ${mo.hk}` : `Cut program to "${name}"`;
-        b.addEventListener('click', () => { if (!_progEdit) send('obs_switch_scene', { sceneName: name }); });
+        b.addEventListener('click', () => { if (!_progEdit) cutOrPreviewScene(name); });
         chip.appendChild(b);
 
         // Hotkey key-cap (mapped moments only) sits where the SCN tag would — one per chip.
@@ -855,9 +859,9 @@ const QK_PUT = [
   { label: 'Break',     trig: 'breakScreen', toggle: 'ck-break-toggle',     scene: 'break',    cfg: true },
   { label: 'Matchup',   trig: 'matchup',     toggle: 'ck-matchup-toggle',   scene: 'matchup' },
   { label: 'Winner',    trig: 'winner',      toggle: 'ck-winner-toggle',    scene: 'winner',   cfg: true, sideSel: 'ck-winner-side' },
-  { label: 'Line-up',   trig: 'intro',       toggle: 'ck-intro-toggle',     scene: 'intro',    cfg: true, sideSel: 'ck-intro-side' },
+  { label: GFX_NAMES.intro, trig: 'intro',       toggle: 'ck-intro-toggle',     scene: 'intro',    cfg: true, sideSel: 'ck-intro-side' },
   { label: 'Map Pool',  trig: 'veto',        toggle: 'ck-veto-toggle',      scene: 'veto' },
-  { label: 'Teams',     trig: 'watchlist',   toggle: 'ck-spotlight-toggle', scene: 'spotlight' },
+  { label: GFX_NAMES.watchlist, trig: 'watchlist',   toggle: 'ck-spotlight-toggle', scene: 'spotlight' },
   { label: 'Schedule',  trig: 'upcoming',    toggle: 'ck-schedule-toggle',  scene: 'schedule' },
   { label: 'Bracket',   gfx: 'bracket' },
   { label: 'Standings', gfx: 'standings' },
@@ -1071,6 +1075,8 @@ function renderQuickPanel(data) {
   const obs = data.obs || {};
   // NOW = live program scene (OBS) or program input (vMix), whichever backend is active
   const nowEl = el('qk-now');
+  // The tag over the program scene goes live-red only while the stream is actually out.
+  document.querySelectorAll('.qk-os-tag').forEach((t) => t.classList.toggle('is-live', !!(obs.streaming || (data.vmix && data.vmix.streaming))));
   if (nowEl) {
     if ((data.switcher && data.switcher.target) === 'vmix') {
       const v = data.vmix || {};
@@ -1085,7 +1091,7 @@ function renderQuickPanel(data) {
   const gfxEl = el('qk-now-gfx');
   if (gfxEl) {
     const g = (data.gfxActive && typeof data.gfxActive === 'string') ? data.gfxActive : '';
-    const nice = g ? (({ break: 'Break', winner: 'Winner', intro: 'Line-up', matchup: 'Matchup', veto: 'Map Pool', bracket: 'Bracket', standings: 'Standings', schedule: 'Schedule', spotlight: 'Spotlight', credits: 'Credits' })[g] || g) : '';
+    const nice = g ? (GFX_NAMES[g] || g) : '';
     if (nice) { gfxEl.textContent = nice; gfxEl.style.display = ''; } else { gfxEl.style.display = 'none'; }
   }
   // Run of Show cockpit — the production phase controller: what phase we're on, next, and back.
@@ -1248,10 +1254,9 @@ function startBreakFromRail() {
     if (!_timer.handle) _timer.handle = setInterval(tickTimer, 1000);
     paintTimer();
   }
-  // The rail title <select> uses an empty value for "— No title —"; send it through verbatim.
-  const titleSel = el('ck-break-title');
-  const title = titleSel ? titleSel.value : 'STARTING SOON';
-  return { visible: true, seconds: _timer.secs, title, thenScene: el('ck-break-thenscene')?.value || '' };
+  // No title here: the title selects apply the moment they change (set_break {title}), so resending
+  // one on every nudge or Show overwrote a headline set from Graphics with the select's default.
+  return { visible: true, seconds: _timer.secs, thenScene: el('ck-break-thenscene')?.value || '' };
 }
 // Push the timer to the overlay countdown (the sidebar countdown display updates in paintTimer).
 function syncTimerToOverlay() {
@@ -1430,10 +1435,11 @@ el('ptp-show')?.addEventListener('click', () => {
   if (_timer.secs === 0) { _timer.secs = _timer.base || 300; }
   if (!_timer.running) { _timer.running = true; if (!_timer.handle) _timer.handle = setInterval(tickTimer, 1000); }
   paintTimer();
+  // Title deliberately left out: the title select applies on change (see below), and resending it
+  // here aired the countdown with no headline over the one set in Graphics.
   send('set_break', {
     visible: true,
     seconds: _timer.secs,
-    title: el('ptp-break-title') ? el('ptp-break-title').value : 'STARTING SOON',
     thenScene: el('ptp-break-thenscene')?.value || ''
   });
 });
@@ -1588,7 +1594,7 @@ el('btn-ad-break')?.addEventListener('click', () => {
   if (!obs.connected) { flashHotkeyHint('Connect OBS first (Integrations).'); return; }
   const scenes = obs.scenes || {};
   if (!(scenes.commercial || scenes.break) && !(currentState.commercial && currentState.commercial.active)) {
-    flashHotkeyHint('Map a Commercial scene under Apps > Streaming software.');
+    flashHotkeyHint('Pick an ad break scene under Apps > Streaming software > Scene for each moment.');
     document.querySelector('.tab-btn[data-tab="integrations"]')?.click();
     return;
   }

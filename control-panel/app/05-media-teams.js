@@ -2354,7 +2354,19 @@ el('btn-apply-orange')?.addEventListener('click', () => applyTeam('orange'));
 // matchup crest, countdown/replay-desk name pair, Pulse/GRID tiles). Blank = the library/vault tag
 // for that team, else initials — so "AUTO" is the placeholder, not a value. Typing one applies on
 // change (no Apply click), the same way the colour picker does, and Save banks it to the library.
-function cleanAbbr(v) { return String(v || '').replace(/[^\p{L}\p{N}|&.-]/gu, '').toUpperCase().slice(0, 6); }
+// One tag rule for the panel and the overlays (matchup, countdown-bar, replay-desk, the-finals):
+// the team's tag cut to TEAM_ABBR_MAX, else initials of a multi-word name, else its first 3 letters.
+// A function, not a const: applyState can run these before this part's top level has (TDZ).
+function TEAM_ABBR_MAX_() { return 4; }
+function neTeamAbbr(team) {
+  const name = String((team && team.name) || '').trim();
+  if (team && team.abbr) return String(team.abbr).toUpperCase().slice(0, TEAM_ABBR_MAX_());
+  if (!name) return '';
+  const words = name.split(/\s+/).filter(Boolean);
+  return (words.length >= 2 ? words.map((w) => w[0]).join('').slice(0, TEAM_ABBR_MAX_()) : name.slice(0, 3)).toUpperCase();
+}
+window.neTeamAbbr = neTeamAbbr;
+function cleanAbbr(v) { return String(v || '').replace(/[^\p{L}\p{N}|&.-]/gu, '').toUpperCase().slice(0, TEAM_ABBR_MAX_()); }
 function abbrField(side) { const e = el(`input-abbr-${side}`); return e ? cleanAbbr(e.value) : ''; }
 function setAbbrField(side, v) { const e = el(`input-abbr-${side}`); if (e && document.activeElement !== e) e.value = cleanAbbr(v); }
 ['blue', 'orange'].forEach(side => {
@@ -2369,22 +2381,19 @@ function setAbbrField(side, v) { const e = el(`input-abbr-${side}`); if (e && do
   el(`input-name-${side}`).addEventListener('keydown', (e) => {
     if (e.key === 'Enter') applyTeam(side);
   });
-  // Typeahead: update the saved badge and, when the typed name matches a saved team,
-  // auto-load that team's logo so picking from the autocomplete fills the card.
+  // Typeahead: PREVIEW only (saved badge, crest, tag). Nothing goes on air until a dropdown pick,
+  // Enter or Apply: applying on every exact match put "Horizon" on air while the producer was still
+  // typing "Horizon Union", and passing through "TBA" while typing "TBA Gaming" wiped the side live.
   el(`input-name-${side}`).addEventListener('input', function () {
     updateTeamSavedBadge(side);
-    // TBD has no library entry to match — apply it directly (same as an exact team match) so
-    // picking it from the dropdown clears the side immediately, no Apply click needed.
-    if (isTbdName(this.value)) { applyTeam(side); return; }
-    const t = findTeam(this.value);
-    if (t) {
-      setAbbrField(side, t.abbr);
-      if (side === 'blue') { pendingLogoBlue = t.logo; setSideLogo('blue', t.logo); }
-      else { pendingLogoOrange = t.logo; setSideLogo('orange', t.logo); }
-      // Exact match (e.g. picked from the autocomplete) → apply now so its roster
-      // auto-populates the Players section + facecams without needing to click Apply.
-      applyTeam(side);
+    const t = isTbdName(this.value) ? null : findTeam(this.value);
+    if (!_logoDirty[side]) {
+      // The preview follows the typed name; a crest the producer set by hand stays.
+      const logo = t ? t.logo : null;
+      if (side === 'blue') pendingLogoBlue = logo; else pendingLogoOrange = logo;
+      setSideLogo(side, logo);
     }
+    if (t) setAbbrField(side, t.abbr);
   });
 });
 
@@ -2469,7 +2478,8 @@ function setupTeamTypeahead(side) {
     e.preventDefault();
     const t = items[Number(it.dataset.i)]; if (!t) return;
     input.value = (t.name || '').toUpperCase();
-    input.dispatchEvent(new Event('input'));            // → exact-match → applyTeam
+    input.dispatchEvent(new Event('input'));            // preview (crest, tag, badge)
+    applyTeam(side);                                    // a pick is a decision: put it on
     close();
   });
   input.addEventListener('blur', () => setTimeout(close, 150));
@@ -2609,7 +2619,7 @@ function wireScorecard(containerId, sfx) {
     // Destructive: it wipes the on-air board. Same confirm the old Settings-strip button had —
     // moving it next to the score puts it within easy reach of a mis-click mid-game.
     else if (kind === 'clear-board') {
-      appConfirm('Clear the on-air scoreboard now? Team names, scores and series reset on the overlay immediately.', 'Clear scoreboard')
+      appConfirm('Take the post-game scoreboard off the HUD now? The series score and team names are kept.', 'Clear scoreboard')
         .then((ok) => { if (ok) send('clear_scoreboard', {}); });
     }
     else if (kind === 'label-upcoming') {

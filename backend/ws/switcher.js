@@ -14,7 +14,32 @@ let
   vmixDo, vmixMarkReplay, vmixPlace, willAirPrep;
 let ctx;
 
+// Auto-framing: a frames-only desk overlay reports its camera holes; the suite's locked camera
+// items in OBS follow them (backend/obs-show-suite.js). One run per page at a time, last report wins.
+const { reframeFromHoles } = require('../obs-show-suite');
+const _reframe = {};   // page -> { busy, next }
+function queueReframe(report) {
+  const page = String((report && report.page) || '');
+  const q = _reframe[page] || (_reframe[page] = { busy: false, next: null });
+  q.next = report;
+  if (q.busy) return;
+  q.busy = true;
+  (async () => {
+    while (q.next) {
+      const r = q.next; q.next = null;
+      try { if (ctx.obsClient && ctx.obsClient.isConnected() && !switcherIsVmix()) await reframeFromHoles(ctx.obsClient, r); } catch (e) { /* OBS busy or the scene is gone: the next report retries */ }
+    }
+    q.busy = false;
+  })();
+}
+
 const handlers = {
+  desk_holes(msg) {
+    const d = msg.data || {};
+    if (typeof d.page !== 'string' || !d.holes || typeof d.holes !== 'object') return;
+    queueReframe({ page: d.page.slice(0, 120), holes: d.holes, vw: Number(d.vw) || 1920, vh: Number(d.vh) || 1080 });
+  },
+
   push_to_obs_source(msg, ws) {
     const d = msg.data || {};
     if (!d.url || !d.sourceName) return;
@@ -91,6 +116,8 @@ const handlers = {
           ? `"${name}" is now the top layer of "${sceneName}".`
           : `Added "${name}" to "${sceneName}" as the top layer.`;
         ok = true;
+        // The setup guide reads "the overlays are in OBS" from this inventory, not from the click.
+        if (typeof ctx.refreshObsInventory === 'function') await ctx.refreshObsInventory().then(broadcastFullState).catch(() => {});
       } catch (e) { message = (e && e.message) || 'OBS error'; }
       finally {
         try { ws.send(JSON.stringify({ type: 'obs-ensure-result', data: { ok, message } })); } catch (e) {}
@@ -132,8 +159,12 @@ const handlers = {
         }
         const parts = [];
         if (r.created.length) parts.push(`Created ${r.created.length} scene${r.created.length === 1 ? '' : 's'}`);
-        if (r.updated.length) parts.push(`${r.created.length ? 'refreshed' : 'Refreshed'} ${r.updated.length}`);
-        message = parts.join(', ') + '. Put your game capture under "NE Scoreboard" in "NE In Game"'
+        if (r.updated.length) parts.push(`${r.created.length ? 'refreshed' : 'Refreshed'} ${r.updated.length} (only missing layers added)`);
+        if (!parts.length) parts.push('Nothing to add');
+        message = parts.join(', ') + '.'
+          + (r.skipped.length ? ` Left alone because you made them yourself: ${r.skipped.slice(0, 4).join(', ')}${r.skipped.length > 4 ? '…' : ''}.` : '')
+          + (r.failed.length ? ` ${r.failed.length} layer${r.failed.length === 1 ? '' : 's'} could not be added (${r.failed[0].scene}${r.failed[0].layer ? ' > ' + r.failed[0].layer : ''}: ${r.failed[0].error}).` : '')
+          + ' Next: put your playlist in "=> Music" and check Game Capture in "In Game"'
           + (mappedKeys.length ? '; the app now cuts to these scenes automatically.' : '.');
         ok = true;
       } catch (e) { message = (e && e.message) || 'OBS error'; }
@@ -423,12 +454,12 @@ const handlers = {
         state.vmix.connected = true; state.vmix.lastError = null;
         Object.assign(state.vmix, { version: s.version, edition: s.edition, inputs: s.inputs, overlays: s.overlays, active: s.active, preview: s.preview, streaming: s.streaming, recording: s.recording });
         broadcastFullState();
-        ws.send(JSON.stringify({ type: 'vmix-result', data: { ok: true, message: `Connected — vMix ${s.version} (${s.edition}), ${s.inputs.length} input(s).`, inputs: s.inputs } }));
+        ws.send(JSON.stringify({ type: 'vmix-result', data: { ok: true, toast: !!(msg.data && msg.data.toast), message: `Connected — vMix ${s.version} (${s.edition}), ${s.inputs.length} input(s).`, inputs: s.inputs } }));
       } catch (e) {
         state.vmix.connected = false;
         state.vmix.lastError = e.code === 'ECONNREFUSED' ? 'vMix not reachable (running with Web API on?)' : e.message;
         broadcastFullState();
-        ws.send(JSON.stringify({ type: 'vmix-result', data: { ok: false, message: state.vmix.lastError } }));
+        ws.send(JSON.stringify({ type: 'vmix-result', data: { ok: false, toast: !!(msg.data && msg.data.toast), message: state.vmix.lastError } }));
       }
     })();
   },
@@ -444,9 +475,10 @@ const handlers = {
       const scenes = state.obs.availableScenes || [];
       ws.send(JSON.stringify({
         type: 'obs-result',
+        // toast: a Reconnect from a problem bar has no settings field on screen to show the answer in.
         data: ok
-          ? { ok: true, message: `Connected — found ${scenes.length} scene(s).`, scenes }
-          : { ok: false, message: state.obs.lastError || 'Connection failed.' }
+          ? { ok: true, toast: !!(msg.data && msg.data.toast), message: `Connected — found ${scenes.length} scene(s).`, scenes }
+          : { ok: false, toast: !!(msg.data && msg.data.toast), message: state.obs.lastError || 'Connection failed.' }
       }));
     })();
   },

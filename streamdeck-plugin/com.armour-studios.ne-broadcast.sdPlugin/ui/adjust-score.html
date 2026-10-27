@@ -3,15 +3,17 @@
 <head>
   <meta charset="utf-8" />
   <script src="sdpi-components.js"></script>
+  <script src="pi.js"></script>
 </head>
 <body>
+  <p class="pi-help">Adds or removes a series win. The key shows the team's live score.</p>
   <sdpi-item label="Team">
-    <sdpi-select setting="side" datasource="getSides" hot-reload loading="Connecting to suite..." placeholder="Pick a side"></sdpi-select>
+    <sdpi-select setting="side" datasource="getSides" hot-reload loading="Connecting to the app..." placeholder="Pick a side"></sdpi-select>
   </sdpi-item>
-  <sdpi-item label="Change">
+  <sdpi-item label="Press">
     <sdpi-select setting="delta" default="1">
-      <option value="1">+1 (add a win)</option>
-      <option value="-1">-1 (remove a win)</option>
+      <option value="1">Add a win (+1)</option>
+      <option value="-1">Remove a win (-1)</option>
     </sdpi-select>
   </sdpi-item>
 </body>

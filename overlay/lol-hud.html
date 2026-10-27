@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=1920">
-<title>NE Broadcast Suite — League of Legends HUD</title>
+<title>Broadcast Studio — League of Legends HUD</title>
 <link rel="stylesheet" href="/fonts.css">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -90,20 +90,86 @@
   .gd-label { font-size: 12px; font-weight: 700; text-align: center; margin-top: 3px; color: var(--gold); }
   .gd-label .est { color: var(--dim); font-weight: 600; font-size: 10px; }
 
-  /* ════════════════════════ OBJECTIVES MAP PANEL ═════════════════════════ */
-  #mappanel {
-    position: absolute; top: 104px; left: 14px; z-index: 25;
-    width: 188px; background: var(--panel); border: 1px solid var(--line);
-    border-radius: 8px; padding: 10px; transition: opacity .35s ease, transform .35s ease;
+  /* ═══════════════════════ OBJECTIVE TIMERS (under the bar) ═════════════════
+     Respawn times come from the kill events; first spawns from the producer's rules.       */
+  #timers {
+    position: absolute; top: 89px; left: 50%; transform: translateX(-50%); z-index: 29;
+    display: flex; gap: 2px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.4));
+    transition: opacity .35s ease, transform .45s ease;
   }
-  #mappanel h4 { font-size: 11px; letter-spacing: 1.5px; color: var(--dim); text-transform: uppercase; margin-bottom: 8px; font-weight: 700; }
-  .obj-line { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; border-top: 1px solid var(--line); font-size: 13px; }
-  .obj-line:first-of-type { border-top: 0; }
-  .obj-name { display:flex; align-items:center; gap: 6px; color: var(--dim); font-weight: 600; }
-  .obj-name svg { width: 16px; height: 16px; }
-  .obj-counts { display:flex; gap: 10px; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .obj-counts .b { color: var(--blue); } .obj-counts .r { color: var(--red); }
-  .soul-line { margin-top: 8px; font-size: 12px; text-align:center; color: var(--gold); font-weight: 700; min-height: 16px; }
+  .tmr { display: flex; align-items: center; gap: 6px; background: var(--panel-2); padding: 4px 10px 5px;
+    font-size: 13px; font-weight: 700; color: var(--dim); white-space: nowrap; }
+  .tmr:first-child { border-radius: 0 0 0 7px; } .tmr:last-child { border-radius: 0 0 7px 0; }
+  .tmr svg { width: 15px; height: 15px; }
+  .tmr .t { color: var(--txt); font-variant-numeric: tabular-nums; min-width: 34px; }
+  .tmr.alive .t { color: var(--gold); }
+  .tmr.alive { box-shadow: inset 0 -2px 0 var(--gold); }
+  .tmr.soon .t { color: #ffd86b; animation: tmrPulse 1s ease-in-out infinite; }
+  @keyframes tmrPulse { 50% { opacity: .55; } }
+
+  /* Buffs + inhibitors under each team block */
+  .side-status { position: absolute; top: 89px; z-index: 28; display: flex; flex-direction: column; gap: 4px; }
+  #st-blue { right: calc(50% + 236px); align-items: flex-end; }
+  #st-red  { left:  calc(50% + 236px); align-items: flex-start; }
+  .buff { position: relative; overflow: hidden; display: flex; align-items: center; gap: 7px; padding: 4px 10px 6px;
+    border-radius: 0 0 7px 7px; background: var(--panel-2); font-size: 13px; font-weight: 800; letter-spacing: .5px; }
+  .buff .fill { position: absolute; left: 0; bottom: 0; height: 3px; transition: width 1s linear; }
+  .buff svg { width: 15px; height: 15px; }
+  .buff .t { font-variant-numeric: tabular-nums; }
+  .inhib { font-size: 11px; font-weight: 700; color: var(--dim); background: rgba(8,14,22,.85); padding: 2px 8px; border-radius: 5px; }
+  .inhib b { color: var(--txt); font-variant-numeric: tabular-nums; margin-left: 4px; }
+
+  /* Sponsor plate: hangs under the objective timers, centred on the score cluster */
+  #sponsor { position: absolute; top: 116px; left: 50%; transform: translateX(-50%); z-index: 27; display: flex; align-items: center; gap: 8px;
+    background: var(--panel); padding: 3px 12px 4px; border-radius: 0 0 8px 8px; transition: opacity .35s; }
+  #sponsor .lbl { font-size: 9px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--dim); font-weight: 700; }
+  #sponsor img { height: 22px; max-width: 120px; object-fit: contain; }
+
+  /* ═══════════════════════════════ KILL FEED ═════════════════════════════════ */
+  #killfeed { position: absolute; top: 112px; right: 14px; z-index: 26; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+  .kf { display: flex; align-items: center; gap: 6px; background: var(--panel); padding: 3px; border-radius: 6px;
+    border-left: 3px solid var(--blue); animation: kfIn .3s ease both; }
+  .kf.red { border-left-color: var(--red); }
+  .kf img { width: 30px; height: 30px; border-radius: 4px; object-fit: cover; background: #0a1018; }
+  .kf .vic { filter: grayscale(.65) brightness(.95); opacity: .9; }
+  .kf .x { width: 14px; height: 14px; opacity: .8; }
+  .kf .as { font-size: 10px; color: var(--dim); font-weight: 700; padding-right: 3px; }
+  @keyframes kfIn { from { transform: translateX(30px); opacity: 0; } }
+
+  /* ═══════════════════════════════ MOMENTS ═══════════════════════════════════
+     One beat at a time, queued: first blood, multikills, ace, objectives.               */
+  #moment { position: absolute; top: 150px; left: 50%; z-index: 45; transform: translateX(-50%);
+    display: flex; align-items: stretch; opacity: 0; pointer-events: none; }
+  #moment.show { animation: momIn .45s cubic-bezier(.2,1.3,.4,1) both; }
+  #moment.hide { animation: momOut .35s ease both; }
+  @keyframes momIn { from { opacity: 0; transform: translateX(-50%) scale(.85); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
+  @keyframes momOut { from { opacity: 1; transform: translateX(-50%); } to { opacity: 0; transform: translateX(-50%) translateY(-10px); } }
+  .mom-side { width: 8px; background: var(--blue); border-radius: 8px 0 0 8px; }
+  #moment.red .mom-side { background: var(--red); }
+  .mom-body { display: flex; align-items: center; gap: 14px; background: var(--panel-2); padding: 10px 22px 10px 12px; border-radius: 0 8px 8px 0; }
+  .mom-art { width: 62px; height: 62px; border-radius: 8px; overflow: hidden; background: #0a1018; display: flex; align-items: center; justify-content: center; }
+  .mom-art img { width: 100%; height: 100%; object-fit: cover; }
+  .mom-art svg { width: 42px; height: 42px; }
+  .mom-title { font-size: 32px; font-weight: 800; letter-spacing: 1px; line-height: 1; text-transform: uppercase; }
+  .mom-sub { font-size: 15px; color: var(--dim); font-weight: 700; margin-top: 4px; text-transform: uppercase; letter-spacing: .5px; }
+  .mom-sub b { color: var(--txt); }
+  .mom-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 4px; background: #ff4d4d; color: #fff; font-size: 13px; vertical-align: 5px; letter-spacing: 1px; }
+
+  /* Item / level chips over the player cards */
+  .pcard .chip { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 2;
+    display: flex; align-items: center; gap: 6px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px;
+    padding: 4px 8px 4px 4px; font-size: 12px; font-weight: 700; white-space: nowrap; animation: chipIn .35s cubic-bezier(.2,1.3,.4,1) both; }
+  .pcard .chip img { width: 26px; height: 26px; border-radius: 4px; }
+  .pcard .chip .lv { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 4px; background: #0a1018; color: var(--gold); font-weight: 800; }
+  @keyframes chipIn { from { opacity: 0; transform: translateX(-50%) translateY(8px); } }
+
+  /* ═══════════════════════════════ GOLD GRAPH ════════════════════════════════ */
+  #goldgraph { position: absolute; top: 150px; left: 50%; transform: translateX(-50%) translateY(-8px); z-index: 44; width: 760px;
+    background: var(--panel-2); border-radius: 10px; padding: 14px 18px 12px; opacity: 0; transition: opacity .35s, transform .35s; pointer-events: none; }
+  #goldgraph.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #goldgraph h4 { display: flex; justify-content: space-between; font-size: 14px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; }
+  #goldgraph h4 b { color: var(--gold); }
+  #goldgraph svg { width: 100%; height: 200px; display: block; }
 
   /* ═══════════════════════ BOTTOM PLAYER LOADOUT BAR ═════════════════════ */
   #playerbar {
@@ -150,7 +216,7 @@
 
   /* ════════════════════════ TEAMFIGHT / MINIMAL MODE ═════════════════════ */
   body.minimal #playerbar { transform: translateX(-50%) translateY(110%); opacity: 0; pointer-events: none; }
-  body.minimal #mappanel  { opacity: 0; transform: translateX(-12px); }
+  body.minimal #killfeed, body.minimal #sponsor { opacity: 0; }
   body.minimal #topbar    { transform: translateX(-50%) scale(.84); }
   body.minimal .tb-team   { min-width: 150px; max-width: 200px; }
   body.minimal .tb-objrow, body.minimal .tb-drakes { display: none; }
@@ -211,15 +277,20 @@
   </div>
   <div class="mode-tag">Teamfight View</div>
 
-  <!-- OBJECTIVES MAP PANEL -->
-  <div id="mappanel">
-    <h4>Objectives</h4>
-    <div class="obj-line"><span class="obj-name">Turrets</span><span class="obj-counts"><span class="b" id="ob-tb">0</span><span class="r" id="ob-tr">0</span></span></div>
-    <div class="obj-line"><span class="obj-name">Dragons</span><span class="obj-counts"><span class="b" id="ob-db">0</span><span class="r" id="ob-dr">0</span></span></div>
-    <div class="obj-line"><span class="obj-name">Barons</span><span class="obj-counts"><span class="b" id="ob-bb">0</span><span class="r" id="ob-br">0</span></span></div>
-    <div class="obj-line"><span class="obj-name">Heralds / Grubs</span><span class="obj-counts"><span class="b" id="ob-hb">0</span><span class="r" id="ob-hr">0</span></span></div>
-    <div class="soul-line" id="ob-soul"></div>
-  </div>
+  <!-- OBJECTIVE TIMERS / BUFFS / SPONSOR (under the bar) -->
+  <div id="timers"></div>
+  <div class="side-status" id="st-blue"></div>
+  <div class="side-status" id="st-red"></div>
+  <div id="sponsor" class="hidden"><span class="lbl" id="sponsor-lbl">Presented by</span><img id="sponsor-img" alt=""></div>
+
+  <!-- KILL FEED -->
+  <div id="killfeed"></div>
+
+  <!-- MOMENTS (first blood, multikills, ace, objectives) -->
+  <div id="moment"><div class="mom-side"></div><div class="mom-body"><div class="mom-art" id="mom-art"></div><div><div class="mom-title" id="mom-title"></div><div class="mom-sub" id="mom-sub"></div></div></div></div>
+
+  <!-- GOLD GRAPH (producer-triggered) -->
+  <div id="goldgraph"><h4><span>Gold difference</span><b id="gg-now"></b></h4><svg id="gg-svg" viewBox="0 0 724 200" preserveAspectRatio="none"></svg></div>
 
   <!-- BOTTOM PLAYER LOADOUT BAR -->
   <div id="playerbar">
@@ -258,6 +329,15 @@
       <button data-dev="mode-full">Full</button>
       <button data-dev="mode-auto">Auto</button>
       <button data-dev="mode-minimal">Minimal</button>
+    </div>
+    <div class="dev-sec">Moments / panels</div>
+    <div class="dev-grid three">
+      <button data-dev="m-fb">First blood</button>
+      <button data-dev="m-triple">Triple kill</button>
+      <button data-dev="m-baron">Baron (stolen)</button>
+      <button data-dev="m-drake">Dragon</button>
+      <button data-dev="m-item">Item done</button>
+      <button data-dev="gold-graph">Gold graph</button>
     </div>
     <div class="dev-sec">Gold source</div>
     <div class="dev-grid"><button data-dev="src-est">Estimate</button><button data-dev="src-ocr">OCR (live)</button></div>
@@ -341,12 +421,10 @@ function render(l) {
   $('bl-drakes').innerHTML = drakeRow(blue);
   $('rd-drakes').innerHTML = drakeRow(red);
 
-  $('ob-tb').textContent = blue.towers||0; $('ob-tr').textContent = red.towers||0;
-  $('ob-db').textContent = (blue.dragons||[]).length; $('ob-dr').textContent = (red.dragons||[]).length;
-  $('ob-bb').textContent = blue.barons||0; $('ob-br').textContent = red.barons||0;
-  $('ob-hb').textContent = (blue.heralds||0)+(blue.grubs||0); $('ob-hr').textContent = (red.heralds||0)+(red.grubs||0);
-  const soul = blue.dragonSoul || red.dragonSoul;
-  $('ob-soul').textContent = soul ? ((DRAKE[soul]||DRAKE.Unknown).t.toUpperCase()+' SOUL — '+(blue.dragonSoul?(blueTeam.name||'BLUE'):(redTeam.name||'RED'))) : '';
+  renderTimers(l);
+  renderSideStatus(l);
+  renderKillfeed(l);
+  if ($('goldgraph').classList.contains('show')) renderGoldGraph(l);
 
   const players = l.players || [];
   $('pb-blue').innerHTML = players.filter(p=>p.team==='ORDER').map(p=>pcard(p,'blue')).join('');
@@ -388,6 +466,155 @@ function pcard(p){
     </div>`;
 }
 
+// ── Objective timers / buffs / inhibitors ────────────────────────────────────
+const TIMER_ICON = { dragon: () => drakeSvg('#e0a050'), elder: () => drakeSvg(DRAKE.Elder.c), baron: baronSvg, herald: heraldSvg,
+  grubs: () => `<svg viewBox="0 0 24 24" fill="#b58df0"><circle cx="7" cy="14" r="4"/><circle cx="17" cy="14" r="4"/><circle cx="12" cy="8" r="4"/></svg>` };
+function renderTimers(l){
+  const now = l.gameTime || 0;
+  $('timers').innerHTML = (l.timers || []).map((t) => {
+    const left = Math.max(0, Math.round(t.at - now));
+    const alive = t.state === 'alive' || left === 0;
+    const cls = alive ? 'alive' : (left <= 30 ? 'soon' : '');
+    return `<div class="tmr ${cls}">${(TIMER_ICON[t.key] || TIMER_ICON.dragon)()}${esc(t.label)}<span class="t">${alive ? 'UP' : fmtClock(left)}</span></div>`;
+  }).join('');
+}
+function renderSideStatus(l){
+  const now = l.gameTime || 0;
+  ['blue', 'red'].forEach((side) => {
+    const team = side === 'blue' ? (appTeams.blue || {}) : (appTeams.orange || {});
+    const buffs = (l.buffs || []).filter((b) => b.side === side).map((b) => {
+      const total = b.kind === 'baron' ? 180 : 150, left = Math.max(0, Math.round(b.endsAt - now));
+      const col = side === 'blue' ? 'var(--blue)' : 'var(--red)';
+      return `<div class="buff">${b.kind === 'baron' ? baronSvg() : drakeSvg(DRAKE.Elder.c)}${b.kind === 'baron' ? 'BARON' : 'ELDER'} <span class="t">${fmtClock(left)}</span><span class="fill" style="width:${(left / total) * 100}%;background:${col}"></span></div>`;
+    });
+    // An inhibitor that fell belongs to the OTHER side's status: it is this side's base that is open.
+    const inh = (l.inhibs || []).filter((i) => i.owner === side).map((i) => `<div class="inhib">${esc((i.lane || '').toUpperCase())} INHIB<b>${fmtClock(Math.max(0, i.respawnAt - now))}</b></div>`);
+    $(side === 'blue' ? 'st-blue' : 'st-red').innerHTML = buffs.concat(inh).join('');
+  });
+}
+// Champion display name -> portrait, from the live players (the feed names champions, not ids).
+function portraitOf(l, champ){ const p = (l.players || []).find((x) => x.champion === champ); return (p && p.portrait) || ''; }
+let _kfSig = '';
+function renderKillfeed(l){
+  const now = l.gameTime || 0;
+  const rows = (l.killfeed || []).filter((k) => now - k.at <= 12);
+  const sig = rows.map((k) => k.at + k.killer + k.victim).join('|');
+  if (sig === _kfSig) return;
+  _kfSig = sig;
+  const x = `<svg class="x" viewBox="0 0 24 24" fill="none" stroke="#cdd7e2" stroke-width="2.5" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>`;
+  $('killfeed').innerHTML = rows.map((k) => {
+    const ka = portraitOf(l, k.killerChamp), va = portraitOf(l, k.victimChamp);
+    return `<div class="kf ${k.side === 'red' ? 'red' : ''}">${ka ? `<img src="${ka}" alt="">` : ''}${k.assists ? `<span class="as">+${k.assists}</span>` : ''}${x}${va ? `<img class="vic" src="${va}" alt="">` : ''}</div>`;
+  }).join('');
+}
+
+// ── Moments: one banner at a time ────────────────────────────────────────────
+const _momQ = []; let _momBusy = false;
+function teamName(side){ const t = side === 'red' ? appTeams.orange : appTeams.blue; return (t && t.name) || (side === 'red' ? 'RED' : 'BLUE'); }
+function momentView(m){
+  const l = lolState || devState || {};
+  const champArt = (c) => { const src = portraitOf(l, c); return src ? `<img src="${src}" alt="">` : ''; };
+  const team = esc(teamName(m.side));
+  const stolen = m.stolen ? '<span class="mom-tag">STOLEN</span>' : '';
+  switch (m.kind) {
+    case 'firstblood': return { title: 'First Blood', sub: `<b>${esc(m.champion || m.player)}</b> · ${team}`, art: champArt(m.champion) };
+    case 'multikill':  return { title: m.label || 'Multikill', sub: `<b>${esc(m.champion || m.player)}</b> · ${team}`, art: champArt(m.champion) };
+    case 'ace':        return { title: 'Ace', sub: `${team} wipes the enemy team`, art: '' };
+    case 'dragon': { const d = DRAKE[m.dragon] || DRAKE.Unknown; return { title: d.t + ' Dragon' + stolen, sub: `Taken by <b>${team}</b>`, art: drakeSvg(d.c) }; }
+    case 'elder':      return { title: 'Elder Dragon' + stolen, sub: `Taken by <b>${team}</b>`, art: drakeSvg(DRAKE.Elder.c) };
+    case 'baron':      return { title: 'Baron Nashor' + stolen, sub: `Taken by <b>${team}</b>`, art: baronSvg() };
+    case 'herald':     return { title: 'Rift Herald' + stolen, sub: `Taken by <b>${team}</b>`, art: heraldSvg() };
+    case 'firsttower': return { title: 'First Tower', sub: `Taken by <b>${team}</b>`, art: towerSvg() };
+    case 'inhib':      return { title: 'Inhibitor Down', sub: `${esc((m.lane || '').toUpperCase())} · <b>${team}</b> break in`, art: towerSvg() };
+    default: return null;
+  }
+}
+function pushMoment(m){
+  if (!m) return;
+  if (m.kind === 'item' || m.kind === 'level') return playerChip(m);
+  if (_momQ.length > 4) _momQ.shift();   // never fall minutes behind a teamfight
+  _momQ.push(m);
+  if (!_momBusy) nextMoment();
+}
+function nextMoment(){
+  const m = _momQ.shift();
+  const el = $('moment');
+  if (!m) { _momBusy = false; return; }
+  const v = momentView(m);
+  if (!v) return nextMoment();
+  _momBusy = true;
+  $('mom-title').innerHTML = v.title; $('mom-sub').innerHTML = v.sub; $('mom-art').innerHTML = v.art || '';
+  $('mom-art').style.display = v.art ? '' : 'none';
+  el.classList.toggle('red', m.side === 'red');
+  el.classList.remove('hide'); void el.offsetWidth; el.classList.add('show');
+  setTimeout(() => { el.classList.remove('show'); el.classList.add('hide'); setTimeout(nextMoment, 380); }, 3400);
+}
+// Completed items and level milestones: a chip over that player's card.
+function playerChip(m){
+  const l = lolState || devState || {};
+  const idx = (l.players || []).filter((p) => p.team === (m.side === 'red' ? 'CHAOS' : 'ORDER')).findIndex((p) => p.name === m.player);
+  const card = idx >= 0 ? $(m.side === 'red' ? 'pb-red' : 'pb-blue').children[idx] : null;
+  if (!card) return;
+  const old = card.querySelector('.chip'); if (old) old.remove();
+  const c = document.createElement('div');
+  c.className = 'chip';
+  c.innerHTML = m.kind === 'item' ? `<img src="${itemIcon(m.itemId)}" alt="" onerror="this.style.display='none'">${esc(m.item || 'Item complete')}`
+    : `<span class="lv">${m.level}</span>${m.level === 6 ? 'Ultimate unlocked' : 'Level ' + m.level}`;
+  card.appendChild(c);
+  setTimeout(() => c.remove(), 4500);
+}
+
+// ── Gold graph (producer-triggered, or the dev toolbar) ──────────────────────
+let _ggTimer = null;
+function showGoldGraph(seconds){
+  const el = $('goldgraph');
+  clearTimeout(_ggTimer);
+  if (!seconds) { el.classList.remove('show'); return; }
+  renderGoldGraph(lolState || devState || {});
+  el.classList.add('show');
+  _ggTimer = setTimeout(() => el.classList.remove('show'), seconds * 1000);
+}
+function renderGoldGraph(l){
+  const h = (l.goldHistory || []).slice();
+  const W = 724, H = 200, mid = H / 2;
+  const tMax = Math.max(60, (h.length ? h[h.length - 1][0] : 0));
+  const amp = Math.max(2000, ...h.map((p) => Math.abs(p[1]))) * 1.1;
+  const x = (t) => (t / tMax) * W, y = (d) => mid - (d / amp) * (mid - 8);
+  const pts = h.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`);
+  const line = pts.length ? 'M' + pts.join(' L') : '';
+  const area = pts.length ? `M${x(h[0][0]).toFixed(1)},${mid} L${pts.join(' L')} L${x(h[h.length - 1][0]).toFixed(1)},${mid} Z` : '';
+  const ticks = [];
+  for (let m = 5; m * 60 < tMax; m += 5) ticks.push(`<line x1="${x(m * 60)}" y1="0" x2="${x(m * 60)}" y2="${H}" stroke="rgba(255,255,255,.07)"/><text x="${x(m * 60) + 3}" y="${H - 4}" font-size="11" fill="#9fb0c2">${m}:00</text>`);
+  $('gg-svg').innerHTML =
+    `<defs><clipPath id="gg-top"><rect x="0" y="0" width="${W}" height="${mid}"/></clipPath><clipPath id="gg-bot"><rect x="0" y="${mid}" width="${W}" height="${mid}"/></clipPath></defs>`
+    + ticks.join('')
+    + `<line x1="0" y1="${mid}" x2="${W}" y2="${mid}" stroke="rgba(255,255,255,.25)"/>`
+    + `<path d="${area}" fill="var(--blue)" opacity=".35" clip-path="url(#gg-top)"/><path d="${area}" fill="var(--red)" opacity=".35" clip-path="url(#gg-bot)"/>`
+    + `<path d="${line}" fill="none" stroke="#fff" stroke-width="2"/>`
+    + `<text x="6" y="16" font-size="12" font-weight="700" fill="var(--blue)">${esc(teamName('blue'))} +${fmtGold(amp / 1.1)}</text>`
+    + `<text x="6" y="${H - 22}" font-size="12" font-weight="700" fill="var(--red)">${esc(teamName('red'))} +${fmtGold(amp / 1.1)}</text>`;
+  const d = l.goldDiff || 0;
+  $('gg-now').textContent = Math.abs(d) < 150 ? 'EVEN' : (teamName(d > 0 ? 'blue' : 'red') + ' +' + fmtGold(Math.abs(d))) + (l.ocr && l.ocr.source === 'ocr' ? '' : ' (est)');
+}
+
+// ── Sponsors: title sponsor first, then every tagged sponsor (as every HUD does) ──
+let _spList = [], _spIdx = 0, _spTimer = null, _spSig = '';
+function renderSponsors(b){
+  b = b || {};
+  const seen = new Set();
+  let list = [].concat(b.spots && b.spots.title ? [{ logo: b.spots.title }] : [], b.railSponsors || [], b.deskSponsors || [], b.bannerSponsors || []);
+  if (!list.length) list = (b.sponsors || []).slice();
+  _spList = list.filter((x) => x && x.logo && !seen.has(x.logo) && seen.add(x.logo));
+  $('sponsor').classList.toggle('hidden', !_spList.length);
+  $('sponsor-lbl').textContent = b.presentedLabel || 'Presented by';
+  const sig = _spList.map((x) => String(x.logo).slice(0, 48)).join('|');
+  if (sig === _spSig) return;
+  _spSig = sig; _spIdx = 0; clearInterval(_spTimer);
+  const show = () => { const x = _spList[_spIdx % _spList.length]; if (x) $('sponsor-img').src = x.logo; };
+  show();
+  if (_spList.length > 1 && b.sponsorMode !== 'static') _spTimer = setInterval(() => { _spIdx++; show(); }, (b.sponsorInterval || 6) * 1000);
+}
+
 let _minimalUntil = 0;
 function applyHudMode(l){
   let minimal=false;
@@ -409,6 +636,7 @@ function applyBrand(d){
   if (bt.color) root.style.setProperty('--blue', bt.color);
   if (ot.color) root.style.setProperty('--red', ot.color);
   const b=d.brand; if (b&&b.font) root.style.setProperty('--main-font', `'${b.font}', sans-serif`);
+  renderSponsors(d.brand);
 }
 
 // ── WebSocket ────────────────────────────────────────────────────────────────
@@ -437,6 +665,11 @@ async function connect(){
       if (lolState&&typeof lolState.hudMode==='string') hudModePref=lolState.hudMode;
       $('offline').classList.toggle('hidden', !!(lolState&&lolState.connected));
       if (!devState) render(lolState);
+    } else if (msg.type==='lol_moment'){
+      if (!devState) pushMoment(msg.data);
+    } else if (msg.type==='lol_panel'){
+      const pnl = msg.data || {};
+      showGoldGraph(pnl.panel === 'gold' ? (pnl.seconds || 12) : 0);
     } else if (msg.type==='lol_hud_mode'){
       hudModePref=msg.mode||'auto'; if (lolState&&!devState) render(lolState);
     }
@@ -458,6 +691,10 @@ function makeDemo(){
     blue:{kills:14,gold:41200,towers:5,dragons:['Fire','Fire'],barons:1,heralds:1,grubs:3,dragonSoul:''},
     red:{kills:9,gold:38000,towers:3,dragons:['Water'],barons:0,heralds:0,grubs:3,dragonSoul:''},
     events:[],
+    timers:[{key:'dragon',label:'Dragon',state:'respawn',at:1284+83},{key:'baron',label:'Baron',state:'respawn',at:1500},{key:'herald',label:'Herald',state:'alive',at:900}],
+    buffs:[], inhibs:[],
+    killfeed:[{at:1280,side:'blue',killerChamp:'Azir',victimChamp:'Akali',assists:2},{at:1282,side:'red',killerChamp:'Ezreal',victimChamp:'Lulu',assists:0},{at:1283,side:'blue',killerChamp:'Jinx',victimChamp:'Ezreal',assists:1}],
+    goldHistory:(()=>{ const h=[]; let d=0; for(let t=0;t<=1284;t+=15){ d+=Math.round((Math.sin(t/140)+0.35)*260); h.push([t,d]); } const k=3200/(h[h.length-1][1]||1); return h.map(([t,v])=>[t,Math.round(v*k)]); })(),
     players:[
       mk('Zeus','Aatrox','ORDER',3,1,5,231,15,12400,[6630,3047,3071,6610,0,0,3340]),
       mk('Oner','Viego','ORDER',5,2,7,182,15,11800,[3142,3158,6694,0,0,0,3340]),
@@ -496,6 +733,12 @@ function devAction(a){
     case 'mode-auto': hudModePref='auto'; _minimalUntil=0; break;
     case 'mode-minimal': hudModePref='minimal'; break;
     case 'src-est': d.ocr={source:'est'}; break;
+    case 'm-fb': pushMoment({kind:'firstblood',side:'blue',player:'Faker',champion:'Azir'}); break;
+    case 'm-triple': pushMoment({kind:'multikill',side:'red',player:'Chovy',champion:'Akali',streak:3,label:'TRIPLE KILL'}); break;
+    case 'm-baron': pushMoment({kind:'baron',side:'blue',stolen:true}); d.buffs=[{kind:'baron',side:'blue',endsAt:d.gameTime+180}]; d.blue.barons++; break;
+    case 'm-drake': pushMoment({kind:'dragon',side:'red',dragon:'Fire'}); d.red.dragons.push('Fire'); break;
+    case 'm-item': pushMoment({kind:'item',side:'blue',player:'Faker',champion:'Azir',itemId:3089,item:"Rabadon's Deathcap"}); break;
+    case 'gold-graph': showGoldGraph(10); break;
     case 'src-ocr': d.ocr={source:'ocr'}; break;
   }
   render(d); devModeLabel();

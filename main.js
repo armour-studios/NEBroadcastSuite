@@ -1,4 +1,6 @@
 const path = require('path');
+// Windows gets the multi-size .ico: a 1024px PNG scaled down to the taskbar left the mark tiny.
+const APP_ICON = path.join(__dirname, 'assets', process.platform === 'win32' ? 'installer/app.ico' : 'app-icon.png');
 const fs = require('fs');
 const os = require('os');
 const { readConsoleMessage } = require('./backend/console-message');
@@ -200,7 +202,7 @@ function syncRlHideNativeUiHotkey() {
 }
 
 function createTray() {
-  const iconPath = path.join(__dirname, 'assets', 'app-icon.png');
+  const iconPath = APP_ICON;
   let icon;
   try {
     icon = nativeImage.createFromPath(iconPath);
@@ -280,7 +282,7 @@ function createControlPanel() {
     minHeight: 600,
     show: false,   // paint fully before showing to eliminate white-flash
     title: 'NE | Broadcast Studio',
-    icon: path.join(__dirname, 'assets', 'app-icon.png'),
+    icon: APP_ICON,
     backgroundColor: '#0b0c0f',
     // Frameless: drop the OS title bar so our header sits at the very top, but keep
     // the native min/max/close buttons overlaid at the top-right (no custom IPC needed).
@@ -299,6 +301,13 @@ function createControlPanel() {
     }
   });
   controlPanel.loadFile(path.join(__dirname, 'control-panel', 'index.html'));
+  // A framed page (or a bad link) must never replace the panel: whatever loads here gets the preload.
+  // Web links open in the browser instead.
+  controlPanel.webContents.on('will-navigate', (e, url) => {
+    if (String(url).startsWith('file:')) return;
+    e.preventDefault();
+    if (/^https?:\/\//i.test(url)) require('electron').shell.openExternal(url);
+  });
   // Tell the launcher when the studio is actually painted. Its load animation used to be a fixed
   // 5s sleep that started AFTER sign-in resolved — dead time bolted onto every launch whether the
   // panel was ready in 400ms or still loading at 6s. Now the animation covers this instead.
@@ -415,15 +424,33 @@ function createControlPanel() {
     app.quit();
   });
 
-  controlPanel.webContents.session.setPermissionRequestHandler((webContents, permission, callback) => {
-    callback(true);
+  // Permissions by origin. The panel embeds pages it does not control (facecam preview URLs the
+  // producer types, VDO.Ninja consoles), so granting everything to every frame handed camera, mic,
+  // screen capture, clipboard and external-protocol launches to any framed page.
+  controlPanel.webContents.session.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    callback(permissionAllowed(permission, (details && (details.requestingUrl || details.securityOrigin)) || ''));
   });
   // getUserMedia in cross-origin iframes (e.g. embedded VDO.ninja director consoles in the
   // Director Control Center) also goes through a synchronous permission CHECK, which Electron
   // denies for non-main frames by default. Grant media/display so the consoles can connect.
-  controlPanel.webContents.session.setPermissionCheckHandler((webContents, permission) => {
-    return ['media', 'mediaKeySystem', 'camera', 'microphone', 'audioCapture', 'videoCapture', 'display-capture', 'clipboard-read', 'clipboard-sanitized-write'].includes(permission);
+  controlPanel.webContents.session.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+    return permissionAllowed(permission, requestingOrigin || '');
   });
+}
+
+// The app's own pages (the panel is file://, overlays and the API are on localhost) may use what
+// the panel needs; VDO.Ninja may use camera / mic / screen share; every other origin gets nothing.
+const PERM_OWN = new Set(['media', 'mediaKeySystem', 'camera', 'microphone', 'audioCapture', 'videoCapture', 'display-capture',
+  'clipboard-read', 'clipboard-sanitized-write', 'notifications', 'fullscreen', 'speaker-selection', 'openExternal', 'window-management']);
+const PERM_VDO = new Set(['media', 'mediaKeySystem', 'camera', 'microphone', 'audioCapture', 'videoCapture', 'display-capture',
+  'clipboard-sanitized-write', 'fullscreen', 'speaker-selection']);
+function permissionAllowed(permission, url) {
+  let u = null;
+  try { u = new URL(String(url)); } catch (e) { return false; }
+  if (u.protocol === 'file:') return PERM_OWN.has(permission);
+  if (u.protocol === 'http:' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname)) return PERM_OWN.has(permission) && permission !== 'openExternal';
+  if (u.protocol === 'https:' && /(^|\.)(vdo|obs)\.ninja$/i.test(u.hostname)) return PERM_VDO.has(permission);
+  return false;
 }
 
 // ── Popout windows (opened via IPC from the control panel) ──────────────────
@@ -436,7 +463,7 @@ function setupPopoutHandler() {
     const authWin = new BrowserWindow({
       width: 500, height: 760,
       title: 'Sign in with Discord',
-      icon: path.join(__dirname, 'assets', 'app-icon.png'),
+      icon: APP_ICON,
       backgroundColor: '#111318',
       parent: controlPanel,
       modal: false,
@@ -474,7 +501,7 @@ function setupPopoutHandler() {
     const authWin = new BrowserWindow({
       width: 520, height: 780,
       title: 'Sign in with Twitch',
-      icon: path.join(__dirname, 'assets', 'app-icon.png'),
+      icon: APP_ICON,
       backgroundColor: '#18181b',
       parent: controlPanel,
       modal: false,
@@ -521,7 +548,7 @@ function setupPopoutHandler() {
       minWidth: isTimer ? 320 : 640, minHeight: isTimer ? 380 : 400,
       alwaysOnTop: isTimer,
       title: 'NE | ' + label,
-      icon: path.join(__dirname, 'assets', 'app-icon.png'),
+      icon: APP_ICON,
       backgroundColor: '#0b0c0f',
       titleBarStyle: 'hidden',
       titleBarOverlay: { color: 'rgba(0,0,0,0.40)', symbolColor: '#ffffff', height: 36 },

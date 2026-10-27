@@ -243,7 +243,7 @@ function lgRenderTeams() {
     const pct = cap > 0 ? Math.min((starterUsed / cap) * 100, 110) : 0;
     const over = cap > 0 && starterUsed > cap;
     const capBar = isSalary && cap > 0 ? `<div class="lg2-cap-bar-wrap">
-      <div class="lg2-cap-label"><span>Rating used (starters)</span><span>${starterUsed} / ${cap}${over ? ' ⚠ over' : ''}</span></div>
+      <div class="lg2-cap-label"><span>Rating used (starters)</span><span>${starterUsed} / ${cap}${over ? ' (over the cap)' : ''}</span></div>
       <div class="lg2-cap-bar"><div class="lg2-cap-bar-fill${over ? ' over' : ''}" style="width:${Math.min(pct,100)}%"></div></div>
     </div>` : '';
     const st = stById[tm.id] || {};
@@ -2855,7 +2855,7 @@ el('lg-new')?.addEventListener('click', () => { const l = lgNewLeague(); lgLeagu
 el('lg-startgg-import')?.addEventListener('click', () => {
   const input = (el('lg-startgg-slug')?.value || '').trim();
   if (!input) { showToast('Paste a start.gg event URL or slug first.', '#f59e0b'); return; }
-  if (!currentState.startgg?.hasToken) { showToast('Add your Start.gg API token in Marketplace → Integrations first.', '#f59e0b'); return; }
+  if (!currentState.startgg?.hasToken) { showToast('Add your start.gg API token in ' + appsPath('start.gg') + ' first.', '#f59e0b'); openAppCard('startgg'); return; }
   send('create_league_from_startgg', { input });
   lgStatus('Importing league from start.gg (teams + rosters)…');
 });

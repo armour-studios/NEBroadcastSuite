@@ -205,6 +205,7 @@ html[data-ui="modern"] .mx-ws {
 html[data-ui="modern"] .mx-ws:hover { background: var(--surface2); border-color: var(--border-strong); }
 html[data-ui="modern"] .mx-ws-logo { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: rgba(255,255,255,.05); color: var(--muted); }
 html[data-ui="modern"] .mx-ws-logo img { width: 24px; height: 24px; object-fit: contain; }
+html[data-ui="modern"] .mx-ws-logo:not(.is-event) img { filter: brightness(0) invert(1); }   /* game logo stand-in: white like every game mark */
 /* A real event logo fills the tile (game icons stay small and centred). */
 html[data-ui="modern"] .mx-ws-logo.is-event { overflow: hidden; background: rgba(255,255,255,.04); }
 html[data-ui="modern"] .mx-ws-logo.is-event img { width: 100%; height: 100%; object-fit: contain; padding: 3px; box-sizing: border-box; }
@@ -223,6 +224,8 @@ html[data-ui="modern"] .mx-group-chev { flex: 0 0 auto; width: 14px; height: 14p
 html[data-ui="modern"] .mx-group:hover .mx-group-chev, html[data-ui="modern"] .mx-group:focus-visible .mx-group-chev, html[data-ui="modern"] .mx-group.is-closed .mx-group-chev { opacity: 1; }
 html[data-ui="modern"] .mx-group.is-closed .mx-group-chev { transform: rotate(-90deg); }
 html[data-ui="modern"] .mx-nav-spacer { flex: 1 1 auto; min-height: 14px; }
+/* Sticks to the bottom of the nav's scroll area, which stops above the program bar (see .sidebar-nav below). */
+html[data-ui="modern"] .mx-nav-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; background: var(--mx-chrome); box-shadow: 0 -10px 12px -6px var(--mx-chrome); }
 html[data-ui="modern"] .mx-item {
   position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 40px; padding: 0 10px 0 12px;
   border: 0; border-radius: 10px; background: transparent; color: #aeb2bb; font: inherit; font-size: 14px; font-weight: 600;
@@ -425,8 +428,12 @@ html[data-ui="modern"] .qk-cockpit { padding: 12px; border-radius: 12px; backgro
 html[data-ui="modern"] .qk-os-row { display: flex; align-items: center; gap: 10px; min-height: 30px; }
 html[data-ui="modern"] .qk-os-tag {
   flex: 0 0 auto; padding: 3px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: .04em;
-  background: var(--mx-live-soft); color: #ff8080; border: 1px solid rgba(255,59,59,.35);
+  background: var(--surface3, rgba(255,255,255,.06)); color: var(--muted); border: 1px solid var(--border);
 }
+html[data-ui="modern"] .qk-os-tag::before { animation: none; background: currentColor; }
+/* Red only while the stream is out (renderQuickPanel sets is-live). */
+html[data-ui="modern"] .qk-os-tag.is-live { background: var(--mx-live-soft); color: #ff8080; border-color: rgba(255,59,59,.35); }
+html[data-ui="modern"] .qk-os-tag.is-live::before { animation: qkOsPulse 2s ease-in-out infinite; }
 html[data-ui="modern"] .qk-os-scene { font-size: 15px; font-weight: 700; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Popped out: the window is the dock. */
 html[data-ui="modern"] body.popout-qrail .qrail { width: 100vw !important; flex-basis: 100vw !important; border-left: 0; }
@@ -588,7 +595,7 @@ html[data-ui="modern"] .mx-team-logo {
 html[data-ui="modern"] .mx-team-logo img { max-width: 72%; max-height: 72%; object-fit: contain; }
 html[data-ui="modern"] .mx-team-text { position: relative; min-width: 0; }
 html[data-ui="modern"] .mx-team-side { font-size: 12px; font-weight: 700; color: var(--team, var(--muted)); margin-bottom: 4px; }
-html[data-ui="modern"] .mx-team-name { font-size: 22px; font-weight: 800; line-height: 1.15; color: var(--text); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+html[data-ui="modern"] .mx-team-name { font-size: 22px; font-weight: 800; line-height: 1.15; color: var(--text); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word; word-break: normal; }
 html[data-ui="modern"] .mx-score { display: flex; align-items: center; gap: 14px; }
 html[data-ui="modern"] .mx-score-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 html[data-ui="modern"] .mx-score-num {
@@ -1044,7 +1051,6 @@ html[data-ui="modern"] .mx-wp-sub { margin: 22px 0 10px; font-size: 13px; font-w
 html[data-ui="modern"] .mx-wp-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--border); }
 /* Tiles: templates, games, brand kits */
 html[data-ui="modern"] .mx-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
-html[data-ui="modern"] .mx-tiles--games { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 html[data-ui="modern"] .mx-tile {
   position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 76px; padding: 14px; border-radius: 14px; cursor: pointer;
   background: var(--surface2); border: 1px solid var(--border); color: var(--text); font: inherit; text-align: left; transition: background .12s, border-color .12s;
@@ -1054,8 +1060,23 @@ html[data-ui="modern"] .mx-tile.is-on { border-color: var(--mx-accent); box-shad
 html[data-ui="modern"] .mx-tile b { font-size: 14px; font-weight: 700; }
 html[data-ui="modern"] .mx-tile span { font-size: 12.5px; color: var(--muted); }
 html[data-ui="modern"] .mx-tile img { width: 30px; height: 30px; object-fit: contain; margin-bottom: 4px; }
-html[data-ui="modern"] .mx-tile--game { flex-direction: row; align-items: center; min-height: 56px; }
-html[data-ui="modern"] .mx-tile--game img { width: 26px; height: 26px; margin: 0; }
+/* Game picker: the header's searchable game-dd, sized as a form field (scales to any number of games) */
+html[data-ui="modern"] .mx-gamepick { max-width: 360px; min-width: 0; }
+html[data-ui="modern"] .mx-gamepick .game-dd-trigger {
+  height: 48px; padding: 0 14px; gap: 12px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--border);
+}
+html[data-ui="modern"] .mx-gamepick .game-dd-trigger:hover { background: var(--surface3); border-color: var(--border-strong); }
+html[data-ui="modern"] .mx-gamepick.open .game-dd-trigger { border-color: var(--mx-accent); box-shadow: 0 0 0 1px var(--mx-accent) inset; }
+html[data-ui="modern"] .mx-gamepick .game-dd-trigger .game-dd-logo { width: 26px; height: 26px; }
+html[data-ui="modern"] .mx-gamepick .game-dd-name { font-size: 15px; font-weight: 700; text-transform: none; }
+html[data-ui="modern"] .mx-gamepick .game-dd-caret { width: 16px; height: 16px; color: var(--muted); transition: transform .12s; }
+html[data-ui="modern"] .mx-gamepick.open .game-dd-caret { transform: rotate(180deg); }
+html[data-ui="modern"] .mx-gamepick .game-dd-menu { width: 100%; box-sizing: border-box; padding: 6px; }
+html[data-ui="modern"] .mx-gamepick .game-dd-search { height: 36px; border-radius: 8px; margin-bottom: 6px; }
+html[data-ui="modern"] .mx-gamepick .game-dd-item { padding: 8px 10px; border-radius: 8px; font-size: 14px; }
+html[data-ui="modern"] .mx-gamepick .game-dd-item span { text-transform: none; }
+html[data-ui="modern"] .mx-gamepick .game-dd-item.active { background: var(--mx-accent-soft); }
+html[data-ui="modern"] .mx-gamepick .game-dd-item.kb { outline-color: var(--mx-accent); }
 html[data-ui="modern"] .mx-tile--fresh { border-style: dashed; }
 html[data-ui="modern"] .mx-tile--add { border-style: dashed; background: transparent; }
 /* Fields */
@@ -1071,6 +1092,9 @@ html[data-ui="modern"] .mx-row--end { justify-content: flex-end; margin-top: 26p
 html[data-ui="modern"] .mx-grow { flex: 1 1 220px; min-width: 0; }
 html[data-ui="modern"] .mx-status { padding: 12px 14px; border-radius: 12px; font-size: 13.5px; color: var(--label); background: var(--surface2); border: 1px solid var(--border); line-height: 1.5; }
 html[data-ui="modern"] .mx-status--ok { color: #9ff0be; background: rgba(47,208,111,.08); border-color: rgba(47,208,111,.35); }
+html[data-ui="modern"] .mx-tick.is-carried { color: #fbbf24; opacity: .85; }
+html[data-ui="modern"] .mx-wiz-step.is-carried .mx-wiz-t i { color: #fbbf24; }
+html[data-ui="modern"] .mx-status--bad { color: #ffb4b4; background: rgba(245,101,101,.08); border-color: rgba(245,101,101,.4); }
 html[data-ui="modern"] .mx-status--live { color: #fff; background: var(--mx-live-soft); border-color: rgba(255,59,59,.5); }
 html[data-ui="modern"] .mx-toggles { display: flex; flex-direction: column; gap: 10px; }
 html[data-ui="modern"] .mx-wiz .mx-switch { margin-left: 0; font-size: 13.5px; color: var(--text); }
@@ -1186,8 +1210,10 @@ html[data-ui="modern"] .mx-rail-handle {
 html[data-ui="modern"] .mx-rail-handle svg { width: 15px; height: 15px; transition: transform .16s; }
 html[data-ui="modern"] .mx-rail-handle:hover { background: var(--mx-accent); border-color: var(--mx-accent); color: #fff; }
 html[data-ui="modern"].mx-rail-min .mx-rail-handle svg { transform: rotate(180deg); }
-/* The sidebar runs to the bottom of the window, under the fixed program bar: keep Apps / Settings above it. */
-html[data-ui="modern"] .sidebar-nav { padding-bottom: calc(var(--mx-bottom, 64px) + 12px); }
+/* The sidebar runs to the bottom of the window, under the fixed program bar. Its nav (the scroll area)
+   stops above the bar, so the sticky Apps / Settings footer sits on top of it and the list scrolls
+   fully clear of both. (Padding under the bar instead was not counted in the scroll range.) */
+html[data-ui="modern"] .sidebar-nav { padding-bottom: 8px; margin-bottom: var(--mx-bottom, 64px); }
 @media (max-width: 900px) { html[data-ui="modern"] .mx-rail-handle { display: none; } }
 /* The event name has the card's full width and three lines. */
 html[data-ui="modern"] .mx-ws-event { font-size: 13px; -webkit-line-clamp: 3; }
@@ -2061,7 +2087,7 @@ html[data-ui="modern"] .mx-lo-thumb { flex: 0 0 auto; padding: 0; border: 0; bac
 html[data-ui="modern"] .mx-lo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 html[data-ui="modern"] .mx-lo-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 html[data-ui="modern"] .mx-lo-k { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html[data-ui="modern"] .mx-lo-k img { width: 14px; height: 14px; object-fit: contain; }
+html[data-ui="modern"] .mx-lo-k img { width: 14px; height: 14px; object-fit: contain; filter: brightness(0) invert(1); }
 html[data-ui="modern"] .mx-lo-t b { font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html[data-ui="modern"] .mx-lo-acts { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 2px; }
 html[data-ui="modern"] .mx-lo-on { font-size: 12px; font-weight: 700; color: var(--ok-2, #4ade80); }
@@ -2089,6 +2115,7 @@ html[data-ui="modern"] .mx-dock-desc { white-space: normal !important; overflow:
 html[data-ui="modern"] #dash-brandkit .dbk-sponsors { overflow: hidden !important; scrollbar-width: none; }
 html[data-ui="modern"] #dash-brandkit .dbk-sponsors::-webkit-scrollbar { display: none; }
 html[data-ui="modern"] .mx-lo-acts .mx-link { margin: 0; width: auto; text-align: left; }
+html[data-ui="modern"] .mx-lo-acts .mx-lo-set { display: inline-flex; align-items: center; gap: 5px; }
 html[data-ui="modern"] .mx-home-row-text b a { color: inherit; text-decoration: none; } html[data-ui="modern"] .mx-home-row-text b a:hover { text-decoration: underline; } html[data-ui="modern"] div.mx-home-row .mx-home-cta-chip { border: 0; cursor: pointer; font-family: inherit; background: var(--mx-accent-soft, rgba(61,139,255,.14)); padding: 5px 12px; border-radius: 999px; }
 
 /* Pop-out dock window: the window IS the dock. No page column beside it (it showed as a 37px strip),
@@ -2333,3 +2360,74 @@ html[data-ui="modern"] .gfx-body > .gfx-sidenav > * { flex-shrink: 0 !important;
 
 /* In the Graphics drawer the picker sits in the drawer's own scroll: static, as before. */
 html[data-ui="modern"] .mx-dr-body .gfx-body > .gfx-sidenav { position: static !important; max-height: none !important; overflow: visible !important; }
+
+/* ── Graphics editor: fields near the top, the header pinned (redesign 2026-10-16) ── */
+/* On air now and the auto-cut switch share one line. */
+html[data-ui="modern"] .gfx-top { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+html[data-ui="modern"] .gfx-top > .mx-gfx-live { flex: 1 1 240px; margin: 0; padding-top: 9px; padding-bottom: 9px; }
+html[data-ui="modern"] .gfx-top > .gfx-top-bar { flex: 0 0 auto; margin: 0; padding: 0; }
+html[data-ui="modern"] .gfx-top > #gfx-eventbar { flex: 1 1 100%; }
+html[data-ui="modern"] .gfx-top > .gfx-body { flex: 1 1 100%; min-width: 0; }
+/* overflow: hidden made the column its own sticky container, so the header never pinned. clip still clips. */
+html[data-ui="modern"][data-mx-view="graphics"] #gfx-settings-col { overflow: clip; }
+/* The event bar only on graphics that use event data. */
+html[data-ui="modern"][data-mx-view="graphics"]:not([data-gfx-key="bracket"]):not([data-gfx-key="standings"]):not([data-gfx-key="schedule"]):not([data-gfx-key="ticker"]):not([data-gfx-key="spotlight"]) #gfx-eventbar { display: none !important; }
+/* The scene header (name, on-air state, Save / Hide / Show) stays at the top while you edit. */
+html[data-ui="modern"][data-mx-view="graphics"] .gfx-settings-col > .gfx-scene-head { position: sticky; top: 0; z-index: 6; background: var(--surface, #111317); padding-top: 12px; margin-top: -12px; box-shadow: 0 10px 14px -14px rgba(0,0,0,.8); }
+html[data-ui="modern"] .mx-gfx-act { display: flex; gap: 6px; margin-left: auto; }
+
+/* Dashboard cockpit (Run the show): Studio Mode Preview chip + Take; the tour invite steps aside. */
+html[data-ui="modern"] .mx-pgm-chip.is-preview { background: rgba(245,158,11,.16); border-color: #f59e0b; color: #fbbf24; }
+html[data-ui="modern"] .mx-pgm-take { height: 32px; padding: 0 16px; border-radius: 9px; background: var(--mx-live); border: 1px solid var(--mx-live); color: #fff; font: inherit; font-size: 12.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
+html[data-ui="modern"] .mx-pgm-take:disabled { opacity: .4; cursor: default; }
+html[data-ui="modern"][data-cr-mode="run"][data-mx-view="live"] #dash-tour-cta { display: none !important; }
+html[data-ui="modern"] .mx-rl-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+html[data-ui="modern"] .mx-rl-act[hidden] { display: none; }
+html[data-ui="modern"] .mx-rl-k { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-right: auto; }
+html[data-ui="modern"] .mx-rl-act .mx-btn.is-on { color: #fbbf24; border-color: rgba(245,158,11,.45); }
+/* Run the show: the hero first, then the brand bar, then the cards (#mx-cr and #dash-grid are order 1). */
+html[data-ui="modern"][data-cr-mode="run"][data-mx-view="live"] #tab-principal-content > #dash-brandkit { order: 1; }
+html[data-ui="modern"] .mx-team-name[data-len="l"] { font-size: 18px; }
+html[data-ui="modern"] .mx-team-name[data-len="xl"] { font-size: 15px; }
+
+/* Brand kit editor as a page (Modern): fills the main column; index | form | preview. */
+html[data-ui="modern"] #brand-editor-modal.bk-page { inset: auto; position: fixed; padding: 0; background: var(--bg); z-index: 900; align-items: stretch; justify-content: stretch; }
+html[data-ui="modern"] #brand-editor-modal.bk-page .mp-box { width: 100%; max-width: none; max-height: none; height: 100%; border: 0; border-radius: 0; box-shadow: none; display: grid; grid-template-columns: 190px minmax(0, 1fr) 300px; grid-template-rows: auto minmax(0, 1fr) auto; }
+html[data-ui="modern"] #brand-editor-modal.bk-page .mp-head { grid-column: 1 / -1; padding: 18px 28px; }
+html[data-ui="modern"] #brand-editor-modal.bk-page #brand-editor-title { font-size: 22px !important; }
+html[data-ui="modern"] #brand-editor-modal.bk-page .mp-foot { grid-column: 1 / -1; padding: 12px 28px; }
+html[data-ui="modern"] #brand-editor-modal.bk-page .bk-body { grid-column: 2; padding: 8px 28px 40px !important; }
+html[data-ui="modern"] #brand-editor-modal:not(.bk-page) .bk-nav, html[data-ui="modern"] #brand-editor-modal:not(.bk-page) .bk-pv { display: none; }
+html[data-ui="modern"] .bk-nav { grid-column: 1; display: flex; flex-direction: column; gap: 2px; padding: 10px 10px 10px 22px; overflow-y: auto; border-right: 1px solid var(--border); }
+html[data-ui="modern"] .bk-nav-btn { text-align: left; padding: 8px 10px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+html[data-ui="modern"] .bk-nav-btn:hover { color: var(--text); background: var(--surface2); }
+html[data-ui="modern"] .bk-nav-btn.is-on { color: var(--text); background: var(--surface3); }
+html[data-ui="modern"] .bk-pv { grid-column: 3; padding: 14px 22px 14px 18px; overflow-y: auto; border-left: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+html[data-ui="modern"] .bkp-k { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+html[data-ui="modern"] .bkp-card { border-radius: 12px; overflow: hidden; background: #0b0d10; border: 1px solid var(--border); }
+html[data-ui="modern"] .bkp-bar { height: 6px; background: linear-gradient(90deg, var(--bk-col), var(--bk-acc)); }
+html[data-ui="modern"] .bkp-id { display: flex; align-items: center; gap: 10px; padding: 12px; }
+html[data-ui="modern"] .bkp-logo { width: 40px; height: 40px; object-fit: contain; }
+html[data-ui="modern"] .bkp-id b { display: block; font-size: 15px; font-weight: 800; color: #fff; overflow-wrap: break-word; }
+html[data-ui="modern"] .bkp-presented { display: block; font-size: 10px; font-weight: 700; letter-spacing: .08em; color: var(--bk-acc); }
+html[data-ui="modern"] .bkp-score { display: grid; grid-template-columns: 1fr auto auto 1fr; align-items: stretch; margin: 0 12px 12px; border-radius: 8px; overflow: hidden; }
+html[data-ui="modern"] .bkp-t { padding: 8px 10px; font-weight: 800; font-size: 12px; color: #fff; }
+html[data-ui="modern"] .bkp-a { background: var(--bk-col); }
+html[data-ui="modern"] .bkp-b { background: var(--bk-acc); text-align: right; }
+html[data-ui="modern"] .bkp-n { padding: 8px 10px; background: #15181d; color: #fff; font-weight: 800; font-size: 13px; }
+html[data-ui="modern"] .bkp-rail { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #0b0d10; border: 1px solid var(--border); min-height: 48px; }
+html[data-ui="modern"] .bkp-rail-lbl { font-size: 10px; font-weight: 800; letter-spacing: .08em; color: var(--bk-acc); white-space: nowrap; }
+html[data-ui="modern"] .bkp-rail-lbl[hidden] { display: none; }
+html[data-ui="modern"] .bkp-rail-logos { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+html[data-ui="modern"] .bkp-rail-logos img { height: 22px; max-width: 70px; object-fit: contain; }
+html[data-ui="modern"] .bkp-empty { font-size: 12px; color: var(--muted); }
+html[data-ui="modern"] .bkp-note { font-size: 11.5px; color: var(--muted); line-height: 1.45; margin: 0; }
+@media (max-width: 1100px) {
+  html[data-ui="modern"] #brand-editor-modal.bk-page .mp-box { grid-template-columns: 170px minmax(0, 1fr); }
+  html[data-ui="modern"] .bk-pv { display: none; }
+}
+@media (max-width: 760px) {
+  html[data-ui="modern"] #brand-editor-modal.bk-page .mp-box { grid-template-columns: minmax(0, 1fr); }
+  html[data-ui="modern"] .bk-nav { display: none; }
+  html[data-ui="modern"] #brand-editor-modal.bk-page .bk-body { grid-column: 1; padding: 8px 16px 40px !important; }
+}

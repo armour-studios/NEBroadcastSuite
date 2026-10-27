@@ -1,4 +1,4 @@
-# OBS scene collection — NE Broadcast Suite
+# OBS scene collection — Broadcast Studio
 
 `NE-Broadcast-Suite.json` is a ready-to-use OBS Studio scene collection (v2 format). Every
 scene is built from 1920×1080 browser sources pointing at the suite's overlays on

@@ -136,7 +136,7 @@ module.exports = function registerStatsAnalyticsRoutes(c) {
   // YouTube channel stats — subscriber count, video views, recent uploads, live viewer count
   app.get('/api/youtube/stats', async (req, res) => {
     if (!ctx.socialPublisher) return res.status(503).json({ ok: false, message: 'Social publisher not initialised.' });
-    if (!ctx.socialPublisher.getConnections().youtube.connected) return res.status(400).json({ ok: false, needsConnect: true, message: 'YouTube not connected — connect via Settings → Social.' });
+    if (!ctx.socialPublisher.getConnections().youtube.connected) return res.status(400).json({ ok: false, needsConnect: true, message: 'YouTube stats are not available: this version has no YouTube connection.' });
     try {
       const data = await ctx.socialPublisher.getYouTubeStats();
       if (!data) return res.status(400).json({ ok: false, needsConnect: true, message: 'YouTube not connected.' });

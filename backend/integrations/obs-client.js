@@ -1,4 +1,5 @@
 const { OBSWebSocket, EventSubscription } = require('obs-websocket-js');
+const { friendlyObsError } = require('./obs-errors');
 
 /**
  * Thin wrapper around obs-websocket-js (v5 / OBS 28+ WebSocket 5 protocol).
@@ -210,7 +211,7 @@ function createObsClient({
 
   // Surface socket-level errors instead of letting them go unhandled
   obs.on('ConnectionError', (err) => {
-    lastError = err && err.message ? err.message : String(err);
+    lastError = friendlyObsError(err, cfg.url);
     emit();
   });
 
@@ -263,8 +264,8 @@ function createObsClient({
       if (gen !== connectGen) throw e;   // superseded: the newer attempt decides reconnects
       connecting = false;
       connected = false;
-      lastError = e && e.message ? e.message : String(e);
-      console.warn('[OBS] connect failed: ' + lastError);
+      lastError = friendlyObsError(e, cfg.url);   // what to do, not "connect ECONNREFUSED ..."
+      console.warn('[OBS] connect failed: ' + (e && e.message ? e.message : String(e)));
       emit();
       scheduleReconnect();
       throw e;

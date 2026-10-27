@@ -112,6 +112,16 @@ site.listen(SITE_PORT, '127.0.0.1', async () => {
     r = await request('GET', '/api/oauth/twitch/callback');
     ok(r.status === 200 && /\/api\/oauth\/twitch\/apply-token/.test(r.text), 'implicit callback page is served', r.status);
 
+    // 4b. Login CSRF: a token for a sign-in the app never started is refused (any web page could
+    // otherwise open the callback with its own token and swap the linked account).
+    ok(/state: params\.get\('state'\)/.test(r.text), 'the callback page passes Twitch\'s state back');
+    r = await request('POST', '/api/oauth/twitch/apply-token', { accessToken: 'attacker-token' });
+    ok(r.status === 403, 'no state -> refused', r.status);
+    r = await request('POST', '/api/oauth/twitch/apply-token', { accessToken: 'attacker-token', state: 'forged123' });
+    ok(r.status === 403, 'unknown state -> refused', r.status);
+    r = await request('GET', '/api/oauth/twitch/callback?code=x&state=temp-abc1234');
+    ok(/Connection failed/.test(r.text) && /Unknown or expired sign-in session/.test(r.text), 'a temp- state no longer skips the check');
+
     // 5. Any other code-exchange failure still shows the failure page (no redirect loop).
     siteConfigured = true;
     r = await request('GET', '/api/oauth/twitch/callback?code=bad&state=' + encodeURIComponent(j.sessionId));

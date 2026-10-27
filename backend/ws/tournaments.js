@@ -17,6 +17,8 @@ let
   syncLinkedChallongeTournament, syncSheets, touchMyEvents, wsSend;
 let ctx;
 
+// Any pasted Challonge link or 'subdomain/url' -> the API id ('leaguetrolli-LTPG2' for community tournaments).
+const { normalizeChallongeId } = require('../platforms/challonge-id');
 const handlers = {
   site_event_load(msg, ws) {
     const d = msg.data || {};
@@ -146,8 +148,12 @@ const handlers = {
     if (typeof d.apiKey === 'string' && d.apiKey.trim()) {
       ctx.riotApiKey = d.apiKey.trim();
       state.riot.lastError = null;
+      // A new key is untested until riot_test passes (the card says so, instead of "connected").
+      state.riot.keySavedAt = new Date().toISOString();
+      state.riot.lastOkAt = null;
+      state.riot.lastCheckAt = null;
     }
-    if (d.clearKey) { ctx.riotApiKey = ''; state.riot.lastError = null; state.riot.lastPlayer = null; state.riot.lastCheckAt = null; }
+    if (d.clearKey) { ctx.riotApiKey = ''; state.riot.lastError = null; state.riot.lastPlayer = null; state.riot.lastCheckAt = null; state.riot.keySavedAt = null; state.riot.lastOkAt = null; }
     state.riot.keyKind = riot.keyKind(ctx.riotApiKey);
     saveAppState();
     broadcastFullState();
@@ -163,7 +169,9 @@ const handlers = {
       const res = await riot.checkKey(ctx.riotApiKey, state.riot.platform);
       state.riot.lastCheckAt = new Date().toISOString();
       state.riot.lastError = res.ok ? null : res.error;
+      if (res.ok) state.riot.lastOkAt = state.riot.lastCheckAt;
       state.riot.keyKind = riot.keyKind(ctx.riotApiKey);
+      saveAppState();
       broadcastFullState();
       sendWs(ws, { type: 'riot-result', data: {
         ok: !!res.ok,
@@ -377,7 +385,7 @@ const handlers = {
   set_challonge_settings(msg, ws) {
     const p = msg.data || {};
     state.challonge.enabled = !!p.enabled;
-    state.challonge.tournamentSlug = (p.tournamentSlug || '').trim();
+    state.challonge.tournamentSlug = normalizeChallongeId(p.tournamentSlug);
     if (typeof p.apiKey === 'string' && p.apiKey.trim()) ctx.challongeApiKey = p.apiKey.trim();
     // Poll interval, floored at 15s. Challonge's free plan allows 500 requests a MONTH and each
     // poll costs three, so this is the dial a producer on a free key needs — see challongeSpend().
@@ -449,7 +457,7 @@ const handlers = {
   },
 
   load_challonge_tournament(msg, ws) {
-    const slug = (msg.data?.slug || state.challonge.tournamentSlug || '').trim();
+    const slug = normalizeChallongeId(msg.data?.slug || state.challonge.tournamentSlug);
     if (!slug) { ws.send(JSON.stringify({ type: 'challonge-result', data: { ok: false, message: 'No tournament slug provided.' } })); return; }
     if (!ctx.challongeApiKey) { ws.send(JSON.stringify({ type: 'challonge-result', data: { ok: false, message: 'Challonge API key not configured.' } })); return; }
     (async () => {
@@ -516,7 +524,7 @@ const handlers = {
   },
 
   import_challonge_teams(msg, ws) {
-    const slug = (msg.data?.slug || state.challonge.tournamentSlug || '').trim();
+    const slug = normalizeChallongeId(msg.data?.slug || state.challonge.tournamentSlug);
     if (!slug || !ctx.challongeApiKey) { ws.send(JSON.stringify({ type: 'challonge-result', data: { ok: false, message: 'API key and tournament slug required.' } })); return; }
     (async () => {
       try {
@@ -542,7 +550,7 @@ const handlers = {
     const evLink = (Array.isArray(state.myEvents) ? state.myEvents : []).find(e => e.id === eventId);
     if (!evLink) { ws.send(JSON.stringify({ type: 'link-result', data: { ok: false, message: 'Event not found.' } })); return; }
     if (!ctx.challongeApiKey) { ws.send(JSON.stringify({ type: 'link-result', data: { ok: false, message: 'Add your Challonge API key under Apps > Challonge first.' } })); return; }
-    const lSlug = (challongeSlug || '').trim();
+    const lSlug = normalizeChallongeId(challongeSlug);
     if (!lSlug) { ws.send(JSON.stringify({ type: 'link-result', data: { ok: false, message: 'No tournament slug provided.' } })); return; }
     (async () => {
       try {
@@ -660,7 +668,10 @@ const handlers = {
   },
 
   load_nxgen_event(msg, ws) {
-    const slug = (msg.data?.slug || state.nxgen.eventSlug || '').trim();
+    // A pasted NXGEN link (nxgen.pro/events/<slug>/bracket) -> its event slug; a slug stays as it is.
+    let slug = (msg.data?.slug || state.nxgen.eventSlug || '').trim();
+    const nx = slug.match(/nxgen\.pro\/(?:[a-z]{2}\/)?(?:events?|tournaments?)\/([^/?#\s]+)/i);
+    if (nx) slug = decodeURIComponent(nx[1]);
     if (!slug) { ws.send(JSON.stringify({ type: 'nxgen-result', data: { ok: false, message: 'No event slug provided.' } })); return; }
     if (!ctx.nxgenApiKey) { ws.send(JSON.stringify({ type: 'nxgen-result', data: { ok: false, message: 'No NXGEN API key yet. Add it under Apps > NXGEN.' } })); return; }
     (async () => {

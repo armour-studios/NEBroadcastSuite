@@ -364,6 +364,13 @@ function applyState(data) {
 
   // Main Banner (global fallback — uses data.mainBanner, not the kit-aware data.banner)
   const mainBanner = data.mainBanner || data.banner;
+  // Which banner is on air: this one only while no client kit is live (UX-42).
+  const bInUse = el('banner-default-inuse');
+  if (bInUse) {
+    const liveKit = data.activeBrandKitId && (data.brandKits || []).find((k) => k && k.id === data.activeBrandKitId);
+    bInUse.textContent = liveKit ? 'Not in use: ' + (liveKit.name || 'a brand kit') + ' is live, so its banner and interval apply' : 'In use now';
+    bInUse.dataset.on = liveKit ? '0' : '1';
+  }
   if (mainBanner) {
     const cbVisible = el('check-banner-visible');
     if (cbVisible && document.activeElement !== cbVisible) cbVisible.checked = !!mainBanner.visible;
@@ -454,6 +461,7 @@ function applyState(data) {
   _ap('renderCustomOverlayManager', () => { renderCustomOverlayManager(data); });
   _ap('renderBrands', () => { renderBrands(data); });
   _ap('renderDashBrandKit', () => { renderDashBrandKit(data); });
+  _ap('renderRlStatsApi', () => { if (typeof renderRlStatsApi === 'function') renderRlStatsApi(data); });
   _ap('renderCasterDeskSponsors', () => { renderCasterDeskSponsors(data); });
   _ap('renderPreshowGfxPanel', () => { renderPreshowGfxPanel(data); });
   _ap('renderAdSponsorPickers', () => { renderAdSponsorPickers(data); });
@@ -659,6 +667,8 @@ function syncTeamCard(side, teamData) {
   // producer is mid-edit in the field.
   const abbrEl = el(`input-abbr-${side}`);
   if (abbrEl && document.activeElement !== abbrEl) abbrEl.value = teamData.abbr || '';
+  // Blank = auto: show the tag that will actually air.
+  if (abbrEl && typeof neTeamAbbr === 'function') { const auto = neTeamAbbr({ name: teamData.name }); abbrEl.placeholder = auto ? auto + ' (auto)' : 'AUTO'; }
   if (colorEl && document.activeElement !== colorEl) {
     const displayColor = teamData.ownColor || teamData.color;
     if (displayColor) colorEl.value = displayColor;

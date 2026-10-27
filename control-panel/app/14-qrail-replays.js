@@ -2511,6 +2511,18 @@ function applyTwitchState(twitch) {
     // Not connected
     if (statusEl) statusEl.innerHTML = '<svg viewBox="0 0 24 24" width="9" height="9" style="vertical-align:middle"><circle cx="12" cy="12" r="12" fill="#f56565"/></svg> Not Connected';
     if (loginPanel) loginPanel.style.display = 'block';
+    // Chat dock: say why there is no chat and offer the fix, rather than 'Connecting...' forever.
+    const chatSt = el('chat-connection-status'), chatLd = el('chat-loading');
+    if (chatSt) chatSt.style.display = 'none';
+    if (chatLd) {
+      chatLd.style.display = 'inline'; chatLd.style.color = '';
+      chatLd.innerHTML = "Twitch isn't connected. <button type=\"button\" class=\"btn btn-sm btn-primary\" data-chat-connect style=\"margin-left:6px;\">Connect</button>";
+      const cb = chatLd.querySelector('[data-chat-connect]');
+      if (cb) cb.addEventListener('click', () => {
+        el('tab-integrations')?.click();
+        setTimeout(() => document.querySelector('.int-card[data-card="twitch"]')?.click(), 30);
+      });
+    }
     if (tokenDisplay) tokenDisplay.style.display = 'none';
 
     ['twitch-eventsub-section', 'twitch-chat-section', 'twitch-stream-section'].forEach(id => {

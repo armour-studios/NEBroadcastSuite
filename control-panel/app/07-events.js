@@ -212,8 +212,21 @@ let _evSelectedSlug = '';   // slug of the tournament chosen from the dashboard 
 // with logos), build the bracket, and populate the stream queue. Multi-event tournaments
 // return a picker (handled by the event-result message).
 let _evLoadTimer = null;
+let _sggPendingLoad = null;   // a link pasted before the token was saved (retried by sggRetryPendingLoad)
+function sggRetryPendingLoad() {
+  if (!_sggPendingLoad || !currentState.startgg?.hasToken) return;
+  const p = _sggPendingLoad; _sggPendingLoad = null;
+  showToast('start.gg token saved. Loading the event you pasted...', '#22c55e', 4000);
+  loadStartggEvent(p.input, p.displayName);
+}
 function loadStartggEvent(input, displayName) {
-  if (!currentState.startgg?.hasToken) { showToast('Add your Start.gg API token in Marketplace → Integrations first.', '#f59e0b'); return; }
+  if (!currentState.startgg?.hasToken) {
+    // Take the producer to the token field and load this link as soon as a token is saved.
+    _sggPendingLoad = (input || '').trim() ? { input: (input || '').trim(), displayName } : null;
+    showToast('start.gg needs an API token first. Paste it in the start.gg card' + (_sggPendingLoad ? '; this event loads as soon as it is saved.' : '.'), '#f59e0b', 7000);
+    openAppCard('startgg');
+    return;
+  }
   const url = (input || '').trim();
   if (!url) { showToast('Paste a start.gg link or pick a tournament first.', '#f59e0b'); return; }
   console.info('[start.gg] load_startgg_url →', url);
@@ -729,7 +742,7 @@ function evRenderDropdown() {
   box.innerHTML = '';
 
   if (!currentState.startgg?.hasToken) {
-    box.innerHTML = '<div class="ev-dropdown-msg" style="color:#f59e0b;"><svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> Add a start.gg API token in Marketplace → Integrations first.</div>';
+    box.innerHTML = '<div class="ev-dropdown-msg" style="color:#f59e0b;"><svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> Add a start.gg API token first: ' + appsPath('start.gg') + '.</div>';
     box.style.display = 'block';
     return;
   }
@@ -1424,7 +1437,7 @@ function renderNxgenDropdown(events, filterQuery) {
       }
       if (_evFaceitMyComps.length) { renderFaceitDropdown(_evFaceitMyComps, (query || '').toLowerCase(), true); return; }
       if (!query) {
-        resultsDiv.innerHTML = '<div class="ev-dropdown-msg">Type to search FACEIT championships, or paste a championship / hub link.<br><span style="opacity:.7;">Set your organiser name in Marketplace ▸ Integrations ▸ FACEIT to list your own competitions here.</span></div>';
+        resultsDiv.innerHTML = '<div class="ev-dropdown-msg">Type to search FACEIT championships, or paste a championship / hub link.<br><span style="opacity:.7;">Set your organiser name in ' + appsPath('FACEIT') + ' to list your own competitions here.</span></div>';
         return;
       }
       const found = await post('/api/faceit/search', { name: query, limit: 30 });

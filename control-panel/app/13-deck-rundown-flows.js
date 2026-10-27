@@ -18,7 +18,7 @@ if (!localStorage.getItem(DECK_KEY)) {
     { id: deckId(), type: 'view', target: 'scoreboard', label: 'Scoreboard', color: '#3b82f6' },
     { id: deckId(), type: 'trigger', target: 'breakScreen', label: 'Countdown', color: '#f59e0b' },
     { id: deckId(), type: 'trigger', target: 'winner', label: 'Winner', color: '#22c55e' },
-    { id: deckId(), type: 'trigger', target: 'intro', label: 'Line-up', color: '#22c55e' },
+    { id: deckId(), type: 'trigger', target: 'intro', label: GFX_NAMES.intro, color: '#22c55e' },
   ];
 }
 window._deck = _deck;
@@ -41,7 +41,7 @@ function deckFire(b) {
   else if (b.type === 'countdown') { send('set_break', { visible: true, seconds: Math.max(1, b.hold || 60), title: b.label || 'STARTING SOON' }); }
 }
 
-const DECK_ICONS = { scene: '▦', trigger: '✦', view: '▣', audio: '♪', source: '▥', playout: '▶', flow: '⚡', countdown: '⏱' };
+const DECK_ICONS = { scene: '▦', trigger: '✦', view: '▣', audio: '♪', source: '▥', playout: '▶', flow: '↯', countdown: '◷' };
 function deckTargetLabel(b) {
   if (b.type === 'scene') return b.target || '(no scene)';
   if (b.type === 'trigger') { const m = (typeof BB_TRIGGER_LABELS !== 'undefined' && BB_TRIGGER_LABELS[b.target]) || b.target; return m; }
@@ -311,7 +311,10 @@ function gfxSetPathVal(obj, dotted, val) {
   for (let i = 0; i < parts.length - 1; i++) { if (o[parts[i]] == null) o[parts[i]] = {}; o = o[parts[i]]; }
   o[parts[parts.length - 1]] = val;
 }
-const GFX_KEY2TRIG = { break: 'breakScreen', winner: 'winner', intro: 'intro', veto: 'veto', spotlight: 'watchlist' };
+// On-air tile key -> its Go Live trigger. Teams to Watch is the full-screen board on gfx.html's 'spotlight'
+// layer; the Player Spotlight tile is the in-game HUD's own overlay (set_spotlight) and must never map here:
+// it put the full-screen board over everything and then could not take it down.
+const GFX_KEY2TRIG = { break: 'breakScreen', winner: 'winner', intro: 'intro', veto: 'veto', watchlist: 'watchlist' };
 
 el('credits-pull-shifts')?.addEventListener('click', () => {
   const chosen = el('credits-shift-event')?.value || '';
@@ -380,20 +383,22 @@ function syncCreditsShiftEventSelect() {
   if (prev && (slugs.includes(prev) || prev === '__none__')) sel.value = prev;   // keep the producer's choice
   else if (activeSlug) sel.value = activeSlug;                                    // default to the linked event
 }
-// Punch-up graphics: only one of these can be live at a time — showing one auto-hides whichever
-// other one is live. Casters, Ticker, Sponsor Banner and Teams to Watch are NOT in this set — they
-// run as independent, persistent overlays alongside whatever punch-up graphic is showing.
-const GFX_ONAIR_EXCLUSIVE = new Set(['break', 'winner', 'intro', 'matchup', 'veto', 'draft', 'bracket', 'upcoming', 'standings', 'spotlight', 'teamspot', 'credits']);
+// Punch-up graphics: the layers of gfx.html, only one live at a time — showing one auto-hides whichever
+// other one is live. Casters, Ticker, Sponsor Banner, Player Spotlight and Team Spotlight are NOT in this
+// set: they are their own overlays and run alongside whatever punch-up graphic is showing. (Team
+// Spotlight used to be here: gfx.html has no layer for it, so it blanked the whole source.)
+const GFX_ONAIR_EXCLUSIVE = new Set(['break', 'winner', 'intro', 'matchup', 'veto', 'draft', 'bracket', 'upcoming', 'standings', 'watchlist', 'credits']);
 // overlay/gfx.html's internal LAYER_MAP names "Upcoming Matches" scene as 'schedule', not
 // 'upcoming' — set_gfx_active needs the LAYER_MAP name or gfx.html shows nothing at all even
 // though this board (correctly) thinks the graphic is live.
-const GFX_ONAIR_SCENE_KEY = { upcoming: 'schedule' };
+const GFX_ONAIR_SCENE_KEY = { upcoming: 'schedule', watchlist: 'spotlight' };
 function onairTrig(key) { return (typeof GOLIVE_TRIGGERS !== 'undefined' ? GOLIVE_TRIGGERS : []).find((t) => t.state === GFX_KEY2TRIG[key]); }
 function onairHide(s) { const trig = onairTrig(s.key); if (trig) send(trig.msg, { visible: false }); else send(s.msg, s.hideData || { visible: false }); }
 function onairShow(s) { const trig = onairTrig(s.key); if (trig) send(trig.msg, trig.show()); else send(s.msg, s.showData || { visible: true }); }
 // Resolve whether a scene is currently on — prefers a custom check() over the dot-path, so scenes
 // like Matchup (detected via gfxActive, not a dedicated .visible flag) work correctly.
 function onairIsOn(s, state) { return s.check ? s.check(state) : !!gfxPathVal(state, s.path); }
+window.onairShow = onairShow; window.onairIsOn = onairIsOn;   // Ctrl+K actions (navsearch.js)
 // Auto-cut OBS — the Graphics top bar's armed "cut to this scene when a graphic goes live" switch.
 // Push Live, the Go-Live triggers and the trigger gear all fire this; every on-air surface has to,
 // or a graphic pushed from one board goes live on gfx.html while OBS stays on the previous scene.
@@ -420,7 +425,7 @@ function onairPut(s, on) {
       if (onairIsOn(other, currentState)) { onairHide(other); if (!other.check) gfxSetPathVal(currentState, other.path, false); }
     });
     const liveScene = currentState && currentState.gfxActive;
-    if (liveScene && liveScene !== key) {
+    if (liveScene && liveScene !== key && liveScene !== (GFX_ONAIR_SCENE_KEY[key] || key)) {
       const sm = (typeof window._gfxSceneMeta !== 'undefined') ? window._gfxSceneMeta : {};
       if (sm[liveScene]) gfxHide(liveScene);
     }
@@ -637,7 +642,7 @@ function rdActive() {
 let _rdSegs = rdActive().segs;
 let _rdRunning = false, _rdIdx = -1, _rdTimer = null, _rdEditIdx = -1;
 function rdSave() { rdActive().segs = _rdSegs; try { localStorage.setItem(RDS_KEY, JSON.stringify(_rdStore)); } catch {} }
-const RD_TRIGGERS = [['breakScreen', 'Countdown'], ['winner', 'Winner'], ['intro', 'Line-up'], ['spotlight', 'Teams to Watch'], ['veto', 'Map Veto']];
+const RD_TRIGGERS = [['breakScreen', GFX_NAMES.breakScreen], ['winner', GFX_NAMES.winner], ['intro', GFX_NAMES.intro], ['spotlight', GFX_NAMES.spotlight], ['veto', GFX_NAMES.veto]];
 function rdTargetLabel(seg) {
   if (seg.type === 'scene') return seg.target || '(no scene)';
   if (seg.type === 'trigger') return (RD_TRIGGERS.find((t) => t[0] === seg.target) || [, seg.target])[1];
@@ -668,12 +673,12 @@ function rdRenderDriver() {
   if (!S.hasSegs) {
     set(posEl, ''); set(curEl, 'No segments yet'); set(nextEl, 'Add scenes, triggers, countdowns below');
     if (backBtn) backBtn.disabled = true;
-    if (goBtn) { goBtn.textContent = 'Start'; goBtn.disabled = true; }
+    if (goBtn) { goBtn.textContent = 'Start'; goBtn.disabled = true; goBtn.title = 'Add a segment first'; }
     if (stopBtn) stopBtn.style.display = 'none';
   } else if (!S.running) {
     set(posEl, `0 / ${S.total}`); set(curEl, 'Ready to start'); set(nextEl, S.next ? `First: ${S.next}` : '');
     if (backBtn) backBtn.disabled = true;
-    if (goBtn) { goBtn.textContent = 'Start'; goBtn.disabled = false; }
+    if (goBtn) { goBtn.textContent = 'Start'; goBtn.disabled = false; goBtn.title = ''; }
     if (stopBtn) stopBtn.style.display = 'none';
   } else {
     set(posEl, `Phase ${S.pos} / ${S.total}`); set(curEl, S.current || 'Segment');

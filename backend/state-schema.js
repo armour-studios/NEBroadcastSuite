@@ -26,6 +26,7 @@ const STATE_SCHEMA = {
   view: S('live', false),
   rlHudHidden: S('live', false),
   rlReplayTransitions: S('live', 'plain', 'typed'),
+  rlEasterEggs: S('live', 'plain', 'typed'),
   rlSponsorRoll: S('live', 'plain', 'typed'),
   scorebarDrop: S('library', 'plain', 'custom'),   // RL HUD drop-down messages can carry an image (QR code)
   brandSlotValues: S('local', 'plain', 'custom'),   // applyBrandSlots ownership fingerprints (server-only)
@@ -52,7 +53,10 @@ const STATE_SCHEMA = {
   facecamsEnabled: S('live', 'plain', 'custom'),
   replayCams: S('live', 'plain', 'custom'),
   lanSeats: S('live', 'custom', 'custom'),
+  gameRelay: S('live', 'custom', 'custom'),
   activeBrandKitId: S('live', 'plain', 'custom'),
+  brandUndoUntil: S('live', false),
+  rlStatsApi: S('live', false),
   useBrandColors: S('live', 'plain', 'custom'),
   colorMode: S('live', 'plain', 'custom'),
   sceneBg: S('live', 'custom', 'custom'),
@@ -194,6 +198,7 @@ const DERIVED_TIERS = {
   vetoPools: 'live',
   vetoMeta: 'live',
   draftGames: 'live',
+  draftBanLimits: 'live',
   theme: 'live',
   brMeta: 'live',
   activeOverlay: 'live',
@@ -216,7 +221,7 @@ const DERIVED_TIERS = {
 // Saved alongside the state keys but not state keys themselves (secrets, prefs kept elsewhere):
 // written by buildSaveSnapshot()'s serializers and read back by loadState().
 const SAVED_EXTRA = [
-  'draftAuto', 'draftLook', 'lolHudMode', 'lolOcr', 'bedwarsToken', 'startggApiToken',
+  'draftAuto', 'draftLook', 'lolHudMode', 'lolOcr', 'lolReplayUi', 'lolObjectiveRules', 'bedwarsToken', 'startggApiToken',
   'challengermodeRefreshKey', 'challongeApiKey', 'nxgenApiKey', 'liquipediaApiKey', 'riotApiKey', 'apexStatsToken',
   'liquipediaBudget', 'liquipediaCache', 'faceitApiKey', 'ballchasingApiKey',
   'sheetsServiceAccount', 'competitionApiKey', 'competitionFeedTokens', 'obsPassword',

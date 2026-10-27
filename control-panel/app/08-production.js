@@ -282,14 +282,20 @@ el('select-break-preset')?.addEventListener('change', function() {
 });
 
 gfxAction('show', 'break', () => {
-  send('set_break', {
+  const payload = {
     visible: true,
     title: getBreakTitle(),
-    message: (el('input-break-message')?.value || '').trim(),
-    // minutes -> seconds; 0 = no live countdown (title/message only)
-    seconds: Math.round((parseFloat(el('input-break-minutes')?.value) || 0) * 60),
-    thenScene: el('select-break-thenscene')?.value || ''
-  });
+    message: (el('input-break-message')?.value || '').trim()
+  };
+  // A countdown already running or paused (the dock timer, an earlier Show) is left alone: this
+  // button turns into "Update on air" while live, and sending the minutes field restarted the clock
+  // on stream (a nudged 1:40 jumped back to 5:00) and replaced the "then cut to" scene.
+  const br = (currentState && currentState.breakScreen) || {};
+  if (!(br.endsAt || br.frozenSeconds != null)) {
+    payload.seconds = Math.round((parseFloat(el('input-break-minutes')?.value) || 0) * 60);   // 0 = title/message only
+    payload.thenScene = el('select-break-thenscene')?.value || '';
+  }
+  send('set_break', payload);
 }, 'btn-show-break');
 
 el('btn-update-break')?.addEventListener('click', () => {
@@ -637,12 +643,6 @@ function submitDraftPick(inputId) {
   const name = (inp.value || '').trim(); if (!name) return;
   send('draft_action', { name }); inp.value = '';
 }
-el('btn-draft-start')?.addEventListener('click', () => {
-  send('draft_start', { game: el('draft-game')?.value || '', teamStart: el('draft-start')?.value || 'a', visible: true });
-  // draft_start only sets state.draft — gfx.html's layer-switcher only ever looks at gfxActive,
-  // so without this the board fills in live but never actually appears on the pushed output.
-  window._gfxDoPush && window._gfxDoPush('draft');
-});
 el('btn-draft-submit')?.addEventListener('click', () => submitDraftPick('draft-input'));
 el('draft-input')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitDraftPick('draft-input'); } });
 el('btn-draft-front-submit')?.addEventListener('click', () => submitDraftPick('draft-front-input'));
@@ -665,9 +665,12 @@ function _sendDraftMeta() {
 }
 el('draft-front-title')?.addEventListener('input', _sendDraftMeta);
 el('draft-front-subtitle')?.addEventListener('input', _sendDraftMeta);
-// Overwatch hero-ban count — applies at once if no ban has been made yet; mid-draft it takes
-// effect on Reset / the next Start Draft (the server rebuilds the ban slots then).
-el('draft-front-owbans')?.addEventListener('change', () => send('set_draft_meta', { owBanCount: Number(el('draft-front-owbans')?.value) || 2 }));
+// Bans per team, for the game the card is set up for. Applies at once if no ban has been made yet;
+// mid-draft it takes effect on Reset / Restart (the server rebuilds the slots then).
+el('draft-front-bans')?.addEventListener('change', (e) => {
+  const v = e.target.value;
+  send('set_draft_meta', { banGame: e.target.dataset.game || '', bansPerTeam: v === '' ? null : Number(v) });
+});
 el('btn-draft-undo')?.addEventListener('click', () => send('draft_undo', {}));
 el('btn-draft-reset')?.addEventListener('click', () => {
   appConfirm('Reset the draft board? Every pick and ban made so far will be wiped and cannot be recovered.', 'Reset', true).then((ok) => {
@@ -691,13 +694,10 @@ el('btn-draft-front-clear-all')?.addEventListener('click', () => {
     if (ok) send('draft_clear_all', {});
   });
 });
-el('btn-draft-show')?.addEventListener('click', () => send('draft_visible', { visible: true }));
-el('btn-draft-hide')?.addEventListener('click', () => send('draft_visible', { visible: false }));
-el('draft-game')?.addEventListener('change', () => renderDraftManager(currentState));
 el('draft-auto')?.addEventListener('change', function () { send('lol_draft_auto', { enabled: this.checked }); });
 // LoL champ-select automation status (off | no-client | connected | idle | drafting | error).
 function draftAutoStatusText(status, detail) {
-  const map = { off: '', 'no-client': '⚠ League client not detected', connected: 'Client connected', idle: 'Connected — waiting for champ select…', drafting: '● Drafting live', error: '⚠ Connection error' };
+  const map = { off: '', 'no-client': 'League client not detected', connected: 'Client connected', idle: 'Connected — waiting for champ select…', drafting: '● Drafting live', error: 'Connection error' };
   const base = (map[status] != null) ? map[status] : (status || '');
   return base ? (detail ? base + ' · ' + detail : base) : '';
 }
@@ -709,33 +709,19 @@ el('draft-search')?.addEventListener('input', function () {
     (cell) => [cell.dataset.name || '']);
 });
 
+// The game Pick / Ban runs for: the running board's game, else the app's game when it has a draft.
+function draftGameOf(data) {
+  const d = (data && data.draft) || {};
+  if (Array.isArray(d.sequence) && d.sequence.length && d.game) return d.game;
+  return ((data && data.draftGames) || []).includes(data && data.activeGame) ? data.activeGame : '';
+}
+
 function renderDraftManager(data) {
-  const sel = el('draft-game'); if (!sel) return;
-  const dGames = data.draftGames || [];
+  if (!el('draft-board')) return;
   const games = data.games || {};
-
-  // Populate game dropdown once — locked to the event's active game when it has a draft
-  // format, so this popup only ever shows THAT game's board, not a pick-any-of-7-games menu.
-  const locked = dGames.includes(data.activeGame);
-  const _dgSig = dGames.join(',') + '::' + (locked ? data.activeGame : '');
-  if (dGames.length && sel.dataset.draftGamesSig !== _dgSig) {
-    const prev = sel.value;
-    sel.innerHTML = '';
-    const opts = locked ? [data.activeGame] : dGames;
-    opts.forEach(g => { const o = document.createElement('option'); o.value = g; o.textContent = (games[g] && games[g].name) || g; sel.appendChild(o); });
-    sel.disabled = locked;
-    sel.title = locked ? "Locked to this event's active game" : 'Game (auto-follows app game)';
-    sel.dataset.draftGamesSig = _dgSig;
-    if (!locked && prev && dGames.includes(prev)) sel.value = prev;
-  }
-
   const d = data.draft || {};
   const draftActive = Array.isArray(d.sequence) && d.sequence.length > 0;
-
-  // Auto-follow active game when no draft is running
-  if (!draftActive && dGames.includes(data.activeGame)) sel.value = data.activeGame;
-
-  const selGame = sel.value || dGames[0] || '';
+  const selGame = draftGameOf(data);
 
   // LoL champ-select automation toggle — only shown for League.
   const isLeague = selGame === 'league';
@@ -758,24 +744,26 @@ function renderDraftManager(data) {
   if (colAName) { colAName.textContent = blueTeam;   colAName.style.color = blueColor; }
   if (colBName) { colBName.textContent = orangeTeam; colBName.style.color = orangeColor; }
 
-  // Side select labels
-  const startSel = el('draft-start');
-  if (startSel && startSel.options.length >= 2) {
-    startSel.options[0].textContent = blueTeam   + ' goes first';
-    startSel.options[1].textContent = orangeTeam + ' goes first';
-    if (document.activeElement !== startSel) startSel.value = d.teamStart || 'a';
-  }
-
   // Front card: scene title / subtext mirror state (don't clobber while typing).
   const dfTitle = el('draft-front-title'); if (dfTitle && document.activeElement !== dfTitle) dfTitle.value = d.title || '';
   const dfSub   = el('draft-front-subtitle'); if (dfSub && document.activeElement !== dfSub) dfSub.value = d.subtitle || '';
 
-  // Overwatch-only hero-ban count selector (2 = one per team, 4 = two per team).
-  const owBansRow = el('draft-front-owbans-row'), owBansSel = el('draft-front-owbans');
-  const isOw = selGame === 'overwatch';
-  if (owBansRow) owBansRow.style.display = isOw ? 'flex' : 'none';
-  if (owBansSel && document.activeElement !== owBansSel) owBansSel.value = String(d.owBanCount === 4 ? 4 : 2);
-  el('draft-front-owbans-seg')?.querySelectorAll('button[data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === String(d.owBanCount === 4 ? 4 : 2)));
+  // Bans per team: options from the game's limits; "Game default" clears the override.
+  const bansRow = el('draft-front-bans-row'), bansSel = el('draft-front-bans');
+  const lim = (data.draftBanLimits || {})[selGame];
+  if (bansRow) bansRow.style.display = lim ? '' : 'none';
+  if (bansSel && lim) {
+    const optSig = selGame + ':' + lim.min + '-' + lim.max + ':' + lim.def;
+    if (bansSel.dataset.sig !== optSig) {
+      bansSel.dataset.sig = optSig; bansSel.dataset.game = selGame;
+      let html = '<option value="">Game default (' + lim.def + ')</option>';
+      for (let n = lim.min; n <= lim.max; n++) html += '<option value="' + n + '">' + (n === 0 ? 'No bans' : n + (n === 1 ? ' ban' : ' bans')) + '</option>';
+      bansSel.innerHTML = html;
+    }
+    const own = d.banCounts && d.banCounts[selGame];
+    const cur = own != null ? String(own) : (selGame === 'overwatch' ? String(d.owBanCount >= 4 ? 2 : 1) : '');
+    if (document.activeElement !== bansSel) bansSel.value = cur === String(lim.def) && own == null ? '' : cur;
+  }
 
   // Board look. Ban-only games (Overwatch, Marvel Rivals) always use their own ban board, so the layout
   // choice is hidden there; the strip edge only matters when the strip is what goes on air.
@@ -800,7 +788,7 @@ function renderDraftManager(data) {
   const turnDot = el('draft-turn-dot'); const turnLbl = el('draft-turn');
   if (turnLbl) {
     if (!draftActive) {
-      turnLbl.textContent = 'Choose a game and click Start Draft.';
+      turnLbl.textContent = 'Not started. Start it from the Pick / Ban card.';
       if (turnDot) turnDot.style.background = '#555';
     } else if (d.turn && d.turn.team) {
       const a = d.turn.action;
@@ -1392,15 +1380,15 @@ document.addEventListener('click', (e) => {
 // Toggleable scenes: each drives a visibility flag in full_state via `msg`.
 const ONAIR_SCENES = [
   { key: 'casters',   label: 'Casters / Desk',   msg: 'set_casters_visibility', path: 'casters.visible' },
-  { key: 'break',     label: 'Break / Countdown', msg: 'set_break',             path: 'breakScreen.visible' },
-  { key: 'winner',    label: 'Winner',            msg: 'set_winner',            path: 'winner.visible' },
-  { key: 'intro',     label: 'Team Intro',        msg: 'set_intro',             path: 'intro.visible' },
+  { key: 'break',     label: GFX_NAMES.break,    msg: 'set_break',             path: 'breakScreen.visible' },
+  { key: 'winner',    label: GFX_NAMES.winner,    msg: 'set_winner',            path: 'winner.visible' },
+  { key: 'intro',     label: GFX_NAMES.intro,     msg: 'set_intro',             path: 'intro.visible' },
   // Matchup has no independent visible flag — it's active when gfxActive === 'matchup'.
   // check() is used for on-detection; showData/hideData carry the correct WS payload.
-  { key: 'matchup',   label: 'Matchup',           msg: 'set_gfx_active',        path: 'gfxActive',
+  { key: 'matchup',   label: GFX_NAMES.matchup,   msg: 'set_gfx_active',        path: 'gfxActive',
     check: (s) => !!(s && s.gfxActive === 'matchup'),
     showData: { scene: 'matchup' }, hideData: { scene: null } },
-  { key: 'veto',      label: 'Map Pool / Series', msg: 'set_veto',              path: 'veto.visible' },
+  { key: 'veto',      label: GFX_NAMES.veto,      msg: 'set_veto',              path: 'veto.visible' },
   { key: 'draft',     label: 'Pick / Ban',        msg: 'draft_visible',         path: 'draft.visible' },
   { key: 'seriesstats', label: 'Series Stats',    msg: 'set_series_stats',      path: 'seriesStats.visible' },
   { key: 'bracket',   label: 'Bracket',           msg: 'set_bracket_settings',  path: 'bracket.visible' },
@@ -1408,12 +1396,46 @@ const ONAIR_SCENES = [
   { key: 'standings', label: 'Standings',         msg: 'set_standings',         path: 'standings.visible' },
   { key: 'ticker',    label: 'Ticker',            msg: 'set_ticker',            path: 'ticker.visible' },
   { key: 'spotlight', label: 'Player Spotlight',  msg: 'set_spotlight',         path: 'spotlight.visible' },
-  { key: 'watchlist', label: 'Teams to Watch',    msg: 'set_watchlist',         path: 'watchlist.visible' },
+  // Teams to Watch is gfx.html's 'spotlight' layer; its own .visible can outlive it (the server leaves the
+  // spotlight family out of its exclusive mirroring), so what is on screen is the truth.
+  { key: 'watchlist', label: 'Teams to Watch',    msg: 'set_watchlist',         path: 'watchlist.visible',
+    check: (s) => !!(s && s.gfxActive === 'spotlight') },
   { key: 'teamspot',  label: 'Team Spotlight',    msg: 'set_team_spotlight',    path: 'teamSpotlight.visible' },
   { key: 'banner',    label: 'Sponsor Banner',    msg: 'set_banner_visibility', path: 'banner.visible' },
-  { key: 'credits',   label: 'Stream Credits',    msg: 'set_credits',          path: 'credits.visible' }
+  { key: 'credits',   label: GFX_NAMES.credits,   msg: 'set_credits',          path: 'credits.visible' }
 ];
 window.ONAIR_SCENES = ONAIR_SCENES;   // TDZ-safe handle for early-init render hooks
+
+// What is on screen right now, from state: every ONAIR_SCENES entry that is on, plus a gfx.html
+// layer that has no entry of its own (Series score, the BR drop / compare / victory boards...).
+// The badge, the Graphics strip, the dock and every Hide all read this one list.
+function onAirNow(s) {
+  s = s || (typeof currentState !== 'undefined' && currentState) || {};
+  const toKey = { schedule: 'upcoming', spotlight: 'watchlist' };
+  const out = (window.ONAIR_SCENES || []).filter((x) => onairIsOn(x, s)).map((x) => ({ key: x.key, label: x.label }));
+  const g = typeof s.gfxActive === 'string' ? s.gfxActive : '';
+  if (g && !out.some((x) => x.key === (toKey[g] || g))) {
+    out.push({ key: 'gfx:' + g, label: (typeof window._gfxSceneName === 'function' ? window._gfxSceneName(g) : g) });
+  }
+  return out;
+}
+// Take one item from onAirNow off air.
+function hideOnAir(key) {
+  if (String(key).indexOf('gfx:') === 0) { send('set_gfx_active', { scene: null }); return; }
+  const x = (window.ONAIR_SCENES || []).find((o) => o.key === key);
+  if (x) send(x.msg, x.hideData || { visible: false });
+}
+// Hide everything: every overlay flag and the gfx.html layer. Used by the dock, the Graphics strip,
+// the Control room and the hotkey alike, so they all take off the same set.
+function hideEverything() {
+  (window.ONAIR_SCENES || []).forEach((s) => send(s.msg, s.hideData || { visible: false }));
+  // Drop the gfx.html layer too: hiding every overlay flag while gfxActive still named one left the
+  // top bar (and the boards) reading ON AIR for a graphic nothing was showing anymore.
+  send('set_gfx_active', { scene: null });
+  if (typeof currentState !== 'undefined' && currentState) currentState.gfxActive = null;
+  if (typeof window._gfxRefreshTopBar === 'function') window._gfxRefreshTopBar();
+}
+window.onAirNow = onAirNow; window.hideOnAir = hideOnAir; window.hideEverything = hideEverything;
 
 // Camera layers on the in-game HUD (the RL and CS2 HUDs draw player webcams). Not graphics: they
 // are never part of Hide all, graphic exclusivity, the deck or the rundown, but they are switched
@@ -1587,7 +1609,7 @@ const SCENE_SOURCES = [
     { name: 'Teams to Watch', path: '/watchlist.html', live: null, desc: 'Multi-team grid/podium overlay with custom fields + roster.' },
   ]},
   { group: 'Background & Ambient', icon: 'sparkles', items: [
-    { name: 'Background', path: '/background.html', live: 'always', desc: 'OBS background layer — solid, gradient or image (Settings ▸ Background).' },
+    { name: 'Background', path: '/background.html', live: 'always', desc: 'OBS background layer: solid, gradient or image (set from a flow or the control API).' },
   ]},
   { group: 'Twitch Interactions', icon: 'chat', items: [
     { name: 'Twitch Alerts', path: '/twitch-alerts.html', live: null, desc: 'Follower, sub and donation alerts overlay.' },
@@ -2373,14 +2395,7 @@ function applyScenesCockpit(data) {
 }
 
 document.querySelectorAll('.js-cut-all').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    ONAIR_SCENES.forEach((s) => send(s.msg, s.hideData || { visible: false }));
-    // Drop the gfx.html layer too — hiding every overlay flag while gfxActive still named one left
-    // the top bar (and the boards) reading ON AIR for a graphic nothing was showing anymore.
-    send('set_gfx_active', { scene: null });
-    if (currentState) currentState.gfxActive = null;
-    if (typeof window._gfxRefreshTopBar === 'function') window._gfxRefreshTopBar();
-  });
+  btn.addEventListener('click', () => hideEverything());
 });
 
 // ── "Go Live" triggers — one toggle per graphic that reflects what's ON AIR ──
@@ -2397,13 +2412,19 @@ const GOLIVE_TRIGGERS = [
 ];
 GOLIVE_TRIGGERS.forEach((t) => {
   el(t.toggle)?.addEventListener('click', () => {
-    const gfxLive = !!(currentState && currentState.gfxActive === t.sceneKey);
+    const active = currentState && currentState.gfxActive;
+    const gfxLive = !!active && (active === t.sceneKey || (t.sceneKey === 'upcoming' && active === 'schedule'));
     const overlayLive = !!(currentState && currentState[t.state] && currentState[t.state].visible);
-    const live = gfxLive || overlayLive;
+    // A graphic's own .visible can outlive it on screen (another graphic replaced it): it only counts
+    // while nothing else is on air, and taking it off only clears the layer when it is ours. Clearing
+    // unconditionally took the Winner (or whatever had replaced it) off air.
+    const live = gfxLive || (overlayLive && !active);
     if (live) {
       if (!t.pushOnly) send(t.msg, { visible: false });
-      send('set_gfx_active', { scene: '' });
-      if (currentState) currentState.gfxActive = '';
+      if (gfxLive) {
+        send('set_gfx_active', { scene: '' });
+        if (currentState) currentState.gfxActive = '';
+      }
       if (window._gfxRefreshTopBar) window._gfxRefreshTopBar();
     } else {
       // Clear whichever GFX scene is currently active before pushing ours.
@@ -2441,7 +2462,11 @@ function renderGoLive(data) {
   let liveCount = 0;
   GOLIVE_TRIGGERS.forEach((t) => {
     const btn = el(t.toggle); if (!btn) return;
-    const live = !!(data[t.state] && data[t.state].visible) || data.gfxActive === t.sceneKey;
+    // Same rule as the click handler: the layer on screen first; a leftover .visible only counts while
+    // nothing else is on air.
+    const active = data.gfxActive;
+    const live = (!!active && (active === t.sceneKey || (t.sceneKey === 'upcoming' && active === 'schedule')))
+      || (!active && !!(data[t.state] && data[t.state].visible));
     if (live) liveCount++;
     const row = btn.closest('.gl-row');
     if (row) row.classList.toggle('live', live);
@@ -2509,7 +2534,13 @@ function renderCockpitStatus(data) {
   if (hasRL)  chip('ck-chip-rl', 'RL API', !!data.rlConnected);
   if (hasGSI) chip('ck-chip-cs2', 'CS2', !!(data.csgo && data.csgo.connected));
   const obs = data.obs || {};
-  chip('ck-chip-obs', 'OBS', obs.connected ? true : (obs.enabled ? null : false));
+  // The active switcher (OBS / Streamlabs, or vMix when it is the target). Lost after it connected
+  // this session = red "reconnecting"; enabled but never connected yet = amber; switched off = grey.
+  const _swA = activeSwitcher(), _swD = _swA.vmix ? (data.vmix || {}) : obs;
+  if (_swA.ready) window._swEverUp = true;
+  const _swLost = !_swA.ready && _swD.enabled && window._swEverUp;
+  chip('ck-chip-obs', _swA.ready ? _swA.name : _swLost ? _swA.name + ': lost, reconnecting' : _swD.enabled ? _swA.name : _swA.name + ': off',
+    _swA.ready ? true : _swLost ? false : null);
   const vdoReady = !!(data.casters && data.casters.vdo && data.casters.vdo.room) ||
     ['blue', 'orange'].some((s) => data.teams && data.teams[s] && data.teams[s].vdo && data.teams[s].vdo.room);
   chip('ck-chip-vdo', vdoReady ? 'VDO' : 'VDO: not set up', vdoReady ? true : null);
@@ -2517,8 +2548,9 @@ function renderCockpitStatus(data) {
   chip('ck-chip-twitch', tw.connected ? 'Twitch' : 'Twitch: off', tw.connected ? true : false);
   const sg = data.startgg || {};
   const sgOn = sg.enabled || sg.queueEnabled;
-  chip('ck-chip-startgg', sg.connected ? 'start.gg' : (sgOn ? 'start.gg: syncing' : 'start.gg: off'),
-    sg.connected ? true : (sgOn && sg.hasToken ? null : false));
+  const sgFail = !!(sgOn && sg.hasToken && sg.lastError && !sg.connected);
+  chip('ck-chip-startgg', sg.connected ? 'start.gg' : sgFail ? 'start.gg: failing' : (sgOn ? 'start.gg: syncing' : 'start.gg: off'),
+    sg.connected ? true : sgFail ? false : (sgOn && sg.hasToken ? null : false));
   const ev = el('ck-chip-event');
   if (ev) {
     const hasEvent = !!data.eventName;
@@ -2545,20 +2577,27 @@ function renderCockpitStatus(data) {
     const _sw = activeSwitcher(), _swS = _sw.vmix ? (data.vmix || {}) : obs;
     const services = [
       { label: 'Server',   ok: true },
-      { label: _sw.name, ok: _swS.connected ? true : (_swS.enabled ? null : false),
-        status: _swS.connected ? (_swS.currentScene || 'connected') : (_swS.enabled ? 'connecting…' : 'off') },
+      { label: _sw.name, ok: _sw.ready ? true : (_swLost ? false : null),
+        status: _sw.ready ? (_swS.currentScene || 'connected') : (_swLost ? 'lost, reconnecting' : _swS.enabled ? 'connecting…' : 'off') },
       { label: 'Twitch',   ok: tw.connected ? true : false,
         status: tw.connected ? (tw.username || 'connected') : 'not connected' },
-      { label: 'start.gg', ok: sg.connected ? true : (sgOn && sg.hasToken ? null : false),
-        status: sg.connected ? 'connected' : (sgOn && sg.hasToken ? 'syncing…' : 'off') },
-      { label: 'VDO',      ok: vdoReady ? true : null,
-        status: vdoReady ? 'rooms ready' : 'not configured' }
+      { label: 'start.gg', ok: sg.connected ? true : sgFail ? false : (sgOn && sg.hasToken ? null : false),
+        status: sg.connected ? 'connected' : sgFail ? 'failing: ' + String(sg.lastError).slice(0, 60) : (sgOn && sg.hasToken ? 'syncing…' : 'off') },
+      // A saved room name says nothing about who is connected, so VDO is never green from it.
+      { label: 'VDO',      ok: null,
+        status: vdoReady ? 'rooms set up' : 'not configured' }
     ];
+    // The active game's live feed (RL and CS2 have their own rows below).
+    const _gid = data.activeGame;
+    if (_gid && !['rocket-league', 'csgo'].includes(_gid) && window.GamesHub && window.GamesHub.status) {
+      const gst = window.GamesHub.status(_gid, data);
+      if (gst.st !== 'none') services.push({ label: (data.games && data.games[_gid] && data.games[_gid].name) || _gid, ok: gst.st === 'on' ? true : null, status: gst.text });
+    }
     if (hasRL)  services.push({ label: 'RL API', ok: !!data.rlConnected, status: data.rlConnected ? 'connected' : 'not connected' });
     if (hasGSI) services.push({ label: 'CS2 GSI', ok: !!(data.csgo && data.csgo.connected), status: (data.csgo && data.csgo.connected) ? 'connected' : 'not connected' });
 
     // Signal level: 3 = OBS + ≥2 others; 2 = OBS OR ≥2 others; 1 = server only
-    const obsOk = !!obs.connected;
+    const obsOk = !!_swA.ready;
     const othersOk = [tw.connected, sg.connected, vdoReady].filter(Boolean).length;
     let level = 1;
     if (obsOk && othersOk >= 1) level = 3;

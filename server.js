@@ -28,7 +28,8 @@ const { resolveGameId } = require('./backend/game-match');
 const matchTitle = require('./backend/match-title');
 const obsPlace = require('./backend/obs-overlay-place');
 const vmixPlace = require('./backend/vmix-place');
-const lanSeats = require('./backend/lan-seats');   // LAN seat cameras: permanent per-seat links, players assigned per match
+const lanSeats = require('./backend/lan-seats');
+const gameRelayLib = require('./backend/game-relay');   // Overwolf companion relay: LAN listener + pairing (companion-overwolf/)   // LAN seat cameras: permanent per-seat links, players assigned per match
 const GAME_CONFIG_VERSION_CAP = 20;   // saved custom-content versions kept per game
 const { frameJson } = require('./backend/rl-framing');
 const { obsPreviewRedirect } = require('./backend/obs-preview-guard');
@@ -71,6 +72,8 @@ const vmix = require('./backend/vmix');   // vMix HTTP control — the full alte
 const lolChampSelect = require('./backend/lol-champselect');
 const lolLive = require('./backend/lol-live');
 const lolOcr = require('./backend/lol-ocr');
+const lolBroadcast = require('./backend/lol-broadcast');   // objective timers, buffs, moments, kill feed, gold history
+const lolReplay = require('./backend/lol-replay');         // League Replay API: hide the client's own interface
 const apexLive = require('./backend/apex-live');   // Apex LiveAPI ingestion (game connects to our WS server)
 const stats = require('./backend/db/stats');
 const analytics = require('./backend/analytics');
@@ -271,7 +274,7 @@ const lanHost = (() => {
   return 'localhost';
 })();
 const WS_PORT = Number(process.env.NE_WS_PORT) || 3001;
-const RL_STATS_PORT = 49123;
+const RL_STATS_PORT = Number(process.env.NE_RL_PORT) || 49123;   // NE_RL_PORT: scripts/sim-rl.js points it at a simulated Rocket League
 const RL_RECONNECT_INTERVAL = 3000;
 const TWITCH_CLIENT_ID = process.env.TWITCH_CLIENT_ID || 't4vpvwcxaxk4vil453fmf3kuahbs5e';
 const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID || '';
@@ -687,6 +690,7 @@ let state = {
   version: appVersion,
   view: 'hud',              // 'hud' | 'scoreboard' | 'goal'
   rlHudHidden: false,       // manual "hide UI" — blanks the live RL HUD overlay for a clean feed (not persisted)
+  rlEasterEggs: false,         // the 7-1 "Brazil" flag swipe + HUD colours on the RL HUD; opt-in (it can read as mocking the losing team) (persisted)
   rlReplayTransitions: true,   // play the animated shutter-slam replay intro/outro (+ Brazil flag) on the RL overlays; off = no wipe, HUD just hides/shows for the replay (persisted)
   // RL HUD scorebar drop-down (Settings > Games > Rocket League > Overlay): a card slides out under
   // the scorebar every `every` seconds for `hold`. It shows the active brand's 'drop' sponsors, then
@@ -751,8 +755,11 @@ let state = {
   defaultBestOf: 3,
   facecamsEnabled: true,
   replayCams: true,         // show all player cams + cards during replays (RL React HUD)
+  gameRelay: gameRelayLib.defaults(),   // Overwolf relay: LAN listener + pairing code; relays{} is runtime only
   lanSeats: lanSeats.normalize({}),   // LAN seat cams (backend/lan-seats.js); seats[] is derived, never saved
   activeBrandKitId: null,   // selected client brand kit (recolors overlays + drives sponsor rail)
+  brandUndoUntil: 0,        // a brand switch replaced show text; Undo is offered until this time (ms)
+  rlStatsApi: { state: 'unknown', path: '' },   // DefaultStatsAPI.ini: on / off / missing (backend/rl-statsapi-setup.js)
   useBrandColors: false,    // legacy mirror of (colorMode === 'brand') — kept for back-compat
   // Which colours overlays use for the two sides. Non-destructive: each source is kept separately
   // (team = teams.x.color, brand = active kit, default = per-game) and the effective colour is
@@ -798,7 +805,9 @@ let state = {
   // the whole point ("INTERMISSION") and a ticking number would just be noise. The timer itself
   // keeps running; this only changes what the scenes draw.
   breakScreen: { visible: false, title: 'STARTING SOON', message: '', endsAt: null, frozenSeconds: null, finalMessage: "WE'RE LIVE!", thenScene: '', titleOnly: false },
-  ticker: { visible: false, messages: [], speed: 10, source: 'manual', feed: [], sponsor: '' },
+  // visible: the standalone ticker.html obeys it (it used to ignore it, so a ticker always showed).
+  // obeysVisible marks a save made after that change: older saves are switched on once at load.
+  ticker: { visible: true, obeysVisible: true, messages: [], speed: 10, source: 'manual', feed: [], sponsor: '' },
   // The live competition every competition scene follows (see refreshCompetitionFeed). compFeed is
   // DERIVED from that league on every change — small, names + scores, no library logos. compSync is
   // each league's pull-source status (Google Sheet / JSON feed) for the panel.
@@ -874,6 +883,8 @@ let state = {
     // per turn (0 = the game's default, -1 = no clock).
     layout: 'auto', stripPos: 'top', turnSeconds: 0,
     // owBanCount: Overwatch total hero bans (2 = one per team, 4 = two per team). Producer-set.
+    // banCounts: { game: bansPerTeam } producer overrides of each game's ban count (absent = the
+    // game's own format). Overwatch's entry is kept in step with owBanCount.
     // LoL champ-select automation — fills the board live from the League Client (LCU).
     auto: { enabled: false, status: 'off', statusDetail: '', lockfilePath: '' } },
   // Team-lineup / player-intro card scene. side = which team to feature ('blue'|'orange'); style = card variant.
@@ -1000,6 +1011,15 @@ let state = {
       displayId: '',          // which monitor the spectator client is on ('' = primary); regions are in its physical pixels
       regions: { blue: { x: 800, y: 16, w: 78, h: 26 }, red: { x: 1042, y: 16, w: 78, h: 26 } }  // 1080p defaults
     },
+    // Broadcast layer (backend/lol-broadcast.js), rebuilt every poll.
+    timers: [],       // [{ key: dragon|elder|baron|herald|grubs, label, state: alive|respawn, at }]
+    inhibs: [],       // [{ owner: blue|red, lane, respawnAt }] fallen inhibitors
+    buffs: [],        // [{ kind: baron|elder, side, endsAt }]
+    killfeed: [],     // last 5 champion kills
+    goldHistory: [],  // [[gameTime, goldDiff]] every 15 game seconds
+    objectiveRules: null,   // producer overrides of first-spawn times (null = lolBroadcast.OBJECTIVE_RULES)
+    // Replay API: hide League's own scoreboard / timeline / kill callouts (backend/lol-replay.js).
+    replayUi: { enabled: false, hide: lolReplay.DEFAULT_HIDE, status: 'off', detail: '' },
   },
   apex: {                                                  // Apex LiveAPI (game connects to our WS server; see backend/apex-live.js)
     connected: false,
@@ -1292,6 +1312,8 @@ let state = {
     keyKind: 'none',       // none | development | production — dev keys expire every 24 hours
     lastCheckAt: null,
     lastError: null,
+    keySavedAt: null,      // when the current key was pasted (a development key dies 24 h after it was made)
+    lastOkAt: null,        // last successful riot_test with this key
     lastPlayer: null       // last Riot ID looked up, for the panel's result line
   },
   challonge: {
@@ -2330,6 +2352,13 @@ function refreshTwitchToken() {
   _twitchRefreshing = _refreshTwitchTokenOnce().finally(() => { _twitchRefreshing = null; });
   return _twitchRefreshing;
 }
+// Chat, EventSub and the stream poll, restarted after markTwitchTokenInvalid stopped them.
+function resumeTwitchTransports() {
+  try { streamStateManager.startPolling(); } catch (e) { console.warn('[Twitch] stream poll restart failed:', e.message); }
+  try { chatManager.connect(state.twitch.displayName, state.twitch.apiToken).catch((err) => console.warn('[Twitch] chat reconnect failed:', err.message)); } catch (e) {}
+  try { eventSubService.start(); } catch (e) { console.warn('[EventSub] restart failed:', e.message); }
+  console.log('[Twitch] chat, alerts and stream stats resumed after the token refresh');
+}
 async function _refreshTwitchTokenOnce() {
   if (!state.twitch.refreshToken) throw new Error('No refresh token stored — please reconnect');
   let access_token, refresh_token;
@@ -2369,7 +2398,11 @@ async function _refreshTwitchTokenOnce() {
   // A mid-session 401 flips these off and, before this, ONLY a manual reconnect ever flipped
   // them back — so one stray 401 (wake-from-sleep race, transient revoke check) permanently
   // disabled Twitch features even though this refresh just succeeded. The refresh heals them.
+  const wasInvalid = _twitchTokenInvalid;
   _twitchTokenInvalid = false;
+  // ...and restarts what the 401 stopped: the status said Connected again while chat, EventSub
+  // alerts and the stream poll stayed down until a manual reconnect.
+  if (wasInvalid) resumeTwitchTransports();
   state.twitch.connected = true;
   saveTwitchData();
   broadcast(bridgeClients, { type: 'full_state', data: buildLiveState() });
@@ -2704,11 +2737,12 @@ function capturePackageSnapshot() {
 // show snapshot, theme snap, ad slots, OBS collection/profile switch. Used by the
 // activate_brand_kit WS case and by save_brand_kit's "Save & Activate".
 function activateBrandKitById(id) {
+  const prevKitId = state.activeBrandKitId;
   state.activeBrandKitId = id || null;
   const kit = savedBrandKits.find((b) => b.id === id);
   if (kit) ensureKitPackages(kit);
   syncActivePreshowTopics();   // Desk Show headline/topics follow the newly-active kit's active package
-  if (kit) applyPackageSnapshot(activePackage(kit), { styles: !!kit.linkStyles });   // captured show setup travels with the package
+  if (kit) applyPackageSnapshot(activePackage(kit), { styles: !!kit.linkStyles, undo: { kitId: prevKitId } });   // captured show setup travels with the package
   if (kit) applyKitStyles(kit);
   applyBrandSlots();           // fill the ad slots from this brand's sponsor placements
   saveAppState();
@@ -2736,9 +2770,43 @@ function applyKitStyles(kit) {
 // Apply a package's captured show setup. Only fields the snapshot carries are touched, so a
 // package captured before a feature existed can't blank newer state. Scene style presets are
 // applied only with opts.styles (a linked kit), and MERGED — presets made since the capture survive.
+// Undo for a brand switch (UX-12): applyPackageSnapshot replaces the live ticker, event name, board
+// titles, desk lineup and scene roles in one go. What it replaced is kept for BRAND_UNDO_MS so the
+// producer can put it back after a misclick. Memory only; a restart drops it.
+var BRAND_UNDO_MS = 30000;   // var: activateBrandKitById can run before this line at startup (TDZ)
+var _brandUndo = null;
+function captureBrandUndo(undo) {
+  const c = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
+  _brandUndo = {
+    until: Date.now() + BRAND_UNDO_MS, kitId: undo.kitId, pkg: undo.pkg || null,
+    ticker: { messages: c(state.ticker.messages), speed: state.ticker.speed, source: state.ticker.source, sponsor: state.ticker.sponsor },
+    eventName: state.eventName, standingsTitle: state.standings.title, standingsSubtitle: state.standings.subtitle,
+    upcomingTitle: state.upcoming.title, lowerThird: state.casters.lowerThird, lineup: c(state.casters.lineup),
+    slotLabels: c(state.casters.slotLabels), obsScenes: c(state.obs.scenes),
+  };
+  state.brandUndoUntil = _brandUndo.until;
+}
+function undoBrandSwitch() {
+  const u = _brandUndo;
+  _brandUndo = null; state.brandUndoUntil = 0;
+  if (!u || Date.now() > u.until) return false;
+  if ('kitId' in u) state.activeBrandKitId = u.kitId || null;
+  if (u.pkg) { const k = savedBrandKits.find((b) => b.id === u.pkg.kitId); if (k) k.activePackageId = u.pkg.packageId; try { saveBrandKits(); } catch (e) {} }
+  Object.assign(state.ticker, u.ticker);
+  state.eventName = u.eventName; state.standings.title = u.standingsTitle; state.standings.subtitle = u.standingsSubtitle;
+  state.upcoming.title = u.upcomingTitle; state.casters.lowerThird = u.lowerThird;
+  state.casters.lineup = u.lineup || []; resolveLineupToList();
+  state.casters.slotLabels = u.slotLabels || {}; state.obs.scenes = u.obsScenes || state.obs.scenes;
+  syncActivePreshowTopics();
+  applyBrandSlots();
+  saveAppState();
+  broadcastFullState();
+  return true;
+}
 function applyPackageSnapshot(pkg, opts) {
   const s = pkg && pkg.showSnapshot;
   if (!s || typeof s !== 'object') return false;
+  if (opts && opts.undo) captureBrandUndo(opts.undo);
   if (opts && opts.styles && s.scenePresets && typeof s.scenePresets === 'object') {
     const snap = JSON.parse(JSON.stringify(s.scenePresets));
     if (!state.scenePresets || typeof state.scenePresets !== 'object') state.scenePresets = {};
@@ -3262,6 +3330,7 @@ function applyActiveGame(g) {
     state.draft = { visible: false, title: '', subtitle: '',
       game: '', teamStart: (state.draft && state.draft.teamStart) || 'a',
       owBanCount: (state.draft && state.draft.owBanCount) || 2,
+      banCounts: (state.draft && state.draft.banCounts) || {},
       ...draftLookPrefs(state.draft),
       sequence: [], ops: [], turn: null, complete: false,
       auto: (state.draft && state.draft.auto) || { enabled: false, status: 'off', statusDetail: '', lockfilePath: '' } };
@@ -4162,6 +4231,7 @@ function loadState() {
       }
       if (saved.facecamsEnabled !== undefined) state.facecamsEnabled = saved.facecamsEnabled;
       if (saved.lanSeats && typeof saved.lanSeats === 'object') state.lanSeats = lanSeats.normalize(saved.lanSeats);
+      if (saved.gameRelay && typeof saved.gameRelay === 'object') state.gameRelay = gameRelayLib.normalize(saved.gameRelay);
       if (saved.replayCams !== undefined) state.replayCams = saved.replayCams;
       if (saved.sceneBg && typeof saved.sceneBg === 'object') state.sceneBg = { ...saved.sceneBg };
       if (saved.scenePresets && typeof saved.scenePresets === 'object') {
@@ -4228,7 +4298,10 @@ function loadState() {
       }
       if (saved.ticker && typeof saved.ticker === 'object') {
         state.ticker = {
-          visible: !!saved.ticker.visible,
+          // Before obeysVisible, the overlay showed whatever this said, so a saved false meant nothing:
+          // keep those tickers on air instead of hiding them on the first launch of this version.
+          visible: saved.ticker.obeysVisible === true ? !!saved.ticker.visible : true,
+          obeysVisible: true,
           messages: Array.isArray(saved.ticker.messages) ? saved.ticker.messages : [],
           speed: Number(saved.ticker.speed) > 0 ? Number(saved.ticker.speed) : 10,
           source: ['startgg', 'nxgen', 'br'].includes(saved.ticker.source) ? saved.ticker.source : 'manual',
@@ -4295,7 +4368,9 @@ function loadState() {
       }
       if (saved.breakScreen && typeof saved.breakScreen === 'object') {
         state.breakScreen = {
-          visible: !!saved.breakScreen.visible,
+          // Never on air at boot, like every other graphic: gfxActive isn't saved, so a restored visible
+          // break read as live in the panel while gfx.html showed nothing (and its countdown is dropped too).
+          visible: false,
           title: saved.breakScreen.title || 'STARTING SOON',
           message: saved.breakScreen.message || '',
           finalMessage: saved.breakScreen.finalMessage || "WE'RE LIVE!",
@@ -4668,6 +4743,8 @@ function loadState() {
       if (saved.riot && typeof saved.riot === 'object') {
         if (riot.REGIONS.includes(saved.riot.region)) state.riot.region = saved.riot.region;
         if (riot.PLATFORMS[saved.riot.platform]) state.riot.platform = saved.riot.platform;
+        if (typeof saved.riot.keySavedAt === 'string') state.riot.keySavedAt = saved.riot.keySavedAt;
+        if (typeof saved.riot.lastOkAt === 'string') state.riot.lastOkAt = saved.riot.lastOkAt;
       }
       state.riot.keyKind = riot.keyKind(riotApiKey);
       if (saved.background && typeof saved.background === 'object') {
@@ -4928,7 +5005,19 @@ function loadState() {
           (savedTeams || []).forEach((t) => (t.players || []).forEach(stamp));
         } catch (e) {}
       }
-      if (saved.draftLook && typeof saved.draftLook === 'object') Object.assign(state.draft, draftLookPrefs(saved.draftLook));
+      if (saved.draftLook && typeof saved.draftLook === 'object') {
+        Object.assign(state.draft, draftLookPrefs(saved.draftLook));
+        // Ban counts ride along: the producer's bans-per-team used to reset every restart.
+        try {
+          const dl = saved.draftLook;
+          if (dl.owBanCount != null) state.draft.owBanCount = Number(dl.owBanCount) >= 4 ? 4 : 2;
+          if (dl.banCounts && typeof dl.banCounts === 'object') {
+            const counts = {};
+            for (const [g, n] of Object.entries(dl.banCounts)) if (draftData.hasDraft(g) && Number.isFinite(Number(n))) counts[g] = draftData.clampBans(g, n);
+            state.draft.banCounts = counts;
+          }
+        } catch (e) {}
+      }
       if (saved.dota && typeof saved.dota === 'object') {
         if (typeof saved.dota.cfgPath === 'string') state.dota.cfgPath = saved.dota.cfgPath;
         state.dota.autoDraft = saved.dota.autoDraft !== false;
@@ -4939,6 +5028,11 @@ function loadState() {
         state.draft.auto.enabled = !!saved.draftAuto.enabled;
         state.draft.auto.lockfilePath = (saved.draftAuto.lockfilePath || '').toString();
       }
+      if (saved.lolReplayUi && typeof saved.lolReplayUi === 'object') {
+        state.lol.replayUi.enabled = !!saved.lolReplayUi.enabled;
+        state.lol.replayUi.hide = lolReplay.normalizeHide(saved.lolReplayUi.hide);
+      }
+      if (saved.lolObjectiveRules && typeof saved.lolObjectiveRules === 'object') state.lol.objectiveRules = lolBroadcast.rulesWith(saved.lolObjectiveRules);
       if (saved.lolHudMode && ['full', 'minimal', 'auto'].includes(saved.lolHudMode)) {
         state.lol.hudMode = saved.lolHudMode;
       }
@@ -5048,10 +5142,13 @@ function buildSaveSnapshot() {
     // Settings only — the vault's records live in team-db.json (see backend/team-db.js).
     teamVault: (function () { const v = state.teamVault || {}; return { enabled: v.enabled !== false, autoLink: v.autoLink !== false, autoEnrich: v.autoEnrich !== false }; })(),
     lanSeats: (() => { const { seats, seen, agentError, ...keep } = state.lanSeats || {}; return keep; })(),
+    gameRelay: gameRelayLib.forSave(state.gameRelay),
     draftAuto: { enabled: !!(state.draft && state.draft.auto && state.draft.auto.enabled), lockfilePath: (state.draft && state.draft.auto && state.draft.auto.lockfilePath) || '' },
-    draftLook: draftLookPrefs(state.draft),
+    draftLook: { ...draftLookPrefs(state.draft), owBanCount: (state.draft && state.draft.owBanCount) || 2, banCounts: (state.draft && state.draft.banCounts) || {} },
     dota: { cfgPath: state.dota.cfgPath || '', autoDraft: state.dota.autoDraft !== false, radiantSide: state.dota.radiantSide === 'b' ? 'b' : 'a' },
     lolHudMode: (state.lol && state.lol.hudMode) || 'auto',
+    lolReplayUi: { enabled: !!(state.lol && state.lol.replayUi && state.lol.replayUi.enabled), hide: (state.lol && state.lol.replayUi && state.lol.replayUi.hide) || lolReplay.DEFAULT_HIDE },
+    lolObjectiveRules: (state.lol && state.lol.objectiveRules) || null,
     lolOcr: { enabled: !!(state.lol && state.lol.ocr && state.lol.ocr.enabled), displayId: (state.lol && state.lol.ocr && state.lol.ocr.displayId) || '', regions: (state.lol && state.lol.ocr && state.lol.ocr.regions) || undefined },
     br: {
       enabled: state.br.enabled, game: state.br.game, event: state.br.event, format: state.br.format,
@@ -5106,7 +5203,7 @@ function buildSaveSnapshot() {
     nxgen: { enabled: state.nxgen.enabled, eventSlug: state.nxgen.eventSlug, selectedEvent: state.nxgen.selectedEvent, logoMap: state.nxgen.logoMap, autoFollow: state.nxgen.autoFollow },
     nxgenApiKey: encryptSecret(nxgenApiKey),
     liquipediaApiKey: encryptSecret(liquipediaApiKey),
-    riot: { region: state.riot.region, platform: state.riot.platform },
+    riot: { region: state.riot.region, platform: state.riot.platform, keySavedAt: state.riot.keySavedAt || null, lastOkAt: state.riot.lastOkAt || null },
     riotApiKey: encryptSecret(riotApiKey),
     apexStatsToken: encryptSecret(apexStatsToken),
     // Persisted so the rolling hour survives a restart (Liquipedia's window keeps running
@@ -6083,6 +6180,7 @@ function buildLiveState() {
     vetoPools: vetoData.mergedMapPools(state.gameConfigs),   // per-game map pools, built-in + active Game Config merged by id
     vetoMeta: vetoData.VETO_META,    // per-game terminology (map/stage, Ban/Strike)
     draftGames: draftData.draftGames(),   // games with a champion-draft format
+    draftBanLimits: draftData.banLimits(),   // { game: { def, min, max } } bans per team
     theme: state.themesByGame[state.activeGame] || migrateThemeId(state.activeGame, 'default'),
     themesByGame: state.themesByGame,   // every game's chosen layout, so a game can be set up before it goes on air
     activeOverlay: activeOverlayPath(state.activeGame),
@@ -7715,6 +7813,19 @@ function finalizeAndResetSeries() {
   // A recording running across the change keeps the finished series' label, final score included.
   if (_recLabel && _recLabel.epoch === _seriesEpoch) _recLabel.fields = currentMatchFields();
   _seriesEpoch++;
+  // A Winner graphic still on air shows the series that just finished: freeze that result into it.
+  // Fired by side (Stream Deck, auto), winner.html reads the teams and score live, so after a hand-off
+  // it crowned the NEXT match's team "def." the next opponent, under the new round label.
+  if (state.winner && state.winner.visible && (state.winner.side === 'blue' || state.winner.side === 'orange')) {
+    const side = state.winner.side, other = side === 'blue' ? 'orange' : 'blue';
+    const t = (state.teams && state.teams[side]) || {};
+    const mine = Number(state.series[side]) || 0, theirs = Number(state.series[other]) || 0;
+    state.winner = { ...state.winner,
+      name: state.winner.name || t.name || '',
+      logo: state.winner.logo || t.logo || null,
+      color: state.winner.color || t.color || '',
+      frozen: { loser: ((state.teams && state.teams[other]) || {}).name || '', score: mine + theirs > 0 ? mine + ' | ' + theirs : '', round: state.roundLabel || '' } };
+  }
   if (statsCurrentMatchId) {
     stats.endMatch(statsCurrentMatchId, {
       scoreA: state.series.blue,
@@ -7749,6 +7860,8 @@ function finalizeAndResetSeries() {
   // Map Pool results belong to the match too (the maps themselves stay): a draw left over from the
   // last match would otherwise push this match's game number on by one.
   if (state.veto && Array.isArray(state.veto.maps)) state.veto.maps.forEach((m) => { if (m) { m.winner = ''; m.score = { a: 0, b: 0 }; } });
+  // The finished series' post-game board leaves too (after its minimum time on screen).
+  if (state.view === 'scoreboard') clearBoardForNewSeries();
 }
 
 // Maps played to a draw on the Map Pool. A draw is a map played with no winner, so the game number
@@ -8786,7 +8899,7 @@ async function startggPollTick() {
   if (!state.startgg.queueEnabled) return;
   if (!startggApiToken) {
     state.startgg.connected = false;
-    state.startgg.lastError = 'Missing Start.gg API token (Settings → start.gg)';
+    state.startgg.lastError = 'Missing start.gg API token. Add it in the start.gg card, then the queue starts.';
     broadcastFullState();
     return;
   }
@@ -8985,6 +9098,10 @@ function setStartggQueuePolling(enabled) {
   if (_startggPollTimer) { _startggPollTimer.stop(); _startggPollTimer = null; }
   if (state.startgg.queueEnabled && startggApiToken && (state.startgg.tournamentSlug || '').trim()) {
     _startggPollTimer = pollLoop('startgg-queue', startggPollTick, 20000, { runNow: true });
+  } else if (state.startgg.queueEnabled && !startggApiToken) {
+    state.startgg.lastError = 'Missing start.gg API token. Add it in the start.gg card, then the queue starts.';
+  } else if (state.startgg.queueEnabled && !(state.startgg.tournamentSlug || '').trim()) {
+    state.startgg.lastError = 'No tournament picked yet. Load an event on the Event page.';
   }
   saveAppState();
   broadcastFullState();
@@ -9084,7 +9201,7 @@ function lpSyncBudget() {
 }
 /** Every precondition Liquipedia's terms put on us, in one place. */
 function lpReady() {
-  if (!state.liquipedia.enabled) return 'Liquipedia is off — enable it in Settings ▸ Integrations.';
+  if (!state.liquipedia.enabled) return 'Liquipedia is off. Turn it on in its card under Apps > Liquipedia.';
   if (!liquipediaApiKey) return 'No Liquipedia API key. Access is not self-service — request one from Liquipedia, then paste it under Apps > Liquipedia.';
   if (!String(state.liquipedia.contact || '').trim()) return 'Liquipedia requires a contact (email or URL) in the User-Agent so they can reach the key holder. Add one under Apps > Liquipedia.';
   return null;
@@ -9142,7 +9259,7 @@ async function lpFetchTournament(tournamentPage, force) {
 
 // ─── CS2 Game State Integration ──────────────────────────────────────────────
 const GSI_TOKEN = 'ne-broadcast-suite';
-const GSI_CFG = `"NE Broadcast Suite GSI"
+const GSI_CFG = `"Broadcast Studio GSI"
 {
   "uri"       "http://localhost:${HTTP_PORT}/gsi"
   "timeout"   "5.0"
@@ -9293,7 +9410,7 @@ function dotaMirrorDraft(dr, matchId) {
   }
   const teamStart = _dotaFirstPick || (state.draft && state.draft.teamStart) || 'a';
   if (!state.draft || state.draft.game !== 'dota2' || state.draft.teamStart !== teamStart || !(state.draft.sequence || []).length) {
-    draftStart({ game: 'dota2', teamStart });
+    draftStart({ game: 'dota2', teamStart, standard: true });
   }
   const d = state.draft;
   const ops = dotaGsi.draftOps(d.sequence, dr, sideOf).map((o) => {
@@ -9510,7 +9627,35 @@ function handleLolData(data) {
     o.source = 'est';
   }
   if (!wasConnected) { try { analytics.event('connect', { what: 'League' }); } catch (e) {} }
+  // Broadcast layer: timers, buffs, kill feed, gold history, and one-off moments.
+  if (!wasConnected) _lolTracker.reset();   // a fresh connection never replays the game's backlog as news
+  try {
+    const b = _lolTracker.update(data, norm, state.lol.goldDiff, state.lol.objectiveRules);
+    Object.assign(state.lol, { timers: b.timers, inhibs: b.inhibs, buffs: b.buffs, killfeed: b.killfeed, goldHistory: b.goldHistory });
+    for (const m of b.moments) broadcast(bridgeClients, { type: 'lol_moment', data: m });
+  } catch (e) { console.warn('[LoL] broadcast layer failed:', e.message); }
+  if (!wasConnected) lolReplayApply();
   broadcastLol();
+}
+
+// ── League Replay API: hide the client's own interface (backend/lol-replay.js) ──
+const _lolTracker = new lolBroadcast.LolTracker();
+let _lolReplayTimer = null;
+async function lolReplayApply() {
+  const ru = state.lol.replayUi;
+  if (!ru.enabled && ru.status === 'off') return;   // never touched: leave League alone
+  const r = await lolReplay.postRender(lolReplay.renderBody(ru.enabled, ru.hide));
+  const status = !ru.enabled ? 'off' : (r.ok ? 'ok' : r.reason);
+  if (status !== ru.status) {
+    ru.status = status;
+    ru.detail = ru.enabled ? (lolReplay.STATUS_TEXT[status] || '') : '';
+    broadcastLol();
+  }
+}
+// League can reset its interface (a reconnect, a new game): re-assert every 20s while it is on.
+function lolReplayWatch() {
+  if (_lolReplayTimer) { clearInterval(_lolReplayTimer); _lolReplayTimer = null; }
+  if (state.lol.replayUi.enabled) _lolReplayTimer = setInterval(() => { if (state.lol.connected) lolReplayApply(); }, 20000);
 }
 
 // ── League gold OCR (optional override of the estimate) ──────────────────────
@@ -9561,6 +9706,7 @@ let _lolPollTimer = null, _lolPollGen = 0;
 function startLolPolling() {
   if (_lolPollTimer) return;
   if (state.lol.ocr.enabled) startLolOcr();
+  lolReplayWatch();
   // One request at a time, and only the current polling session may apply its answer: the 1s
   // interval ran against a 1.5s request timeout, so requests overlapped and an older response could
   // land after a newer one; a reply arriving after stopLolPolling() also flipped connected back on.
@@ -9586,6 +9732,7 @@ function startLolPolling() {
 function stopLolPolling() {
   _lolPollGen++;
   if (_lolPollTimer) { clearInterval(_lolPollTimer); _lolPollTimer = null; }
+  if (_lolReplayTimer) { clearInterval(_lolReplayTimer); _lolReplayTimer = null; }
   stopLolOcr();
   if (state.lol.connected) { state.lol.connected = false; broadcastLol(); }
 }
@@ -10610,16 +10757,24 @@ function clearAllOwBans() {
   const d = state.draft;
   if (d && d.game === 'overwatch' && Array.isArray(d.sequence)) { d.ops = []; owDraftLoadMap(); }
 }
-// Overwatch ban order for a total ban count: one each (A, B) or snake two each (A, B, B, A).
-function owBanSequence(count, teamStart) {
-  const steps = count >= 4 ? [0, 1, 1, 0] : [0, 1];
-  return steps.map(t => ({ action: 'ban', by: draftData.resolveSide(t, teamStart || 'a') }));
+// The producer's bans-per-team for a game (null = the game's own format). Overwatch has always
+// defaulted to one ban per team (owBanCount 2), not its four-ban format.
+function draftBansPerTeam(d, game) {
+  const v = d && d.banCounts && d.banCounts[game];
+  if (v != null && Number.isFinite(Number(v))) return draftData.clampBans(game, v);
+  if (game === 'overwatch') return (d && d.owBanCount) >= 4 ? 2 : 1;
+  return null;
 }
-// Rebuild a started draft's pick/ban ORDER from its current settings (who goes first, OW ban count).
+// standard: the game's real draft order, for boards filled live from the game client (LoL champ
+// select, Dota GSI): those map their picks onto the sequence slot by slot.
+function draftSequence(game, teamStart, d, standard) {
+  const n = standard && game !== 'overwatch' ? null : draftBansPerTeam(d, game);
+  return draftData.buildDraft(game, n).map(s => ({ action: s.action, by: draftData.resolveSide(s.teamIdx, teamStart || 'a') }));
+}
+// Rebuild a started draft's pick/ban ORDER from its current settings (who goes first, ban count).
 function rebuildDraftSequence(d) {
   if (!d || !Array.isArray(d.sequence) || !d.sequence.length || !draftData.hasDraft(d.game)) return;
-  d.sequence = d.game === 'overwatch' ? owBanSequence(d.owBanCount, d.teamStart)
-    : draftData.buildDraft(d.game).map(s => ({ action: s.action, by: draftData.resolveSide(s.teamIdx, d.teamStart || 'a') }));
+  d.sequence = draftSequence(d.game, d.teamStart, d, d.standard);
 }
 // The draft board's look preferences, carried over whenever the board itself is rebuilt.
 function draftLookPrefs(prev) {
@@ -10632,20 +10787,25 @@ function draftLookPrefs(prev) {
     turnSeconds: Number.isFinite(secs) ? Math.max(-1, Math.min(180, Math.round(secs))) : 0
   };
 }
-function draftStart({ game, teamStart, title, subtitle, owBanCount }) {
-  const g = draftData.hasDraft(game) ? game : (draftData.hasDraft(state.activeGame) ? state.activeGame : 'league');
-  if (!draftData.hasDraft(g)) throw new Error('No draft format defined for ' + g);
+function draftStart({ game, teamStart, title, subtitle, owBanCount, standard }) {
+  // No silent fallback to League: a Rocket League show starting pick / ban used to get a LoL board.
+  const g = draftData.hasDraft(game) ? game : (!game && draftData.hasDraft(state.activeGame) ? state.activeGame : '');
+  if (!g) {
+    const name = (GAMES[game || state.activeGame] && GAMES[game || state.activeGame].name) || game || state.activeGame || 'This game';
+    throw new Error(name + ' has no pick / ban. Pick / Ban works for ' + draftData.draftGames().map((k) => (GAMES[k] && GAMES[k].name) || k).join(', ') + '.');
+  }
   const ts = teamStart === 'b' ? 'b' : (teamStart === 'a' ? 'a' : ((state.draft && state.draft.teamStart) || 'a'));
   // Overwatch ban count is configurable: 2 (one per team, the default) or 4 (two per team, snake A-B-B-A).
   let owCount = Number(owBanCount) || (state.draft && state.draft.owBanCount) || 2;
   owCount = owCount >= 4 ? 4 : 2;
-  const seq = g === 'overwatch' ? owBanSequence(owCount, ts)
-    : draftData.buildDraft(g).map(s => ({ action: s.action, by: draftData.resolveSide(s.teamIdx, ts) }));
+  const banCounts = { ...((state.draft && state.draft.banCounts) || {}) };
+  if (owBanCount != null) banCounts.overwatch = owCount / 2;
+  const seq = draftSequence(g, ts, { owBanCount: owCount, banCounts }, !!standard);
   state.draft = {
     visible: !!(state.draft && state.draft.visible),
     title:    typeof title === 'string'    ? title    : (state.draft && state.draft.title)    || '',
     subtitle: typeof subtitle === 'string' ? subtitle : (state.draft && state.draft.subtitle) || '',
-    game: g, teamStart: ts, owBanCount: owCount, ...draftLookPrefs(state.draft), sequence: seq, ops: [], turn: null, complete: false,
+    game: g, teamStart: ts, owBanCount: owCount, banCounts, standard: !!standard, ...draftLookPrefs(state.draft), sequence: seq, ops: [], turn: null, complete: false,
     auto: (state.draft && state.draft.auto) || { enabled: false, status: 'off', statusDetail: '', lockfilePath: '' }
   };
   // A fresh Overwatch start wipes THIS map's stored bans (other maps keep theirs).
@@ -10718,7 +10878,7 @@ function syncDraftFromLcu(norm) {
   let d = state.draft;
   // Ensure a LoL draft is initialised (don't clobber an in-progress one of the right shape).
   if (!d || d.game !== 'league' || !Array.isArray(d.sequence) || !d.sequence.length) {
-    draftStart({ game: 'league', teamStart: (d && d.teamStart) || 'a', title: (d && d.title) || '' });
+    draftStart({ game: 'league', teamStart: (d && d.teamStart) || 'a', title: (d && d.title) || '', standard: true });
     d = state.draft;
   }
   if (done.length < d.ops.length) draftReset();       // champ select restarted → rebuild
@@ -10753,7 +10913,7 @@ function stopLolDraftAuto() {
 // All commands here are either harmless client render toggles (cl_drawhud / crosshair)
 // or sv_cheats-gated (inert online), so it's effectively private-match-only and VAC-safe.
 const SPECTATOR_CFG = [
-  '// cs2-spectator.cfg — clean observer view for NE Broadcast Suite (installed by the control panel).',
+  '// cs2-spectator.cfg — clean observer view for Broadcast Studio (installed by the control panel).',
   '// Runs when CS2 is started with Launch CS2 for observing (or: exec cs2-spectator in the console).',
   '// F9 = clean observer view, F10 = normal HUD. Both keys are SAVED by CS2, so after this file has',
   '// run once they work in every later session, however CS2 is started.',
@@ -10770,7 +10930,7 @@ const SPECTATOR_CFG = [
   'bind "F9" "sv_cheats 1; cl_drawhud 0; cl_draw_only_deathnotices 1"',
   'bind "F10" "cl_drawhud 1; cl_draw_only_deathnotices 0"',
   '',
-  'echo "[NE Broadcast Suite] observer config loaded -- F9 clean observer view, F10 normal HUD"',
+  'echo "[Broadcast Studio] observer config loaded -- F9 clean observer view, F10 normal HUD"',
   ''
 ].join('\n');
 
@@ -10780,6 +10940,7 @@ function installSpectatorCfg(rawPath) {
   if (!raw) throw new Error('Press Set up CS2, or enter your CS2 folder.');
   const dir = cs2Setup.resolveCfgDir(raw);
   if (!dir) throw new Error('CS2 cfg folder not found under ' + raw);
+  if (process.env.NE_GAME_FILES_READONLY === '1') throw new Error('Game files are read-only in this session (NE_GAME_FILES_READONLY).');   // click-everything harnesses
   const file = path.join(dir, 'cs2-spectator.cfg');
   fs.writeFileSync(file, SPECTATOR_CFG);
   return file;
@@ -10791,6 +10952,7 @@ function installGsiConfig(rawPath) {
   // The cfg folder, the CS2 install folder or a Steam library folder all work.
   const dir = cs2Setup.resolveCfgDir(raw);
   if (!dir) throw new Error('CS2 cfg folder not found under ' + raw);
+  if (process.env.NE_GAME_FILES_READONLY === '1') throw new Error('Game files are read-only in this session (NE_GAME_FILES_READONLY).');   // click-everything harnesses
   const file = path.join(dir, 'gamestate_integration_ne_broadcast_suite.cfg');
   fs.writeFileSync(file, GSI_CFG);
   state.csgo.cfgPath = dir;
@@ -10808,7 +10970,7 @@ const { flowBus, _flowFireLog, initFlowEngine, _executeFlowAction, armSceneDwell
   get bridgeClients() { return bridgeClients; },
   get RL_SCENE_FAIL_MESSAGES() { return RL_SCENE_FAIL_MESSAGES; },
   get chatManager() { return chatManager; },
-  axios, powerMonitor, EventEmitter, matchTitle, tl, state, saveAppState, broadcast, aiShielded, tagObsSwitch, syncReplayBufferAvailability, replayBufferErrorMessage, logAuto, setGfxActive, vmixDo, switcherIsVmix, switcherAutoCut, vmixMarkReplay, currentMatchFields, clearBreakAutoSwitch, scheduleBreakAutoSwitch, broadcastFullState
+  axios, powerMonitor, EventEmitter, matchTitle, tl, state, saveAppState, broadcast, aiShielded, tagObsSwitch, syncReplayBufferAvailability, replayBufferErrorMessage, logAuto, setGfxActive, vmixDo, switcherIsVmix, switcherAutoCut, vmixMarkReplay, currentMatchFields, clearBreakAutoSwitch, scheduleBreakAutoSwitch, broadcastFullState, setExclusiveGfxVisible, finalizeAndResetSeries
 });
 // ─── OBS WebSocket integration ──────────────────────────────────────────────
 // Telemetry attribution for scene_change records (AI Producer training data). OBS WebSocket only
@@ -11082,7 +11244,7 @@ function startCommercial() {
   const vm = switcherIsVmix();
   const ready = vm ? (state.vmix.enabled && state.vmix.connected) : (obsClient && obsClient.isConnected());
   if (!ready || !target) {
-    return { ok: false, message: !target ? `Map a Commercial ${vm ? 'input' : 'scene'} under Apps > Streaming software first.` : (vm ? 'vMix is not reachable.' : `Not connected to ${obsAppName()}.`) };
+    return { ok: false, message: !target ? `Pick an ad break ${vm ? 'input' : 'scene'} under Apps > Streaming software > Scene for each moment first.` : (vm ? 'vMix is not reachable.' : `Not connected to ${obsAppName()}.`) };
   }
   // A second Start while one is running kept cutting but overwrote returnScene with the commercial
   // scene itself, so End "returned" to the commercial and the show was stranded there.
@@ -11304,11 +11466,12 @@ const GFX_EXCLUSIVE_VISIBLE = {
   // Battle-royale graphics. These live UNDER state.br rather than at the top level (they're part
   // of the BR series model, not standalone scenes), hence the dotted paths — gfxObj() below
   // resolves both forms so every existing flat entry above keeps working untouched.
-  brdrop: 'br.dropmap', brcompare: 'br.compare', brvictory: 'br.victory'
+  brdrop: 'br.dropmap', brcompare: 'br.compare', brvictory: 'br.victory',
+  // gfx.html's 'spotlight' layer is the Teams to Watch board (watchlist.html), and every surface now
+  // means that by it (the on-air board's Player Spotlight tile used to push this layer by mistake).
+  // Player Spotlight (state.spotlight) and Team Spotlight are their own overlays, not layers.
+  spotlight: 'watchlist'
   // matchup has no independent .visible flag (it's active purely via gfxActive) — nothing to clear.
-  // The spotlight/watchlist/teamSpotlight family is deliberately left out: the gfx key 'spotlight'
-  // is wired to watchlist.visible in one surface and spotlight.visible in another, so auto-clearing
-  // by key could hide the one that's actually live. They're niche and stay independent.
 };
 // Resolve a GFX_EXCLUSIVE_VISIBLE value to the state object holding the .visible flag.
 // Accepts a plain top-level key ('winner') or a dotted path ('br.dropmap').
@@ -11344,7 +11507,11 @@ function setGfxActive(scene) {
 // gets the exclusivity dance right instead of reimplementing it inline.
 function setExclusiveGfxVisible(key, visible) {
   if (visible) { setGfxActive(key); return; }
-  if (state.gfxActive === key) { setGfxActive(null); return; }
+  // Same graphic under either name ('schedule' / 'upcoming'): hiding Schedule pushed as 'schedule'
+  // compared unequal to 'upcoming' and left the board on screen.
+  const same = state.gfxActive === key
+    || (!!GFX_EXCLUSIVE_VISIBLE[key] && GFX_EXCLUSIVE_VISIBLE[state.gfxActive] === GFX_EXCLUSIVE_VISIBLE[key]);
+  if (same) { setGfxActive(null); return; }
   const o = gfxObj(GFX_EXCLUSIVE_VISIBLE[key]);
   if (o) o.visible = false;
 }
@@ -11793,7 +11960,9 @@ async function switcherAudioSet(id, opts) {
 let _switcherWatching = false;
 let _obsPreviewSig = '';
 async function pollObsPreview() {
-  if (!_switcherWatching || state.switcher.target !== 'obs') return;
+  // Every scene button reads studioMode (in Studio Mode a press stages Preview, Take airs it), so
+  // this runs whenever OBS is connected. Streamlabs has no Studio Mode request.
+  if (state.switcher.target !== 'obs' || state.obs.app === 'streamlabs') return;
   if (!obsClient || !obsClient.isConnected()) return;
   try {
     const sm = await obsClient.call('GetStudioModeEnabled');
@@ -11823,7 +11992,7 @@ const RL_SCENE_FAIL_MESSAGES = {
   obs_not_connected: 'OBS is not connected',
   obs_disabled: 'OBS is turned off (Apps > Streaming software)',
   ai_shielded: 'AI director shield is active',
-  scene_missing: 'that scene no longer exists in OBS (renamed/deleted) — re-pick it in Match ▸ Teams gear',
+  scene_missing: 'that scene no longer exists in OBS (renamed/deleted) — re-pick it in Settings ▸ Games ▸ Rocket League ▸ Automation',
   vmix_disabled: 'vMix is the switcher but is turned off (Apps > vMix)',
   vmix_not_connected: 'vMix is not reachable (is it running with the Web API on?)',
   input_missing: 'vMix has no input with that title (renamed/deleted) — re-pick it'
@@ -12613,6 +12782,7 @@ function handleUpdateState(data) {
   // events are ever missed, detect the running match clock here. No-op mid-game; gated on
   // awaitingKickoff + clock ticking down near 5:00 (so the ~60s "choose teams" timer can't trigger it).
   maybeReturnForKickoff(prevTime);
+  maybeClearBoardFromPacket(game, players);
 
   // official RL Stats API OT flag. RL only sets it AFTER the OT kickoff countdown, so a false must not undo
   // the early fireOvertime() latch (the overlay's OT swipe is edge-driven and replayed on the flicker).
@@ -13052,6 +13222,40 @@ function clearBoardForNewMatch() {
   broadcast(bridgeClients, { type: 'game_reset', data: { gameNumber: state.game.number } });
   logAuto('rl-scene', 'Post-game scoreboard cleared: the next match was created.');
 }
+// MatchCreated can be missed: an observer who joins the next lobby after it was made (normal between
+// series) gets no MatchCreated, and the kickoff fallback in maybeReturnForKickoff stands down while the
+// board is up, so the finished game's board sat over "choose teams" until the kickoff countdown. The
+// live packets tell us anyway: a match with no winner, 0-0, nobody scored a point and the clock at 5:00
+// is a fresh match, never the one that just ended.
+function maybeClearBoardFromPacket(game, players) {
+  if (state.view !== 'scoreboard' || !state.awaitingKickoff || _newMatchSinceEnd) return;
+  if (!('bHasWinner' in game) || game.bHasWinner) return;
+  if (Date.now() - _boardShownAt < 3000) return;   // the ended match's last packets can still be landing
+  const teams = game.Teams || [];
+  if (teams.length < 2 || teams.some((t) => Number(t.Score) > 0)) return;
+  if (typeof game.TimeSeconds === 'number' && game.TimeSeconds < 299) return;
+  if ((players || []).some((p) => Number(p.Score) > 0)) return;
+  _newMatchSinceEnd = true;
+  clearBoardForNewMatch();
+  logAuto('rl-scene', 'Post-game scoreboard cleared: the game feed shows a new match (no MatchCreated arrived).');
+}
+// A new series (Reset series, start.gg advancing to the next set, auto-follow) closes the finished one,
+// so its post-game board goes too: it used to stay on the HUD into the next series until RL created
+// the next match. It gets at least SERIES_BOARD_HOLD_MS on screen first, so a set that auto-advances the moment
+// the result is reported doesn't snatch the final board away.
+const SERIES_BOARD_HOLD_MS = 15000;
+let _boardSeriesTimer = null;
+function clearBoardForNewSeries() {
+  if (_boardSeriesTimer || state.view !== 'scoreboard') return;
+  const shownFor = Date.now() - _boardShownAt;
+  _boardSeriesTimer = setTimeout(() => {
+    _boardSeriesTimer = null;
+    if (state.view !== 'scoreboard') return;   // something else already took it down
+    clearPostGameBoard();
+    broadcast(bridgeClients, { type: 'game_reset', data: { gameNumber: state.game.number } });
+    logAuto('rl-scene', 'Post-game scoreboard cleared: a new series was loaded.');
+  }, Math.max(0, SERIES_BOARD_HOLD_MS - shownFor));
+}
 let _boardLingerTimer = null;           // 2s delay after OBS cut so the overlay holds through the transition
 let _pendingPostGameFinalize = false;   // MatchEnded fired but the winning-goal replay is still playing
 let _pendingFinalizeFallbackTimer = null;
@@ -13186,7 +13390,7 @@ function finalizePostGameBoard() {
     armPostGameCut(pg.scene, pg.delaySec, pg.transition);
   } else if (pg && pg.enabled && !pg.scene) {
     // Toggle is on but no scene chosen — that's silent misconfiguration; say so.
-    broadcast(bridgeClients, { type: 'rl-scene-result', data: { ok: false, phase: 'postgame', notify: true, message: 'Post-game cut is ON but no scene is selected — pick one in Match ▸ Teams gear.' } });
+    broadcast(bridgeClients, { type: 'rl-scene-result', data: { ok: false, phase: 'postgame', notify: true, message: 'Post-game cut is ON but no scene is selected — pick one in Settings ▸ Games ▸ Rocket League ▸ Automation.' } });
   } else if (castersSec > 0) {
     // Settings ▸ OBS "After post-game, auto-switch to Casters in N seconds" — this used to be stored
     // but NEVER fired (the code only read state.obs.postGame). Now it cuts to the mapped Casters scene.
@@ -13194,7 +13398,7 @@ function finalizePostGameBoard() {
     if (castersScene) {
       armPostGameCut(castersScene, castersSec, '');
     } else {
-      broadcast(bridgeClients, { type: 'rl-scene-result', data: { ok: false, phase: 'postgame', notify: true, message: 'Auto-switch to Casters is set, but no Casters/Cams scene is mapped — map one in Settings ▸ OBS scene mapping.' } });
+      broadcast(bridgeClients, { type: 'rl-scene-result', data: { ok: false, phase: 'postgame', notify: true, message: 'Auto-switch to Casters is set, but no Casters scene is picked — pick one in Apps ▸ Streaming software ▸ Scene for each moment.' } });
     }
   }
 }
@@ -13418,19 +13622,19 @@ function buildGameAnnouncement(game) {
   const secs = Math.round((game.duration || 30000) / 1000);
   switch (game.type) {
     case 'trivia':
-      return `🎮 TRIVIA (${secs}s): "${game.question}" — Type A, B, C or D in chat!`;
+      return `TRIVIA (${secs}s): "${game.question}" — Type A, B, C or D in chat!`;
     case 'vote':
-      return `🎮 VOTE (${secs}s): "${game.question}" — ${(game.options || []).map((o, i) => `!vote ${i+1} = ${o.title}`).join(' | ')}`;
+      return `VOTE (${secs}s): "${game.question}" — ${(game.options || []).map((o, i) => `!vote ${i+1} = ${o.title}`).join(' | ')}`;
     case 'prediction':
-      return `🎮 PREDICTION (${secs}s): "${game.question}" — ${(game.options || []).map((o, i) => `!predict ${i+1} = ${o.title}`).join(' | ')}`;
+      return `PREDICTION (${secs}s): "${game.question}" — ${(game.options || []).map((o, i) => `!predict ${i+1} = ${o.title}`).join(' | ')}`;
     case 'spin':
-      return `🎮 RAFFLE (${secs}s): Type anything in chat to enter the spin!`;
+      return `RAFFLE (${secs}s): Type anything in chat to enter the spin!`;
     case 'number_guess':
-      return `🎮 GUESS THE NUMBER (${secs}s): "${game.question}" — Type !guess [number] in chat!`;
+      return `GUESS THE NUMBER (${secs}s): "${game.question}" — Type !guess [number] in chat!`;
     case 'fastest_finger':
-      return `🎮 FASTEST FINGER: First to type "${game.keywordDisplay}" in chat wins! GO! ⚡`;
+      return `FASTEST FINGER: First to type "${game.keywordDisplay}" in chat wins! GO!`;
     case 'score_prediction':
-      return `🎮 SCORE PREDICTION (${secs}s): "${game.question}" — Type !score [A]-[B] (e.g. !score 3-1) to predict!`;
+      return `SCORE PREDICTION (${secs}s): "${game.question}" — Type !score [A]-[B] (e.g. !score 3-1) to predict!`;
     default:
       return null;
   }
@@ -13454,32 +13658,32 @@ function announceGameResult(result) {
     const correct = result.answers?.[result.correctAnswerIndex] || '?';
     const winners = result.winners || [];
     msg = winners.length > 0
-      ? `🎮 Trivia over! Answer: "${correct}" | Winner${winners.length > 1 ? 's' : ''}: ${winners.slice(0, 3).map(w => '@' + w.username).join(', ')}`
-      : `🎮 Trivia over! Answer was "${correct}" — nobody got it!`;
+      ? `Trivia over! Answer: "${correct}" | Winner${winners.length > 1 ? 's' : ''}: ${winners.slice(0, 3).map(w => '@' + w.username).join(', ')}`
+      : `Trivia over! Answer was "${correct}" — nobody got it!`;
   } else if (result.type === 'prediction' || result.type === 'vote') {
     if (result.winner) {
-      msg = `🎮 ${result.type === 'vote' ? 'Vote' : 'Prediction'} over! "${result.winner.title}" wins with ${result.winner.votes} vote${result.winner.votes !== 1 ? 's' : ''}!`;
+      msg = `${result.type === 'vote' ? 'Vote' : 'Prediction'} over! "${result.winner.title}" wins with ${result.winner.votes} vote${result.winner.votes !== 1 ? 's' : ''}!`;
     }
   } else if (result.type === 'spin') {
     msg = result.winner
-      ? `🎮 Raffle spin over! Winner: @${result.winner.username} — congrats! 🎉`
-      : '🎮 Raffle spin over! No entries this round.';
+      ? `Raffle spin over! Winner: @${result.winner.username} — congrats!`
+      : 'Raffle spin over! No entries this round.';
   } else if (result.type === 'number_guess') {
     const w = result.winner;
     msg = w
-      ? `🎮 Number Guess over! The answer was ${result.targetNumber}. @${w.username} was closest (guessed ${w.guess})! 🏆`
-      : `🎮 Number Guess over! The answer was ${result.targetNumber}. No guesses submitted.`;
+      ? `Number Guess over! The answer was ${result.targetNumber}. @${w.username} was closest (guessed ${w.guess})!`
+      : `Number Guess over! The answer was ${result.targetNumber}. No guesses submitted.`;
   } else if (result.type === 'fastest_finger') {
     const w = result.winner;
     msg = w
-      ? `⚡ Fastest Finger: @${w.username} typed "${result.keywordDisplay}" first! 🏆`
-      : `⚡ Fastest Finger: Nobody typed "${result.keywordDisplay}" in time!`;
+      ? `Fastest Finger: @${w.username} typed "${result.keywordDisplay}" first!`
+      : `Fastest Finger: Nobody typed "${result.keywordDisplay}" in time!`;
   } else if (result.type === 'score_prediction') {
     const score = result.actualScore ? `${result.actualScore[0]}-${result.actualScore[1]}` : '?-?';
     const w = result.winner;
     msg = w
-      ? `🎮 Score Prediction: Final score was ${score}. @${w.username} predicted ${w.raw}! 🏆`
-      : `🎮 Score Prediction over! Final score: ${score}. No predictions matched.`;
+      ? `Score Prediction: Final score was ${score}. @${w.username} predicted ${w.raw}!`
+      : `Score Prediction over! Final score: ${score}. No predictions matched.`;
   }
   if (msg) chatManager.sendMessage(msg);
 }
@@ -13931,6 +14135,9 @@ function lanAgentApply() {
   _lanAgentServer = srv; _lanAgentPort = ag.port;
 }
 
+// Overwolf relay: an opt-in LAN listener for a relay on another PC (backend/game-relay.js).
+const gameRelay = gameRelayLib({ state, saveAppState, broadcastFullState, httpPort: () => HTTP_PORT, appVersion: () => appVersion });
+
 const WS_HANDLERS = Object.create(null);
 function registerWsHandlers(map) {
   for (const k of Object.keys(map)) {
@@ -14011,6 +14218,10 @@ registerWsHandlers({
     })) : cur.maps;
     const vetoVisible = ('visible' in v) ? !!v.visible : !!cur.visible;
     state.veto = {
+      // Showing / hiding (or retitling) keeps a guided veto's pool, sequence and progress: every
+      // Push Live / Clear sends set_veto {visible} and rebuilding from three fields wiped a veto in
+      // progress (veto_action / undo then did nothing). Sending new maps still starts over by hand.
+      ...(Array.isArray(v.maps) ? {} : cur),
       visible: vetoVisible,
       title: typeof v.title === 'string' ? v.title : (cur.title ?? ''),
       maps
@@ -14069,14 +14280,28 @@ registerWsHandlers({
     if (d.teamStart === 'a' || d.teamStart === 'b') state.draft.teamStart = d.teamStart;
     // Overwatch ban-count preference. Applies straight away while no ban has been made yet;
     // mid-draft it waits for Reset / the next Start Draft (both rebuild the slots from it).
-    if (d.owBanCount != null) state.draft.owBanCount = Number(d.owBanCount) >= 4 ? 4 : 2;
+    if (d.owBanCount != null) {
+      state.draft.owBanCount = Number(d.owBanCount) >= 4 ? 4 : 2;
+      state.draft.banCounts = { ...(state.draft.banCounts || {}), overwatch: state.draft.owBanCount / 2 };
+    }
+    // Bans per team for one game (default: the draft's game, else the active one). null = the game's
+    // own format. Overwatch also mirrors it into owBanCount, which the HUD's ban slots read.
+    const banGame = d.banGame || state.draft.game || state.activeGame;
+    const banChange = d.bansPerTeam !== undefined && draftData.hasDraft(banGame);
+    if (banChange) {
+      const counts = { ...(state.draft.banCounts || {}) };
+      const n = d.bansPerTeam === null ? null : draftData.clampBans(banGame, d.bansPerTeam);
+      if (n == null) delete counts[banGame]; else counts[banGame] = n;
+      state.draft.banCounts = counts;
+      if (banGame === 'overwatch') state.draft.owBanCount = (n == null ? 1 : n) * 2;
+    }
     // Board look: layout / strip edge / shot clock. Pure presentation, applies at once.
     if (d.layout != null || d.stripPos != null || d.turnSeconds != null) {
       Object.assign(state.draft, draftLookPrefs({ ...draftLookPrefs(state.draft), ...(d.layout != null ? { layout: d.layout } : {}), ...(d.stripPos != null ? { stripPos: d.stripPos } : {}), ...(d.turnSeconds != null ? { turnSeconds: d.turnSeconds } : {}) }));
     }
     // Goes first / ban count re-shape the board straight away while nothing has been banned yet;
     // once bans exist they wait for Reset (which rebuilds from these settings).
-    if ((d.teamStart === 'a' || d.teamStart === 'b' || d.owBanCount != null) && !(state.draft.ops || []).length) {
+    if ((d.teamStart === 'a' || d.teamStart === 'b' || d.owBanCount != null || (banChange && banGame === state.draft.game)) && !(state.draft.ops || []).length) {
       rebuildDraftSequence(state.draft);
       rebuildDraftTurn();
     }
@@ -14584,6 +14809,21 @@ registerWsHandlers(Object.fromEntries(
 
 registerWsHandlers({
   // Make a league the live competition ('' = take it off air).
+  // The Event page's one Unload, whatever is loaded (any provider, a website event, a sheet / feed):
+  // the active event and its queue / polling (clear_active_event), the website event's auto-follow
+  // (site_event_unload: clear_active_event leaves it running), and the league that event put on air
+  // (ticker / schedule / standings stop following it). A league put on air separately stays.
+  event_unload(msg, ws) {
+    const se = state.siteEvent || {};
+    const plat = state.activeEvent && state.activeEvent.platform;
+    const live = state.competition && state.competition.leagueId;
+    const offAir = !!live && (live === se.leagueId || plat === 'sheet' || plat === 'feed' || plat === 'nameless');
+    if (WS_HANDLERS.site_event_unload) WS_HANDLERS.site_event_unload(msg, ws);
+    if (WS_HANDLERS.clear_active_event) WS_HANDLERS.clear_active_event(msg, ws);
+    if (offAir) competitionGoLive('');
+    saveAppState();
+    broadcastFullState();
+  },
   competition_set_live(msg, ws) {
     const d = msg.data || {};
     const lg = competitionGoLive(String(d.leagueId || ''));
@@ -14697,6 +14937,13 @@ registerWsHandlers({
         st.warnings = (out.warnings || []).slice(0, 20);
         leaguesVer++;
         if (d.goLive !== false) competitionGoLive(lg.id);
+        // Loaded from the Event page (asEvent): the sheet / feed IS the event, like a start.gg load —
+        // the event card, Refresh and Unload follow it, and the other platforms stop following theirs.
+        if (d.goLive !== false && d.asEvent) {
+          setActivePlatform(type);
+          state.activeEvent = { platform: type, slug: url, name: lg.name, gameName: (GAMES[lg.game] && GAMES[lg.game].name) || '',
+            numEntrants: (lg.teams || []).length, format: 'league', url, logo: lg.logo || '', loadedAt: Date.now() };
+        }
         saveAppState();
         broadcastFullState();
         compReply(ws, 'link', { ok: true, leagueId: lg.id, name: lg.name, created: !existing, live: d.goLive !== false,
@@ -14806,6 +15053,9 @@ registerWsHandlers({
     const p = msg.data || {};
     const w = state.watchlist;
     if (typeof p.visible === 'boolean') w.visible = p.visible;
+    // Drives gfx.html's 'spotlight' layer like every other punch-up graphic: hiding the board used to
+    // leave it on screen, and showing another graphic left watchlist.visible stuck on.
+    if (typeof p.visible === 'boolean') setExclusiveGfxVisible('spotlight', p.visible);
     if (typeof p.title === 'string') w.title = p.title.slice(0, 80);
     if (typeof p.subtitle === 'string') w.subtitle = p.subtitle.slice(0, 120);
     if (typeof p.logo === 'string') w.logo = p.logo.slice(0, 600000);
@@ -15378,7 +15628,7 @@ function startHttpServer(baseDir) {
     const rel = (reqPath === '/' ? '' : reqPath.replace(/^\/+/, ''));
     if (!rel || !/\.html$/i.test(rel)) return null;
     const full = path.join(overlayDir, rel);
-    if (!full.startsWith(overlayDir)) return null;   // path-traversal guard
+    if (full !== overlayDir && !full.startsWith(overlayDir + path.sep)) return null;   // path-traversal guard
     return fs.existsSync(full) ? full : null;
   };
   app.get(/^\/([^?]*\.html)?$/i, (req, res, next) => {
@@ -15518,7 +15768,7 @@ function startHttpServer(baseDir) {
 
   require('./backend/http/game-feeds')({
     apexLive, app, applyValorantGep, broadcastFullState, express, flowBus, path,
-    startValorantWatchdog, state,
+    startValorantWatchdog, state, gameRelay,
     get _apexServer() { return _apexServer; }, set _apexServer(v) { _apexServer = v; },
     get bedwarsToken() { return bedwarsToken; }, set bedwarsToken(v) { bedwarsToken = v; }
   });
@@ -15882,6 +16132,7 @@ module.exports.start = function(baseDir) {
   loadState();
   bootMark('loadState');
   try { lanSeatsSync(); lanAgentApply(); } catch (e) { console.warn('[lan seats] init failed:', e.message); }
+  try { gameRelay.apply(); } catch (e) { console.warn('[game relay] init failed:', e.message); }
   try { refreshCompetitionFeed(); } catch (e) { console.warn('[competition] initial feed build failed:', e.message); }
   startCompetitionSyncLoop();
   // Self-heal placeholder side colours against the active game's palette (see the function's note).
@@ -16154,6 +16405,7 @@ module.exports.shutdown = function () {
   if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
   if (rlReconnectTimer) { clearTimeout(rlReconnectTimer); rlReconnectTimer = null; }
   if (rlSocket) { try { rlSocket.destroy(); } catch (e) { /* ignore */ } rlSocket = null; }
+  try { gameRelay.stop(); } catch (e) { /* ignore */ }
 
   for (const client of bridgeClients) {
     try { client.terminate(); } catch (e) { /* ignore */ }
@@ -16264,6 +16516,7 @@ registerWsHandlers(require('./backend/ws/dota')({
 registerWsHandlers(require('./backend/ws/lol')({
   bridgeClients, broadcast, broadcastFullState, broadcastLol, lolOcr, lolOcrConfigure,
   saveAppState, startLolDraftAuto, startLolOcr, state, stopLolDraftAuto, stopLolOcr,
+  lolReplay, lolReplayApply, lolReplayWatch, lolBroadcast,
   get _lolPollTimer() { return _lolPollTimer; }, set _lolPollTimer(v) { _lolPollTimer = v; }
 }));
 registerWsHandlers(require('./backend/ws/fgc')({
@@ -16273,6 +16526,7 @@ registerWsHandlers(require('./backend/ws/fgc')({
   get _bhGameClosed() { return _bhGameClosed; }, set _bhGameClosed(v) { _bhGameClosed = v; },
   get _smashGameClosed() { return _smashGameClosed; }, set _smashGameClosed(v) { _smashGameClosed = v; }
 }));
+registerWsHandlers(require('./backend/ws/game-relay')({ state, saveAppState, broadcastFullState, gameRelay }));
 registerWsHandlers(require('./backend/ws/other-games')({
   broadcastFullState, saveAppState, state,
   get bedwarsToken() { return bedwarsToken; }, set bedwarsToken(v) { bedwarsToken = v; }
@@ -16295,7 +16549,7 @@ registerWsHandlers(require('./backend/ws/switcher')({
   saveAppState, setupObsClient, startCommercial, state, switcherAudioSet, switcherCut,
   switcherFtb, switcherIsVmix, switcherRecord, switcherReplay, switcherSetPreview,
   switcherStream, switcherTake, syncReplayBufferAvailability, tagObsSwitch, tl, vmix, vmixApi,
-  vmixDo, vmixMarkReplay, vmixPlace, willAirPrep,
+  vmixDo, vmixMarkReplay, vmixPlace, willAirPrep, refreshObsInventory,
   get _manualCutSeq() { return _manualCutSeq; }, set _manualCutSeq(v) { _manualCutSeq = v; },
   get _postGameTimer() { return _postGameTimer; }, set _postGameTimer(v) { _postGameTimer = v; },
   get _switcherWatching() { return _switcherWatching; }, set _switcherWatching(v) { _switcherWatching = v; },
@@ -16404,7 +16658,7 @@ registerWsHandlers(require('./backend/ws/brand')({
   applyPackageSnapshot, applyPreset, brandId, broadcastFullState, capturePackageSnapshot,
   capturePreset, dialog, ensureKitPackages, fsp, isValidTheme, migrateThemeId, sanitizePackage,
   saveAppState, saveBrandKits, savePresets, sendImportExportResult, state,
-  syncActivePreshowTopics,
+  syncActivePreshowTopics, undoBrandSwitch,
   get savedBrandKits() { return savedBrandKits; }, set savedBrandKits(v) { savedBrandKits = v; },
   get savedPresets() { return savedPresets; }, set savedPresets(v) { savedPresets = v; }
 }));

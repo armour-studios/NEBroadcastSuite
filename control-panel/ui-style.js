@@ -118,8 +118,9 @@
   var VOCAB = {
     'Push Live': 'Show', 'PUSH LIVE': 'Show', 'Live — Re-push': 'Update', '● On Air': '● Live',
     'Clear All': 'Hide all', 'clear all': 'hide all', 'Put On Air': 'Graphics',
-    'On Air': 'Live', 'ON AIR': 'Live', 'OFF AIR': 'Off', 'ON STREAM': 'Live', 'On stream': 'Live',
+    'On Air': 'Live', 'ON AIR': 'Live', 'OFF AIR': 'Off', 'ON STREAM': 'Program', 'On stream': 'Program',
     'Team graphics fill for': 'Team graphics are about',
+    'Marketplace ▸ Integrations': 'Apps ▸ Connected apps', 'Marketplace > API': 'Apps > API', 'Profiles tab': 'Brand page',
     'Update Stream Info': 'Update stream info',
     'BRAND KIT': 'Brand kit', 'PROGRAM CUTS': 'Program', 'LISTEN IN': 'Listen in',
     // Dock empty states that name pages Modern renamed.
@@ -254,7 +255,7 @@
       // One page. Leagues and tournaments are created and run on the Nameless website; the app's own
       // Competitions / Leagues / Browse start.gg pages are retired from the nav (site-events.js).
       subs: [],
-      desc: 'Your leagues and tournaments from the Nameless website, or an event on start.gg and other platforms. Load one and the teams, matches, scores and standings fill in by themselves.' },
+      desc: 'Find your event on any provider, or paste its link, and load it: teams, matches, scores and standings fill in by themselves. Then fine-tune it on the right.' },
     { id: 'match', rail: 'Match', label: 'Match', icon: 'match', go: { tab: 'principal', view: 'match' },
       desc: 'The two teams, their rosters and colours, the series and the game settings.' },
     { id: 'library', rail: 'Teams', label: 'Teams', icon: 'library', go: { tab: 'equipos', click: '#talent-page-nav > button[data-talentpage="teams"]' },
@@ -307,7 +308,7 @@
     { id: 'settings', rail: 'Settings', label: 'Settings', icon: 'settings', action: 'settings' }
   ];
   var TAB_NAMES = {
-    'Flows': 'Automations', 'NEURAL AI': 'AI director', 'Show Deck': 'Desk lineup', 'Assets': 'Media',
+    'Flows': 'Automations', 'NEURAL AI': 'AI director', 'Show Deck': 'Tonight', 'Assets': 'Media',
     'My Events': 'My events', 'Event Ops': 'Tools', 'Integrations': 'Connected apps', 'Highlights': 'Highlight reels'
   };
   var ITEM = {};
@@ -563,7 +564,7 @@
     var obs = (s && s.obs) || {};
     if (obs.streaming) b.live = { text: 'Live', tone: 'live' };
     else if (obs.recording) b.live = { text: 'Rec', tone: 'live' };
-    var on = document.querySelectorAll('#qk-put .qk-chip.on:not(.qk-chip--scene)').length;
+    var on = typeof window.onAirNow === 'function' ? window.onAirNow(s || {}).length : document.querySelectorAll('#qk-put .qk-chip.on:not(.qk-chip--scene)').length;
     if (on) b.graphics = { text: String(on), tone: 'live' };
     var q = (s && s.startgg && Array.isArray(s.startgg.queue)) ? s.startgg.queue.filter(function (m) { return m && m.state !== 3; }).length : 0;
     if (q) b.event = { text: String(q), tone: 'info' };
@@ -591,6 +592,7 @@
       Object.keys(TICK_STEP).forEach(function (id) {
         var w = WIZ.filter(function (x) { return x.id === TICK_STEP[id]; })[0];
         if (w && w.done(s, f)) t[id] = 1;
+        else if (w && w.fresh && w.fresh(s, f) === 'carried') t[id] = 2;   // from the last show
       });
     } catch (e) {}
     return t;
@@ -619,12 +621,15 @@
     // Live state is on the program bar and the Control room row; the card keeps its room for the name.
     ws.innerHTML = '<span class="mx-ws-logo' + (evLogo ? ' is-event' : '') + '">' + (logo ? '<img alt="">' : svg('event')) + '</span>'
       + '<span class="mx-ws-text"><span class="mx-ws-event"></span><span class="mx-ws-game"></span></span>';
-    if (logo) ws.querySelector('img').src = logo;
+    if (logo) { var wsImg = ws.querySelector('img'); wsImg.alt = eventName || gameName || ''; wsImg.src = logo; }
     ws.querySelector('.mx-ws-event').textContent = eventName || 'No event loaded';
     ws.querySelector('.mx-ws-game').textContent = gameName || 'No game picked';
     ws.addEventListener('click', function () { openDrawer('event') || go(ITEM.event.go); });
     navEl.appendChild(ws);
 
+    // Items after { foot } go in a footer that sticks above the program bar: on a short window the
+    // list scrolls and Apps / Settings used to start hidden under the bar.
+    var target = navEl;
     var inGroup = '';
     NAV.forEach(function (n) {
       if (n.group) {
@@ -636,10 +641,10 @@
         g.title = (closed[n.group] ? 'Show ' : 'Hide ') + n.group.toLowerCase();
         g.innerHTML = '<span class="mx-group-label"></span>' + svg('chevron', 'mx-group-chev');
         g.querySelector('.mx-group-label').textContent = n.group;
-        navEl.appendChild(g);
+        target.appendChild(g);
         return;
       }
-      if (n.foot) { inGroup = ''; navEl.appendChild(mk('div', 'mx-nav-spacer')); return; }
+      if (n.foot) { inGroup = ''; navEl.appendChild(mk('div', 'mx-nav-spacer')); target = navEl.appendChild(mk('div', 'mx-nav-foot')); return; }
       if (viewOnly && (n.id === 'settings' || n.id === 'market')) return;
       if (inGroup && closed[inGroup] && n.id !== cur) return;
       var b = mk('button', 'mx-item' + (n.id === cur ? ' is-active' : ''));
@@ -649,11 +654,11 @@
       var bd = badges[n.id];
       b.innerHTML = '<span class="mx-item-ico">' + svg(n.icon) + '</span><span class="mx-item-label"></span>'
         + (bd ? '<span class="mx-badge mx-badge--' + bd.tone + '"></span>' : '')
-        + (!bd && ticks[n.id] ? '<span class="mx-tick" title="Done">' + svg('tick') + '</span>' : '');
+        + (!bd && ticks[n.id] ? '<span class="mx-tick' + (ticks[n.id] === 2 ? ' is-carried' : '') + '" title="' + (ticks[n.id] === 2 ? 'From your last show: check it is right for tonight' : 'Done') + '">' + svg('tick') + '</span>' : '');
       b.querySelector('.mx-item-label').textContent = n.label;
       if (bd) b.querySelector('.mx-badge').textContent = bd.text;
       if (n.id === cur) b.setAttribute('aria-current', 'page');
-      navEl.appendChild(b);
+      target.appendChild(b);
     });
   }
 
@@ -873,6 +878,9 @@
       +       '<div class="mx-card-head"><span class="mx-card-title">Live now</span></div>'
       +       '<div class="mx-pgm"><span class="mx-pgm-dot"></span><span class="mx-pgm-text"><span class="mx-pgm-k">On program</span><b class="mx-pgm-v"></b></span></div>'
       +       '<div class="mx-pgm-scenes"></div>'
+      +       '<div class="mx-rl-act" hidden><span class="mx-rl-k">Rocket League</span>'
+      +         '<button type="button" class="mx-btn mx-btn-quiet" data-cr="rl-pause" title="Pause or resume the live match (Stats API)">Pause match</button>'
+      +         '<button type="button" class="mx-btn mx-btn-quiet" data-cr="rl-clear" title="Take the post-game scoreboard off the HUD now">Clear scoreboard</button></div>'
       +       '<div class="mx-live-sub"><span>Graphics showing</span><button type="button" class="mx-link" data-cr="clear" title="Hide every graphic">Hide all</button></div>'
       +       '<div class="mx-air-list"></div>'
       +       '<button type="button" class="mx-btn mx-btn-wide" data-cr="dock">' + svg('graphics') + 'Show a graphic</button>'
@@ -914,14 +922,27 @@
     cr.querySelector('.mx-modes').addEventListener('click', onWizClick);
     cr.querySelector('.mx-run-banner').addEventListener('click', onWizClick);
     cr.querySelector('.mx-wiz').addEventListener('change', onWizChange);
+    cr.querySelector('.mx-wiz').addEventListener('keydown', onGamePickKey);
+    cr.querySelector('.mx-wiz').addEventListener('input', function (e) {
+      if (!e.target.hasAttribute || !e.target.hasAttribute('data-wz-gsearch')) return;
+      var pick = e.target.closest('.mx-gamepick');
+      pick.querySelector('.game-dd-list').innerHTML = wizGameItems(state() || {}, gameNorm(e.target.value));
+      gamePickKb(pick, 0);
+    });
+    document.addEventListener('click', function (e) {
+      var pick = cr.querySelector('.mx-gamepick.open');
+      if (pick && !pick.contains(e.target)) toggleGamePick(pick, false);
+    });
     cr.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && e.target.closest && e.target.closest('.mx-obs-form')) { e.preventDefault(); connectObs(); }
     });
     cr.querySelector('.mx-kitlist').addEventListener('click', function (e) {
       var b = e.target.closest('[data-kit]');
       if (!b || b.classList.contains('is-on')) return;
-      if (typeof send === 'function') send('activate_brand_kit', { id: b.getAttribute('data-kit') || null });
-      Array.prototype.forEach.call(this.querySelectorAll('[data-kit]'), function (x) { x.classList.toggle('is-on', x === b); });
+      var list = this;
+      var go2 = function () { Array.prototype.forEach.call(list.querySelectorAll('[data-kit]'), function (x) { x.classList.toggle('is-on', x === b); }); };
+      if (typeof window.switchBrand === 'function') window.switchBrand('kit', { id: b.getAttribute('data-kit') || null }).then(function (ok) { if (ok) go2(); });
+      else if (typeof send === 'function') { send('activate_brand_kit', { id: b.getAttribute('data-kit') || null }); go2(); }
     });
     cr.querySelector('.mx-mode').addEventListener('click', function (e) {
       var b = e.target.closest('[data-mode]');
@@ -958,7 +979,13 @@
     if (b) {
       var k = b.getAttribute('data-cr');
       var d = parseInt(b.getAttribute('data-d'), 10) || 0;
-      if (k === 'scene' && typeof send === 'function') { send('obs_switch_scene', { sceneName: b.getAttribute('data-scene') }); return; }
+      if (k === 'scene' && typeof send === 'function') {
+        // The same press as the dock and the Program rail: Studio Mode stages Preview, otherwise it cuts.
+        if (typeof window.cutOrPreviewScene === 'function') window.cutOrPreviewScene(b.getAttribute('data-scene'));
+        else send('obs_switch_scene', { sceneName: b.getAttribute('data-scene') });
+        setTimeout(renderControlRoom, 120); return;
+      }
+      if (k === 'take') { if (typeof window.takePreview === 'function') window.takePreview(); setTimeout(renderControlRoom, 120); return; }
       if (k === 'team') { var te = b.closest('.mx-team'); if (te.classList.contains('is-edit')) closeTeamPickers(); else openTeamPicker(te, state() || {}); return; }
       if (k === 'bo' && typeof send === 'function') send('set_best_of', { value: parseInt(b.getAttribute('data-n'), 10) });
       else if (k === 'score' && typeof send === 'function') send('adjust_series', { side: b.getAttribute('data-side'), delta: d });
@@ -970,15 +997,25 @@
       else if (k === 'sponsors') openDrawer('brand') || go(ITEM.sponsors.go);
       else if (k === 'dock') openDrawer('graphics') || openDock('controls');
       else if (k === 'obs-add') addOverlaysToObs();
+      else if (k === 'obs-build') { if (typeof buildObsShowScenes === 'function') buildObsShowScenes(); }
       else if (k === 'obs-connect') connectObs();
       else if (k === 'app') { var card = b.getAttribute('data-card'); if (!openDrawer(card)) openApp(card); }
       else if (k === 'event') openDrawer('event') || go(ITEM.event.go);
       else if (k === 'clear') { var cl = $('gfx-top-clear'); if (cl) cl.click(); }
+      else if (k === 'rl-pause' && typeof send === 'function') send('set_rl_paused', { paused: !(state() || {}).rlPaused });
+      else if (k === 'rl-clear' && typeof send === 'function') {
+        var ask = typeof appConfirm === 'function' ? appConfirm('Take the post-game scoreboard off the HUD now? The series score and team names are kept.', 'Clear scoreboard') : Promise.resolve(true);
+        Promise.resolve(ask).then(function (ok) { if (ok) send('clear_scoreboard', {}); });
+      }
       else if (k === 'queue-on') { var q = $('sgg-queue-enabled'); if (q && !q.checked) q.click(); }
       else if (k === 'push') pushSet(b.getAttribute('data-set'));
       else if (k === 'setup-hide') { try { localStorage.setItem(SETUP_KEY, '1'); } catch (e2) {} cr._setupSig = ''; }
       else if (k === 'setup-go') { var dest = b.getAttribute('data-go'); if (ITEM[dest]) go(ITEM[dest].go); }
-      else if (k === 'off') { var src = b.__src; if (src && document.contains(src)) src.click(); }
+      else if (k === 'off') {
+        if (b.__key && typeof window.hideOnAir === 'function') window.hideOnAir(b.__key);
+        else { var src = b.__src; if (src && document.contains(src)) src.click(); }
+      }
+      else if (k === 'cam-setup') { var gs = (state() || {}).activeGame; if (typeof window._ghOpen === 'function' && gs) window._ghOpen(gs + ':cameras'); }
       setTimeout(renderControlRoom, 80);
     }
   }
@@ -1009,7 +1046,11 @@
         var logo = $('preview-logo-' + side);
         var img = el.querySelector('img');
         if (logo && logo.src && img.src !== logo.src) img.src = logo.src;
-        el.querySelector('.mx-team-name').textContent = t.name || (side === 'blue' ? 'Team A' : 'Team B');
+        var tnEl = el.querySelector('.mx-team-name'), tn = t.name || (side === 'blue' ? 'Team A' : 'Team B');
+        tnEl.textContent = tn;
+        // Long names step the type down so whole words fit on two lines (no mid-word breaks).
+        var longest = tn.split(/\s+/).reduce(function (m, w) { return Math.max(m, w.length); }, 0);
+        tnEl.setAttribute('data-len', tn.length > 22 || longest > 7 ? 'xl' : tn.length > 12 ? 'l' : '');
         el.querySelector('.mx-team-side').textContent = side === 'blue' ? labels.a : labels.b;
         var col = t.color || (side === 'blue' ? '#3d8bff' : '#ff8a3d');
         el.style.setProperty('--team', col);
@@ -1047,22 +1088,32 @@
     { name: 'NE Graphics', path: '/gfx.html' }
   ];
   var OBS_ADDED_KEY = 'ne_mx_obs_added';
+  // From OBS's own source list. The remembered add only counts when that list is cut short
+  // (OBS_SOURCES_CAP on the server), so a failed add or a deleted source no longer reads as done.
+  var _obsAddResult = null;   // last obs-ensure-result, shown under the Add button
   function obsHasOverlays(obs) {
     var srcs = (obs && obs.sources) || [];
     var names = {};
     srcs.forEach(function (x) { if (x && x.source) names[x.source] = 1; });
     if (OBS_PACK.every(function (p) { return names[p.name]; })) return true;
+    if (srcs.length < 300) return false;
     try { return !!(obs && obs.connected) && localStorage.getItem(OBS_ADDED_KEY) === '1'; } catch (e) { return false; }
   }
+  window.__mxObsAddResult = function (d) {
+    _obsAddResult = d || null;
+    try { if (d && d.ok) localStorage.setItem(OBS_ADDED_KEY, '1'); else localStorage.removeItem(OBS_ADDED_KEY); } catch (e) {}
+    if (cr) cr._setupSig = '';
+  };
   function addOverlaysToObs() {
     var s = state() || {};
     if (!(s.obs && s.obs.connected)) { if (typeof showToast === 'function') showToast('Connect OBS first, then add the overlays.', '#f59e0b', 4000); return; }
     var base = (typeof SCENE_BASE_URL !== 'undefined' && SCENE_BASE_URL) || BASE;
     // Staggered so the graphics layer reliably lands above the scoreboard.
     OBS_PACK.forEach(function (p, i) { setTimeout(function () { send('obs_add_overlay', { sourceName: p.name, url: base + p.path, width: 1920, height: 1080 }); }, i * 700); });
-    try { localStorage.setItem(OBS_ADDED_KEY, '1'); } catch (e) {}
+    _obsAddResult = { ok: true, message: 'Adding the overlays to OBS...' };
     if (cr) cr._setupSig = '';
   }
+  window.__mxAddOverlaysToObs = addOverlaysToObs;   // the Overlays page's Put it in OBS card
   // Connect OBS without leaving the Control room. The form fills the real OBS settings fields
   // (Apps > OBS Studio) and presses their Save, so it saves and connects exactly as before.
   function obsFormHTML() {
@@ -1118,6 +1169,14 @@
     else if (obs.enabled && obsTried) { st.textContent = 'Connecting to ' + app + '...'; st.setAttribute('data-state', 'warn'); }
   }
 
+  // Sponsors on a kit: the active package, then the first, then the pre-package field (old saves).
+  function kitSponsorCount(k) {
+    if (!k) return 0;
+    var pkgs = Array.isArray(k.packages) ? k.packages : [];
+    var pkg = pkgs.find(function (p) { return p && p.id === k.activePackageId; }) || pkgs[0] || null;
+    return ((pkg ? pkg.sponsors : k.sponsors) || []).length;
+  }
+
   // Open an app's settings card on the Apps page (OBS, Twitch...).
   function openApp(card) {
     go(ITEM.market.go);
@@ -1166,7 +1225,7 @@
       // Sponsors live in the kit's packages; the active package is what is on air.
       var pkgs = k && Array.isArray(k.packages) ? k.packages : [];
       var pkg = pkgs.find(function (p) { return p && p.id === k.activePackageId; }) || pkgs[0] || null;
-      var n = pkg ? (pkg.sponsors || []).length : (k ? (k.sponsors || []).length : 0);
+      var n = kitSponsorCount(k);
       var sub = k ? (n ? n + ' sponsor' + (n === 1 ? '' : 's') : 'No sponsors') + (pkgs.length > 1 && pkg ? ' · ' + (pkg.name || 'package') : '') : 'The default look';
       txt.appendChild(mk('span', '', sub));
       b.appendChild(ico); b.appendChild(txt);
@@ -1313,25 +1372,47 @@
     var scHost = cr.querySelector('.mx-pgm-scenes');
     var hidden = (typeof _progHidden !== 'undefined' && _progHidden && _progHidden.has) ? _progHidden : null;
     var scenes = obs.connected ? (obs.availableScenes || []).filter(function (n) { return !/^═/.test(n) && !(hidden && hidden.has(n)); }) : [];
-    var scSig = scenes.join('|') + '#' + cur;
+    // OBS Studio Mode: a press stages the scene in Preview (amber) and Take airs it, like OBS itself.
+    var studio = typeof window.studioModeOn === 'function' ? window.studioModeOn(s) : !!(obs.connected && obs.studioMode);
+    var pv = studio ? (obs.currentPreviewScene || '') : '';
+    var scSig = scenes.join('|') + '#' + cur + '#' + (studio ? 'S' + pv : '');
     if (scHost._sig !== scSig) {
       scHost._sig = scSig;
       scHost.textContent = '';
       scenes.forEach(function (n) {
-        var b = mk('button', 'mx-pgm-chip' + (n === cur ? ' is-on' : ''));
+        var b = mk('button', 'mx-pgm-chip' + (n === cur ? ' is-on' : '') + (studio && n === pv && n !== cur ? ' is-preview' : ''));
         b.type = 'button';
         b.setAttribute('data-cr', 'scene');
         b.setAttribute('data-scene', n);
         b.textContent = n;
-        b.title = n === cur ? 'On program now' : 'Cut program to ' + n;
+        b.title = n === cur ? 'On program now' : studio ? (n === pv ? 'In Preview: Take puts it on program' : 'Put ' + n + ' in Preview (Studio Mode)') : 'Cut program to ' + n;
         scHost.appendChild(b);
       });
+      if (studio && scenes.length) {
+        var tk = mk('button', 'mx-pgm-take');
+        tk.type = 'button';
+        tk.setAttribute('data-cr', 'take');
+        tk.disabled = !pv || pv === cur;
+        tk.textContent = 'Take';
+        tk.title = pv && pv !== cur ? 'Put ' + pv + ' on program' : 'Pick a scene to put in Preview first';
+        scHost.appendChild(tk);
+      }
       scHost.hidden = !scenes.length;
+    }
+    // Rocket League match controls in the hero (also on Match > scorecard): Pause and Clear scoreboard.
+    var rl = cr.querySelector('.mx-rl-act');
+    if (rl) {
+      var rlOn = s.activeGame === 'rocket-league' && !!s.rlConnected;
+      rl.hidden = !rlOn;
+      if (rlOn) { var pb = rl.querySelector('[data-cr="rl-pause"]'); pb.textContent = s.rlPaused ? 'Resume match' : 'Pause match'; pb.classList.toggle('is-on', !!s.rlPaused); }
     }
     var host = cr.querySelector('.mx-air-list');
     var wrap = $('qk-put');
     var items = [];
-    if (wrap) {
+    // What is on screen, from state (the same list as the dock, the Graphics strip and the badge).
+    if (typeof window.onAirNow === 'function') {
+      window.onAirNow(s).forEach(function (x) { items.push({ label: x.label, key: x.key }); });
+    } else if (wrap) {
       var chips = wrap.querySelectorAll('.qk-chip.on:not(.qk-chip--scene)');
       for (var i = 0; i < chips.length; i++) {
         var main = chips[i].querySelector('.qk-chip-main');
@@ -1347,14 +1428,15 @@
       var row = mk('div', 'mx-air-item');
       row.innerHTML = '<span class="mx-air-item-dot"></span><span class="mx-air-item-label"></span><button type="button" class="mx-link" data-cr="off">Hide</button>';
       row.querySelector('.mx-air-item-label').textContent = it.label;
-      row.querySelector('[data-cr="off"]').__src = it.src;
+      var off = row.querySelector('[data-cr="off"]');
+      off.__src = it.src; off.__key = it.key;
       host.appendChild(row);
     });
   }
   // The rail re-renders its chips; keep each Take off button pointing at the current element.
   function relink(host, items) {
     var btns = host.querySelectorAll('[data-cr="off"]');
-    for (var i = 0; i < btns.length && i < items.length; i++) btns[i].__src = items[i].src;
+    for (var i = 0; i < btns.length && i < items.length; i++) { btns[i].__src = items[i].src; btns[i].__key = items[i].key; }
   }
 
   // Series: the maps played so far with their scores (from Match / Graphics ▸ Map Pool).
@@ -1487,8 +1569,36 @@
   var CR_MODE_KEY = 'ne_mx_cr_mode', WIZ_STEP_KEY = 'ne_mx_wiz_step', WIZ_FLAG_KEY = 'ne_mx_wiz_flags';
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  function wizFlags() { try { return JSON.parse(lsGet(WIZ_FLAG_KEY, '{}')) || {}; } catch (e) { return {}; } }
-  function setWizFlag(k) { var f = wizFlags(); f[k] = 1; lsSet(WIZ_FLAG_KEY, JSON.stringify(f)); }
+  // Setup steps are about TONIGHT's show, so their flags last one app session (sessionStorage), and a
+  // step whose data is still last show's (event name, teams, desk) is "carried over", not done.
+  // Done = picked this session: changed since the app opened, or a fresh start / template this session.
+  function ssGet(k, d) { try { var v = sessionStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
+  function ssSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+  function wizFlags() { try { return JSON.parse(ssGet(WIZ_FLAG_KEY, '{}')) || {}; } catch (e) { return {}; } }
+  function setWizFlag(k) { var f = wizFlags(); f[k] = 1; ssSet(WIZ_FLAG_KEY, JSON.stringify(f)); }
+  window.__mxWizFlag = setWizFlag;
+  var WIZ_BASE_KEY = 'ne_mx_wiz_base';
+  function wizSigs(s) {
+    var c = s.casters || {};
+    return {
+      event: String(s.eventName || '').trim(),
+      teams: [((s.teams || {}).blue || {}).name || '', ((s.teams || {}).orange || {}).name || ''].join('|'),
+      talent: JSON.stringify([(c.list || []).map(function (x) { return x && (x.name || x.id); }), (c.lineup || []).map(function (x) { return x && (x.name || x.id || x); })]),
+    };
+  }
+  // The data as it was when this session first saw state; later changes count as tonight's.
+  function wizBase(s) {
+    var b = null; try { b = JSON.parse(ssGet(WIZ_BASE_KEY, 'null')); } catch (e) {}
+    if (!b && s && s.teams) { b = wizSigs(s); ssSet(WIZ_BASE_KEY, JSON.stringify(b)); }
+    return b || {};
+  }
+  // 'done' | 'carried' (there, but from the last show) | '' for event / teams / talent.
+  function stepFresh(s, f, key, has) {
+    if (!has) return '';
+    if (f.template) return 'done';
+    var b = wizBase(s);
+    return (b[key] != null && b[key] === wizSigs(s)[key]) ? 'carried' : 'done';
+  }
   var PLACEHOLDER_TEAM = /^(|tbd|blue team|orange team|team a|team b)$/i;
   function teamSet(s, side) { var n = String((((s.teams || {})[side]) || {}).name || '').trim(); return !PLACEHOLDER_TEAM.test(n); }
   function eventLoaded(s) {
@@ -1507,14 +1617,19 @@
   var WIZ = [
     { id: 'template', title: 'Template', sub: 'Start from a saved show', optional: true,
       done: function (s, f) { return !!f.template; } },
+    // Rocket League is the default game, so a game being set says nothing: the step is done once
+    // the producer picks a game or brand kit this session (or starts fresh / from a template).
     { id: 'look', title: 'Game and look', sub: 'Game, brand kit and colours',
-      done: function (s) { return !!s.activeGame; } },
+      done: function (s, f) { return !!s.activeGame && !!(f.look || f.template); } },
     { id: 'event', title: 'Event', sub: 'Name and tournament',
-      done: function (s) { return !!String(s.eventName || '').trim(); } },
+      fresh: function (s, f) { return stepFresh(s, f, 'event', !!String(s.eventName || '').trim()); },
+      done: function (s, f) { return this.fresh(s, f) === 'done'; } },
     { id: 'teams', title: 'Teams', sub: 'Who is playing and the format',
-      done: function (s) { return teamSet(s, 'blue') && teamSet(s, 'orange'); } },
+      fresh: function (s, f) { return stepFresh(s, f, 'teams', teamSet(s, 'blue') && teamSet(s, 'orange')); },
+      done: function (s, f) { return this.fresh(s, f) === 'done'; } },
     { id: 'talent', title: 'Talent', sub: 'Casters on the desk', optional: true,
-      done: function (s) { var c = s.casters || {}; return ((c.list || []).length + (c.lineup || []).length) > 0; } },
+      fresh: function (s, f) { var c = s.casters || {}; return stepFresh(s, f, 'talent', ((c.list || []).length + (c.lineup || []).length) > 0); },
+      done: function (s, f) { return this.fresh(s, f) === 'done'; } },
     { id: 'obs', title: 'Streaming software', sub: 'Connect, overlays and scenes',
       done: function (s) { var o = s.obs || {}; return swName(s) === 'vMix' ? obsLinked(s) : (!!o.connected && obsHasOverlays(o)); } },
     { id: 'stream', title: 'Stream', sub: 'Twitch and stream title', optional: true,
@@ -1533,6 +1648,16 @@
     var m = lsGet(CR_MODE_KEY, '');
     if (m === 'setup' || m === 'run') return m;
     return s && wizProgress(s).complete ? 'run' : 'setup';
+  }
+  // Run the show: the hero (teams, score, Live now) is the first thing under the page title, and
+  // the brand kit bar sits under the live cards. Set up the show: the brand bar is back on top.
+  function placeBrandBar(mode) {
+    var bk = $('dash-brandkit');
+    if (!bk || !cr || bk.parentNode !== cr.parentNode) return;
+    if (mode === 'run') { if (cr.nextSibling !== bk) cr.parentNode.insertBefore(bk, cr.nextSibling); return; }
+    var first = ['dash-tour-cta', 'dash-nameless-cta'].map($).filter(function (n) { return n && n.parentNode === cr.parentNode; })
+      .concat([cr]).sort(function (a, b) { return a.compareDocumentPosition(b) & 4 ? -1 : 1; })[0];
+    if (first && first !== bk && bk.nextSibling !== first) cr.parentNode.insertBefore(bk, first);
   }
   function setCrMode(m) { lsSet(CR_MODE_KEY, m); if (cr) { cr._wizSig = ''; cr._modeSig = ''; } renderControlRoom(); var sc = $('tab-scroll'); if (sc) sc.scrollTop = 0; }
   function wizStep() { var id = lsGet(WIZ_STEP_KEY, 'template'); return WIZ.some(function (w) { return w.id === id; }) ? id : 'template'; }
@@ -1559,6 +1684,8 @@
     if (cr._modeSig !== modeSig) {
       cr._modeSig = modeSig;
       cr.setAttribute('data-mode', mode);
+      document.documentElement.setAttribute('data-cr-mode', mode);
+      placeBrandBar(mode);
       Array.prototype.forEach.call(cr.querySelectorAll('.mx-modes [data-m]'), function (b) { b.classList.toggle('is-on', b.getAttribute('data-m') === mode); });
       cr.querySelector('.mx-modes-count').textContent = prog.complete ? 'Ready' : prog.done + ' of ' + prog.total;
       var ban = cr.querySelector('.mx-run-banner');
@@ -1567,7 +1694,7 @@
     }
     if (mode !== 'setup') return;
     var f = wizFlags(), cur = wizStep();
-    var listSig = cur + '|' + WIZ.map(function (w) { return w.done(s, f) ? 1 : 0; }).join('');
+    var listSig = cur + '|' + WIZ.map(function (w) { return w.done(s, f) ? 1 : (w.fresh && w.fresh(s, f) === 'carried' ? 2 : 0); }).join('');
     var nav = cr.querySelector('.mx-wiz-steps');
     if (nav._sig !== listSig) {
       nav._sig = listSig;
@@ -1580,7 +1707,9 @@
         b.setAttribute('data-step', w.id);
         b.innerHTML = '<span class="mx-wiz-n">' + (d ? '' : (i + 1)) + '</span><span class="mx-wiz-t"><b></b><i></i></span>';
         b.querySelector('b').textContent = w.title;
-        b.querySelector('i').textContent = d ? 'Done' : (w.optional ? 'Optional' : w.sub);
+        var carried = !d && w.fresh && w.fresh(s, f) === 'carried';
+        b.querySelector('i').textContent = d ? 'Done' : carried ? 'From your last show: check it' : (w.optional ? 'Optional' : w.sub);
+        if (carried) b.classList.add('is-carried');
         nav.appendChild(b);
       });
     }
@@ -1605,7 +1734,7 @@
       case 'event': return JSON.stringify([eventLoaded(s), sg.selectedEvent && sg.selectedEvent.name, sg.queueEnabled, sg.autoFollow, sg.streamName, sg.streams]);
       case 'teams': return JSON.stringify([teams2(s), s.bestOf, (sg.queue || []).length]);
       case 'talent': return JSON.stringify([(c.list || []).map(function (x) { return x && x.name; }), (c.lineup || []).length, (c.rooms || []).length]);
-      case 'obs': return JSON.stringify([o.connected, obsHasOverlays(o), o.availableScenes, o.scenes]);
+      case 'obs': return JSON.stringify([o.connected, obsHasOverlays(o), o.availableScenes, o.scenes, _obsAddResult]);
       case 'stream': return JSON.stringify([s.twitch && s.twitch.connected, s.twitch && s.twitch.username, s.matchTitles && s.matchTitles.twitch && s.matchTitles.twitch.auto]);
       case 'countdown': return JSON.stringify([s.breakScreen && s.breakScreen.visible]);
       default: return '';
@@ -1617,6 +1746,71 @@
   function navRow(back) {
     return '<footer class="mx-wp-foot">' + (back ? '<button type="button" class="mx-btn mx-btn-quiet" data-wz="back">Back</button>' : '<span></span>')
       + '<button type="button" class="mx-btn mx-btn-primary" data-wz="next">Next step</button></footer>';
+  }
+
+  // Game picker for the "Game and look" step: the header's searchable game-dd (same classes, same
+  // white logos, same Recent list) so it keeps working however many games the registry grows to.
+  // Each option is a data-wz="game" button, so picking one runs the same onWizClick branch.
+  function gameNorm(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
+  function wizGameItems(s, q) {
+    var gs = s.games || {};
+    var item = function (k) {
+      var g = gs[k];
+      return '<button type="button" class="game-dd-item' + (k === s.activeGame ? ' active' : '') + '" data-wz="game" data-id="' + h(k) + '" role="option">'
+        + (g.logo ? '<img class="game-dd-logo" alt="" src="../assets/' + h(g.logo) + '">' : '<span class="game-dd-logo"></span>')
+        + '<span>' + h(g.name || k) + (g.comingSoon ? ' (preview)' : '') + '</span></button>';
+    };
+    var all = Object.keys(gs).sort(function (a, b) { return String(gs[a].name || a).localeCompare(String(gs[b].name || b)); });
+    if (q) {
+      var hits = all.filter(function (k) { return gameNorm(gs[k].name).indexOf(q) >= 0 || gameNorm(k).indexOf(q) >= 0; });
+      return hits.length ? hits.map(item).join('') : '<div class="game-dd-empty">No games match.</div>';
+    }
+    var recent = (typeof gameDDRecent === 'function' ? gameDDRecent() : []).filter(function (k) { return gs[k]; });
+    return (recent.length ? '<div class="game-dd-group">Recent</div>' + recent.map(item).join('') + '<div class="game-dd-group">All games</div>' : '')
+      + all.map(item).join('');
+  }
+  function wizGamePickHTML(s) {
+    var g = (s.games || {})[s.activeGame];
+    return '<div class="game-dd mx-gamepick">'
+      + '<button type="button" class="game-dd-trigger" data-wz="game-open" aria-haspopup="listbox" aria-expanded="false">'
+      + (g && g.logo ? '<img class="game-dd-logo" alt="" src="../assets/' + h(g.logo) + '">' : '')
+      + '<span class="game-dd-name">' + h(g ? (g.name || s.activeGame) : 'Pick a game') + '</span>' + svg('chevron', 'game-dd-caret') + '</button>'
+      + '<div class="game-dd-menu" hidden><input type="text" class="game-dd-search" data-wz-gsearch placeholder="Search games..." autocomplete="off" spellcheck="false">'
+      + '<div class="game-dd-list" role="listbox">' + wizGameItems(s, '') + '</div></div></div>';
+  }
+  function gamePickKb(pick, idx) {
+    var items = pick.querySelectorAll('.game-dd-item');
+    Array.prototype.forEach.call(items, function (it) { it.classList.remove('kb'); });
+    if (!items.length) return;
+    var it = items[Math.max(0, Math.min(items.length - 1, idx))];
+    it.classList.add('kb');
+    it.scrollIntoView({ block: 'nearest' });
+  }
+  function toggleGamePick(pick, open) {
+    var menu = pick && pick.querySelector('.game-dd-menu');
+    if (!menu) return;
+    menu.hidden = !open;
+    pick.classList.toggle('open', open);
+    pick.querySelector('.game-dd-trigger').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (!open) return;
+    var inp = menu.querySelector('.game-dd-search');
+    inp.value = '';
+    menu.querySelector('.game-dd-list').innerHTML = wizGameItems(state() || {}, '');
+    // Start on the first game that is not the active one: the usual reason to open it is to change.
+    var items = menu.querySelectorAll('.game-dd-item');
+    gamePickKb(pick, items.length > 1 && items[0].classList.contains('active') ? 1 : 0);
+    inp.focus();
+  }
+  function onGamePickKey(e) {
+    var inp = e.target;
+    if (!inp.hasAttribute || !inp.hasAttribute('data-wz-gsearch')) return;
+    var pick = inp.closest('.mx-gamepick');
+    var items = Array.prototype.slice.call(pick.querySelectorAll('.game-dd-item'));
+    var cur = items.findIndex(function (it) { return it.classList.contains('kb'); });
+    if (e.key === 'ArrowDown') { e.preventDefault(); gamePickKb(pick, cur + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); gamePickKb(pick, cur - 1); }
+    else if (e.key === 'Enter') { e.preventDefault(); var it = items[cur] || items[0]; if (it) it.click(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); toggleGamePick(pick, false); pick.querySelector('.game-dd-trigger').focus(); }
   }
 
   function wizPanel(id, s) {
@@ -1632,16 +1826,13 @@
         + (ps.length ? '' : '<p class="mx-hint">No templates yet. At the end of setup you can save this show as one.</p>');
     }
     if (id === 'look') {
-      var gs = s.games || {};
       var kits = Array.isArray(s.brandKits) ? s.brandKits : [];
       var mode = s.colorMode || 'team';
       return panelHead('Game and look', 'Pick the game you are broadcasting, then the brand kit that styles the overlays: colours, logo and sponsors.')
-        + '<h3 class="mx-wp-sub">Game</h3><div class="mx-tiles mx-tiles--games">'
-        + Object.keys(gs).map(function (k) { var g = gs[k]; return '<button type="button" class="mx-tile mx-tile--game' + (k === s.activeGame ? ' is-on' : '') + '" data-wz="game" data-id="' + h(k) + '">' + (g.logo ? '<img alt="" src="../assets/' + h(g.logo) + '">' : '') + '<b>' + h(g.name || k) + '</b></button>'; }).join('')
-        + '</div>'
+        + '<h3 class="mx-wp-sub">Game</h3>' + wizGamePickHTML(s)
         + '<h3 class="mx-wp-sub">Brand kit</h3><div class="mx-tiles">'
         + '<button type="button" class="mx-tile' + (!s.activeBrandKitId ? ' is-on' : '') + '" data-wz="kit" data-id=""><b>No brand kit</b><span>Use the default look</span></button>'
-        + kits.map(function (k) { return '<button type="button" class="mx-tile' + (k.id === s.activeBrandKitId ? ' is-on' : '') + '" data-wz="kit" data-id="' + h(k.id) + '">' + (k.logo ? '<img alt="" src="' + h(k.logo) + '">' : '') + '<b>' + h(k.name || 'Untitled kit') + '</b><span>' + ((k.sponsors || []).length || 0) + ' sponsors</span></button>'; }).join('')
+        + kits.map(function (k) { return '<button type="button" class="mx-tile' + (k.id === s.activeBrandKitId ? ' is-on' : '') + '" data-wz="kit" data-id="' + h(k.id) + '">' + (k.logo ? '<img alt="" src="' + h(k.logo) + '">' : '') + '<b>' + h(k.name || 'Untitled kit') + '</b><span>' + (function (n) { return n ? n + ' sponsor' + (n === 1 ? '' : 's') : 'No sponsors'; })(kitSponsorCount(k)) + '</span></button>'; }).join('')
         + '<button type="button" class="mx-tile mx-tile--add" data-wz="kits"><b>Create or edit kits</b><span>Opens Brand &amp; sponsors</span></button>'
         + '</div>'
         + '<h3 class="mx-wp-sub">Overlay colours</h3><div class="mx-seg mx-wz-mode">'
@@ -1714,9 +1905,13 @@
         + '</div>'
         + '<div class="mx-wf"><span>2. Overlays</span>'
         + (obsHasOverlays(o) ? '<div class="mx-status mx-status--ok">The scoreboard and graphics layer are in OBS.</div>'
-           : '<div class="mx-row"><button type="button" class="mx-btn mx-btn-primary" data-cr="obs-add"' + (o.connected ? '' : ' disabled') + '>Add the overlays to OBS</button><span class="mx-hint">Adds the scoreboard and graphics to the scene you are on in OBS.</span></div>')
+           : '<div class="mx-row"><button type="button" class="mx-btn mx-btn-primary" data-cr="obs-add"' + (o.connected ? '' : ' disabled') + '>Add the overlays to OBS</button><span class="mx-hint">Adds the scoreboard and graphics to the scene you are on in OBS.</span></div>'
+             + (_obsAddResult && _obsAddResult.message ? '<div class="mx-status' + (_obsAddResult.ok ? '' : ' mx-status--bad') + '">' + h(_obsAddResult.message) + '</div>' : ''))
         + '</div>'
-        + (o.connected ? '<div class="mx-wf"><span>3. Your scenes</span><p class="mx-hint">Match each moment of the show to one of your OBS scenes. The app switches to them for you.</p><div class="mx-scenemap">'
+        // An OBS with only its default scene or two: building the show's scenes beats mapping one
+        // scene to every moment.
+        + (o.connected && scenes.length < 3 ? '<div class="mx-wf"><span>3. Your scenes</span><div class="mx-row"><button type="button" class="mx-btn mx-btn-primary" data-cr="obs-build">Build show scenes</button><span class="mx-hint">OBS has ' + scenes.length + ' scene' + (scenes.length === 1 ? '' : 's') + '. This adds starting soon, in game, break, casters and the rest, with the overlays in them, and picks each one below.</span></div></div>' : '')
+        + (o.connected ? '<div class="mx-wf"><span>' + (scenes.length < 3 ? 'Or match' : '3. Your scenes') + '</span><p class="mx-hint">Match each moment of the show to one of your OBS scenes. The app switches to them for you.</p><div class="mx-scenemap">'
           + SCENE_KEYS.map(function (k) {
               return '<label class="mx-scene"><b>' + h(k[1]) + '</b><i>' + h(k[2]) + '</i><select class="mx-in" data-wz-input="scene" data-key="' + k[0] + '"><option value="">Not used</option>'
                 + scenes.map(function (sc) { return '<option value="' + h(sc) + '"' + (map[k[0]] === sc ? ' selected' : '') + '>' + h(sc) + '</option>'; }).join('') + '</select></label>';
@@ -1757,14 +1952,21 @@
     if (!b) return;
     var k = b.getAttribute('data-wz'), id = b.getAttribute('data-id');
     var S = function (t, d) { if (typeof send === 'function') send(t, d); };
+    // Opening the game menu is local UI only: no rebuild, or the menu would close under the click.
+    if (k === 'game-open') { var gp = b.closest('.mx-gamepick'); toggleGamePick(gp, gp.querySelector('.game-dd-menu').hidden); return; }
+    if (k === 'game') {
+      toggleGamePick(b.closest('.mx-gamepick'), false);
+      // Drop focus so the panel guard lets the next render show the new game in the closed picker.
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    }
     if (k === 'mode') setCrMode(b.getAttribute('data-m'));
     else if (k === 'goto') setWizStep(b.getAttribute('data-step'));
     else if (k === 'next') nextStep();
     else if (k === 'back') { var i = WIZ.map(function (w) { return w.id; }).indexOf(wizStep()); if (i > 0) setWizStep(WIZ[i - 1].id); }
     else if (k === 'fresh') { setWizFlag('template'); nextStep(); }
     else if (k === 'preset') { S('load_preset', { id: id }); setWizFlag('template'); toast('Template loaded.'); nextStep(); }
-    else if (k === 'game') { if (typeof onGameSelectChange === 'function') onGameSelectChange(id); else S('set_active_game', { game: id }); }
-    else if (k === 'kit') S('activate_brand_kit', { id: id || null });
+    else if (k === 'game') { setWizFlag('look'); if (typeof onGameSelectChange === 'function') onGameSelectChange(id); else S('set_active_game', { game: id }); }
+    else if (k === 'kit') { setWizFlag('look'); S('activate_brand_kit', { id: id || null }); }
     else if (k === 'kits') openDrawer('brand') || go(ITEM.sponsors.go);
     else if (k === 'cmode') { if (typeof setColorMode === 'function') setColorMode(b.getAttribute('data-m')); }
     else if (k === 'go-event') openDrawer('event') || go(ITEM.event.go);
@@ -2195,19 +2397,22 @@
       var b = e.target.closest('[data-gfx]');
       if (!b) return;
       if (b.getAttribute('data-gfx') === 'hideall') { var c = $('gfx-top-clear'); if (c) c.click(); }
-      else if (b.__src) b.__src.click();
+      else if (b.__key && typeof window.hideOnAir === 'function') window.hideOnAir(b.__key);
       setTimeout(refresh, 80);
     });
     var head = $('gfx-scene-head');
     if (head) {
       var act = mk('div', 'mx-only mx-gfx-act');
-      act.innerHTML = '<button type="button" class="mx-btn mx-btn-quiet" data-gfxact="hide">Hide</button>'
+      act.innerHTML = '<button type="button" class="mx-btn mx-btn-quiet" data-gfxact="save" hidden title="Save your changes without changing what is on air">Save changes</button>'
+        + '<button type="button" class="mx-btn mx-btn-quiet" data-gfxact="hide">Hide</button>'
         + '<button type="button" class="mx-btn mx-btn-live" data-gfxact="show">Show on air</button>';
       head.appendChild(act);
       act.addEventListener('click', function (e) {
         var b = e.target.closest('[data-gfxact]');
         if (!b) return;
-        if (b.getAttribute('data-gfxact') === 'show') { var p = $('gfx-top-push'); if (p) p.click(); }
+        var a = b.getAttribute('data-gfxact');
+        if (a === 'show') { var p = $('gfx-top-push'); if (p) p.click(); }
+        else if (a === 'save') { var sv = $('gfx-foot-push'); if (sv) sv.click(); }
         else if (typeof window._gfxDoClear === 'function') window._gfxDoClear(currentGfxKey());
         setTimeout(refresh, 80);
       });
@@ -2215,24 +2420,23 @@
   }
   function renderGfxStrip() {
     if (!gfxStrip) return;
-    // The dock's chips already know every graphic's live state; mirror them.
-    var chips = document.querySelectorAll('#qk-put .qk-chip.on:not(.qk-chip--scene)');
+    // Everything on screen, from state (onAirNow), so a graphic with no dock chip (Pick / Ban,
+    // Series Stats...) still shows here and can be taken off.
+    var chips = typeof window.onAirNow === 'function' ? window.onAirNow(state() || {}) : [];
     var wrap = gfxStrip.querySelector('.mx-gfx-live-chips');
-    var sig = [].map.call(chips, function (c) { return c.getAttribute('data-id'); }).join('|');
+    var sig = chips.map(function (c) { return c.key; }).join('|');
     if (wrap._sig !== sig) {
       wrap._sig = sig;
       wrap.textContent = '';
       if (!chips.length) wrap.appendChild(mk('span', 'mx-gfx-none', 'Nothing on air'));
       for (var i = 0; i < chips.length; i++) {
-        var main = chips[i].querySelector('.qk-chip-main');
-        var nm = main ? main.textContent.trim() : chips[i].getAttribute('data-id');
         var b = mk('button', 'mx-gfx-chip');
         b.type = 'button';
         b.setAttribute('data-gfx', 'off');
         b.innerHTML = '<span class="mx-gfx-chip-name"></span>' + svg('close');
-        b.querySelector('.mx-gfx-chip-name').textContent = nm;
-        b.title = 'Hide ' + nm;
-        b.__src = main;
+        b.querySelector('.mx-gfx-chip-name').textContent = chips[i].label;
+        b.title = 'Hide ' + chips[i].label;
+        b.__key = chips[i].key;
         wrap.appendChild(b);
       }
       gfxStrip.classList.toggle('is-live', !!chips.length);
@@ -2244,6 +2448,12 @@
       var live = !!lb && !lb.classList.contains('is-off');
       var key = currentGfxKey();
       act.querySelector('[data-gfxact="hide"]').hidden = !live;
+      // Save mirrors the editor's own footer Save (graphics with a Save step: break, winner, intro,
+      // ticker), so it is reachable with the header pinned at the top.
+      var foot = $('gfx-foot-push');
+      var sv = act.querySelector('[data-gfxact="save"]');
+      if (sv) sv.hidden = !(foot && foot.getClientRects().length && getComputedStyle(foot).display !== 'none');
+      if (document.documentElement.getAttribute('data-gfx-key') !== key) document.documentElement.setAttribute('data-gfx-key', key || '');
       var sb = act.querySelector('[data-gfxact="show"]');
       var txt = key === 'preshow' ? 'Cut to this scene' : live ? 'Update on air' : 'Show on air';
       if (sb.textContent !== txt) sb.textContent = txt;
@@ -2386,7 +2596,10 @@
     var url = typeof window._gfxCurrentPreviewUrl === 'function' ? (window._gfxCurrentPreviewUrl() || '') : '';
     var f = gfxPv.querySelector('iframe');
     var nameEl = $('gfx-scene-head-name');
-    gfxPv.querySelector('.mx-gfx-pv-cap b').textContent = nameEl ? nameEl.textContent.trim() : '';
+    // The graphic's name only: the head also carries badges (Live edit) that are not part of it.
+    var nameTxt = '';
+    if (nameEl) { var nc = nameEl.cloneNode(true); Array.prototype.forEach.call(nc.querySelectorAll('.gfx-liveedit-badge'), function (x) { x.remove(); }); nameTxt = nc.textContent.trim(); }
+    gfxPv.querySelector('.mx-gfx-pv-cap b').textContent = nameTxt;
     gfxPv.classList.toggle('is-empty', !url);
     if (!url) { if (f.src) f.removeAttribute('src'); return; }
     if (f.getAttribute('src') !== url) { f.src = url; f.addEventListener('load', gfxPvFit, { once: true }); }
@@ -2397,6 +2610,109 @@
     var f = gfxPv.querySelector('iframe');
     if (f.src) f.removeAttribute('src');
   }
+
+  // ── Brand kit editor as a page ────────────────────────────────────────────────────────
+  // The kit editor (#brand-editor-modal, app/11-brand-games.js) is the same node with the same
+  // handlers; in Modern it fills the main column instead of floating as a small dialog: a section
+  // index on the left, the form in the middle, and a live preview of the kit (colours, logo,
+  // sponsor rail) on the right. Esc / the X / Save behave exactly as before.
+  var bkPage = null;
+  function bkPlace(m) {
+    var sc = $('tab-scroll'); if (!sc) return;
+    var r = sc.getBoundingClientRect(), bottom = r.bottom;
+    // The program bar sits over the bottom of the scroller: stop above it.
+    var air = $('mx-air'); if (air && air.offsetParent) bottom = Math.min(bottom, air.getBoundingClientRect().top);
+    m.style.top = Math.round(r.top) + 'px'; m.style.left = Math.round(r.left) + 'px';
+    m.style.width = Math.round(r.width) + 'px'; m.style.height = Math.round(bottom - r.top) + 'px';
+  }
+  function bkSections(body) {
+    var out = [{ label: 'Identity', node: body.firstElementChild }];
+    var lbl = body.querySelector('label[for="select-brand-game"]');
+    if (lbl) out.push({ label: 'Overlay design', node: lbl.closest('.field-row') || lbl });
+    Array.prototype.forEach.call(body.querySelectorAll('h4'), function (h) {
+      var t = (h.firstChild && h.firstChild.nodeType === 3 ? h.firstChild.textContent : h.textContent).replace(/\s+/g, ' ').trim();
+      if (t) out.push({ label: t.replace(/\s*\(.*$/, ''), node: h.closest('.brand-pkg-section') || h });
+    });
+    return out;
+  }
+  function bkPreview() {
+    if (!bkPage) return;
+    var pv = bkPage.pv;
+    var col = ($('input-brand-color') || {}).value || '#055fdb', acc = ($('input-brand-accent') || {}).value || '#e97139';
+    var name = (($('input-brand-name') || {}).value || '').trim() || 'Brand kit';
+    var label = (($('input-brand-sponsor-label') || {}).value || '').trim();
+    var presented = (($('input-brand-presented-label') || {}).value || '').trim() || 'PRESENTED BY';
+    var logo = $('brand-logo-preview');
+    var logoSrc = logo && logo.style.display !== 'none' && logo.getAttribute('src') ? logo.getAttribute('src') : '';
+    pv.style.setProperty('--bk-col', col); pv.style.setProperty('--bk-acc', acc);
+    pv.querySelector('.bkp-name').textContent = name;
+    pv.querySelector('.bkp-presented').textContent = presented;
+    var li = pv.querySelector('.bkp-logo');
+    if (logoSrc) { if (li.getAttribute('src') !== logoSrc) li.src = logoSrc; li.hidden = false; } else li.hidden = true;
+    pv.querySelector('.bkp-rail-lbl').textContent = label;
+    pv.querySelector('.bkp-rail-lbl').hidden = !label;
+    var logos = pv.querySelector('.bkp-rail-logos');
+    var imgs = Array.prototype.slice.call(document.querySelectorAll('#sponsors-list img')).map(function (i) { return i.getAttribute('src'); }).filter(Boolean).slice(0, 8);
+    var sig = imgs.join('|');
+    if (logos._sig !== sig) {
+      logos._sig = sig; logos.textContent = '';
+      imgs.forEach(function (src) { var im = mk('img'); im.src = src; im.alt = ''; logos.appendChild(im); });
+      if (!imgs.length) logos.appendChild(mk('span', 'bkp-empty', 'No sponsors in this package yet'));
+    }
+  }
+  function bkSyncNav() {
+    if (!bkPage) return;
+    var top = bkPage.body.getBoundingClientRect().top + 40, cur = 0;
+    bkPage.secs.forEach(function (s, i) { if (s.node && s.node.getBoundingClientRect().top <= top) cur = i; });
+    Array.prototype.forEach.call(bkPage.nav.children, function (b, i) { b.classList.toggle('is-on', i === cur); });
+  }
+  window._bkPageOpen = function (m) {
+    if (!isModern()) return;
+    var box = m.querySelector('.mp-box'), body = box && box.children[1];
+    if (!body) return;
+    m.classList.add('bk-page');
+    root.setAttribute('data-bk-page', '1');
+    if (!bkPage) {
+      body.classList.add('bk-body');
+      var nav = mk('nav', 'bk-nav'); nav.setAttribute('aria-label', 'Brand kit sections');
+      var pv = mk('aside', 'bk-pv');
+      pv.innerHTML = '<div class="bkp-k">Preview</div>'
+        + '<div class="bkp-card"><div class="bkp-bar"></div><div class="bkp-id"><img class="bkp-logo" alt="" hidden><div><b class="bkp-name"></b><span class="bkp-presented"></span></div></div>'
+        + '<div class="bkp-score"><span class="bkp-t bkp-a">BLU</span><span class="bkp-n">2</span><span class="bkp-n">1</span><span class="bkp-t bkp-b">ORG</span></div></div>'
+        + '<div class="bkp-k">Sponsor rail</div><div class="bkp-rail"><span class="bkp-rail-lbl"></span><div class="bkp-rail-logos"></div></div>'
+        + '<p class="bkp-note">An approximate look: colours, logo and the selected package\u2019s sponsors. Every overlay uses the kit once it is live.</p>';
+      box.insertBefore(nav, body);
+      box.insertBefore(pv, body.nextSibling);
+      bkPage = { m: m, box: box, body: body, nav: nav, pv: pv, secs: [] };
+      nav.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-i]'); if (!b) return;
+        var s = bkPage.secs[+b.getAttribute('data-i')];
+        if (s && s.node) body.scrollTo({ top: s.node.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 8, behavior: 'smooth' });
+      });
+      body.addEventListener('scroll', function () { requestAnimationFrame(bkSyncNav); }, { passive: true });
+      m.addEventListener('input', function () { requestAnimationFrame(bkPreview); }, true);
+      m.addEventListener('change', function () { setTimeout(bkPreview, 30); }, true);
+      var watch = function (n) { if (n && typeof MutationObserver === 'function') new MutationObserver(function () { requestAnimationFrame(bkPreview); }).observe(n, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'style'] }); };
+      watch($('sponsors-list')); watch($('brand-logo-preview'));
+      window.addEventListener('resize', function () { if (bkPage && m.classList.contains('bk-page')) bkPlace(m); });
+    }
+    // Sections are re-read on every open: the package block can add or drop headings.
+    bkPage.secs = bkSections(body);
+    bkPage.nav.textContent = '';
+    bkPage.secs.forEach(function (s, i) { var b = mk('button', 'bk-nav-btn', s.label); b.type = 'button'; b.setAttribute('data-i', i); bkPage.nav.appendChild(b); });
+    bkPlace(m);
+    body.scrollTop = 0;
+    bkPreview(); bkSyncNav();
+  };
+  // Leaving for another page from the sidebar closes the editor page (asking first if anything changed).
+  document.addEventListener('click', function (e) {
+    if (!root.hasAttribute('data-bk-page') || !e.target.closest('#sidebar [data-mx-item], #sidebar .tab-btn')) return;
+    if (typeof window.closeBrandEditorAsk === 'function') window.closeBrandEditorAsk();
+  }, true);
+  window._bkPageClose = function (m) {
+    if (m) { m.classList.remove('bk-page'); m.style.top = m.style.left = m.style.width = m.style.height = ''; }
+    root.removeAttribute('data-bk-page');
+  };
 
   // ── Hooks ──────────────────────────────────────────────────────────────────────────────
   // Anything that opens Settings at Brand Kits lands on the Sponsors page instead.

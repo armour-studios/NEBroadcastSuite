@@ -1,3 +1,5 @@
+/* Fonts: OFL fonts the app ships (assets/fonts: Rajdhani, Montserrat). The commercial fonts this
+   template came with are not licensed for redistribution and were removed. */
 /* ==== SVG ELEMENTS COLOR SETTINGS ==== */
 
 /* == Player Plaques == */
@@ -174,8 +176,8 @@
 
 
 @font-face {
-	font-family: 'Akko Pro';
-	src: url('fonts/AKKOPRO-CONDENSED.otf');
+	font-family: 'FGC Condensed';
+	src: url('/assets/fonts/rajdhani-600.woff2') format('woff2');
 	font-weight: normal;
 	font-style: normal;
 }
@@ -183,7 +185,7 @@
 body {
 	margin: 0;
 	/* font-family: 'Titillium Web', sans-serif; <--- Default font*/
-	font-family: 'Akko Pro', sans-serif;
+	font-family: 'FGC Condensed', sans-serif;
 	color: white;
 	background: transparent;
 }

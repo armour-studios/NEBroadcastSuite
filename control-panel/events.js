@@ -84,7 +84,7 @@ async function evLoadChallongeTournaments() {
     }));
     evSetMode('Challonge — my tournaments');
     applyEventsView();
-    evStatus(_evTournaments.length ? '' : 'No Challonge tournaments found — confirm your API key in Marketplace → Integrations.');
+    evStatus(_evTournaments.length ? '' : 'No Challonge tournaments found. Check your API key in ' + appsPath('Challonge') + '.');
   } catch (e) {
     evStatus(e.message || 'Failed to load. Check your Challonge API key in Settings.', 'err');
   } finally { if (btn) btn.disabled = false; }
@@ -105,7 +105,7 @@ async function evLoadChallengermodeTournaments() {
       _evTournaments = [];
       evSetMode('Challengermode');
       applyEventsView();
-      evStatus('Add your Space id in Marketplace → Integrations → Challengermode to list your tournaments here (or paste a tournament link on the Dashboard).');
+      evStatus('Add your Space id in ' + appsPath('Challengermode') + ' to list your tournaments here (or paste a tournament link on the Event page).');
       return;
     }
     // Two calls: Challengermode splits open and completed behind a one-of filter, and a producer
@@ -149,7 +149,7 @@ async function evLoadNxgenTournaments() {
     }));
     evSetMode('NXGEN — events');
     applyEventsView();
-    evStatus(_evTournaments.length ? '' : 'No NXGEN events found — confirm your API key in Marketplace → Integrations.');
+    evStatus(_evTournaments.length ? '' : 'No NXGEN events found. Check your API key in ' + appsPath('NXGEN') + '.');
   } catch (e) {
     evStatus(e.message || 'Failed to load. Check your NXGEN API key in Settings.', 'err');
   } finally { if (btn) btn.disabled = false; }
@@ -173,7 +173,7 @@ async function evLoadFaceitCompetitions() {
     applyEventsView();
     evStatus(_evTournaments.length ? ''
       : (data.needsOrganizer
-        ? 'Add your FACEIT organiser name in Marketplace → Integrations → FACEIT to list your competitions here (or paste a championship link on the Dashboard).'
+        ? 'Add your FACEIT organiser name in ' + appsPath('FACEIT') + ' to list your competitions here (or paste a championship link on the Event page).'
         : 'No FACEIT competitions found for this organiser.'));
   } catch (e) {
     evStatus(e.message || 'Failed to load. Check your FACEIT API key in Settings.', 'err');
@@ -463,7 +463,7 @@ el('btn-teams-export')?.addEventListener('click', () => {
     name: t.name || '', color: t.color || '', logo: t.logo || null, favorite: !!t.favorite,
     players: (t.players || []).map((p) => ({ name: p.name || '', role: p.role || '', country: p.country || '', startgg: p.startgg || '', sixmans: p.sixmans || '' }))
   }));
-  const payload = { app: 'NE Broadcast Suite', kind: 'teams-library', version: 1, exportedAt: new Date().toISOString(), teams: out };
+  const payload = { app: 'Broadcast Studio', kind: 'teams-library', version: 1, exportedAt: new Date().toISOString(), teams: out };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url; a.download = 'teams-library.json'; a.click();
@@ -639,7 +639,7 @@ function renderMyEvents() {
       linkRow = document.createElement('div'); linkRow.className = 'me-linking';
       const isSynced = !!(ev.challongeSync && ev.challongeSync.slug);
       linkRow.style.display = isSynced ? 'flex' : 'none';   // auto-open when already linked
-      const gear = mk('btn btn-ghost btn-sm me-gear', '⚙ Link platform', () => {
+      const gear = mk('btn btn-ghost btn-sm me-gear', 'Link platform', () => {
         const show = linkRow.style.display === 'none';
         linkRow.style.display = show ? 'flex' : 'none';
         gear.classList.toggle('is-on', show);
@@ -912,7 +912,7 @@ async function evSyncPush() {
   const startBracket = !!el('ev-sync-start-bracket')?.checked;
 
   if (!_evSyncParticipants.length) { setLog('No participants to push.', false); return; }
-  if (!currentState.challonge?.hasKey) { setLog('Add your Challonge API key in Marketplace → Integrations first.', false); return; }
+  if (!currentState.challonge?.hasKey) { setLog('Add your Challonge API key in ' + appsPath('Challonge') + ' first.', false); return; }
 
   if (pushBtn) { pushBtn.disabled = true; pushBtn.textContent = 'Pushing…'; }
 

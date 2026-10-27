@@ -16,7 +16,7 @@ module.exports = function registerObsCollectionRoutes(c) {
 
   // ─── OBS Scene Collection ────────────────────────────────────────────────────
   // Shared helper: build the collection JSON from current caster state.
-  const OBS_COLLECTION_NAME = 'NE Broadcast Suite';   // the OBS collection's identity: never rename (a new name would create a second collection)
+  const OBS_COLLECTION_NAME = 'Broadcast Studio';   // the OBS collection's identity: never rename (a new name would create a second collection)
 
   function buildSceneCollection() {
     return generateSceneCollection({ name: OBS_COLLECTION_NAME });

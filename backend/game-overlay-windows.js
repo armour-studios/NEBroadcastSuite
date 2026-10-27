@@ -239,7 +239,7 @@ function open(app, opts) {
     focusable: true,
     alwaysOnTop: true,
     title: 'NE Overlay — ' + (opts.name || key),
-    icon: path.join(__dirname, '..', 'assets', 'app-icon.png'),
+    icon: path.join(__dirname, '..', 'assets', process.platform === 'win32' ? 'installer/app.ico' : 'app-icon.png'),
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -257,7 +257,7 @@ function open(app, opts) {
   win.setMenuBarVisibility(false);
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   // Keep our taskbar name: the overlay's own <title> would otherwise replace it, and every HUD
-  // window would read "NE Broadcast Suite — Rocket League (Modern)".
+  // window would read "Broadcast Studio — Rocket League (Modern)".
   win.on('page-title-updated', (ev) => ev.preventDefault());
 
   const e = {

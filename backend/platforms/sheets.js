@@ -9,7 +9,7 @@ module.exports = function createSheets(ctx) {
 // off | import (sheet→app) | export (app→sheet) | both. Sheets use a HEADER ROW; we match columns by
 // name case-insensitively (see backend/sheets.js pick()), so there's no column-mapping UI to fill in.
 function _sheetsSA() {
-  if (!ctx.sheetsServiceAccount) throw new Error('No service-account key set (Settings ▸ Google Sheets).');
+  if (!ctx.sheetsServiceAccount) throw new Error('No service-account key set (the Google Sheets card under Apps).');
   return sheets.parseServiceAccount(ctx.sheetsServiceAccount);
 }
 async function sheetsConnect() {
@@ -154,7 +154,7 @@ function exportBrPlayersToRows() {
 async function brWriteSheetTemplate(opts) {
   const sa = _sheetsSA();
   const id = state.sheets.sheetId;
-  if (!id) throw new Error('Connect a Google Sheet first (Settings > Integrations > Sheets).');
+  if (!id) throw new Error('Connect a Google Sheet first (the Google Sheets card under Apps).');
   const o = opts || {};
   const matches = Math.max(1, Math.min(40, parseInt(o.matches, 10) || state.br.format.matches || 6));
   const teams = (Array.isArray(o.teams) && o.teams.length)

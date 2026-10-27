@@ -504,7 +504,7 @@
     </div>
 
     <div class="field-row" style="margin-bottom:14px;">
-      <label class="field-label" for="input-event">Event Name</label>
+      <label class="field-label" for="input-event">Name on air <span class="msp-hint">(the event title on overlays; filled in when you load an event)</span></label>
       <input type="text" id="input-event" class="input-text"
              placeholder="e.g. ROCKET LEAGUE 2026 LAST CHANCE QUALIFIER EU | DAY 3">
     </div>
@@ -1032,8 +1032,8 @@
           </div>
         </div>
         <div class="field-row team-abbr-row">
-          <label class="field-label" for="input-abbr-blue">Abbreviation <span class="msp-hint">(short tag on overlays)</span></label>
-          <input type="text" id="input-abbr-blue" class="input-text team-abbr-input" placeholder="AUTO" maxlength="6" autocomplete="off" spellcheck="false" title="Short team tag used wherever an overlay prints an abbreviation (RL Worlds, matchup, Pulse/GRID tiles). Blank = library tag, else initials.">
+          <label class="field-label" for="input-abbr-blue">Abbreviation <span class="msp-hint">(up to 4 letters, on overlays)</span></label>
+          <input type="text" id="input-abbr-blue" class="input-text team-abbr-input" placeholder="AUTO" maxlength="4" autocomplete="off" spellcheck="false" title="Short team tag used wherever an overlay prints an abbreviation (RL Worlds, matchup, Pulse/GRID tiles). Blank = library tag, else initials.">
         </div>
         <div class="field-row team-record-row" id="team-record-row-blue" style="display:none;">
           <label class="field-label">Record <span class="msp-hint">(shown on overlay)</span></label>
@@ -1083,8 +1083,8 @@
           </div>
         </div>
         <div class="field-row team-abbr-row">
-          <label class="field-label" for="input-abbr-orange">Abbreviation <span class="msp-hint">(short tag on overlays)</span></label>
-          <input type="text" id="input-abbr-orange" class="input-text team-abbr-input" placeholder="AUTO" maxlength="6" autocomplete="off" spellcheck="false" title="Short team tag used wherever an overlay prints an abbreviation (RL Worlds, matchup, Pulse/GRID tiles). Blank = library tag, else initials.">
+          <label class="field-label" for="input-abbr-orange">Abbreviation <span class="msp-hint">(up to 4 letters, on overlays)</span></label>
+          <input type="text" id="input-abbr-orange" class="input-text team-abbr-input" placeholder="AUTO" maxlength="4" autocomplete="off" spellcheck="false" title="Short team tag used wherever an overlay prints an abbreviation (RL Worlds, matchup, Pulse/GRID tiles). Blank = library tag, else initials.">
         </div>
         <div class="field-row team-record-row" id="team-record-row-orange" style="display:none;">
           <label class="field-label">Record <span class="msp-hint">(shown on overlay)</span></label>
@@ -1404,7 +1404,9 @@
                   <option value="cinema">Cinema — letterbox, scrolling type</option>
                   <option value="sweep">Sweep — angled panels, glitch type</option>
                 </select>
-                <p class="msp-hint">Off gives a clean cut (or use an OBS stinger). The HUD still hides for the replay.</p>
+                <p class="msp-hint">The full-screen wipe at the start of a goal replay, on every RL overlay that uses the shared transitions. Off = a clean cut, or use an OBS stinger instead — the HUD still hides for the replay either way.</p>
+                <label class="msp-toggle" style="margin-top:8px;"><input type="checkbox" id="chk-rl-easter-eggs"> 7-1 "Brazil" moment</label>
+                <p class="msp-hint">Off by default. When on, a goal that makes the score 7-1 plays a Brazil-flag swipe and turns the HUD green and yellow until the score changes.</p>
               </div>
 
             </div>
@@ -3211,7 +3213,7 @@
   <div class="talent-deck" id="talent-deck">
     <div class="td-head">
       <div class="td-head-titles">
-        <span class="td-title">Show Deck</span>
+        <span class="td-title">Desk lineup</span>
         <span class="td-sub">Tonight's desk lineup &mdash; drives the caster overlays &amp; DCC</span>
       </div>
       <div class="td-head-opts">
@@ -3222,6 +3224,16 @@
           <span>Country on desk</span><label class="switch"><input type="checkbox" id="crew-show-country"><span class="slider"></span></label>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" id="td-add-crew" title="Add a new crew member without leaving the Show Deck">+ Add Crew</button>
+      </div>
+    </div>
+    <!-- Tonight: is the show staffed and are the cameras up? Seats, camera check, every join link. -->
+    <div class="td-tonight" id="td-tonight">
+      <div class="td-tn-stat"><span class="td-tn-k">On the desk</span><b id="td-tn-seats">0 of 6</b></div>
+      <div class="td-tn-stat"><span class="td-tn-k">Cameras</span><b id="td-tn-cams">Not checked</b></div>
+      <div class="td-tn-stat"><span class="td-tn-k">Off-air staff</span><b id="td-tn-staff">0</b></div>
+      <div class="td-tn-act">
+        <button type="button" class="btn btn-ghost btn-sm" id="td-tn-check" title="Watch the camera rooms so each seat's dot shows whether their camera is connected">Check cameras</button>
+        <button type="button" class="btn btn-primary btn-sm" id="td-tn-links" title="Copy every desk seat's camera link in one go, ready to paste into your talent chat">Copy all camera links</button>
       </div>
     </div>
     <div class="td-presets-row">
@@ -5412,7 +5424,7 @@
               <button class="gfx-sidenav-btn" data-gfxscene="matchup">Matchup</button>
               <!-- Series lives inside Map Pool now (same underlying pick/ban data) — see the
                    Map Pool / Series mode toggle at the top of that scene's panel. -->
-              <button class="gfx-sidenav-btn" data-gfxscene="veto">Map Pool / Series</button>
+              <button class="gfx-sidenav-btn" data-gfxscene="veto" title="Map Pool, with the Series score mode inside">Map Pool</button>
               <button class="gfx-sidenav-btn" data-gfxscene="draft">Pick / Ban</button>
               <button class="gfx-sidenav-btn" data-gfxscene="seriesstats" id="gfx-tab-seriesstats">Series Stats</button>
             </div>
@@ -5434,7 +5446,7 @@
               <span class="gfx-nav-cat-label">Talent &amp; Features</span>
             </button>
             <div class="gfx-nav-group-items">
-              <button class="gfx-sidenav-btn" data-gfxscene="spotlight" id="gfx-tab-spotlight">Spotlight</button>
+              <button class="gfx-sidenav-btn" data-gfxscene="spotlight" id="gfx-tab-spotlight">Teams to Watch</button>
               <button class="gfx-sidenav-btn" data-gfxscene="winner">Winner</button>
               <button class="gfx-sidenav-btn" data-gfxscene="credits">Credits</button>
             </div>
@@ -5883,15 +5895,9 @@
                   <input id="draft-front-subtitle" class="input-text" placeholder="e.g. BEST OF 5"></label>
               </div>
               <div class="pb-setup">
-                <!-- Overwatch only. The hidden select is the value store the existing wiring reads. -->
-                <div class="pb-field" id="draft-front-owbans-row" style="display:none;">
-                  <span class="gfx-fp-lbl">Hero bans</span>
-                  <div class="pb-seg" id="draft-front-owbans-seg" role="group">
-                    <button type="button" data-v="2">1 per team</button>
-                    <button type="button" data-v="4">2 per team</button>
-                  </div>
-                  <select id="draft-front-owbans" hidden><option value="2">1 per team</option><option value="4">2 per team</option></select>
-                </div>
+                <!-- Every game: how many characters each team bans. Options come from state.draftBanLimits. -->
+                <label class="pb-field" id="draft-front-bans-row"><span class="gfx-fp-lbl">Bans per team</span>
+                  <select id="draft-front-bans" class="input-text" title="How many characters each team bans. Applies straight away before the first ban; after that, on Reset or Restart."></select></label>
                 <div class="pb-field">
                   <span class="gfx-fp-lbl">Goes first</span>
                   <div class="pb-seg" id="draft-front-first-seg" role="group">
@@ -5923,6 +5929,7 @@
                     <option value="-1">Off</option>
                   </select></label>
               </div>
+              <p class="pb-ow-map" id="draft-front-nogame" hidden></p>
               <p class="pb-ow-map" id="draft-front-ow-map" hidden></p>
               <div class="gfx-popout-summary-body pb-status" id="gfx-front-draft-body"></div>
               <div id="gfx-front-draft-ow" class="dm-front-ow" style="display:none;">
@@ -6237,7 +6244,7 @@
           <!-- SERIES STATS (Rocket League) -->
           <div class="gfx-scene-panel" data-gfxpanel="seriesstats" style="display:none;">
             <div class="gfx-scene-body">
-              <p class="field-hint" style="margin:0 0 8px;">Every game of the series added together — goals, assists, saves, shots and demos per player, plus team totals. The post-game board on the RL HUD is unchanged; this is a separate graphic. Needs <strong>Keep stats across the series</strong> on (below, or in Match — Teams ▸ gear) — until then only the game being played can be shown.</p>
+              <p class="field-hint" style="margin:0 0 8px;">Every game of the series added together — goals, assists, saves, shots and demos per player, plus team totals. The post-game board on the RL HUD is unchanged; this is a separate graphic. Needs <strong>Keep stats across the series</strong> on (below, or in Settings ▸ Games ▸ Rocket League) — until then only the game being played can be shown.</p>
               <div class="gfx-ctrl-row">
                 <span class="field-label" data-gfx="fix">Caching</span>
                 <label class="msp-toggle" style="margin:0;"><input type="checkbox" id="gfx-ss-enabled"> Keep stats across the series</label>
@@ -6789,12 +6796,9 @@
 
           <div class="dm-layout">
             <div class="dm-side">
+              <!-- Game, goes first, ban count and Start live on the Pick / Ban card only: two sets of
+                   them here and there used to overwrite each other. -->
               <div class="dm-config">
-                <select id="draft-game" title="Game (auto-follows app game)"></select>
-                <select id="draft-start" title="Which team acts first in the draft">
-                  <option value="a">Blue side first</option><option value="b">Orange side first</option>
-                </select>
-                <button class="btn btn-primary btn-sm" id="btn-draft-start">Start pick / ban</button>
                 <label class="qt-toggle" id="draft-auto-wrap" title="Fill the LoL draft live from the League Client (champ select). Needs the League client running + in the draft lobby on this machine." style="display:none;">
                   <span>Auto (League Client)</span>
                   <span class="switch"><input type="checkbox" id="draft-auto"><span class="slider"></span></span>
@@ -6838,8 +6842,6 @@
           <div class="dm-actions">
             <button class="btn btn-secondary btn-sm" id="btn-draft-undo">Undo</button>
             <button class="btn btn-secondary btn-sm" id="btn-draft-reset">Reset</button>
-            <button class="btn btn-primary btn-sm" id="btn-draft-show">Show overlay</button>
-            <button class="btn btn-danger btn-sm" id="btn-draft-hide">Hide overlay</button>
           </div>
         </div>
         <div class="mp-foot">
@@ -6933,7 +6935,7 @@
         <p class="section-desc" style="margin:0;max-width:720px;">Automations — <strong>when</strong> something happens, <strong>do</strong> a sequence of actions (cut scenes, trigger graphics, push playlists, post chat…). Fire them manually, on game events, countdowns, scene changes and more. Run of Show segments can trigger a Flow too.</p>
       </div>
       <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;">
-        <input type="text" id="flow-search" class="input-text" placeholder="Search flows…" style="width:150px;">
+        <input type="text" id="flow-search" class="input-text" placeholder="Search…" style="width:150px;">
         <button class="btn btn-primary btn-sm" id="flow-new">+ New flow</button>
         <button class="btn btn-ghost btn-sm" id="flow-templates" title="Start from a template">Templates</button>
         <label class="btn btn-ghost btn-sm" title="Import flow JSON (one flow, or an array to bulk-import)" style="cursor:pointer;">
@@ -7412,7 +7414,7 @@
 
   <!-- Main Banner — fallback used when no client brand kit is active -->
   <section class="section">
-    <h3 class="section-title">Default banner</h3>
+    <h3 class="section-title">Default banner <span class="inuse-badge" id="banner-default-inuse"></span></h3>
     <p class="section-desc" style="margin-bottom:10px;">
       Used when no client kit is live. The software-wide sponsor banner. It's a standalone OBS browser source you can position freely — independent of
       the game overlays. Add the URL below as a source. Each kit also has its own banner source: kit card, More, Copy banner URL.
@@ -7537,7 +7539,8 @@
   <div class="ev-subnav" id="int-subnav">
     <button type="button" class="ev-subnav-btn active" data-inttab="store">Integrations</button>
     <button type="button" class="ev-subnav-btn" data-inttab="api">API</button>
-    <button type="button" class="ev-subnav-btn" data-inttab="plugins">Plugins <span class="mkt-soon-chip">Coming soon</span></button>
+    <!-- Plugins: not built yet, hidden until it works (the page stays for old deep links). -->
+    <button type="button" class="ev-subnav-btn" data-inttab="plugins" hidden>Plugins</button>
     <!-- Old name for the API page; kept hidden so saved deep links and nav search still resolve. -->
     <button type="button" class="ev-subnav-btn" data-inttab="developers" hidden>Developers</button>
     <!-- Per-app panels: reached from the Integrations cards (with a back bar), not the top row.
@@ -7702,7 +7705,7 @@
           <div class="int-card-name">Valorant</div>
           <div class="int-card-tag">Live scoreboard and player data via the Overwolf relay on the PC in the match.</div>
         </div>
-        <span class="int-card-status" data-st="ready">Local client</span>
+        <span class="int-card-status" data-st="off">No relay</span>
       </div>
       <div class="int-card" data-card="lol" data-goto="games">
         <div class="int-card-logo mono-lol">LoL</div>
@@ -7710,7 +7713,7 @@
           <div class="int-card-name">League of Legends</div>
           <div class="int-card-tag">Champ-select draft board and in-game HUD from the local League client.</div>
         </div>
-        <span class="int-card-status" data-st="ready">Local client</span>
+        <span class="int-card-status" data-st="off">Waiting for League</span>
       </div>
     </div>
   </div>
@@ -8330,8 +8333,8 @@
       </div>
       <div style="display: flex; flex-direction: column; gap: 10px; background: rgba(255,255,255,0.05); padding: 15px; border-radius: 8px;">
 
-        <!-- OAuth connect (coming soon) -->
-        <div class="oauth-connect-row">
+        <!-- OAuth connect (not built yet: hidden until it works) -->
+        <div class="oauth-connect-row" hidden>
           <div class="oauth-connect-info">
             <img src="../assets/platforms/startgg.png" height="22" alt="start.gg" style="width:auto;flex-shrink:0;opacity:.9;">
             <div>
@@ -8345,7 +8348,7 @@
           </button>
         </div>
 
-        <div class="oauth-divider"><span>or use API token manually</span></div>
+        <div class="oauth-divider" hidden><span>or use API token manually</span></div>
 
         <div style="display: flex; align-items: center; gap: 15px;">
           <label for="check-startgg-enabled" style="font-weight: 600; color: #e0e0e0; cursor: pointer;">Enable start.gg Sync</label>
@@ -8401,8 +8404,8 @@
       </div>
       <div style="display: flex; flex-direction: column; gap: 10px; background: rgba(255,255,255,0.05); padding: 15px; border-radius: 8px;">
 
-        <!-- OAuth connect (coming soon) -->
-        <div class="oauth-connect-row">
+        <!-- OAuth connect (not built yet: hidden until it works) -->
+        <div class="oauth-connect-row" hidden>
           <div class="oauth-connect-info">
             <img src="../assets/platforms/challonge.png" width="28" height="28" alt="Challonge" style="border-radius:5px;flex-shrink:0;">
             <div>
@@ -8416,7 +8419,7 @@
           </button>
         </div>
 
-        <div class="oauth-divider"><span>or use API key manually</span></div>
+        <div class="oauth-divider" hidden><span>or use API key manually</span></div>
 
         <!-- Enable toggle -->
         <div style="display: flex; align-items: center; gap: 15px;">
@@ -9059,16 +9062,17 @@
     <!-- Valorant -->
     <div class="game-section" id="games-section-valorant">
       <div class="gh-pane" data-gtab="connection">
-        <p class="gh-lead">Live data comes from the NE Broadcast Suite Relay (Overwolf) running on the PC that is in the match. Valorant has no first-party live feed, so the relay is required — nothing arrives without it.</p>
+        <p class="gh-lead">Live data comes from the Broadcast Studio Relay (Overwolf) running on the PC that is in the match. Valorant has no first-party live feed, so the relay is required — nothing arrives without it.</p>
         <span id="val-conn" class="prod-chip gh-legacy-chip">Valorant: waiting</span>
+        <div class="relay-slot"></div>
         <details class="gh-guide"><summary>Setup guide</summary><div class="gh-guide-body">
       <div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:14px 16px; font-size:12px; color:var(--muted); line-height:1.8;">
         <strong style="color:#e0e0e0; display:block; margin-bottom:6px;">Setup steps</strong>
         <ol style="margin:0; padding-left:18px;">
           <li>Install <strong>Overwolf</strong> on the PC that will be in the Valorant match (an observer seat counts).</li>
-          <li>Load the <strong>NE Broadcast Suite Relay</strong> from <code>companion-overwolf/</code>: Overwolf settings &rsaquo; About &rsaquo; Development options &rsaquo; Load unpacked extension.</li>
-          <li>If that PC is not this one, set <code>SUITE_BASE</code> in the relay's <code>background.html</code> to this machine's LAN address.</li>
-          <li>Set the active game to <strong>Valorant</strong> on the Dashboard and join the match. The relay starts with the game.</li>
+          <li>Install the <strong>Broadcast Studio Relay</strong> on that PC (Overwolf store, or for testing: Overwolf settings &rsaquo; About &rsaquo; Development options &rsaquo; Load unpacked extension &rsaquo; <code>companion-overwolf/</code>).</li>
+          <li>Open the relay from the Overwolf dock. Same PC: choose <strong>On this PC</strong>. Another PC: turn on <strong>Accept relays from other PCs</strong> above, then choose <strong>On another PC</strong> in the relay and type in the address, port and pairing code shown here.</li>
+          <li>Pick <strong>Valorant</strong> in the game menu at the top of the app, then join the match. The relay starts with the game.</li>
         </ol>
         <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.07);">
           <strong style="color:#e0e0e0;">For observer/spectator coverage:</strong><br>
@@ -9098,7 +9102,7 @@
         <strong style="color:#e0e0e0; display:block; margin-bottom:6px;">Setup steps</strong>
         <ol style="margin:0; padding-left:18px;">
           <li>Spectate the tournament game in the <strong>League client</strong> on this machine.</li>
-          <li>Set the active game to <strong>League of Legends</strong> on the Dashboard.</li>
+          <li>Pick <strong>League of Legends</strong> in the game menu at the top of the app.</li>
           <li>The HUD connects automatically — pick/ban auto-fills earlier from champ select.</li>
         </ol>
         <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.07); color:#7a8090;">
@@ -9123,6 +9127,47 @@
             mirroring the broadcast "teamfight view." <strong>Minimal</strong> forces the clean view; <strong>Full HUD</strong> always shows player loadouts.
           </p>
         </div>
+        <div class="gh-group">
+          <div class="gh-group-title">On the HUD</div>
+          <div class="field-row" style="gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="lol-show-gold">Show gold graph</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="lol-hide-panel">Hide it</button>
+          </div>
+          <p class="field-hint" style="margin-top:8px; max-width:600px;">The HUD also shows on its own: objective timers, baron and elder buff timers, inhibitor respawns, the kill feed,
+            and a banner for first blood, multikills, aces, dragons, baron, herald, first tower and inhibitors. Completed items and levels 6 / 11 / 16 pop over the player cards.</p>
+        </div>
+        <div class="gh-group">
+          <div class="gh-group-title">Hide League's own interface</div>
+          <label class="qt-toggle"><span>Hide the pieces ticked below in League</span><span class="switch"><input type="checkbox" id="lol-rui-enable"><span class="slider"></span></span></label>
+          <div class="field-row" id="lol-rui-pieces" style="gap:14px; flex-wrap:wrap; margin-top:8px;">
+            <label class="chk"><input type="checkbox" data-piece="score"> Top score bar</label>
+            <label class="chk"><input type="checkbox" data-piece="scoreboard"> Bottom scoreboard</label>
+            <label class="chk"><input type="checkbox" data-piece="timeline"> Timeline</label>
+            <label class="chk"><input type="checkbox" data-piece="killCallouts"> Kill callouts</label>
+            <label class="chk"><input type="checkbox" data-piece="frames"> Champion frames</label>
+            <label class="chk"><input type="checkbox" data-piece="neutralTimers"> Objective timers</label>
+            <label class="chk"><input type="checkbox" data-piece="chat"> Chat</label>
+            <label class="chk"><input type="checkbox" data-piece="minimap"> Minimap</label>
+          </div>
+          <p class="field-hint" id="lol-rui-status" style="margin-top:8px;"></p>
+          <p class="field-hint" style="max-width:640px;">Uses League's Replay API, which is off until you add <code>EnableReplayApi=1</code> under <code>[General]</code> in
+            <code>Config\game.cfg</code> in your League folder, then restart League. Riot documents it for replays; the line above says whether this spectator client took it.</p>
+        </div>
+        <details class="gh-guide" id="lol-rules-details"><summary>Objective spawn times</summary><div class="gh-guide-body">
+          <p class="field-hint" style="margin:0 0 8px; max-width:640px;">League's API reports when objectives die, not when they first spawn, so first spawns come from these times. Riot moves them between seasons: check them when a season starts. Respawns after a kill are timed from the kill itself.</p>
+          <div class="field-row" style="gap:16px; flex-wrap:wrap;">
+            <label class="field-label">Dragon <input class="input-text lol-rule" data-rule="dragon.first" style="width:70px;"></label>
+            <label class="field-label">Void grubs <input class="input-text lol-rule" data-rule="grubs.first" style="width:70px;"></label>
+            <label class="field-label">Grubs leave <input class="input-text lol-rule" data-rule="grubs.despawn" style="width:70px;"></label>
+            <label class="field-label">Herald <input class="input-text lol-rule" data-rule="herald.first" style="width:70px;"></label>
+            <label class="field-label">Herald leaves <input class="input-text lol-rule" data-rule="herald.despawn" style="width:70px;"></label>
+            <label class="field-label">Baron <input class="input-text lol-rule" data-rule="baron.first" style="width:70px;"></label>
+          </div>
+          <div class="field-row" style="gap:8px; margin-top:10px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="lol-rules-save">Save times</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="lol-rules-reset">Back to defaults</button>
+          </div>
+        </div></details>
         <details class="gh-guide" id="lol-ocr-details"><summary>Advanced: real team gold via OCR</summary><div class="gh-guide-body">
         <div class="lol-ocr-head">
           <h4 class="section-title" style="font-size:13px; margin:0;">Real gold via OCR (optional)</h4>
@@ -9247,7 +9292,7 @@
         <strong>Scorekeeping now lives on the league page</strong> (Events ▸ Leagues ▸ <strong>BR Cups</strong>): a league
         holds every cup in the season, results are typed there or in Match — Lobby, and both edit the
         same store. Use this Sheets path only for a series that isn't attached to a league — it builds
-        scorekeeping tabs in your connected sheet and syncs on the interval set in Marketplace ▸ Integrations.
+        scorekeeping tabs in your connected sheet and syncs on the interval set in its card under <span>Marketplace ▸ Integrations</span>.
       </p>
       <div class="field-row" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-top:8px;">
         <div><label class="field-label" for="br-tab-results">Results tab</label>
@@ -9292,7 +9337,7 @@
         <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.07);">
           <strong style="color:#e0e0e0;">Then, in BroadcastStudio:</strong>
           <ol style="margin:6px 0 0; padding-left:18px;">
-            <li>Set the active game to <strong>Apex Legends</strong> on the Dashboard — that starts the WebSocket server.</li>
+            <li>Pick <strong>Apex Legends</strong> in the game menu at the top of the app. That starts the WebSocket server.</li>
             <li>Launch/spectate the match in Apex — it connects automatically (the status chip turns green).</li>
           </ol>
         </div>
@@ -9401,6 +9446,10 @@
       <div class="gh-pane" data-gtab="connection" id="rl-stats-section">
         <p class="gh-lead">Psyonix's official Stats API (TCP port 49123). Enable it once in a config file, restart Rocket League, and the app connects on its own. No BakkesMod or SOS plugin.</p>
         <span id="rl-stats-conn" class="prod-chip gh-legacy-chip">RL API: waiting</span>
+        <div class="rl-api-setup" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:10px 0;">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-rl-statsapi-enable">Turn on Stats API</button>
+          <span id="rl-statsapi-status" class="field-hint">Finds Rocket League in Steam or Epic, backs up DefaultStatsAPI.ini, and sets PacketSendRate=10.</span>
+        </div>
         <details class="gh-guide"><summary>Setup guide</summary><div class="gh-guide-body">
       <div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:14px 16px; font-size:12px; color:var(--muted); line-height:1.7;">
         <strong style="color:#e0e0e0; display:block; margin-bottom:6px;">Setup (one time)</strong>
@@ -9509,12 +9558,13 @@ PacketSendRate=10</pre>
     <!-- Rainbow Six Siege -->
     <div class="game-section" id="games-section-rainbow6">
       <div class="gh-pane" data-gtab="connection">
-        <p class="gh-lead">Live data comes from the NE Broadcast Suite Relay (Overwolf) running on your observer PC. Expect a delay of tens of seconds.</p>
+        <p class="gh-lead">Live data comes from the Broadcast Studio Relay (Overwolf) running on your observer PC. Expect a delay of tens of seconds.</p>
       <div class="field-row" style="align-items:center; gap:10px; margin-top:12px;">
         <span class="conn-dot" id="r6-conn-dot"></span>
         <span class="field-hint" id="r6-conn-status" style="margin:0;">Relay not connected.</span>
       </div>
       <div id="r6-live-readout" class="field-hint" style="max-width:760px; margin-top:12px;"></div>
+      <div class="relay-slot"></div>
       </div>
       <div class="gh-pane" data-gtab="automation">
       <div class="field-row" style="align-items:center; gap:10px; margin-top:12px;">
@@ -9765,7 +9815,7 @@ PacketSendRate=10</pre>
       <div class="field-hint" style="max-width:720px;">
         <strong>Install:</strong> 1) Install the Elgato Stream Deck app (6.9 or newer) from elgato.com.
         2) Download the plugin above and double-click the file — Stream Deck installs it.
-        3) Drag actions from the "NE Broadcast Suite" category onto your keys. Dropdowns fill with
+        3) Drag actions from the "Broadcast Studio" category onto your keys. Dropdowns fill with
         your real scenes, flows and teams while this app is running.
       </div>
     </section>
@@ -10181,21 +10231,26 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
       <div class="sw-setup">
         <div class="sw-setup-card">
           <b>Build show scenes</b>
-          <p>Adds NE In Game, Starting Soon, Casters, Replay, Post-Game, Bracket and Commercial to the scene collection you
-            already use, each sized to your canvas. Nothing of yours is changed; running it again only refreshes them.</p>
+          <p>Builds the whole production suite in your current scene collection: pre-show (Starting Soon, Matchup,
+            Full-screen Graphics, Commercial), gameplay (In Game, Cam PIP, Talent Bar, Replay, Post-Game, Pulse), nine desk
+            layouts with the cameras framed into them, and shared source scenes for each camera and your music. Sized to
+            your canvas. Your own scenes are never changed; running it again only adds what is missing.</p>
           <details class="int-keyhelp"><summary>What goes in them?</summary><div class="int-keyhelp-body">
-            Every show is built on two sources: <code>NE Scoreboard</code> (<code>live.html</code>, the HUD of the game set in
-            this app) and <code>NE Graphics</code> (<code>gfx.html</code>, everything you put on air from Graphics, always on top).
-            Afterwards put your game capture under <code>NE Scoreboard</code> in <code>NE In Game</code>. The automatic cuts
-            point at the new scenes wherever you have not picked one yourself. <b>vMix:</b> they are added as Web Browser
-            inputs, NE Graphics goes on overlay channel 4 and NE Scoreboard is layered onto your In Game input.
+            Every scene has <code>[GFX] Live Graphics</code> on top (<code>gfx.html</code>: everything you put on air from
+            Graphics, and the ticker). Gameplay scenes add <code>Game Capture</code> and <code>[GFX] Game HUD</code>
+            (<code>live.html</code>, the HUD of the game set here). Desk scenes use the <code>=&gt; Desk Cam 1-4</code> and
+            <code>=&gt; Player Cam</code> scenes, which follow the seats on Talent &gt; Tonight; swap the source inside one for
+            a webcam or NDI and every desk follows. Put your playlist in <code>=&gt; Music</code> once and every pre-show
+            scene plays it. Tip: in OBS make a new, empty scene collection first (Scene Collection &gt; New), then build;
+            this app never switches it for you. The automatic cuts point at the new scenes wherever you have not picked one
+            yourself. <b>vMix:</b> the core inputs are added as Web Browser inputs, Live Graphics goes on overlay channel 4.
           </div></details>
           <button class="btn btn-primary" id="btn-obs-build-scenes">Build show scenes</button>
         </div>
         <div class="sw-setup-card" id="sw-collection-card">
           <b>Full scene collection <span class="sw-tag">OBS, advanced</span></b>
-          <p>A ready-made OBS scene collection: 32 scenes (pre-game, game HUDs, desk and caster layouts, post-game) plus cam
-            framing scenes. Import it in OBS with Scene Collection &rarr; Import.</p>
+          <p>The same production suite as Build show scenes, as a file to import in OBS with Scene Collection &rarr;
+            Import (for a second PC, or to start clean).</p>
           <details class="int-keyhelp"><summary>Before you import</summary><div class="int-keyhelp-body">
             Saved as <code>NE Broadcast Suite.json</code> (your OBS scenes folder if found). Each caster slot is a permanent
             browser source (<code>castercam.html&#63;slot=N</code>) that follows the caster assignments here, with its own audio
@@ -10206,20 +10261,28 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
         </div>
       </div>
 
-      <!-- Kept for the save code, not shown: auto-switch (off for now), the old "after post-game cut
-           to Casters" pair (moved into RL Scene Automation stage 3 on load, server.js), and the scene
-           mapping selects (filled from the scene list, saved with these settings). -->
+      <!-- Kept for the save code, not shown: auto-switch (off for now) and the old "after post-game
+           cut to Casters" delay (moved into RL Scene Automation stage 3 on load, server.js). -->
       <div hidden>
         <input type="checkbox" id="check-obs-autoswitch">
-        <select id="select-obs-scene-casters" class="input-select" data-scene-key="casters"><option value="">— scene —</option></select>
         <input type="number" id="input-obs-postgame-casters" min="0" max="120" step="1" value="0">
-        <select id="select-obs-scene-inGame" class="input-select" data-scene-key="inGame"><option value="">— None —</option></select>
-        <select id="select-obs-scene-replay" class="input-select" data-scene-key="replay"><option value="">— None —</option></select>
-        <select id="select-obs-scene-postGame" class="input-select" data-scene-key="postGame"><option value="">— None —</option></select>
-        <select id="select-obs-scene-break" class="input-select" data-scene-key="break"><option value="">— None —</option></select>
-        <select id="select-obs-scene-commercial" class="input-select" data-scene-key="commercial"><option value="">— None —</option></select>
-        <select id="select-obs-scene-bracket" class="input-select" data-scene-key="bracket"><option value="">— None —</option></select>
-        <input type="checkbox" id="check-commercial-auto-return" checked>
+      </div>
+      <!-- Which scene each moment cuts to: ad breaks, the break screen, the casters, the bracket, replays.
+           Filled from the connected app's scene list (populateObsSceneSelects) and saved on change.
+           Error messages for ads, breaks and cut buttons point here. -->
+      <div class="sw-setup-card" id="sw-scene-roles">
+        <b>Scene for each moment</b>
+        <p>The scene the app cuts to for each of these. Build show scenes fills them in; pick your own scenes here.</p>
+        <div class="sw-role-grid" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px 14px; margin-top:8px;">
+          <label class="field-label">Ad break<select id="select-obs-scene-commercial" class="input-select" data-scene-key="commercial"><option value="">— None —</option></select></label>
+          <label class="field-label">Break screen<select id="select-obs-scene-break" class="input-select" data-scene-key="break"><option value="">— None —</option></select></label>
+          <label class="field-label">Casters / desk<select id="select-obs-scene-casters" class="input-select" data-scene-key="casters"><option value="">— scene —</option></select></label>
+          <label class="field-label">Bracket<select id="select-obs-scene-bracket" class="input-select" data-scene-key="bracket"><option value="">— None —</option></select></label>
+          <label class="field-label">In game<select id="select-obs-scene-inGame" class="input-select" data-scene-key="inGame"><option value="">— None —</option></select></label>
+          <label class="field-label">Replay<select id="select-obs-scene-replay" class="input-select" data-scene-key="replay"><option value="">— None —</option></select></label>
+          <label class="field-label">Post-game<select id="select-obs-scene-postGame" class="input-select" data-scene-key="postGame"><option value="">— None —</option></select></label>
+        </div>
+        <label class="qt-toggle" style="margin-top:10px;"><span>After an ad, cut back to the scene that was live</span><span class="switch"><input type="checkbox" id="check-commercial-auto-return" checked><span class="slider"></span></span></label>
       </div>
     </section>
 
@@ -10653,7 +10716,7 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
       <button type="button" class="set-rail-btn" data-stab="games">Games</button>
       <button type="button" class="set-rail-btn" data-stab="replays">Replay Studio</button>
       <button type="button" class="set-rail-btn" data-stab="brandkits">Brand Kits</button>
-      <button type="button" class="set-rail-btn" data-stab="features">Features</button>
+      <button type="button" class="set-rail-btn" data-stab="features">Twitch &amp; chat games</button>
       <button type="button" class="set-rail-btn" data-stab="broadcast">Broadcast</button>
       <button type="button" class="set-rail-btn" data-stab="performance">Performance</button>
       <button type="button" class="set-rail-btn" data-stab="profile">Profile</button>
@@ -10696,6 +10759,15 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
         <button class="btn btn-primary btn-sm" id="upd-install" style="display:none;">Restart &amp; Install</button>
       </div>
     </div>
+  </section>
+
+  <!-- About: copyright, trademark / Riot notices, open-source licences (THIRD_PARTY_NOTICES.txt). -->
+  <section class="section" data-setcat="general" id="settings-about">
+    <h3 class="section-title">About</h3>
+    <p class="field-hint" style="margin:0 0 8px;">Broadcast Studio &copy; 2026 Armour Studios. Distributed by Nameless Esports.</p>
+    <p class="field-hint" style="margin:0 0 8px;">Game titles, logos and artwork are trademarks and copyrights of their respective owners. Broadcast Studio is not endorsed by or affiliated with any game publisher.</p>
+    <p class="field-hint" style="margin:0 0 10px;">Broadcast Studio isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+    <a class="btn btn-ghost btn-sm" href="http://localhost:3000/legal/third-party-notices" target="_blank" rel="noopener">Open-source licences</a>
   </section>
 
   <section class="section" data-setcat="general">
@@ -10792,7 +10864,7 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
     </div>
   </section>
 
-  <section class="section" data-setcat="appearance" id="section-custom-overlays">
+  <section class="section" data-setcat="games" id="section-custom-overlays">
     <h3 class="section-title">Custom Overlay URLs</h3>
     <p class="section-desc">Add your own browser-source URLs as named overlay layouts for any game. They appear in the Overlay layout dropdown alongside the built-in HUDs.</p>
     <div style="display:grid; grid-template-columns:160px 1fr 1.4fr auto; gap:8px; margin-bottom:12px; align-items:end;">
@@ -10924,11 +10996,14 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
     <h3 class="section-title">Broadcast Defaults</h3>
     <div class="settings-grid-2">
       <div class="field-row" style="margin:0;">
-        <label class="field-label" for="select-date-format">Date &amp; time format on overlays</label>
-        <select id="select-date-format" class="input-select" style="max-width:240px;">
-          <option value="us">US — Jul 12, 8:00 PM</option>
-          <option value="intl">International — 12 Jul, 20:00</option>
-        </select>
+        <label class="field-label" for="select-date-format">Date &amp; time on overlays</label>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <select id="select-date-format" class="input-select" style="max-width:240px;">
+            <option value="us">US — Jul 12, 8:00 PM</option>
+            <option value="intl">International — 12 Jul, 20:00</option>
+          </select>
+          <label class="qt-toggle" title="The on-screen clock (break timer wall clock, schedule times) in 24-hour time"><span>24-hour clock</span><span class="switch"><input type="checkbox" id="settings-clock-24h"><span class="slider"></span></span></label>
+        </div>
       </div>
       <div class="field-row" style="margin:0;">
         <label class="field-label" for="settings-default-bo">Default Best-of Format</label>
@@ -10938,12 +11013,6 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
           <option value="5">BO5</option>
           <option value="7">BO7</option>
         </select>
-      </div>
-      <div class="field-row" style="margin:0;">
-        <label class="field-label">Clock Format on Overlay</label>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <label class="qt-toggle"><span>24-hour</span><span class="switch"><input type="checkbox" id="settings-clock-24h"><span class="slider"></span></span></label>
-        </div>
       </div>
       <div class="field-row" style="margin:0;">
         <label class="field-label">Auto-reload Overlays on Reconnect</label>
@@ -11895,7 +11964,8 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
               <div id="qpred-outcomes" style="display:flex;flex-direction:column;gap:10px;"></div>
               <div class="tw-pred-active-foot">
                 <span id="qpred-timer" class="tw-pred-timer"></span>
-                <button id="btn-qpred-cancel" class="btn btn-danger btn-sm">Cancel</button>
+                <button id="btn-qpred-lock" class="btn btn-secondary btn-sm" title="Close voting now; you can still declare the winner">Lock now</button>
+                <button id="btn-qpred-cancel" class="btn btn-danger btn-sm" title="Cancel the prediction and refund every viewer's points">Cancel</button>
               </div>
             </div>
 
@@ -11921,7 +11991,7 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
                 <span id="embed-live-badge" style="display:none;font-size:10px;font-weight:700;background:#ef4444;color:#fff;padding:2px 6px;border-radius:4px;letter-spacing:.5px;">LIVE</span>
                 <span id="embed-viewer-count" style="display:none;font-size:11px;color:#9146ff;background:rgba(145,70,255,0.12);padding:2px 8px;border-radius:10px;"></span>
               </div>
-              <button id="btn-embed-settings" class="btn btn-ghost btn-xs" title="Stream settings" style="padding:3px 8px;font-size:11px;">⚙ Settings</button>
+              <button id="btn-embed-settings" class="btn btn-ghost btn-xs" title="Stream settings" style="padding:3px 8px;font-size:11px;">Settings</button>
             </div>
             <!-- Settings panel -->
             <div id="tw-embed-settings-panel" style="display:none;margin-top:8px;background:rgba(0,0,0,0.2);border-radius:8px;padding:10px 10px 4px;border:1px solid rgba(255,255,255,0.07);">

@@ -14,6 +14,7 @@ let
   unsuppressAutoFill, vdoBase, vdoRandom, vdoSlug, wsSend;
 let ctx;
 
+const camLink = require('../vdo/cam-link');
 const handlers = {
   // ── Casters / commentator lower-thirds ───────────────────────────────
   set_casters(msg, ws) {
@@ -691,10 +692,13 @@ const handlers = {
   // New room + password for a shared talent-group room (invalidates old links).
   regenerate_group_room(msg, ws) {
     const g = msg.data?.group;
-    if (g === 'casters') ensureCasterVdo(true);
-    else if (g === 'guests') ensureGuestsVdo(true);
-    else if (g === 'observers') ensureObserversVdo(true);
-    else if (g === 'interview') ensureInterviewVdo(true);
+    // force:false = make the room only if it does not exist (a member's Generate link); the default
+    // resets it (New room, behind its own confirm).
+    const force = msg.data?.force !== false;
+    if (g === 'casters') ensureCasterVdo(force);
+    else if (g === 'guests') ensureGuestsVdo(force);
+    else if (g === 'observers') ensureObserversVdo(force);
+    else if (g === 'interview') ensureInterviewVdo(force);
     else return;
     saveAppState();
     broadcastFullState();
@@ -704,18 +708,36 @@ const handlers = {
   // A desk seat's camera links, on demand (they carry the room password, so they are never broadcast).
   // Same room + stream id the desk overlay views (resolveLineupToList), so the person lands on the desk.
   desk_cam_link(msg, ws) {
-    const slot = Number(msg.data && msg.data.slot);
-    const lineup = state.casters.lineup || [];
-    const i = lineup.findIndex((e) => e && Number(e.slot) === slot && e.libraryId);
-    const entry = i >= 0 ? lineup[i] : null;
-    if (!entry) { wsSend(ws, 'desk-cam-link', { ok: false, slot, error: 'Nobody is in that seat.' }); return; }
-    const prof = (state.casters.library || []).find((p) => p.id === entry.libraryId) || {};
-    const room = (state.casters.rooms || []).find((r) => r.id === entry.roomId) || null;
-    // No room yet (a fresh install): create the shared desk room now, so the button just works.
-    let vdo = (room && room.vdo && room.vdo.room) ? room.vdo : ((state.casters.vdo && state.casters.vdo.room) ? state.casters.vdo : null);
-    if (!vdo) { vdo = ensureCasterVdo(); resolveLineupToList(); saveAppState(); broadcastFullState(); }
-    const fake = { streamId: entry.streamId || ('caster_' + (entry.slot || (i + 1))), handle: prof.handle, name: prof.name, camUrl: prof.camUrl, audio: entry.audio };
-    wsSend(ws, 'desk-cam-link', { ok: true, slot, name: prof.name || '', joinUrl: buildCasterJoinUrlFromVdo(fake, vdo), viewUrl: buildCasterObsUrlFromVdo(fake, vdo) });
+    wsSend(ws, 'desk-cam-link', deskCamPayload(Number(msg.data && msg.data.slot)));
+  },
+
+  // Tonight > Copy all camera links: every filled desk seat's join link in one reply (never broadcast:
+  // the links carry the room password).
+  desk_cam_links(msg, ws) {
+    const slots = [...new Set((state.casters.lineup || []).filter((e) => e && e.libraryId && Number(e.slot) > 0).map((e) => Number(e.slot)))].sort((a, b) => a - b);
+    const labels = state.casters.slotLabels || {};
+    wsSend(ws, 'desk-cam-links', { ok: true, links: slots.map((n) => Object.assign({ label: labels[n] || ('Caster ' + n) }, deskCamPayload(n))) });
+  },
+
+  // A desk seat's own camera link (Show Deck > Link): saved on that caster's profile, so it follows
+  // them between seats and shifts. '' goes back to the desk room. VDO.Ninja links are mapped (room,
+  // stream id) by resolveLineupToList / desk_cam_link / /api/vdo/links; others show as-is.
+  set_caster_cam_link(msg, ws) {
+    const d = msg.data || {};
+    const slot = Number(d.slot);
+    const entry = (state.casters.lineup || []).find((e) => e && Number(e.slot) === slot && e.libraryId);
+    const prof = entry && (state.casters.library || []).find((p) => p.id === entry.libraryId);
+    if (!prof) { wsSend(ws, 'desk-cam-saved', { ok: false, slot, error: 'Nobody is in that seat.' }); return; }
+    const url = String(d.url || '').trim().slice(0, 1000);
+    if (url && !/^https?:\/\//i.test(url)) { wsSend(ws, 'desk-cam-saved', { ok: false, slot, error: 'Paste a full link starting with https://' }); return; }
+    prof.camUrl = url;
+    prof.vdoOverride = '';
+    resolveLineupToList();
+    saveAppState();
+    broadcastFullState();
+    const own = camLink.parseCamLink(url);
+    wsSend(ws, 'desk-cam-saved', { ok: true, slot, name: prof.name || '', kind: own ? (own.vdo ? 'vdo' : 'url') : 'room',
+      room: own && own.vdo ? own.vdo.room : '', streamId: own && own.vdo ? own.vdo.streamId : '' });
   },
 
   set_facecams_enabled(msg, ws) {
@@ -1168,6 +1190,28 @@ const handlers = {
     broadcastFullState();
   },
 };
+
+// A desk seat's camera links: { ok, slot, name, joinUrl, viewUrl, custom? } (or { ok:false, error }).
+function deskCamPayload(slot) {
+  const lineup = state.casters.lineup || [];
+  const i = lineup.findIndex((e) => e && Number(e.slot) === slot && e.libraryId);
+  const entry = i >= 0 ? lineup[i] : null;
+  if (!entry) return { ok: false, slot, error: 'Nobody is in that seat.' };
+  const prof = (state.casters.library || []).find((p) => p.id === entry.libraryId) || {};
+  // Their own camera link: VDO.Ninja gives a matching join link; any other link has none to send.
+  const own = camLink.parseCamLink(prof.vdoOverride || prof.camUrl);
+  if (own) {
+    const lang = state.vdo?.lang || 'en-US';
+    return { ok: true, slot, name: prof.name || '', custom: own.vdo ? 'vdo' : 'url',
+      joinUrl: camLink.camJoinUrl(own, { lang, extra: state.vdo?.pushParams || '' }), viewUrl: camLink.camViewUrl(own, '') };
+  }
+  const room = (state.casters.rooms || []).find((r) => r.id === entry.roomId) || null;
+  // No room yet (a fresh install): create the shared desk room now, so the button just works.
+  let vdo = (room && room.vdo && room.vdo.room) ? room.vdo : ((state.casters.vdo && state.casters.vdo.room) ? state.casters.vdo : null);
+  if (!vdo) { vdo = ensureCasterVdo(); resolveLineupToList(); saveAppState(); broadcastFullState(); }
+  const fake = { streamId: entry.streamId || ('caster_' + (entry.slot || (i + 1))), handle: prof.handle, name: prof.name, camUrl: prof.camUrl, audio: entry.audio };
+  return { ok: true, slot, name: prof.name || '', joinUrl: buildCasterJoinUrlFromVdo(fake, vdo), viewUrl: buildCasterObsUrlFromVdo(fake, vdo) };
+}
 
 module.exports = function createTalentHandlers(c) {
   ctx = c;

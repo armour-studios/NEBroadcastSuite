@@ -1033,7 +1033,7 @@ textarea.input-text { background: var(--field); }
   display: block;
 }
 .fc-preview-wrap::before {
-  content: '📹 LIVE PREVIEW';
+  content: 'LIVE PREVIEW';
   position: absolute;
   top: 4px; left: 6px;
   font-size: 10px;
@@ -2735,6 +2735,8 @@ body.popout-match #btn-mt-popout { display: none; }
 .bb-clip-dot[data-status="green"]  { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
 .bb-clip-dot[data-status="orange"] { background: #f97316; box-shadow: 0 0 6px #f97316; }
 .bb-clip-dot[data-status="red"]    { background: var(--danger); box-shadow: 0 0 6px var(--danger); }
+.bb-clip-dot[data-status="off"]    { background: #4b5563; box-shadow: none; }
+#tb-viewers.tw-off, #tb-adtimer.tw-off { display: none !important; }
 
 /* Scorecard (series / best-of / current game) — below Match-Teams */
 .scorecard { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
@@ -3233,6 +3235,7 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--cp-accent); }
 .rd-driver-go { color: #0b1220; background: linear-gradient(180deg, #ffd66b, #f5b73c); }
 .rd-driver.is-live .rd-driver-go { color: #fff; background: linear-gradient(180deg, var(--cp-accent, #e83a8b), var(--cp-accent-2, #c42d72)); }
 .rd-driver-go:hover, .rd-driver-stop:hover { filter: brightness(1.08); }
+.rd-driver-go:disabled { opacity: .45; cursor: not-allowed; filter: none; }
 .rd-driver-stop { color: #f1b9b9; background: rgba(239,68,68,.14); border: 1px solid rgba(239,68,68,.4); min-width: 72px; }
 
 /* Segment cards — colored type badge, current-phase highlight, hover-revealed row actions. */
@@ -3917,9 +3920,15 @@ input:-webkit-autofill:active {
 .game-card img,
 .game-dd-logo,
 #game-dd-logo,
-.game-logo-white {
+.game-logo-white,
+.sev-row-game img {
   filter: brightness(0) invert(1);
 }
+/* Two marks are already light and lean on colour or a dark outline for their shape (Bedwars'
+   outlined letters, Marvel Rivals' red MARVEL box); the silhouette filter would flatten them
+   into a white block, so they keep their own pixels wherever a game logo is whitened. */
+img[src$="games/bedwars.png"],
+img[src$="games/rivals.png"] { filter: none !important; }
 
 /* Custom team-name autocomplete (logo + ALL-CAPS names — native datalist can't do either) */
 .team-typeahead { position: relative; }
@@ -9378,6 +9387,14 @@ body.perf-noanim *, body.perf-noanim *::before, body.perf-noanim *::after {
   padding: 2px 0 10px; border-bottom: 1px solid var(--white-a06); }
 .td-presets-row .td-shift-chips { flex: 1; min-width: 0; }
 .td-presets-row .td-shift-actions { margin-left: auto; flex-shrink: 0; }
+/* Tonight strip: seats, cameras, off-air staff, and the two actions a producer needs before air. */
+.td-tonight { display: flex; align-items: center; gap: 10px 22px; flex-wrap: wrap; padding: 10px 14px; margin: 0 0 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface2); }
+.td-tn-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.td-tn-k { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.td-tn-stat b { font-size: 14px; font-weight: 800; color: var(--text); white-space: nowrap; }
+.td-tn-stat b[data-state="ok"] { color: #22c55e; }
+.td-tn-stat b[data-state="warn"] { color: #fbbf24; }
+.td-tn-act { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
 /* …and the three people lists (current shift / earlier credits / support) side by side. */
 .td-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
 .td-col { background: var(--white-a03); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; align-content: start; }
@@ -11236,6 +11253,10 @@ body.gfx-board-open { overflow: hidden; }
   font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .dkc-btn:hover:not(:disabled) { border-color: var(--cp-accent); }
 .dkc-btn:disabled { opacity: .4; cursor: default; }
+/* Rocket League row on the dock Match card: the post-game board is up = the clear button is the next move */
+.dkc-rl { gap: 8px; margin-top: 10px; }
+.dkc-rl .dkc-btn { flex: 1; }
+.dkc-btn.is-hot { border-color: #f59e0b; color: #fbbf24; background: rgba(245,158,11,.12); }
 .dkc-btn-live { background: #e5383b; border-color: #e5383b; color: #fff; }
 .dkc-btn-off { background: rgba(255,255,255,.08); }
 .dkc-clock { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .02em; color: var(--text); }
@@ -11253,6 +11274,8 @@ body.gfx-board-open { overflow: hidden; }
 .dkc-chip:hover { border-color: var(--cp-accent); }
 .dkc-chip.is-on { background: #e5383b; border-color: #e5383b; color: #fff; }
 .dkc-scene.is-live { background: rgba(229,56,59,.18); border-color: #e5383b; }
+.dkc-scene.is-preview { border-color: #f5b73c; box-shadow: inset 0 0 0 1px #f5b73c; }
+.dkc-studio { color: #f5b73c; font-weight: 700; }
 .dkc-empty { margin: 0; font-size: 12px; color: var(--muted); }
 .dkc-link-quiet { color: var(--muted); }
 .dkc-link-quiet:hover { color: var(--text); }
@@ -11732,6 +11755,61 @@ body.gfx-board-open { overflow: hidden; }
 
 
 .sev-live.is-folded .sev-mgs, .sev-live.is-folded .sev-switches { display: none; }
+
+/* ── Event hub: every provider in one list, one card for the loaded event (site-events.js) ── */
+.sev-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--label); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.sev-chip em { font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--muted); }
+.sev-chip:hover { color: var(--text); border-color: var(--border-strong, rgba(255,255,255,.2)); }
+.sev-chip.is-on { background: var(--accent, #3d8bff); border-color: transparent; color: #fff; }
+.sev-chip.is-on em { color: rgba(255,255,255,.8); }
+.sev-chip--add { border-style: dashed; color: var(--accent-2, #8ab4ff); }
+.sev-connect { display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto; }
+.sev-connect:empty { display: none; }
+.sev-conn { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--muted); }
+.sev-conn > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.sev-hint { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+.sev-searching { font-size: 12px; color: var(--muted); padding: 8px 2px; }
+.sev-side .sev-otherbtn { flex: 0 0 auto; font-size: 12px; }
+.sev-src-tag { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .03em; padding: 1px 6px; margin-right: 6px; border-radius: 999px; background: rgba(255,255,255,.07); color: var(--label); }
+.sev-src-tag--nameless { background: rgba(88,101,242,.18); color: #b4bcff; }
+.sev-src-tag--startgg { background: rgba(219,48,72,.16); color: #ff9aa9; }
+.sev-src-tag--challonge { background: rgba(255,122,0,.16); color: #ffb26b; }
+.sev-src-tag--faceit { background: rgba(255,85,0,.16); color: #ff9b66; }
+.sev-src-tag--nxgen { background: rgba(0,200,160,.14); color: #6fe3c8; }
+.sev-src-tag--challengermode { background: rgba(255,214,0,.13); color: #ffe27a; }
+.sev-row.is-link { background: rgba(61,139,255,.06); }
+.sev-row-logo--link { display: flex !important; align-items: center; justify-content: center; font-weight: 800; color: var(--accent-2, #8ab4ff); }
+.sev-row.is-link.is-bad { background: rgba(245,158,11,.08); }
+.sev-row.is-bad .sev-row-logo--link { color: #fbbf24; }
+.sev-row.is-bad .sev-row-main b { font-weight: 600; white-space: normal; }
+/* The loaded event: one card for every provider. */
+.sev-live.sev-card { flex-direction: row; align-items: center; gap: 14px; padding: 14px 16px; }
+.sev-card-logo { width: 46px; height: 46px; border-radius: 10px; object-fit: contain; background: rgba(255,255,255,.04); flex: 0 0 46px; display: block; }
+.sev-card-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.sev-card-prov { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-2, #8ab4ff); }
+.sev-card-t b { font-size: 17px; line-height: 1.25; color: var(--text); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.sev-card-t > span:last-child { font-size: 12px; color: var(--muted); }
+.sev-card-t .bad { color: var(--danger-2, #f87171); }
+.sev-card-a { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.sev-card.is-empty { display: flex; flex-direction: column; gap: 4px; padding: 26px 22px; border-radius: 14px; border: 1px dashed var(--border); font-size: 13px; color: var(--muted); line-height: 1.5; }
+.sev-card.is-empty b { font-size: 15px; color: var(--text); }
+.sev-livecount { color: #f87171; }
+/* Finesse: the provider's own fine-tuning under the name on air. */
+.sev-finesse { display: flex; flex-direction: column; gap: 10px; }
+.sev-fin-x:empty { display: none; }
+.sev-fin { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: rgba(255,255,255,.015); }
+.sev-fin-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sev-fin-row b { font-size: 13.5px; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+.sev-fin-row .btn { margin-left: auto; }
+.sev-fin-l { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.sev-fin-hint { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.sev-fin .sev-link { align-self: flex-start; }
+/* The provider's matches / queue (moved blocks) and the website event's matches. */
+.sev-matchbox { display: flex; flex-direction: column; gap: 12px; }
+.sev-matchbox > [hidden], .sev-finesse > [hidden] { display: none !important; }
+.sev-nlmatches:empty { display: none; }
+.dash-event.sev-on:not(.sev-has-event) .sev-mainhead { opacity: .85; }
+
 .sev-live-h-a { display: flex; flex-direction: row; gap: 4px; flex: 0 0 auto; }
 .sev-livecount { color: #f87171; font-weight: 700; }
 .sev-live-h span .sev-livecount { color: #f87171; font-size: inherit; }
@@ -11760,9 +11838,11 @@ body.gfx-board-open { overflow: hidden; }
 @media (max-width: 700px) { .cx-row { grid-template-columns: 40px minmax(0, 1fr) auto; } .cx-act { grid-column: 2 / -1; justify-content: flex-start; } }
 #api-sec-control .cmp-table td:first-child code { white-space: nowrap; }
 /* Show Deck: a filled desk seat's camera actions (renderTalentDeck). */
-.td-cam { display: flex; gap: 4px; margin-top: 6px; min-width: 0; }
-.td-cam-btn { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; height: 26px; padding: 0 6px; border-radius: 7px; border: 1px solid var(--border); background: transparent; color: var(--label); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.td-cam { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; min-width: 0; }
+.td-cam-btn { flex: 1 0 auto; height: 26px; padding: 0 6px; border-radius: 7px; border: 1px solid var(--border); background: transparent; color: var(--label); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .td-cam-btn:hover { border-color: rgba(61,139,255,.55); color: var(--text); background: rgba(61,139,255,.08); }
+.td-cam-btn.td-cam-own { flex: 1 0 auto; }
+.td-cam-btn.td-cam-own.is-own { color: #fbbf24; border-color: rgba(245,158,11,.45); }
 .sev-src-tag { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .03em; padding: 1px 5px; margin-right: 6px; border-radius: 4px; background: rgba(61,139,255,.16); color: #9cc2ff; }
 .td-cam { align-items: center; }
 .td-cam-dot { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: #4b5563; margin: 0 2px; }
@@ -11984,3 +12064,9 @@ body.gfx-board-open { overflow: hidden; }
   .dbk-sponsors, .dbk-hint { display: none; }
 }
 .ev-platform-tabs { flex-wrap: wrap; }
+/* "In use now" badge on settings that a live brand kit can override (Default banner). */
+.inuse-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; vertical-align: middle; background: rgba(148,163,184,.12); color: var(--muted); }
+.inuse-badge[data-on="1"] { background: rgba(34,197,94,.14); color: #22c55e; }
+.inuse-badge:empty { display: none; }
+/* A remote logo that failed to load (offline, expired CDN link): letter tile, not a broken icon. */
+img[data-logo-broken="1"] { background: var(--surface3, #22262c); border-radius: 6px; }

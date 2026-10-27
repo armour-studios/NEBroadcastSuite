@@ -32,8 +32,9 @@ export class BreakCountdown extends SuiteKeyAction<Settings> {
   override async onKeyDown(ev: KeyDownEvent<Settings>): Promise<void> {
     const s = ev.payload.settings;
     if (suite.state.breakScreen?.visible) {
+      // set_break {visible:false} clears gfxActive itself when the break is the live layer; clearing it
+      // here too took down whatever had replaced the break (same fix as Break Controls' Stop).
       await this.fire(ev.action, "set_break", { visible: false });
-      await this.fire(ev.action, "set_gfx_active", { scene: "" });
       const prev = this.#prevScene.get(ev.action.id);
       this.#prevScene.delete(ev.action.id);
       if (s.returnPrev && prev) await this.fire(ev.action, "obs_switch_scene", { sceneName: prev });

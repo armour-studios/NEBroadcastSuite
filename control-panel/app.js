@@ -82,6 +82,60 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 // ── Settings page: OBS-style category rail (left nav + filtered sections) ─────
 // The Settings page is one page of many `<section data-setcat="...">` blocks. The left rail filters
 // which category's sections are visible, so the long scroll becomes a tabbed, OBS-style dialog.
+// A remote logo that fails to load (offline, an expired start.gg / CDN link) shows a letter tile
+// with a hint instead of the broken-image icon, everywhere: event card, Match crests, dock tiles,
+// team lists (UX-35). error does not bubble, so this listens in the capture phase. The src is left
+// alone (the tile is drawn with CSS content), so code that compares src before re-setting it does
+// not re-request the dead link on every state update; a later good logo clears the tile on load.
+(function logoFallback() {
+  const tile = (txt) => 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#22262c"/><text x="32" y="41" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="26" font-weight="700" fill="#9aa1ab">' + txt.replace(/[<&>"]/g, '') + '</text></svg>');
+  document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (!img || img.tagName !== 'IMG') return;
+    const src = img.getAttribute('src') || '';
+    if (!/^https?:/i.test(src) || /^https?:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(src)) return;
+    const near = img.alt || (img.closest('[data-name]') && img.closest('[data-name]').getAttribute('data-name')) || '';
+    const letters = near.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+    img.dataset.logoBroken = '1';
+    img.style.content = 'url("' + tile(letters) + '")';
+    img.title = 'Logo could not load (offline or the link expired). Replace it in Teams.';
+  }, true);
+  document.addEventListener('load', (e) => {
+    const img = e.target;
+    if (img && img.tagName === 'IMG' && img.dataset.logoBroken === '1') { img.style.content = ''; delete img.dataset.logoBroken; img.removeAttribute('title'); }
+  }, true);
+})();
+// One display name per graphic (UX-41). Keys are the Graphics editor keys plus the trigger keys
+// the dock, bottom bar and rundown use (breakScreen = break, watchlist = spotlight, upcoming = schedule).
+const GFX_NAMES = {
+  break: 'Break', winner: 'Winner', intro: 'Team Intro', matchup: 'Matchup', ticker: 'Ticker',
+  preshow: 'Desk Show', series: 'Series Score', veto: 'Map Pool', draft: 'Pick / Ban', seriesstats: 'Series Stats',
+  spotlight: 'Teams to Watch', standings: 'Standings', schedule: 'Schedule', bracket: 'Bracket', credits: 'Credits',
+  brdrop: 'Drop Map', brcompare: 'Comparison', brvictory: 'Victory Royale',
+  breakScreen: 'Break', watchlist: 'Teams to Watch', upcoming: 'Schedule',
+};
+window.GFX_NAMES = GFX_NAMES;
+// A producer's scene press. In OBS Studio Mode it stages the scene in Preview (Take airs it), the
+// way OBS's own buttons behave; otherwise it cuts Program. Automations still cut directly.
+function studioModeOn(s) { s = s || currentState || {}; return !!(s.obs && s.obs.studioMode && s.obs.connected) && !(s.switcher && s.switcher.target === 'vmix'); }
+function cutOrPreviewScene(name) {
+  if (!name) return;
+  if (studioModeOn()) send('switcher_set_preview', { name });
+  else send('obs_switch_scene', { sceneName: name });
+}
+function takePreview() { send('switcher_take', { transition: 'Cut' }); }
+window.cutOrPreviewScene = cutOrPreviewScene; window.takePreview = takePreview; window.studioModeOn = studioModeOn;
+// Where the app cards live, by the name this layout shows: Classic "Marketplace > Integrations",
+// Modern "Apps > Connected apps". Messages that send the producer there use this.
+function appsPath(card) {
+  const modern = document.documentElement.getAttribute('data-ui') === 'modern';
+  return (modern ? 'Apps > Connected apps' : 'Marketplace > Integrations') + (card ? ' > ' + card : '');
+}
+// Open one app's card (the same path as clicking it).
+function openAppCard(key) {
+  el('tab-integrations')?.click();
+  setTimeout(() => document.querySelector('.int-card[data-card="' + key + '"]')?.click(), 30);
+}
 function setSwitchSettingsCat(cat) {
   cat = cat || 'general';
   const rail = el('set-rail'); if (!rail) return;
@@ -464,6 +518,33 @@ function _activePageTab() {
   const TD_SUPPORT_LABEL = { caster: 'Caster', producer: 'Producer', admin: 'Tournament Admin', coordinator: 'Coordinator', replay: 'Replay Op', stats: 'Statistician', moderator: 'Moderator', graphics: 'Graphics', flex: 'Flex', socials: 'Social' };
   const TD_SUPPORT_GROUPS = Object.keys(TD_SUPPORT_LABEL);
   window._tdSig = '';
+  // Tonight strip (top of the deck): seats filled, cameras connected (from the seat dots while the
+  // monitor runs), off-air staff; Check cameras starts the monitor, Copy all camera links asks the
+  // server for every seat's join link (desk_cam_links) and copies them as one message.
+  window._tdTonightRefresh = function () {
+    const d = window._tdTonightData || { seats: 0, staff: 0 };
+    const seats = el('td-tn-seats'), cams = el('td-tn-cams'), staff = el('td-tn-staff'), chk = el('td-tn-check');
+    if (!seats) return;
+    seats.textContent = d.seats + ' of 6';
+    staff.textContent = String(d.staff);
+    const dots = [...document.querySelectorAll('#td-slots .td-cam-dot')];
+    const live = typeof _directorOn !== 'undefined' && _directorOn;
+    const on = dots.filter((x) => x.dataset.conn === '1').length;
+    cams.textContent = !dots.length ? 'No desk cameras' : live ? (on + ' of ' + dots.length + ' connected') : 'Not checked';
+    cams.dataset.state = !dots.length || !live ? '' : on === dots.length ? 'ok' : 'warn';
+    if (chk) { chk.textContent = live ? 'Checking' : 'Check cameras'; chk.disabled = !!live; }
+  };
+  if (!window._tdTonightWired) {
+    window._tdTonightWired = true;
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('#td-tn-check, #td-tn-links'); if (!b) return;
+      if (b.id === 'td-tn-check') {
+        const start = el('cf-dc-start');
+        if (start) start.click(); else if (typeof cfStartDirectorConsoles === 'function') { window._directorUserStopped = false; cfStartDirectorConsoles(); }
+        setTimeout(window._tdTonightRefresh, 400);
+      } else send('desk_cam_links', {});
+    });
+  }
   window.renderTalentDeck = function renderTalentDeck(data) {
     const wrap = el('td-slots');
     if (!wrap || !data) return;
@@ -478,7 +559,7 @@ function _activePageTab() {
     const shifts = (data.casters && data.casters.shifts) || [];
     const supportList = (data.casters && Array.isArray(data.casters.support)) ? data.casters.support : [];
     const stationRooms = (window._cfStationDetail && window._cfStationDetail.rooms) || [];
-    const sig = JSON.stringify({ c: crew.map((c) => [c.id, c.name, c.handle, c.group, c.country || '']), s: [1, 2, 3, 4].map(slotName), sid: ((data.casters && data.casters.list) || []).map((x) => x.slot + ':' + x.streamId), r: roles, l: labels, sh: shifts.map((s) => s.id + s.name), sup: supportList.map((s) => s.crewId + (s.role || '')), rm: stationRooms.map((r) => r.id + r.connected + '/' + r.slots) });
+    const sig = JSON.stringify({ c: crew.map((c) => [c.id, c.name, c.handle, c.group, c.country || '']), s: [1, 2, 3, 4].map(slotName), sid: ((data.casters && data.casters.list) || []).map((x) => x.slot + ':' + x.streamId + ':' + (x.camLink || '')), r: roles, l: labels, sh: shifts.map((s) => s.id + s.name), sup: supportList.map((s) => s.crewId + (s.role || '')), rm: stationRooms.map((r) => r.id + r.connected + '/' + r.slots) });
     if (sig === window._tdSig) return;
     window._tdSig = sig;
     const disp = (c) => c.handle || c.name;   // gamertag-first, matching the desk
@@ -488,6 +569,8 @@ function _activePageTab() {
     // or cleared even though the desk still had them.
     // Placeholder says "Search crew…", so a partial name has to resolve — an exact-equality test
     // rejected everything short of the full string and wiped the field.
+    // A typed name with no crew record: ask, then the caller adds them (save_caster_to_library) and seats them.
+    const tdAddNewCrew = (typed, seat) => appConfirm('Nobody in your crew is called "' + typed + '". Add them as crew and put them in ' + seat + '?', 'Add and seat', false);
     const tdMatch = (typed) => {
       const r = crewResolve(typed, crew);
       return r.member || null;
@@ -499,18 +582,25 @@ function _activePageTab() {
     // Each seat's stream id (what the desk overlay views), for the camera-connected dot.
     const deskList = (data.casters && Array.isArray(data.casters.list)) ? data.casters.list : [];
     const sidOf = (n) => { const e = deskList.find((x) => Number(x.slot) === n); return e ? (e.streamId || '') : ''; };
+    // The seat's camera: the desk room (default), the caster's own VDO.Ninja room, or any other link.
+    const camOf = (n) => { const e = deskList.find((x) => Number(x.slot) === n); return e ? (e.camLink || '') : ''; };
     const cell = (label, id, cur, variant, slot) => {
       const curC = crew.find((c) => c.name === cur);
       // Fall back to the raw slot name when the occupant isn't a crew record (e.g. added straight to
       // the desk) so the slot still SHOWS who's in it — a blank slot you can't clear was the bug.
       return `<div class="td-slot td-slot--${variant}"><span class="td-slot-lbl">${esc(label)}</span>
         <input type="text" class="input-text td-sel" id="${id}" value="${esc(curC ? disp(curC) : (cur || ''))}" placeholder="Search crew…" autocomplete="off">
-        ${slot && cur ? `<div class="td-cam">${sidOf(slot) ? `<span class="cf-ln-conn td-cam-dot" data-stream="${esc(sidOf(slot))}" data-conn="0" title="Start monitoring (Live monitor) to see whether their camera is connected"></span>` : ''}<button type="button" class="td-cam-btn" data-tdcam="copy" data-slot="${slot}" title="Copy the camera link: it opens ${esc(cur)}'s camera and mic straight into this desk seat">Cam link</button><button type="button" class="td-cam-btn" data-tdcam="watch" data-slot="${slot}" title="Watch this seat's camera feed in a window">Watch</button></div>` : ''}</div>`;
+        ${slot && cur ? `<div class="td-cam">${sidOf(slot) && camOf(slot) !== 'url' ? `<span class="cf-ln-conn td-cam-dot" data-stream="${esc(sidOf(slot))}" data-conn="0" title="Start monitoring (Live monitor) to see whether their camera is connected"></span>` : ''}`
+          + (camOf(slot) === 'url' ? `<button type="button" class="td-cam-btn" data-tdcam="watch" data-slot="${slot}" title="Open ${esc(cur)}'s own camera link">Watch</button>`
+            : `<button type="button" class="td-cam-btn" data-tdcam="copy" data-slot="${slot}" title="Copy the camera link: it opens ${esc(cur)}'s camera and mic straight into ${camOf(slot) === 'vdo' ? 'their own room' : 'this desk seat'}">Cam link</button><button type="button" class="td-cam-btn" data-tdcam="watch" data-slot="${slot}" title="Watch this seat's camera feed in a window">Watch</button>`)
+          + `<button type="button" class="td-cam-btn td-cam-own${camOf(slot) ? ' is-own' : ''}" data-tdcam="own" data-slot="${slot}" data-name="${esc(cur)}" title="${camOf(slot) ? (camOf(slot) === 'vdo' ? 'Using their own VDO.Ninja room. Click to change or go back to the desk room.' : 'Using their own camera link (no join link or connected dot for non-VDO.Ninja links). Click to change.') : 'Use their own camera link instead of the desk room'}">${camOf(slot) ? 'Own link' : 'Use own link'}</button></div>` : ''}</div>`;
     };
     wrap.innerHTML =
       cell('Host', 'td-host', roles.host || '', 'host')
       + [1, 2, 3, 4].map((n) => cell(labels[n] || ('Caster ' + n), 'td-c' + n, slotName(n), 'caster', n)).join('')
       + cell('Observer', 'td-obs', roles.observer || '', 'obs');
+    window._tdTonightData = { seats: ['host', 1, 2, 3, 4, 'obs'].filter((k) => k === 'host' ? !!roles.host : k === 'obs' ? !!roles.observer : !!slotName(k)).length, staff: supportList.length };
+    if (typeof window._tdTonightRefresh === 'function') window._tdTonightRefresh();
     if (typeof cfUpdateConnStatus === 'function') cfUpdateConnStatus();
     // Camera buttons on a filled seat: the join link is asked for on demand (it carries the room
     // password, so it never rides the state broadcast). Delegated once on the wrapper.
@@ -518,8 +608,19 @@ function _activePageTab() {
       wrap._tdCamWired = true;
       wrap.addEventListener('click', (e) => {
         const b = e.target.closest('[data-tdcam]'); if (!b) return;
+        const slot = Number(b.getAttribute('data-slot'));
+        if (b.getAttribute('data-tdcam') === 'own') {
+          // Their own camera link: VDO.Ninja (any room) keeps the overlay, dot, Cam link, Watch and the
+          // monitor working; any other video page shows as-is on the desk. Empty = the desk room again.
+          const e2 = ((currentState.casters && currentState.casters.list) || []).find((x) => Number(x.slot) === slot) || {};
+          const curLink = e2.camLink ? (e2.camUrl || '') : '';
+          customPrompt('Camera link for ' + (b.getAttribute('data-name') || 'this seat'),
+            'Paste their own camera link: a VDO.Ninja view or push link (any room, obs.ninja or self-hosted), or any other video page. Leave it empty to use the desk room.',
+            curLink, 'Save').then((v) => { if (v == null) return; send('set_caster_cam_link', { slot, url: String(v).trim() }); });
+          return;
+        }
         window._tdCamWant = b.getAttribute('data-tdcam');
-        send('desk_cam_link', { slot: Number(b.getAttribute('data-slot')) });
+        send('desk_cam_link', { slot });
       });
     }
     // The slots are re-rendered from scratch on every state change, so the dropdown is re-mounted
@@ -551,20 +652,36 @@ function _activePageTab() {
           return;
         }
         const m = tdMatch(typed);
-        if (!m) { this.value = ''; showToast(`No crew member named "${typed}" — use + Add Crew above to create them first.`, '#fbbf24'); return; }
+        if (!m) {
+          // A name nobody has yet: offer to add them and seat them in one go (it used to wipe the
+          // field and send the producer off to + Add Crew).
+          const input = this;
+          tdAddNewCrew(typed, (labels[n] || ('Caster ' + n))).then((yes) => {
+            if (yes) send('save_caster_to_library', { name: typed.slice(0, 40), kind: 'caster', deskSlot: n });
+            else input.value = '';
+          });
+          return;
+        }
         this.value = disp(m);
         send('save_caster_to_library', { name: m.name, kind: 'caster', social: m.social, socialHandle: m.socialHandle, country: m.country, deskSlot: n });
       });
     });
-    const sendRoles = () => {
+    const sendRoles = async (e) => {
       const hostInp = el('td-host'), obsInp = el('td-obs');
       const hostTyped = (hostInp?.value || '').trim(), obsTyped = (obsInp?.value || '').trim();
       const hostM = tdMatch(hostTyped), obsM = tdMatch(obsTyped);
-      if (hostTyped && !hostM) { if (hostInp) hostInp.value = ''; showToast(`No crew member named "${hostTyped}" — use + Add Crew above to create them first.`, '#fbbf24'); }
-      else if (hostInp && hostM) hostInp.value = disp(hostM);
-      if (obsTyped && !obsM) { if (obsInp) obsInp.value = ''; showToast(`No crew member named "${obsTyped}" — use + Add Crew above to create them first.`, '#fbbf24'); }
-      else if (obsInp && obsM) obsInp.value = disp(obsM);
-      send('set_show_roles', { host: hostM ? hostM.name : '', observer: obsM ? obsM.name : '' });
+      // Only the field that just changed can offer "add as crew"; the other keeps what it had.
+      const changed = e && e.target;
+      let hostName = hostM ? hostM.name : '', obsName = obsM ? obsM.name : '';
+      if (hostTyped && !hostM) {
+        if (changed === hostInp && await tdAddNewCrew(hostTyped, 'Host')) { send('save_caster_to_library', { name: hostTyped.slice(0, 40), kind: 'caster' }); hostName = hostTyped.slice(0, 40); }
+        else { if (hostInp) hostInp.value = roles.host || ''; hostName = roles.host || ''; }
+      } else if (hostInp && hostM) hostInp.value = disp(hostM);
+      if (obsTyped && !obsM) {
+        if (changed === obsInp && await tdAddNewCrew(obsTyped, 'Observer')) { send('save_caster_to_library', { name: obsTyped.slice(0, 40), kind: 'caster' }); obsName = obsTyped.slice(0, 40); }
+        else { if (obsInp) obsInp.value = roles.observer || ''; obsName = roles.observer || ''; }
+      } else if (obsInp && obsM) obsInp.value = disp(obsM);
+      send('set_show_roles', { host: hostName, observer: obsName });
     };
     el('td-host')?.addEventListener('change', sendRoles);
     el('td-obs')?.addEventListener('change', sendRoles);
@@ -2257,7 +2374,9 @@ function renderDccHostsGrid() {
         });
         return;
       }
-      if (gen)    { send('regenerate_group_room', { group: gen.dataset.genCfgroup }); setTimeout(refresh, 400); return; }
+      // A member with no join link: make the group room if there is none, never reset a live one
+      // (force:false), so talent already in it are not cut off (UX-38).
+      if (gen)    { send('regenerate_group_room', { group: gen.dataset.genCfgroup, force: false }); setTimeout(refresh, 400); return; }
       if (copy)   { const u = copy.dataset.copyUrl; if (u) navigator.clipboard?.writeText(u).catch(() => {}); return; }
       if (edit)   { if (typeof window._openCrewFormEdit === 'function') window._openCrewFormEdit(edit.dataset.editLib); return; }
       if (obsPush) {
@@ -2771,30 +2890,31 @@ function gfxShow(key) {
   // already saves live as you edit it (series/matchup/veto/draft/spotlight/bracket) have no Apply —
   // Push to Live (top bar) is the only action they need.
   const SCENE_META = {
-    break:     { name: 'Break / Starting Soon', link: 'countdown.html',       hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true  },
-    winner:    { name: 'Winner / Post-match',   link: 'winner.html',          hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true  },
-    intro:     { name: 'Team Line-up / Intro',  link: 'intro.html',           hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true  },
-    ticker:    { name: 'Ticker',                link: 'ticker.html',          hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-ticker-apply' },
+    // liveEdit: the title and message reach the overlay as you type (doBreakPreview), Apply or not.
+    break:     { name: GFX_NAMES.break, link: 'countdown.html',       hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
+    winner:    { name: GFX_NAMES.winner,   link: 'winner.html',          hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
+    intro:     { name: GFX_NAMES.intro,  link: 'intro.html',           hasClear: true,  hasQueue: true,  hasPush: true,  hasApply: true, liveEdit: true },
+    ticker:    { name: GFX_NAMES.ticker,                link: 'ticker.html',          hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-ticker-apply' },
     // Standalone OBS scene (like duorow/quaddesk) — not a gfx.html layer, so "Push Live" can't mean
     // "toggle a layer" here. standaloneScene names the real OBS/vMix scene this graphic lives on;
     // the top-bar button cuts the switcher straight to it instead of calling doPush().
-    preshow:   { name: 'Desk Show',              link: 'preshow.html',         hasClear: false, hasQueue: false, hasPush: true, standaloneScene: 'Desk Show' },
-    series:    { name: 'Series Score',          link: 'series.html',          hasClear: true,  hasQueue: false, hasPush: true  },
-    matchup:   { name: 'Pre-Match Lineup',      link: 'matchup.html',         hasClear: true,  hasQueue: false, hasPush: true  },
-    seriesstats: { name: 'Series Stats',        link: 'rl-series-stats.html', hasClear: true,  hasQueue: false, hasPush: true,  popout: true, rlOnly: true },
-    veto:      { name: 'Map Pool',               link: 'mapscreen.html',       hasClear: true,  hasQueue: false, hasPush: true,  clearId: 'btn-hide-veto-gfx', pushId: 'btn-show-veto-gfx', popout: true },
-    draft:     { name: 'Pick / Ban',            link: 'draft.html',           hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
-    spotlight: { name: 'Spotlight',             link: 'watchlist.html',       hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
-    standings: { name: 'Standings',             link: 'standings.html',       hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-gfx-standings-push', clearId: 'btn-gfx-standings-clear', popout: true },
-    schedule:  { name: 'Schedule',              link: 'schedule.html',        hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-gfx-schedule-push', clearId: 'btn-hide-schedule-gfx', popout: true },
-    bracket:   { name: 'Bracket',               link: 'bracket.html',         hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
-    credits:   { name: 'Stream Credits',        link: 'stream-credits.html',  hasClear: true,  hasQueue: false, hasPush: true  },
+    preshow:   { name: GFX_NAMES.preshow,              link: 'preshow.html',         hasClear: false, hasQueue: false, hasPush: true, standaloneScene: 'Desk Show' },
+    series:    { name: GFX_NAMES.series,          link: 'series.html',          hasClear: true,  hasQueue: false, hasPush: true  },
+    matchup:   { name: GFX_NAMES.matchup,      link: 'matchup.html',         hasClear: true,  hasQueue: false, hasPush: true  },
+    seriesstats: { name: GFX_NAMES.seriesstats,        link: 'rl-series-stats.html', hasClear: true,  hasQueue: false, hasPush: true,  popout: true, rlOnly: true },
+    veto:      { name: GFX_NAMES.veto,               link: 'mapscreen.html',       hasClear: true,  hasQueue: false, hasPush: true,  clearId: 'btn-hide-veto-gfx', pushId: 'btn-show-veto-gfx', popout: true },
+    draft:     { name: GFX_NAMES.draft,            link: 'draft.html',           hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
+    spotlight: { name: GFX_NAMES.spotlight,             link: 'watchlist.html',       hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
+    standings: { name: GFX_NAMES.standings,             link: 'standings.html',       hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-gfx-standings-push', clearId: 'btn-gfx-standings-clear', popout: true },
+    schedule:  { name: GFX_NAMES.schedule,              link: 'schedule.html',        hasClear: true,  hasQueue: false, hasPush: true,  hasApply: true,  pushId: 'btn-gfx-schedule-push', clearId: 'btn-hide-schedule-gfx', popout: true },
+    bracket:   { name: GFX_NAMES.bracket,               link: 'bracket.html',         hasClear: true,  hasQueue: false, hasPush: true,  popout: true },
+    credits:   { name: GFX_NAMES.credits,        link: 'stream-credits.html',  hasClear: true,  hasQueue: false, hasPush: true  },
     // Battle-royale scenes. Their CONTENT is driven from Match — Lobby (that's where the field
     // is), so these entries exist to make them pushable/clearable from the same Graphics rail as
     // everything else — hasApply is off because there's nothing here to save.
-    brdrop:    { name: 'Drop Map',              link: 'fn-dropmap.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
-    brcompare: { name: 'Comparison Card',       link: 'fn-compare.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
-    brvictory: { name: 'Victory Royale',        link: 'fn-victory.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
+    brdrop:    { name: GFX_NAMES.brdrop,              link: 'fn-dropmap.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
+    brcompare: { name: GFX_NAMES.brcompare,       link: 'fn-compare.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
+    brvictory: { name: GFX_NAMES.brvictory,        link: 'fn-victory.html',      hasClear: true,  hasQueue: false, hasPush: true, brOnly: true },
   };
 
   let currentKey = 'break';
@@ -2849,7 +2969,7 @@ function gfxShow(key) {
       // Scenes without an Apply step broadcast every edit AS YOU TYPE (their inputs send
       // straight to the server) — badge them so the producer knows typing is on-air-visible
       // whenever the scene is live. Standalone scenes (preshow) cut via the switcher instead.
-      const liveEdit = !meta.hasApply && !meta.standaloneScene;
+      const liveEdit = (meta.liveEdit || !meta.hasApply) && !meta.standaloneScene;
       headName.innerHTML = esc(meta.name || key)
         + (liveEdit ? ' <span class="gfx-liveedit-badge" title="No Apply step — edits in this panel reach the overlay immediately while it is on air">Live edit</span>' : '');
       const VIS_PATHS = {
@@ -2923,6 +3043,15 @@ function gfxShow(key) {
   // (the scene's own standalone overlay URL is unaffected either way, per its own visible flag).
   function doPush(key) {
     const meta = SCENE_META[key] || {};
+    // The ticker runs alongside whatever graphic is on (gfx.html shows it on its own switch): turning
+    // it on must not take the live graphic off, which is what claiming the layer did.
+    if (key === 'ticker') {
+      gfxShow(key);
+      if (currentState && currentState.ticker) currentState.ticker.visible = true;
+      gfxFootStatus('Ticker on air.', true);
+      refreshTopBar(key);
+      return;
+    }
     const prev = currentState && currentState.gfxActive;
     if (prev && prev !== key && SCENE_META[prev]) {
       gfxHide(prev);
@@ -2983,11 +3112,16 @@ function gfxShow(key) {
   document.getElementById('gfx-top-clear')?.addEventListener('click', async () => {
     // Only prompt when a graphic is actually on air — clearing nothing is harmless. (The qrail
     // "clear all" link funnels through this button too, so this guard covers both entry points.)
-    if (currentState && currentState.gfxActive) {
-      const ok = await appConfirm('Take every on-air graphic down? A graphic is live right now.', 'Clear all');
+    // The same set as every other Hide all (onAirNow / hideEverything): the ticker, sponsor
+    // banner and desk lower third come down too, not just the graphic.
+    const live = typeof onAirNow === 'function' ? onAirNow(currentState) : [];
+    if (live.length > 1 || (currentState && currentState.gfxActive)) {
+      const ok = await appConfirm('Take everything off air? On now: ' + live.map((x) => x.label).join(', ') + '.', 'Hide all');
       if (!ok) return;
     }
-    clearAllGfxScenes(); gfxFootStatus('All scenes cleared.', false);
+    clearAllGfxScenes();
+    if (typeof hideEverything === 'function') hideEverything();
+    gfxFootStatus('Everything is off air.', false);
   });
   // Hidden delegation targets kept for rundown and external callers.
   document.getElementById('gfx-top-queue')?.addEventListener('click', () => el('btn-queue-' + currentKey)?.click());
@@ -3160,8 +3294,21 @@ function gfxShow(key) {
             + row('Status', d.complete ? 'Complete' : 'In progress')
           : empty('Not started. Choose who goes first, then start.');
       }
+      // A game without a draft format (Rocket League, CS2…) can't start one: say so rather than
+      // starting some other game's board.
+      const draftGame = typeof draftGameOf === 'function' ? draftGameOf(data) : d.game;
+      const noGame = el('draft-front-nogame');
+      if (noGame) {
+        noGame.hidden = !!draftGame;
+        if (!draftGame) {
+          const gName = (data.games && data.games[data.activeGame] && data.games[data.activeGame].name) || 'This game';
+          const list = (data.draftGames || []).map((g) => (data.games && data.games[g] && data.games[g].name) || g).join(', ');
+          const txt = gName + ' has no pick / ban. It works for ' + list + '.';
+          if (noGame.textContent !== txt) noGame.textContent = txt;
+        }
+      }
       const startBtn = el('btn-draft-front-start');
-      if (startBtn) startBtn.textContent = started ? 'Restart' : 'Start pick / ban';
+      if (startBtn) { startBtn.textContent = started ? 'Restart' : 'Start pick / ban'; startBtn.disabled = !draftGame; }
       const hasOps = !!(d.ops && d.ops.length);
       const undoBtn = el('btn-draft-front-undo'); if (undoBtn) undoBtn.disabled = !hasOps;
       // Reset stays live once started: with no bans it still re-applies Goes first / ban count.
@@ -3182,14 +3329,14 @@ function gfxShow(key) {
   el('gfx-popout-summary')?.addEventListener('click', (e) => {
     if (e.target.closest('#btn-draft-front-start')) {
       const go = () => {
-        const game = currentState?.activeGame || '';
+        const game = draftGameOf(currentState);
+        if (!game) return;
         // Overwatch bans already show on the scoreboard bar, so starting them must NOT throw the
         // full-screen ban scene on air — the producer pushes it with Push Live when they want it.
         // Other games keep the old behaviour: the board is the only place their picks show.
         const isOw = game === 'overwatch';
         const payload = { game, teamStart: el('draft-front-start')?.value || 'a',
-          title: el('draft-front-title')?.value || '', subtitle: el('draft-front-subtitle')?.value || '',
-          owBanCount: Number(el('draft-front-owbans')?.value) || 2 };
+          title: el('draft-front-title')?.value || '', subtitle: el('draft-front-subtitle')?.value || '' };
         if (!isOw) payload.visible = true;
         send('draft_start', payload);
         if (!isOw) doPush('draft');
@@ -3208,7 +3355,6 @@ function gfxShow(key) {
     sel.value = b.dataset.v; sel.dispatchEvent(new Event('change', { bubbles: true }));
   });
   _segPick('draft-front-first-seg', 'draft-front-start');
-  _segPick('draft-front-owbans-seg', 'draft-front-owbans');
   // Board look (layout / strip edge / shot clock): presentation only, so each change goes straight to air.
   const _draftLookSeg = (segId, key) => el(segId)?.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-v]'); if (!b) return;
@@ -3374,7 +3520,7 @@ function gfxShow(key) {
     // whose deep editor lives on the docked board. Spotlight/Schedule edit fully inline (their
     // front cards ARE the whole feature) so the board adds nothing there. Switching scenes also
     // closes any open board so a stale editor never lingers under the wrong scene.
-    const FULLBOARD_SCENES = ['bracket', 'standings', 'veto', 'draft'];
+    const FULLBOARD_SCENES = ['bracket', 'standings', 'veto', 'draft', 'spotlight'];
     const fbBtn = el('gfx-popout-summary-open');
     if (fbBtn) fbBtn.style.display = FULLBOARD_SCENES.includes(key) && el('gfx-popout-' + key) ? '' : 'none';
     document.querySelectorAll('.gfx-fullboard').forEach((m) => { m.style.display = 'none'; });
@@ -3602,7 +3748,7 @@ function gfxShow(key) {
   document.querySelectorAll('#ev-subnav .ev-subnav-btn[data-evtab="spotlight"], #ev-subnav .ev-subnav-btn[data-evtab="brackets"]').forEach((b) => b.remove());
 
   // Queue buttons (hidden delegation targets wired here).
-  const QUEUE_LABELS = { break: 'Break / Starting Soon', winner: 'Winner Screen', intro: 'Team Line-up', veto: 'Map Veto' };
+  const QUEUE_LABELS = { break: GFX_NAMES.break, winner: GFX_NAMES.winner, intro: GFX_NAMES.intro, veto: GFX_NAMES.veto };
   ['break', 'winner', 'intro', 'veto'].forEach((scene) => {
     const btn = document.getElementById('btn-queue-' + scene);
     if (!btn) return;
@@ -7178,7 +7324,7 @@ el('bug-send')?.addEventListener('click', async () => {
         reporter: (el('bug-reporter')?.value || '').trim(),
         image: _bugMode === 'bug' ? (_bugImage || undefined) : undefined,
         consoleLog: el('bug-include-console')?.checked ? (getConsoleBufferText() || undefined) : undefined,
-        context: { game: gameName, page, app: 'NE Broadcast Suite' }
+        context: { game: gameName, page, app: 'Broadcast Studio' }
       })
     });
     const d = await r.json().catch(() => ({}));
@@ -7550,7 +7696,7 @@ el('check-swap-sides')?.addEventListener('change', function () {
 // ── Bottom-bar customize: pin any scene / overlay / trigger as a quick button ──
 // Pinned model: [{ t:'scene'|'overlay'|'trigger', k }]. Old string arrays migrate to scenes.
 const BB_PINNED_KEY = 'ne_bb_pinned_v2';
-const BB_TRIGGER_LABELS = { breakScreen: 'Countdown', winner: 'Winner', intro: 'Line-up', watchlist: 'Teams to Watch', spotlight: 'Teams to Watch', veto: 'Map Veto' };
+const BB_TRIGGER_LABELS = { breakScreen: GFX_NAMES.breakScreen, winner: GFX_NAMES.winner, intro: GFX_NAMES.intro, watchlist: GFX_NAMES.watchlist, spotlight: GFX_NAMES.spotlight, veto: GFX_NAMES.veto };
 // The Teams-to-Watch trigger used to be keyed 'spotlight'; saved pins / rundown segments still carry it.
 const trigStateKey = (k) => (k === 'spotlight' ? 'watchlist' : k);
 function bbPinned() {
@@ -8572,6 +8718,13 @@ function applyState(data) {
 
   // Main Banner (global fallback — uses data.mainBanner, not the kit-aware data.banner)
   const mainBanner = data.mainBanner || data.banner;
+  // Which banner is on air: this one only while no client kit is live (UX-42).
+  const bInUse = el('banner-default-inuse');
+  if (bInUse) {
+    const liveKit = data.activeBrandKitId && (data.brandKits || []).find((k) => k && k.id === data.activeBrandKitId);
+    bInUse.textContent = liveKit ? 'Not in use: ' + (liveKit.name || 'a brand kit') + ' is live, so its banner and interval apply' : 'In use now';
+    bInUse.dataset.on = liveKit ? '0' : '1';
+  }
   if (mainBanner) {
     const cbVisible = el('check-banner-visible');
     if (cbVisible && document.activeElement !== cbVisible) cbVisible.checked = !!mainBanner.visible;
@@ -8662,6 +8815,7 @@ function applyState(data) {
   _ap('renderCustomOverlayManager', () => { renderCustomOverlayManager(data); });
   _ap('renderBrands', () => { renderBrands(data); });
   _ap('renderDashBrandKit', () => { renderDashBrandKit(data); });
+  _ap('renderRlStatsApi', () => { if (typeof renderRlStatsApi === 'function') renderRlStatsApi(data); });
   _ap('renderCasterDeskSponsors', () => { renderCasterDeskSponsors(data); });
   _ap('renderPreshowGfxPanel', () => { renderPreshowGfxPanel(data); });
   _ap('renderAdSponsorPickers', () => { renderAdSponsorPickers(data); });
@@ -8867,6 +9021,8 @@ function syncTeamCard(side, teamData) {
   // producer is mid-edit in the field.
   const abbrEl = el(`input-abbr-${side}`);
   if (abbrEl && document.activeElement !== abbrEl) abbrEl.value = teamData.abbr || '';
+  // Blank = auto: show the tag that will actually air.
+  if (abbrEl && typeof neTeamAbbr === 'function') { const auto = neTeamAbbr({ name: teamData.name }); abbrEl.placeholder = auto ? auto + ' (auto)' : 'AUTO'; }
   if (colorEl && document.activeElement !== colorEl) {
     const displayColor = teamData.ownColor || teamData.color;
     if (displayColor) colorEl.value = displayColor;
@@ -12023,7 +12179,19 @@ el('btn-apply-orange')?.addEventListener('click', () => applyTeam('orange'));
 // matchup crest, countdown/replay-desk name pair, Pulse/GRID tiles). Blank = the library/vault tag
 // for that team, else initials — so "AUTO" is the placeholder, not a value. Typing one applies on
 // change (no Apply click), the same way the colour picker does, and Save banks it to the library.
-function cleanAbbr(v) { return String(v || '').replace(/[^\p{L}\p{N}|&.-]/gu, '').toUpperCase().slice(0, 6); }
+// One tag rule for the panel and the overlays (matchup, countdown-bar, replay-desk, the-finals):
+// the team's tag cut to TEAM_ABBR_MAX, else initials of a multi-word name, else its first 3 letters.
+// A function, not a const: applyState can run these before this part's top level has (TDZ).
+function TEAM_ABBR_MAX_() { return 4; }
+function neTeamAbbr(team) {
+  const name = String((team && team.name) || '').trim();
+  if (team && team.abbr) return String(team.abbr).toUpperCase().slice(0, TEAM_ABBR_MAX_());
+  if (!name) return '';
+  const words = name.split(/\s+/).filter(Boolean);
+  return (words.length >= 2 ? words.map((w) => w[0]).join('').slice(0, TEAM_ABBR_MAX_()) : name.slice(0, 3)).toUpperCase();
+}
+window.neTeamAbbr = neTeamAbbr;
+function cleanAbbr(v) { return String(v || '').replace(/[^\p{L}\p{N}|&.-]/gu, '').toUpperCase().slice(0, TEAM_ABBR_MAX_()); }
 function abbrField(side) { const e = el(`input-abbr-${side}`); return e ? cleanAbbr(e.value) : ''; }
 function setAbbrField(side, v) { const e = el(`input-abbr-${side}`); if (e && document.activeElement !== e) e.value = cleanAbbr(v); }
 ['blue', 'orange'].forEach(side => {
@@ -12038,22 +12206,19 @@ function setAbbrField(side, v) { const e = el(`input-abbr-${side}`); if (e && do
   el(`input-name-${side}`).addEventListener('keydown', (e) => {
     if (e.key === 'Enter') applyTeam(side);
   });
-  // Typeahead: update the saved badge and, when the typed name matches a saved team,
-  // auto-load that team's logo so picking from the autocomplete fills the card.
+  // Typeahead: PREVIEW only (saved badge, crest, tag). Nothing goes on air until a dropdown pick,
+  // Enter or Apply: applying on every exact match put "Horizon" on air while the producer was still
+  // typing "Horizon Union", and passing through "TBA" while typing "TBA Gaming" wiped the side live.
   el(`input-name-${side}`).addEventListener('input', function () {
     updateTeamSavedBadge(side);
-    // TBD has no library entry to match — apply it directly (same as an exact team match) so
-    // picking it from the dropdown clears the side immediately, no Apply click needed.
-    if (isTbdName(this.value)) { applyTeam(side); return; }
-    const t = findTeam(this.value);
-    if (t) {
-      setAbbrField(side, t.abbr);
-      if (side === 'blue') { pendingLogoBlue = t.logo; setSideLogo('blue', t.logo); }
-      else { pendingLogoOrange = t.logo; setSideLogo('orange', t.logo); }
-      // Exact match (e.g. picked from the autocomplete) → apply now so its roster
-      // auto-populates the Players section + facecams without needing to click Apply.
-      applyTeam(side);
+    const t = isTbdName(this.value) ? null : findTeam(this.value);
+    if (!_logoDirty[side]) {
+      // The preview follows the typed name; a crest the producer set by hand stays.
+      const logo = t ? t.logo : null;
+      if (side === 'blue') pendingLogoBlue = logo; else pendingLogoOrange = logo;
+      setSideLogo(side, logo);
     }
+    if (t) setAbbrField(side, t.abbr);
   });
 });
 
@@ -12138,7 +12303,8 @@ function setupTeamTypeahead(side) {
     e.preventDefault();
     const t = items[Number(it.dataset.i)]; if (!t) return;
     input.value = (t.name || '').toUpperCase();
-    input.dispatchEvent(new Event('input'));            // → exact-match → applyTeam
+    input.dispatchEvent(new Event('input'));            // preview (crest, tag, badge)
+    applyTeam(side);                                    // a pick is a decision: put it on
     close();
   });
   input.addEventListener('blur', () => setTimeout(close, 150));
@@ -12278,7 +12444,7 @@ function wireScorecard(containerId, sfx) {
     // Destructive: it wipes the on-air board. Same confirm the old Settings-strip button had —
     // moving it next to the score puts it within easy reach of a mis-click mid-game.
     else if (kind === 'clear-board') {
-      appConfirm('Clear the on-air scoreboard now? Team names, scores and series reset on the overlay immediately.', 'Clear scoreboard')
+      appConfirm('Take the post-game scoreboard off the HUD now? The series score and team names are kept.', 'Clear scoreboard')
         .then((ok) => { if (ok) send('clear_scoreboard', {}); });
     }
     else if (kind === 'label-upcoming') {
@@ -14952,12 +15118,15 @@ function applyFacecamRow(side, idx) {
   }
 }
 
-function deleteFacecamRow(side, idx) {
+async function deleteFacecamRow(side, idx) {
   const nameEl     = el(`fc-${side}-${idx}-name`);
   const idEl       = el(`fc-${side}-${idx}-id`);
   const urlEl      = el(`fc-${side}-${idx}-url`);
   const name       = nameEl ? nameEl.value.trim() : '';
   const platformId = idEl   ? idEl.value.trim()   : '';
+  // A misclick mid-show used to drop the player's cam mapping with no prompt (UX-36).
+  if ((name || platformId || (urlEl && urlEl.value.trim()))
+    && !(await customConfirm('Delete Facecam', 'Remove ' + (name || platformId || 'this player') + '\'s camera mapping? Their cam stops showing on the overlay.', 'Delete'))) return;
   
   const key = name || platformId;
   if (key) {
@@ -15360,8 +15529,21 @@ let _evSelectedSlug = '';   // slug of the tournament chosen from the dashboard 
 // with logos), build the bracket, and populate the stream queue. Multi-event tournaments
 // return a picker (handled by the event-result message).
 let _evLoadTimer = null;
+let _sggPendingLoad = null;   // a link pasted before the token was saved (retried by sggRetryPendingLoad)
+function sggRetryPendingLoad() {
+  if (!_sggPendingLoad || !currentState.startgg?.hasToken) return;
+  const p = _sggPendingLoad; _sggPendingLoad = null;
+  showToast('start.gg token saved. Loading the event you pasted...', '#22c55e', 4000);
+  loadStartggEvent(p.input, p.displayName);
+}
 function loadStartggEvent(input, displayName) {
-  if (!currentState.startgg?.hasToken) { showToast('Add your Start.gg API token in Marketplace → Integrations first.', '#f59e0b'); return; }
+  if (!currentState.startgg?.hasToken) {
+    // Take the producer to the token field and load this link as soon as a token is saved.
+    _sggPendingLoad = (input || '').trim() ? { input: (input || '').trim(), displayName } : null;
+    showToast('start.gg needs an API token first. Paste it in the start.gg card' + (_sggPendingLoad ? '; this event loads as soon as it is saved.' : '.'), '#f59e0b', 7000);
+    openAppCard('startgg');
+    return;
+  }
   const url = (input || '').trim();
   if (!url) { showToast('Paste a start.gg link or pick a tournament first.', '#f59e0b'); return; }
   console.info('[start.gg] load_startgg_url →', url);
@@ -15877,7 +16059,7 @@ function evRenderDropdown() {
   box.innerHTML = '';
 
   if (!currentState.startgg?.hasToken) {
-    box.innerHTML = '<div class="ev-dropdown-msg" style="color:#f59e0b;"><svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> Add a start.gg API token in Marketplace → Integrations first.</div>';
+    box.innerHTML = '<div class="ev-dropdown-msg" style="color:#f59e0b;"><svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> Add a start.gg API token first: ' + appsPath('start.gg') + '.</div>';
     box.style.display = 'block';
     return;
   }
@@ -16572,7 +16754,7 @@ function renderNxgenDropdown(events, filterQuery) {
       }
       if (_evFaceitMyComps.length) { renderFaceitDropdown(_evFaceitMyComps, (query || '').toLowerCase(), true); return; }
       if (!query) {
-        resultsDiv.innerHTML = '<div class="ev-dropdown-msg">Type to search FACEIT championships, or paste a championship / hub link.<br><span style="opacity:.7;">Set your organiser name in Marketplace ▸ Integrations ▸ FACEIT to list your own competitions here.</span></div>';
+        resultsDiv.innerHTML = '<div class="ev-dropdown-msg">Type to search FACEIT championships, or paste a championship / hub link.<br><span style="opacity:.7;">Set your organiser name in ' + appsPath('FACEIT') + ' to list your own competitions here.</span></div>';
         return;
       }
       const found = await post('/api/faceit/search', { name: query, limit: 30 });
@@ -16978,14 +17160,20 @@ el('select-break-preset')?.addEventListener('change', function() {
 });
 
 gfxAction('show', 'break', () => {
-  send('set_break', {
+  const payload = {
     visible: true,
     title: getBreakTitle(),
-    message: (el('input-break-message')?.value || '').trim(),
-    // minutes -> seconds; 0 = no live countdown (title/message only)
-    seconds: Math.round((parseFloat(el('input-break-minutes')?.value) || 0) * 60),
-    thenScene: el('select-break-thenscene')?.value || ''
-  });
+    message: (el('input-break-message')?.value || '').trim()
+  };
+  // A countdown already running or paused (the dock timer, an earlier Show) is left alone: this
+  // button turns into "Update on air" while live, and sending the minutes field restarted the clock
+  // on stream (a nudged 1:40 jumped back to 5:00) and replaced the "then cut to" scene.
+  const br = (currentState && currentState.breakScreen) || {};
+  if (!(br.endsAt || br.frozenSeconds != null)) {
+    payload.seconds = Math.round((parseFloat(el('input-break-minutes')?.value) || 0) * 60);   // 0 = title/message only
+    payload.thenScene = el('select-break-thenscene')?.value || '';
+  }
+  send('set_break', payload);
 }, 'btn-show-break');
 
 el('btn-update-break')?.addEventListener('click', () => {
@@ -17333,12 +17521,6 @@ function submitDraftPick(inputId) {
   const name = (inp.value || '').trim(); if (!name) return;
   send('draft_action', { name }); inp.value = '';
 }
-el('btn-draft-start')?.addEventListener('click', () => {
-  send('draft_start', { game: el('draft-game')?.value || '', teamStart: el('draft-start')?.value || 'a', visible: true });
-  // draft_start only sets state.draft — gfx.html's layer-switcher only ever looks at gfxActive,
-  // so without this the board fills in live but never actually appears on the pushed output.
-  window._gfxDoPush && window._gfxDoPush('draft');
-});
 el('btn-draft-submit')?.addEventListener('click', () => submitDraftPick('draft-input'));
 el('draft-input')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitDraftPick('draft-input'); } });
 el('btn-draft-front-submit')?.addEventListener('click', () => submitDraftPick('draft-front-input'));
@@ -17361,9 +17543,12 @@ function _sendDraftMeta() {
 }
 el('draft-front-title')?.addEventListener('input', _sendDraftMeta);
 el('draft-front-subtitle')?.addEventListener('input', _sendDraftMeta);
-// Overwatch hero-ban count — applies at once if no ban has been made yet; mid-draft it takes
-// effect on Reset / the next Start Draft (the server rebuilds the ban slots then).
-el('draft-front-owbans')?.addEventListener('change', () => send('set_draft_meta', { owBanCount: Number(el('draft-front-owbans')?.value) || 2 }));
+// Bans per team, for the game the card is set up for. Applies at once if no ban has been made yet;
+// mid-draft it takes effect on Reset / Restart (the server rebuilds the slots then).
+el('draft-front-bans')?.addEventListener('change', (e) => {
+  const v = e.target.value;
+  send('set_draft_meta', { banGame: e.target.dataset.game || '', bansPerTeam: v === '' ? null : Number(v) });
+});
 el('btn-draft-undo')?.addEventListener('click', () => send('draft_undo', {}));
 el('btn-draft-reset')?.addEventListener('click', () => {
   appConfirm('Reset the draft board? Every pick and ban made so far will be wiped and cannot be recovered.', 'Reset', true).then((ok) => {
@@ -17387,13 +17572,10 @@ el('btn-draft-front-clear-all')?.addEventListener('click', () => {
     if (ok) send('draft_clear_all', {});
   });
 });
-el('btn-draft-show')?.addEventListener('click', () => send('draft_visible', { visible: true }));
-el('btn-draft-hide')?.addEventListener('click', () => send('draft_visible', { visible: false }));
-el('draft-game')?.addEventListener('change', () => renderDraftManager(currentState));
 el('draft-auto')?.addEventListener('change', function () { send('lol_draft_auto', { enabled: this.checked }); });
 // LoL champ-select automation status (off | no-client | connected | idle | drafting | error).
 function draftAutoStatusText(status, detail) {
-  const map = { off: '', 'no-client': '⚠ League client not detected', connected: 'Client connected', idle: 'Connected — waiting for champ select…', drafting: '● Drafting live', error: '⚠ Connection error' };
+  const map = { off: '', 'no-client': 'League client not detected', connected: 'Client connected', idle: 'Connected — waiting for champ select…', drafting: '● Drafting live', error: 'Connection error' };
   const base = (map[status] != null) ? map[status] : (status || '');
   return base ? (detail ? base + ' · ' + detail : base) : '';
 }
@@ -17405,33 +17587,19 @@ el('draft-search')?.addEventListener('input', function () {
     (cell) => [cell.dataset.name || '']);
 });
 
+// The game Pick / Ban runs for: the running board's game, else the app's game when it has a draft.
+function draftGameOf(data) {
+  const d = (data && data.draft) || {};
+  if (Array.isArray(d.sequence) && d.sequence.length && d.game) return d.game;
+  return ((data && data.draftGames) || []).includes(data && data.activeGame) ? data.activeGame : '';
+}
+
 function renderDraftManager(data) {
-  const sel = el('draft-game'); if (!sel) return;
-  const dGames = data.draftGames || [];
+  if (!el('draft-board')) return;
   const games = data.games || {};
-
-  // Populate game dropdown once — locked to the event's active game when it has a draft
-  // format, so this popup only ever shows THAT game's board, not a pick-any-of-7-games menu.
-  const locked = dGames.includes(data.activeGame);
-  const _dgSig = dGames.join(',') + '::' + (locked ? data.activeGame : '');
-  if (dGames.length && sel.dataset.draftGamesSig !== _dgSig) {
-    const prev = sel.value;
-    sel.innerHTML = '';
-    const opts = locked ? [data.activeGame] : dGames;
-    opts.forEach(g => { const o = document.createElement('option'); o.value = g; o.textContent = (games[g] && games[g].name) || g; sel.appendChild(o); });
-    sel.disabled = locked;
-    sel.title = locked ? "Locked to this event's active game" : 'Game (auto-follows app game)';
-    sel.dataset.draftGamesSig = _dgSig;
-    if (!locked && prev && dGames.includes(prev)) sel.value = prev;
-  }
-
   const d = data.draft || {};
   const draftActive = Array.isArray(d.sequence) && d.sequence.length > 0;
-
-  // Auto-follow active game when no draft is running
-  if (!draftActive && dGames.includes(data.activeGame)) sel.value = data.activeGame;
-
-  const selGame = sel.value || dGames[0] || '';
+  const selGame = draftGameOf(data);
 
   // LoL champ-select automation toggle — only shown for League.
   const isLeague = selGame === 'league';
@@ -17454,24 +17622,26 @@ function renderDraftManager(data) {
   if (colAName) { colAName.textContent = blueTeam;   colAName.style.color = blueColor; }
   if (colBName) { colBName.textContent = orangeTeam; colBName.style.color = orangeColor; }
 
-  // Side select labels
-  const startSel = el('draft-start');
-  if (startSel && startSel.options.length >= 2) {
-    startSel.options[0].textContent = blueTeam   + ' goes first';
-    startSel.options[1].textContent = orangeTeam + ' goes first';
-    if (document.activeElement !== startSel) startSel.value = d.teamStart || 'a';
-  }
-
   // Front card: scene title / subtext mirror state (don't clobber while typing).
   const dfTitle = el('draft-front-title'); if (dfTitle && document.activeElement !== dfTitle) dfTitle.value = d.title || '';
   const dfSub   = el('draft-front-subtitle'); if (dfSub && document.activeElement !== dfSub) dfSub.value = d.subtitle || '';
 
-  // Overwatch-only hero-ban count selector (2 = one per team, 4 = two per team).
-  const owBansRow = el('draft-front-owbans-row'), owBansSel = el('draft-front-owbans');
-  const isOw = selGame === 'overwatch';
-  if (owBansRow) owBansRow.style.display = isOw ? 'flex' : 'none';
-  if (owBansSel && document.activeElement !== owBansSel) owBansSel.value = String(d.owBanCount === 4 ? 4 : 2);
-  el('draft-front-owbans-seg')?.querySelectorAll('button[data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === String(d.owBanCount === 4 ? 4 : 2)));
+  // Bans per team: options from the game's limits; "Game default" clears the override.
+  const bansRow = el('draft-front-bans-row'), bansSel = el('draft-front-bans');
+  const lim = (data.draftBanLimits || {})[selGame];
+  if (bansRow) bansRow.style.display = lim ? '' : 'none';
+  if (bansSel && lim) {
+    const optSig = selGame + ':' + lim.min + '-' + lim.max + ':' + lim.def;
+    if (bansSel.dataset.sig !== optSig) {
+      bansSel.dataset.sig = optSig; bansSel.dataset.game = selGame;
+      let html = '<option value="">Game default (' + lim.def + ')</option>';
+      for (let n = lim.min; n <= lim.max; n++) html += '<option value="' + n + '">' + (n === 0 ? 'No bans' : n + (n === 1 ? ' ban' : ' bans')) + '</option>';
+      bansSel.innerHTML = html;
+    }
+    const own = d.banCounts && d.banCounts[selGame];
+    const cur = own != null ? String(own) : (selGame === 'overwatch' ? String(d.owBanCount >= 4 ? 2 : 1) : '');
+    if (document.activeElement !== bansSel) bansSel.value = cur === String(lim.def) && own == null ? '' : cur;
+  }
 
   // Board look. Ban-only games (Overwatch, Marvel Rivals) always use their own ban board, so the layout
   // choice is hidden there; the strip edge only matters when the strip is what goes on air.
@@ -17496,7 +17666,7 @@ function renderDraftManager(data) {
   const turnDot = el('draft-turn-dot'); const turnLbl = el('draft-turn');
   if (turnLbl) {
     if (!draftActive) {
-      turnLbl.textContent = 'Choose a game and click Start Draft.';
+      turnLbl.textContent = 'Not started. Start it from the Pick / Ban card.';
       if (turnDot) turnDot.style.background = '#555';
     } else if (d.turn && d.turn.team) {
       const a = d.turn.action;
@@ -18088,15 +18258,15 @@ document.addEventListener('click', (e) => {
 // Toggleable scenes: each drives a visibility flag in full_state via `msg`.
 const ONAIR_SCENES = [
   { key: 'casters',   label: 'Casters / Desk',   msg: 'set_casters_visibility', path: 'casters.visible' },
-  { key: 'break',     label: 'Break / Countdown', msg: 'set_break',             path: 'breakScreen.visible' },
-  { key: 'winner',    label: 'Winner',            msg: 'set_winner',            path: 'winner.visible' },
-  { key: 'intro',     label: 'Team Intro',        msg: 'set_intro',             path: 'intro.visible' },
+  { key: 'break',     label: GFX_NAMES.break,    msg: 'set_break',             path: 'breakScreen.visible' },
+  { key: 'winner',    label: GFX_NAMES.winner,    msg: 'set_winner',            path: 'winner.visible' },
+  { key: 'intro',     label: GFX_NAMES.intro,     msg: 'set_intro',             path: 'intro.visible' },
   // Matchup has no independent visible flag — it's active when gfxActive === 'matchup'.
   // check() is used for on-detection; showData/hideData carry the correct WS payload.
-  { key: 'matchup',   label: 'Matchup',           msg: 'set_gfx_active',        path: 'gfxActive',
+  { key: 'matchup',   label: GFX_NAMES.matchup,   msg: 'set_gfx_active',        path: 'gfxActive',
     check: (s) => !!(s && s.gfxActive === 'matchup'),
     showData: { scene: 'matchup' }, hideData: { scene: null } },
-  { key: 'veto',      label: 'Map Pool / Series', msg: 'set_veto',              path: 'veto.visible' },
+  { key: 'veto',      label: GFX_NAMES.veto,      msg: 'set_veto',              path: 'veto.visible' },
   { key: 'draft',     label: 'Pick / Ban',        msg: 'draft_visible',         path: 'draft.visible' },
   { key: 'seriesstats', label: 'Series Stats',    msg: 'set_series_stats',      path: 'seriesStats.visible' },
   { key: 'bracket',   label: 'Bracket',           msg: 'set_bracket_settings',  path: 'bracket.visible' },
@@ -18104,12 +18274,46 @@ const ONAIR_SCENES = [
   { key: 'standings', label: 'Standings',         msg: 'set_standings',         path: 'standings.visible' },
   { key: 'ticker',    label: 'Ticker',            msg: 'set_ticker',            path: 'ticker.visible' },
   { key: 'spotlight', label: 'Player Spotlight',  msg: 'set_spotlight',         path: 'spotlight.visible' },
-  { key: 'watchlist', label: 'Teams to Watch',    msg: 'set_watchlist',         path: 'watchlist.visible' },
+  // Teams to Watch is gfx.html's 'spotlight' layer; its own .visible can outlive it (the server leaves the
+  // spotlight family out of its exclusive mirroring), so what is on screen is the truth.
+  { key: 'watchlist', label: 'Teams to Watch',    msg: 'set_watchlist',         path: 'watchlist.visible',
+    check: (s) => !!(s && s.gfxActive === 'spotlight') },
   { key: 'teamspot',  label: 'Team Spotlight',    msg: 'set_team_spotlight',    path: 'teamSpotlight.visible' },
   { key: 'banner',    label: 'Sponsor Banner',    msg: 'set_banner_visibility', path: 'banner.visible' },
-  { key: 'credits',   label: 'Stream Credits',    msg: 'set_credits',          path: 'credits.visible' }
+  { key: 'credits',   label: GFX_NAMES.credits,   msg: 'set_credits',          path: 'credits.visible' }
 ];
 window.ONAIR_SCENES = ONAIR_SCENES;   // TDZ-safe handle for early-init render hooks
+
+// What is on screen right now, from state: every ONAIR_SCENES entry that is on, plus a gfx.html
+// layer that has no entry of its own (Series score, the BR drop / compare / victory boards...).
+// The badge, the Graphics strip, the dock and every Hide all read this one list.
+function onAirNow(s) {
+  s = s || (typeof currentState !== 'undefined' && currentState) || {};
+  const toKey = { schedule: 'upcoming', spotlight: 'watchlist' };
+  const out = (window.ONAIR_SCENES || []).filter((x) => onairIsOn(x, s)).map((x) => ({ key: x.key, label: x.label }));
+  const g = typeof s.gfxActive === 'string' ? s.gfxActive : '';
+  if (g && !out.some((x) => x.key === (toKey[g] || g))) {
+    out.push({ key: 'gfx:' + g, label: (typeof window._gfxSceneName === 'function' ? window._gfxSceneName(g) : g) });
+  }
+  return out;
+}
+// Take one item from onAirNow off air.
+function hideOnAir(key) {
+  if (String(key).indexOf('gfx:') === 0) { send('set_gfx_active', { scene: null }); return; }
+  const x = (window.ONAIR_SCENES || []).find((o) => o.key === key);
+  if (x) send(x.msg, x.hideData || { visible: false });
+}
+// Hide everything: every overlay flag and the gfx.html layer. Used by the dock, the Graphics strip,
+// the Control room and the hotkey alike, so they all take off the same set.
+function hideEverything() {
+  (window.ONAIR_SCENES || []).forEach((s) => send(s.msg, s.hideData || { visible: false }));
+  // Drop the gfx.html layer too: hiding every overlay flag while gfxActive still named one left the
+  // top bar (and the boards) reading ON AIR for a graphic nothing was showing anymore.
+  send('set_gfx_active', { scene: null });
+  if (typeof currentState !== 'undefined' && currentState) currentState.gfxActive = null;
+  if (typeof window._gfxRefreshTopBar === 'function') window._gfxRefreshTopBar();
+}
+window.onAirNow = onAirNow; window.hideOnAir = hideOnAir; window.hideEverything = hideEverything;
 
 // Camera layers on the in-game HUD (the RL and CS2 HUDs draw player webcams). Not graphics: they
 // are never part of Hide all, graphic exclusivity, the deck or the rundown, but they are switched
@@ -18283,7 +18487,7 @@ const SCENE_SOURCES = [
     { name: 'Teams to Watch', path: '/watchlist.html', live: null, desc: 'Multi-team grid/podium overlay with custom fields + roster.' },
   ]},
   { group: 'Background & Ambient', icon: 'sparkles', items: [
-    { name: 'Background', path: '/background.html', live: 'always', desc: 'OBS background layer — solid, gradient or image (Settings ▸ Background).' },
+    { name: 'Background', path: '/background.html', live: 'always', desc: 'OBS background layer: solid, gradient or image (set from a flow or the control API).' },
   ]},
   { group: 'Twitch Interactions', icon: 'chat', items: [
     { name: 'Twitch Alerts', path: '/twitch-alerts.html', live: null, desc: 'Follower, sub and donation alerts overlay.' },
@@ -19069,14 +19273,7 @@ function applyScenesCockpit(data) {
 }
 
 document.querySelectorAll('.js-cut-all').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    ONAIR_SCENES.forEach((s) => send(s.msg, s.hideData || { visible: false }));
-    // Drop the gfx.html layer too — hiding every overlay flag while gfxActive still named one left
-    // the top bar (and the boards) reading ON AIR for a graphic nothing was showing anymore.
-    send('set_gfx_active', { scene: null });
-    if (currentState) currentState.gfxActive = null;
-    if (typeof window._gfxRefreshTopBar === 'function') window._gfxRefreshTopBar();
-  });
+  btn.addEventListener('click', () => hideEverything());
 });
 
 // ── "Go Live" triggers — one toggle per graphic that reflects what's ON AIR ──
@@ -19093,13 +19290,19 @@ const GOLIVE_TRIGGERS = [
 ];
 GOLIVE_TRIGGERS.forEach((t) => {
   el(t.toggle)?.addEventListener('click', () => {
-    const gfxLive = !!(currentState && currentState.gfxActive === t.sceneKey);
+    const active = currentState && currentState.gfxActive;
+    const gfxLive = !!active && (active === t.sceneKey || (t.sceneKey === 'upcoming' && active === 'schedule'));
     const overlayLive = !!(currentState && currentState[t.state] && currentState[t.state].visible);
-    const live = gfxLive || overlayLive;
+    // A graphic's own .visible can outlive it on screen (another graphic replaced it): it only counts
+    // while nothing else is on air, and taking it off only clears the layer when it is ours. Clearing
+    // unconditionally took the Winner (or whatever had replaced it) off air.
+    const live = gfxLive || (overlayLive && !active);
     if (live) {
       if (!t.pushOnly) send(t.msg, { visible: false });
-      send('set_gfx_active', { scene: '' });
-      if (currentState) currentState.gfxActive = '';
+      if (gfxLive) {
+        send('set_gfx_active', { scene: '' });
+        if (currentState) currentState.gfxActive = '';
+      }
       if (window._gfxRefreshTopBar) window._gfxRefreshTopBar();
     } else {
       // Clear whichever GFX scene is currently active before pushing ours.
@@ -19137,7 +19340,11 @@ function renderGoLive(data) {
   let liveCount = 0;
   GOLIVE_TRIGGERS.forEach((t) => {
     const btn = el(t.toggle); if (!btn) return;
-    const live = !!(data[t.state] && data[t.state].visible) || data.gfxActive === t.sceneKey;
+    // Same rule as the click handler: the layer on screen first; a leftover .visible only counts while
+    // nothing else is on air.
+    const active = data.gfxActive;
+    const live = (!!active && (active === t.sceneKey || (t.sceneKey === 'upcoming' && active === 'schedule')))
+      || (!active && !!(data[t.state] && data[t.state].visible));
     if (live) liveCount++;
     const row = btn.closest('.gl-row');
     if (row) row.classList.toggle('live', live);
@@ -19205,7 +19412,13 @@ function renderCockpitStatus(data) {
   if (hasRL)  chip('ck-chip-rl', 'RL API', !!data.rlConnected);
   if (hasGSI) chip('ck-chip-cs2', 'CS2', !!(data.csgo && data.csgo.connected));
   const obs = data.obs || {};
-  chip('ck-chip-obs', 'OBS', obs.connected ? true : (obs.enabled ? null : false));
+  // The active switcher (OBS / Streamlabs, or vMix when it is the target). Lost after it connected
+  // this session = red "reconnecting"; enabled but never connected yet = amber; switched off = grey.
+  const _swA = activeSwitcher(), _swD = _swA.vmix ? (data.vmix || {}) : obs;
+  if (_swA.ready) window._swEverUp = true;
+  const _swLost = !_swA.ready && _swD.enabled && window._swEverUp;
+  chip('ck-chip-obs', _swA.ready ? _swA.name : _swLost ? _swA.name + ': lost, reconnecting' : _swD.enabled ? _swA.name : _swA.name + ': off',
+    _swA.ready ? true : _swLost ? false : null);
   const vdoReady = !!(data.casters && data.casters.vdo && data.casters.vdo.room) ||
     ['blue', 'orange'].some((s) => data.teams && data.teams[s] && data.teams[s].vdo && data.teams[s].vdo.room);
   chip('ck-chip-vdo', vdoReady ? 'VDO' : 'VDO: not set up', vdoReady ? true : null);
@@ -19213,8 +19426,9 @@ function renderCockpitStatus(data) {
   chip('ck-chip-twitch', tw.connected ? 'Twitch' : 'Twitch: off', tw.connected ? true : false);
   const sg = data.startgg || {};
   const sgOn = sg.enabled || sg.queueEnabled;
-  chip('ck-chip-startgg', sg.connected ? 'start.gg' : (sgOn ? 'start.gg: syncing' : 'start.gg: off'),
-    sg.connected ? true : (sgOn && sg.hasToken ? null : false));
+  const sgFail = !!(sgOn && sg.hasToken && sg.lastError && !sg.connected);
+  chip('ck-chip-startgg', sg.connected ? 'start.gg' : sgFail ? 'start.gg: failing' : (sgOn ? 'start.gg: syncing' : 'start.gg: off'),
+    sg.connected ? true : sgFail ? false : (sgOn && sg.hasToken ? null : false));
   const ev = el('ck-chip-event');
   if (ev) {
     const hasEvent = !!data.eventName;
@@ -19241,20 +19455,27 @@ function renderCockpitStatus(data) {
     const _sw = activeSwitcher(), _swS = _sw.vmix ? (data.vmix || {}) : obs;
     const services = [
       { label: 'Server',   ok: true },
-      { label: _sw.name, ok: _swS.connected ? true : (_swS.enabled ? null : false),
-        status: _swS.connected ? (_swS.currentScene || 'connected') : (_swS.enabled ? 'connecting…' : 'off') },
+      { label: _sw.name, ok: _sw.ready ? true : (_swLost ? false : null),
+        status: _sw.ready ? (_swS.currentScene || 'connected') : (_swLost ? 'lost, reconnecting' : _swS.enabled ? 'connecting…' : 'off') },
       { label: 'Twitch',   ok: tw.connected ? true : false,
         status: tw.connected ? (tw.username || 'connected') : 'not connected' },
-      { label: 'start.gg', ok: sg.connected ? true : (sgOn && sg.hasToken ? null : false),
-        status: sg.connected ? 'connected' : (sgOn && sg.hasToken ? 'syncing…' : 'off') },
-      { label: 'VDO',      ok: vdoReady ? true : null,
-        status: vdoReady ? 'rooms ready' : 'not configured' }
+      { label: 'start.gg', ok: sg.connected ? true : sgFail ? false : (sgOn && sg.hasToken ? null : false),
+        status: sg.connected ? 'connected' : sgFail ? 'failing: ' + String(sg.lastError).slice(0, 60) : (sgOn && sg.hasToken ? 'syncing…' : 'off') },
+      // A saved room name says nothing about who is connected, so VDO is never green from it.
+      { label: 'VDO',      ok: null,
+        status: vdoReady ? 'rooms set up' : 'not configured' }
     ];
+    // The active game's live feed (RL and CS2 have their own rows below).
+    const _gid = data.activeGame;
+    if (_gid && !['rocket-league', 'csgo'].includes(_gid) && window.GamesHub && window.GamesHub.status) {
+      const gst = window.GamesHub.status(_gid, data);
+      if (gst.st !== 'none') services.push({ label: (data.games && data.games[_gid] && data.games[_gid].name) || _gid, ok: gst.st === 'on' ? true : null, status: gst.text });
+    }
     if (hasRL)  services.push({ label: 'RL API', ok: !!data.rlConnected, status: data.rlConnected ? 'connected' : 'not connected' });
     if (hasGSI) services.push({ label: 'CS2 GSI', ok: !!(data.csgo && data.csgo.connected), status: (data.csgo && data.csgo.connected) ? 'connected' : 'not connected' });
 
     // Signal level: 3 = OBS + ≥2 others; 2 = OBS OR ≥2 others; 1 = server only
-    const obsOk = !!obs.connected;
+    const obsOk = !!_swA.ready;
     const othersOk = [tw.connected, sg.connected, vdoReady].filter(Boolean).length;
     let level = 1;
     if (obsOk && othersOk >= 1) level = 3;
@@ -19725,7 +19946,7 @@ function renderDashMiniPanels(data) {
       const current = obs.currentScene || '';
       scenesList.innerHTML = scenes.slice(0, 10).map((s) => `<button class="dmobs-scene-btn${s === current ? ' on' : ''}" data-scene="${dEsc(s)}">${dEsc(s)}</button>`).join('');
       scenesList.querySelectorAll('.dmobs-scene-btn').forEach((b) => {
-        b.addEventListener('click', () => send('obs_switch_scene', { sceneName: b.dataset.scene }));
+        b.addEventListener('click', () => cutOrPreviewScene(b.dataset.scene));
       });
     }
   }
@@ -19804,7 +20025,7 @@ function renderQuickToolbar(data) {
       b.title = `Cut to "${sn}"` + (hk != null ? `  ·  hotkey ${hk}` : '') + '  ·  drag to reorder / rebind';
       b.dataset.scene = sn; b.dataset.bbtoken = token; if (hk != null) b.dataset.hk = hk;
       b.draggable = true;
-      b.addEventListener('click', () => send('obs_switch_scene', { sceneName: sn }));
+      b.addEventListener('click', () => cutOrPreviewScene(sn));
       return b;
     };
     const actionBtn = (p, info, hk, token) => {
@@ -19873,10 +20094,14 @@ function renderQuickToolbar(data) {
     const btn = el('btn-bb-clip'); if (!btn) return;
     const bufActive = !!(data.obs && data.obs.replayBufferActive);
     const twitchOn = !!(data.twitch && data.twitch.connected);
-    const cls = bufActive && twitchOn ? 'green' : bufActive || twitchOn ? 'orange' : 'red';
+    const cls = bufActive && twitchOn ? 'green' : bufActive || twitchOn ? 'orange' : 'off';
     let dot = btn.querySelector('.bb-clip-dot');
     if (!dot) { dot = document.createElement('span'); dot.className = 'bb-clip-dot'; btn.insertBefore(dot, btn.firstChild); }
     dot.dataset.status = cls;
+    dot.title = cls === 'green' ? 'Replay buffer and Twitch ready' : !bufActive && !twitchOn ? 'Unavailable: the OBS replay buffer is off and Twitch is not connected'
+      : !bufActive ? 'Twitch clips only: the OBS replay buffer is off' : 'Replay buffer only: Twitch is not connected';
+    // Viewer count and ad timer mean nothing without Twitch: hide them instead of showing 0 and AD -.
+    ['tb-viewers', 'tb-adtimer'].forEach((id) => { const c = el(id); if (c) c.classList.toggle('tw-off', !twitchOn); });
     // OBS connected but buffer off -> nothing to clip; the button's real job is
     // starting the buffer. Label + click mode follow (see the click handler).
     const wantStart = !!(data.obs && data.obs.connected) && !bufActive;
@@ -20090,7 +20315,7 @@ function renderQrailScenes(data) {
         b.className = 'qk-chip-main';
         b.textContent = mo ? mo.label : name;
         b.title = mo ? `Cut program to "${name}"  ·  ${mo.label} moment · hotkey ${mo.hk}` : `Cut program to "${name}"`;
-        b.addEventListener('click', () => { if (!_progEdit) send('obs_switch_scene', { sceneName: name }); });
+        b.addEventListener('click', () => { if (!_progEdit) cutOrPreviewScene(name); });
         chip.appendChild(b);
 
         // Hotkey key-cap (mapped moments only) sits where the SCN tag would — one per chip.
@@ -20179,9 +20404,9 @@ const QK_PUT = [
   { label: 'Break',     trig: 'breakScreen', toggle: 'ck-break-toggle',     scene: 'break',    cfg: true },
   { label: 'Matchup',   trig: 'matchup',     toggle: 'ck-matchup-toggle',   scene: 'matchup' },
   { label: 'Winner',    trig: 'winner',      toggle: 'ck-winner-toggle',    scene: 'winner',   cfg: true, sideSel: 'ck-winner-side' },
-  { label: 'Line-up',   trig: 'intro',       toggle: 'ck-intro-toggle',     scene: 'intro',    cfg: true, sideSel: 'ck-intro-side' },
+  { label: GFX_NAMES.intro, trig: 'intro',       toggle: 'ck-intro-toggle',     scene: 'intro',    cfg: true, sideSel: 'ck-intro-side' },
   { label: 'Map Pool',  trig: 'veto',        toggle: 'ck-veto-toggle',      scene: 'veto' },
-  { label: 'Teams',     trig: 'watchlist',   toggle: 'ck-spotlight-toggle', scene: 'spotlight' },
+  { label: GFX_NAMES.watchlist, trig: 'watchlist',   toggle: 'ck-spotlight-toggle', scene: 'spotlight' },
   { label: 'Schedule',  trig: 'upcoming',    toggle: 'ck-schedule-toggle',  scene: 'schedule' },
   { label: 'Bracket',   gfx: 'bracket' },
   { label: 'Standings', gfx: 'standings' },
@@ -20395,6 +20620,8 @@ function renderQuickPanel(data) {
   const obs = data.obs || {};
   // NOW = live program scene (OBS) or program input (vMix), whichever backend is active
   const nowEl = el('qk-now');
+  // The tag over the program scene goes live-red only while the stream is actually out.
+  document.querySelectorAll('.qk-os-tag').forEach((t) => t.classList.toggle('is-live', !!(obs.streaming || (data.vmix && data.vmix.streaming))));
   if (nowEl) {
     if ((data.switcher && data.switcher.target) === 'vmix') {
       const v = data.vmix || {};
@@ -20409,7 +20636,7 @@ function renderQuickPanel(data) {
   const gfxEl = el('qk-now-gfx');
   if (gfxEl) {
     const g = (data.gfxActive && typeof data.gfxActive === 'string') ? data.gfxActive : '';
-    const nice = g ? (({ break: 'Break', winner: 'Winner', intro: 'Line-up', matchup: 'Matchup', veto: 'Map Pool', bracket: 'Bracket', standings: 'Standings', schedule: 'Schedule', spotlight: 'Spotlight', credits: 'Credits' })[g] || g) : '';
+    const nice = g ? (GFX_NAMES[g] || g) : '';
     if (nice) { gfxEl.textContent = nice; gfxEl.style.display = ''; } else { gfxEl.style.display = 'none'; }
   }
   // Run of Show cockpit — the production phase controller: what phase we're on, next, and back.
@@ -20572,10 +20799,9 @@ function startBreakFromRail() {
     if (!_timer.handle) _timer.handle = setInterval(tickTimer, 1000);
     paintTimer();
   }
-  // The rail title <select> uses an empty value for "— No title —"; send it through verbatim.
-  const titleSel = el('ck-break-title');
-  const title = titleSel ? titleSel.value : 'STARTING SOON';
-  return { visible: true, seconds: _timer.secs, title, thenScene: el('ck-break-thenscene')?.value || '' };
+  // No title here: the title selects apply the moment they change (set_break {title}), so resending
+  // one on every nudge or Show overwrote a headline set from Graphics with the select's default.
+  return { visible: true, seconds: _timer.secs, thenScene: el('ck-break-thenscene')?.value || '' };
 }
 // Push the timer to the overlay countdown (the sidebar countdown display updates in paintTimer).
 function syncTimerToOverlay() {
@@ -20754,10 +20980,11 @@ el('ptp-show')?.addEventListener('click', () => {
   if (_timer.secs === 0) { _timer.secs = _timer.base || 300; }
   if (!_timer.running) { _timer.running = true; if (!_timer.handle) _timer.handle = setInterval(tickTimer, 1000); }
   paintTimer();
+  // Title deliberately left out: the title select applies on change (see below), and resending it
+  // here aired the countdown with no headline over the one set in Graphics.
   send('set_break', {
     visible: true,
     seconds: _timer.secs,
-    title: el('ptp-break-title') ? el('ptp-break-title').value : 'STARTING SOON',
     thenScene: el('ptp-break-thenscene')?.value || ''
   });
 });
@@ -20912,7 +21139,7 @@ el('btn-ad-break')?.addEventListener('click', () => {
   if (!obs.connected) { flashHotkeyHint('Connect OBS first (Integrations).'); return; }
   const scenes = obs.scenes || {};
   if (!(scenes.commercial || scenes.break) && !(currentState.commercial && currentState.commercial.active)) {
-    flashHotkeyHint('Map a Commercial scene under Apps > Streaming software.');
+    flashHotkeyHint('Pick an ad break scene under Apps > Streaming software > Scene for each moment.');
     document.querySelector('.tab-btn[data-tab="integrations"]')?.click();
     return;
   }
@@ -21330,11 +21557,14 @@ function renderStreamQueue(data) {
   // the queue refreshes on its own, so the row is dead space. Shown again if we disconnect.
   const slugRow = el('sgg-slug-row');
   if (slugRow) slugRow.style.display = sg.connected ? 'none' : 'flex';
+  if (typeof sggRetryPendingLoad === 'function') sggRetryPendingLoad();   // a start.gg link waiting on its token
   const status = el('sgg-status');
   if (status) {
     if (sg.connected && sg.queueFetchedAt) {
-      status.textContent = `Connected · ${(sg.queue || []).length} queued set(s) · updated ${new Date(sg.queueFetchedAt).toLocaleTimeString()}`;
-      status.style.color = '#9ae6b4';
+      // The queue polls every 20 s; older than 2 minutes means the polls are failing quietly.
+      const staleMin = Math.floor((Date.now() - sg.queueFetchedAt) / 60000);
+      status.textContent = `Connected · ${(sg.queue || []).length} queued set(s) · updated ${new Date(sg.queueFetchedAt).toLocaleTimeString()}` + (staleMin >= 2 && sg.queueEnabled ? ` (not updated for ${staleMin} min)` : '');
+      status.style.color = staleMin >= 2 && sg.queueEnabled ? '#fbbf24' : '#9ae6b4';
     } else if (sg.lastError) {
       status.textContent = sg.lastError;
       status.style.color = '#f56565';
@@ -22101,7 +22331,26 @@ function tickerContentPayload() {
 }
 el('btn-ticker-apply')?.addEventListener('click', () => {
   send('set_ticker', { ...tickerContentPayload(), visible: true });
+  setTickerDirty(false);
 });
+// Typed ticker lines are not sent until Apply. Until then the next state update must not replace
+// them (it used to whenever the box lost focus), and the editor says they are not on air yet.
+// var, not let: applyTickerState can run from applyState before this part's top level (TDZ).
+var _tickerMsgDirty = false;
+function setTickerDirty(on) {
+  _tickerMsgDirty = !!on;
+  const box = el('input-ticker-messages'); if (!box) return;
+  let tag = el('ticker-unsaved');
+  if (!tag) {
+    tag = document.createElement('div');
+    tag.id = 'ticker-unsaved'; tag.className = 'field-hint';
+    tag.style.cssText = 'color:#fbbf24; margin-top:4px;';
+    tag.textContent = 'Unsaved: these lines go on air when you press Apply.';
+    box.insertAdjacentElement('afterend', tag);
+  }
+  tag.style.display = on ? '' : 'none';
+}
+el('input-ticker-messages')?.addEventListener('input', () => setTickerDirty(true));
 el('select-ticker-source')?.addEventListener('change', function() {
   send('set_ticker', { source: this.value });
 });
@@ -22121,7 +22370,7 @@ function applyTickerState(data) {
   if (msgEl) {
     msgEl.disabled = false;
     msgEl.placeholder = isSgg ? 'Optional promo lines shown between the live scores…' : 'Powered by ACME Energy';
-    if (document.activeElement !== msgEl) msgEl.value = (ticker.messages || []).join('\n');
+    if (document.activeElement !== msgEl && !_tickerMsgDirty) msgEl.value = (ticker.messages || []).join('\n');
   }
   const speedEl = el('input-ticker-speed');
   if (speedEl && document.activeElement !== speedEl) {
@@ -23041,8 +23290,20 @@ function applyProductionState(data) {
   fillSceneSelect(el('ck-break-thenscene'), _obsScenes, brk.thenScene || '', 'After: stay');
   // The row is labelled "When it ends" now, so the option only has to name the outcome.
   fillSceneSelect(el('ptp-break-thenscene'), _obsScenes, brk.thenScene || '', 'Stay on break');
-  // NOTE: the topbar timer's title <select> is intentionally NOT synced from global break state —
-  // it defaults to "No title (timer only)" and only changes the title when the producer picks one.
+  // The dock and top-bar title selects show the live headline. They used to keep their own default,
+  // which the Show buttons then sent, wiping a headline set from Graphics.
+  ['ptp-break-title', 'ck-break-title'].forEach((id) => {
+    const sel = el(id);
+    if (!sel || document.activeElement === sel || typeof brk.title !== 'string') return;
+    let opt = Array.from(sel.options).find((o) => o.value === brk.title);
+    if (!opt) {
+      sel.querySelectorAll('option[data-custom]').forEach((o) => o.remove());
+      opt = document.createElement('option');
+      opt.value = brk.title; opt.textContent = brk.title; opt.dataset.custom = '1';
+      sel.appendChild(opt);
+    }
+    if (sel.value !== brk.title) sel.value = brk.title;
+  });
 
   const statusEl = el('break-status');
   if (statusEl) {
@@ -23512,9 +23773,12 @@ function renderPresets(presets) {
   });
 }
 
-el('btn-save-preset')?.addEventListener('click', () => {
+el('btn-save-preset')?.addEventListener('click', async () => {
   const name = (el('input-preset-name')?.value || '').trim();
   if (!name) { showToast('Enter a preset name.', '#ef4444'); return; }
+  // The server matches names case-insensitively and overwrites: say so first (UX-37).
+  const existing = ((currentState && currentState.presets) || []).find((p) => p && String(p.name || '').toLowerCase() === name.toLowerCase());
+  if (existing && !(await customConfirm('Replace preset', 'Replace the preset "' + existing.name + '" with the current setup?', 'Replace'))) return;
   send('save_preset', { name });
   el('input-preset-name').value = '';
 });
@@ -24106,8 +24370,9 @@ function renderBrands(data) {
       psel.title = "Switch this profile's live package";
       psel.innerHTML = k.packages.map((p) => `<option value="${p.id}">${p.name}</option>`).join('');
       psel.value = k.activePackageId || k.packages[0].id;
-      psel.addEventListener('change', () => {
-        send('activate_brand_package', { kitId: k.id, packageId: psel.value });
+      psel.addEventListener('change', async () => {
+        const prevPkg = k.activePackageId || k.packages[0].id;
+        if (!(await switchBrand('package', { kitId: k.id, packageId: psel.value }, () => { psel.value = prevPkg; }))) return;
         const pname = (k.packages.find((p) => p.id === psel.value) || {}).name || 'package';
         // Switching a NON-active profile's package changes nothing on screen (by design — it
         // takes effect when that profile activates). Say so, or it reads as "not switching".
@@ -24122,7 +24387,7 @@ function renderBrands(data) {
     const actBtn = document.createElement('button');
     actBtn.className = 'btn btn-primary btn-sm'; actBtn.textContent = isActive ? 'Active' : 'Activate';
     actBtn.disabled = isActive;
-    actBtn.addEventListener('click', () => send('activate_brand_kit', { id: k.id }));
+    actBtn.addEventListener('click', () => switchBrand('kit', { id: k.id }));
     // Capture the CURRENT show setup into this profile's live package: scene presets, ticker,
     // event name, board titles, caster lineup + slot labels, OBS moment mappings. Activating
     // the kit/package later restores it all. (Facecams/replay-cam toggles are deliberately
@@ -24189,7 +24454,60 @@ document.addEventListener('click', (e) => {
 
 // Compact Dashboard brand-kit strip (above Event): shows the active client + its sponsors, and lets
 // you search/switch/edit/add kits without leaving the Dashboard. Reuses the Profiles editor modal.
+// A brand or package switch can replace the live ticker, event name, board titles, desk lineup and
+// scene roles (the package's captured show setup, applyPackageSnapshot). While live it says what
+// will change and asks; afterwards the server offers Undo for 30 s (state.brandUndoUntil).
+function brandSwitchChanges(kitId, packageId) {
+  const k = ((currentState && currentState.brandKits) || []).find((x) => x.id === kitId);
+  if (!k) return [];
+  const pkgs = k.packages || [];
+  const p = pkgs.find((x) => x.id === (packageId || k.activePackageId)) || pkgs[0];
+  const s = p && p.showSnapshot;
+  if (!s) return [];
+  const out = [];
+  if (s.ticker && Array.isArray(s.ticker.messages)) out.push('ticker lines');
+  if (s.eventName) out.push('event name');
+  if (s.standingsTitle || s.standingsSubtitle || s.upcomingTitle) out.push('board titles');
+  if (s.lowerThird) out.push('desk lower third');
+  if (Array.isArray(s.lineup) && s.lineup.length) out.push('desk lineup');
+  if (s.obsScenes && Object.values(s.obsScenes).some(Boolean)) out.push('scene for each moment');
+  return out;
+}
+function brandShowIsLive() {
+  const s = currentState || {};
+  return !!((s.obs && (s.obs.streaming || s.obs.recording)) || s.gfxActive);
+}
+// type 'kit' ({ id }) or 'package' ({ kitId, packageId }). onCancel puts a select back.
+async function switchBrand(type, data, onCancel) {
+  const kitId = type === 'kit' ? data.id : data.kitId;
+  const applies = type === 'kit' || kitId === (currentState && currentState.activeBrandKitId);
+  const changes = (applies && kitId) ? brandSwitchChanges(kitId, type === 'package' ? data.packageId : null) : [];
+  if (changes.length && brandShowIsLive()) {
+    const ok = await appConfirm('You are live. Switching replaces the ' + changes.join(', ') + ' with the ones saved in this package. You can undo it for 30 seconds.', 'Switch');
+    if (!ok) { if (onCancel) onCancel(); return false; }
+  }
+  send(type === 'kit' ? 'activate_brand_kit' : 'activate_brand_package', data);
+  if (typeof window.__mxWizFlag === 'function') window.__mxWizFlag('look');   // Setup guide: look picked tonight
+  return true;
+}
+window.switchBrand = switchBrand;
+function renderBrandUndo(data) {
+  const until = Number(data && data.brandUndoUntil) || 0;
+  let bar = el('brand-undo-bar');
+  const on = until > Date.now();
+  if (!on) { if (bar) bar.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'brand-undo-bar';
+    bar.style.cssText = 'position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:9000; display:flex; gap:12px; align-items:center; padding:10px 14px; border-radius:10px; background:#1c2230; border:1px solid rgba(255,255,255,.14); box-shadow:0 8px 28px rgba(0,0,0,.45); color:#e8ecf3; font-size:13px;';
+    bar.innerHTML = '<span>The brand switch replaced your show text.</span><button type="button" class="btn btn-sm btn-primary" data-brand-undo>Undo</button>';
+    bar.querySelector('[data-brand-undo]').addEventListener('click', () => { send('undo_brand_switch'); bar.remove(); });
+    document.body.appendChild(bar);
+    setTimeout(() => { const b = el('brand-undo-bar'); if (b && Date.now() >= until) b.remove(); }, until - Date.now() + 50);
+  }
+}
 function renderDashBrandKit(data) {
+  renderBrandUndo(data);
   const panel = el('dash-brandkit'); if (!panel) return;
   const kits = data.brandKits || [];
   const activeId = data.activeBrandKitId || '';
@@ -24226,7 +24544,7 @@ function renderDashBrandKit(data) {
     mount.appendChild(buildSearchPicker({
       items, value: activeId, placeholder: 'No brand kit', emptyLabel: '— No brand kit —',
       className: 'dbk-kit-pick',
-      onPick: (id) => send('activate_brand_kit', { id: id || null }),
+      onPick: (id) => switchBrand('kit', { id: id || null }),
     }));
   }
 }
@@ -24471,6 +24789,7 @@ el('btn-rename-package')?.addEventListener('click', renameBrandPackage);
 el('btn-del-package')?.addEventListener('click', deleteBrandPackage);
 
 // Brand editor modal — opened by "+ New Brand Kit" and each kit's Edit button.
+let _brandEditorDirty = false;   // see the unsaved-edits tracker below
 function openBrandEditor() {
   const m = el('brand-editor-modal');
   if (!m) return;
@@ -24478,8 +24797,30 @@ function openBrandEditor() {
   // so it opens from anywhere — e.g. the Dashboard brand-kit strip — not just the Profiles page.
   if (m.parentElement !== document.body) document.body.appendChild(m);
   m.style.display = 'flex';
+  _brandEditorDirty = false;
+  // Modern: the same editor opens as a full page (section index + live preview), ui-style.js.
+  if (typeof window._bkPageOpen === 'function') window._bkPageOpen(m);
 }
-function closeBrandEditor() { const m = el('brand-editor-modal'); if (m) m.style.display = 'none'; }
+function closeBrandEditor() { const m = el('brand-editor-modal'); if (m) m.style.display = 'none'; _brandEditorDirty = false; if (typeof window._bkPageClose === 'function') window._bkPageClose(m); }
+// Unsaved edits: any edit the producer made (trusted events only, so loadBrandIntoForm filling the
+// form does not count). Closing asks first; a click outside the editor no longer closes it.
+(function () {
+  const m = el('brand-editor-modal'); if (!m) return;
+  const mark = (e) => { if (e.isTrusted) _brandEditorDirty = true; };
+  m.addEventListener('input', mark, true);
+  m.addEventListener('change', mark, true);
+  m.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('button');
+    if (b && !['brand-editor-close', 'btn-save-brand', 'btn-export-brand-editor'].includes(b.id) && !/save/i.test(b.id || '')) mark(e);
+  }, true);
+})();
+async function closeBrandEditorAsk() {
+  if (_brandEditorDirty) {
+    const name = (el('input-brand-name')?.value || '').trim() || 'this brand kit';
+    if (!(await appConfirm('Discard your changes to ' + name + '?', 'Discard'))) return;
+  }
+  resetBrandForm(); closeBrandEditor();
+}
 el('btn-open-new-brand')?.addEventListener('click', () => { resetBrandForm(); openBrandEditor(); });
 el('btn-import-brand-kit')?.addEventListener('click', () => send('import_brand_kit'));
 el('btn-export-brand-kit')?.addEventListener('click', () => {
@@ -24492,19 +24833,27 @@ el('btn-export-brand-editor')?.addEventListener('click', () => {
   if (!editingBrandId) { showToast('Save this brand kit first — there is nothing on disk to export yet.', '#fbbf24', 5000); return; }
   send('export_brand_kit', { id: editingBrandId });
 });
-el('brand-editor-close')?.addEventListener('click', () => { resetBrandForm(); closeBrandEditor(); });
-el('brand-editor-modal')?.addEventListener('click', (e) => { if (e.target === el('brand-editor-modal')) { resetBrandForm(); closeBrandEditor(); } });
+el('brand-editor-close')?.addEventListener('click', closeBrandEditorAsk);
+document.addEventListener('keydown', (e) => {
+  const m = el('brand-editor-modal');
+  if (e.key === 'Escape' && m && m.style.display === 'flex' && !document.querySelector('dialog[open]')) closeBrandEditorAsk();
+});
 
 ['select-active-brand', 'select-active-brand-main'].forEach((sid) => {
   const sel = el(sid);
-  if (sel) sel.addEventListener('change', (e) => send('activate_brand_kit', { id: e.target.value || null }));
+  if (sel) sel.addEventListener('change', (e) => {
+    const prev = (currentState && currentState.activeBrandKitId) || '';
+    switchBrand('kit', { id: e.target.value || null }, () => { e.target.value = prev; });
+  });
 });
 // Package quick-switch (Profiles + Dashboard) — change the live sponsor package mid-show.
 ['select-active-package', 'select-active-package-main'].forEach((sid) => {
   const sel = el(sid);
   if (sel) sel.addEventListener('change', (e) => {
     const kitId = currentState && currentState.activeBrandKitId;
-    if (kitId) send('activate_brand_package', { kitId, packageId: e.target.value });
+    const k = ((currentState && currentState.brandKits) || []).find((x) => x.id === kitId);
+    const prev = (k && k.activePackageId) || '';
+    if (kitId) switchBrand('package', { kitId, packageId: e.target.value }, () => { e.target.value = prev; });
   });
 });
 
@@ -24595,6 +24944,24 @@ el('csgo-cine-shots')?.addEventListener('click', (e) => {
 // only so the message dispatcher's call site stays valid for older state payloads.
 function applyRlSpectatorUi() { /* removed — game handles UI hiding natively now */ }
 
+// "Turn on Stats API": the server finds the ini and edits it (backend/rl-statsapi-setup.js).
+el('btn-rl-statsapi-enable')?.addEventListener('click', () => {
+  const st = el('rl-statsapi-status'); if (st) { st.textContent = 'Looking for Rocket League...'; st.style.color = ''; }
+  send('rl_statsapi_enable');
+});
+function renderRlStatsApi(data) {
+  const st = el('rl-statsapi-status'), b = el('btn-rl-statsapi-enable');
+  const a = (data && data.rlStatsApi) || {};
+  if (b) b.textContent = a.state === 'on' ? 'Stats API is on' : 'Turn on Stats API';
+  if (b) b.disabled = a.state === 'on';
+  if (st && !st.dataset.result) {
+    st.textContent = a.state === 'on' ? 'On in ' + a.path + '. Restart Rocket League if it was open when this was set.'
+      : a.state === 'off' ? 'Off in ' + a.path + '. Press the button to turn it on.'
+      : a.state === 'missing' ? 'Rocket League was not found in Steam or Epic. Use the manual steps below.'
+      : 'Finds Rocket League in Steam or Epic, backs up DefaultStatsAPI.ini, and sets PacketSendRate=10.';
+  }
+}
+window.renderRlStatsApi = renderRlStatsApi;
 // Copy the DefaultStatsAPI.ini contents to the clipboard for the RL Stats API setup.
 el('btn-rl-copy-ini')?.addEventListener('click', async () => {
   const txt = (el('rl-ini-text')?.textContent || '').trim();
@@ -24607,7 +24974,72 @@ el('btn-rl-copy-ini')?.addEventListener('click', async () => {
   }
 });
 
+// ── Overwolf relay (companion-overwolf/) ─────────────────────────────────────────────────────────
+// One block, drawn into every .relay-slot (the Valorant and Rainbow Six connection panes): which
+// relays are reporting, and the opt-in listener for a relay on another PC (address, port, code).
+// Built once per slot and then only updated, so typing in the port field survives every broadcast.
+const RELAY_GAME_NAMES = { ow: 'Overwatch', mr: 'Marvel Rivals', val: 'Valorant', r6: 'Rainbow Six' };
+function relayAgo(ts) {
+  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  return s < 2 ? 'just now' : s < 60 ? s + 's ago' : s < 3600 ? Math.round(s / 60) + 'm ago' : Math.round(s / 3600) + 'h ago';
+}
+function buildRelayBlock(slot) {
+  slot.innerHTML =
+    '<div class="relay-block" style="margin-top:14px; max-width:760px;">'
+    + '<div class="field-label" style="margin-bottom:6px;">Overwolf relay</div>'
+    + '<div class="relay-list field-hint" style="margin:0 0 10px;"></div>'
+    + '<div class="field-row" style="align-items:center; gap:10px;">'
+    +   '<label class="switch"><input type="checkbox" class="relay-lan-on"><span class="slider"></span></label>'
+    +   '<span class="field-label" style="margin:0;">Accept relays from other PCs</span>'
+    + '</div>'
+    + '<p class="gh-hint" style="margin:6px 0 0;">For a relay on an observer PC. Only relay data is accepted on this port, and only with the pairing code. The rest of the app stays private to this PC.</p>'
+    + '<div class="relay-lan" style="margin-top:10px;" hidden>'
+    +   '<div class="field-row" style="gap:18px; flex-wrap:wrap; align-items:flex-end;">'
+    +     '<div><div class="field-hint" style="margin:0 0 3px;">Address</div><b class="relay-addr" style="user-select:text;"></b></div>'
+    +     '<div><div class="field-hint" style="margin:0 0 3px;">Port</div><input type="number" class="input-text relay-port" min="1024" max="65535" style="width:90px;"></div>'
+    +     '<div><div class="field-hint" style="margin:0 0 3px;">Pairing code</div><b class="relay-code" style="font-family:monospace; font-size:15px; letter-spacing:1px; user-select:text;"></b></div>'
+    +     '<button type="button" class="btn btn-ghost btn-sm relay-newcode" title="Relays paired with the old code stop until they get the new one">New code</button>'
+    +   '</div>'
+    +   '<div class="relay-err field-hint" style="color:#f56565; margin-top:6px;"></div>'
+    + '</div></div>';
+  slot.querySelector('.relay-lan-on').addEventListener('change', (e) => send('set_game_relay', { enabled: e.target.checked }));
+  slot.querySelector('.relay-port').addEventListener('change', (e) => send('set_game_relay', { port: Number(e.target.value) }));
+  slot.querySelector('.relay-newcode').addEventListener('click', () => {
+    if (confirm('Make a new pairing code? Relays on other PCs stop sending until you type the new code into them.')) send('set_game_relay', { newCode: true });
+  });
+}
+function renderGameRelay(data) {
+  const g = data.gameRelay || {};
+  document.querySelectorAll('.relay-slot').forEach((slot) => {
+    if (!slot.querySelector('.relay-block')) buildRelayBlock(slot);
+    const relays = Object.values(g.relays || {}).sort((a, b) => b.lastSeen - a.lastSeen);
+    const list = slot.querySelector('.relay-list');
+    list.innerHTML = relays.length ? relays.map((r) => {
+      const live = Date.now() - r.lastSeen < 30000;
+      return '<div style="display:flex; gap:8px; align-items:center; padding:2px 0;">'
+        + '<span class="conn-dot' + (live ? ' ok' : '') + '" style="flex:none;"></span>'
+        + '<b>' + escHtml(r.name || (r.via === 'lan' ? 'Another PC' : 'This PC')) + '</b>'
+        + '<span>' + escHtml(RELAY_GAME_NAMES[r.game] || 'no game running') + '</span>'
+        + '<span>' + (r.via === 'lan' ? 'over the network' : 'on this PC') + (r.version ? ' · v' + escHtml(r.version) : '') + '</span>'
+        + '<span style="margin-left:auto;">' + (live ? 'live' : 'last seen ' + relayAgo(r.lastSeen)) + '</span></div>';
+    }).join('') : 'No relay has reported yet. Start the game on the PC with the relay.';
+    const on = slot.querySelector('.relay-lan-on');
+    if (on && document.activeElement !== on) on.checked = !!g.enabled;
+    const lan = slot.querySelector('.relay-lan');
+    if (lan) lan.hidden = !g.enabled;
+    const addr = slot.querySelector('.relay-addr');
+    if (addr) addr.textContent = (g.addresses && g.addresses.length) ? g.addresses.join('  or  ') : 'No network address found';
+    const port = slot.querySelector('.relay-port');
+    if (port && document.activeElement !== port) port.value = g.port || 3006;
+    const code = slot.querySelector('.relay-code');
+    if (code) code.textContent = g.code || '…';
+    const err = slot.querySelector('.relay-err');
+    if (err) err.textContent = g.error || '';
+  });
+}
+
 function applyValorantState(data) {
+  renderGameRelay(data);
   const val = data.valorant || {};
   const conn = el('val-conn');
   if (conn) {
@@ -24621,8 +25053,56 @@ function applyValorantState(data) {
   }
 }
 
+// ── League broadcast controls: gold graph, Replay API interface hiding, spawn times ──
+const LOL_RULE_DEFAULTS = { 'dragon.first': 300, 'grubs.first': 480, 'grubs.despawn': 885, 'herald.first': 900, 'herald.despawn': 1485, 'baron.first': 1500 };
+const lolMmss = (s) => { s = Math.max(0, Math.round(Number(s) || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const lolSecs = (v) => { const m = String(v || '').trim().match(/^(\d+)(?::(\d{1,2}))?$/); return m ? Number(m[1]) * (m[2] != null ? 60 : 1) + Number(m[2] || 0) : null; };
+let _lolCtlWired = false;
+function wireLolControls() {
+  if (_lolCtlWired) return;
+  _lolCtlWired = true;
+  el('lol-show-gold')?.addEventListener('click', () => send('lol_show_panel', { panel: 'gold', seconds: 12 }));
+  el('lol-hide-panel')?.addEventListener('click', () => send('lol_show_panel', { panel: 'none' }));
+  el('lol-rui-enable')?.addEventListener('change', (e) => send('lol_replay_ui', { enabled: e.target.checked }));
+  document.querySelectorAll('#lol-rui-pieces input[data-piece]').forEach((c) => c.addEventListener('change', () => send('lol_replay_ui', { hide: { [c.dataset.piece]: c.checked } })));
+  el('lol-rules-save')?.addEventListener('click', () => {
+    const rules = {};
+    let bad = '';
+    document.querySelectorAll('.lol-rule').forEach((inp) => {
+      const v = lolSecs(inp.value);
+      if (v == null) { bad = inp.closest('label').textContent.trim(); return; }
+      const [obj, f] = inp.dataset.rule.split('.');
+      (rules[obj] = rules[obj] || {})[f] = v;
+    });
+    if (bad) { showToast('Use m:ss for ' + bad + ', e.g. 5:00', '#fbbf24'); return; }
+    send('lol_objective_rules', { rules });
+    showToast('Spawn times saved', '#22c55e');
+  });
+  el('lol-rules-reset')?.addEventListener('click', () => send('lol_objective_rules', { rules: null }));
+}
+function applyLolBroadcast(lol) {
+  wireLolControls();
+  const ru = lol.replayUi || {};
+  const en = el('lol-rui-enable');
+  if (en && document.activeElement !== en) en.checked = !!ru.enabled;
+  document.querySelectorAll('#lol-rui-pieces input[data-piece]').forEach((c) => { if (document.activeElement !== c) c.checked = !!(ru.hide && ru.hide[c.dataset.piece]); });
+  const st = el('lol-rui-status');
+  if (st) {
+    st.textContent = !ru.enabled ? 'Off: League shows its own interface.' : (ru.detail || 'Waiting for a League game on this PC.');
+    st.style.color = ru.enabled && ru.status === 'ok' ? '#22c55e' : (ru.enabled && ru.status && ru.status !== 'no-game' ? '#fbbf24' : '');
+  }
+  const rules = lol.objectiveRules || {};
+  document.querySelectorAll('.lol-rule').forEach((inp) => {
+    if (document.activeElement === inp) return;
+    const [obj, f] = inp.dataset.rule.split('.');
+    const v = rules[obj] && rules[obj][f] != null ? rules[obj][f] : LOL_RULE_DEFAULTS[inp.dataset.rule];
+    inp.value = lolMmss(v);
+  });
+}
+
 function applyLolState(data) {
   const lol = data.lol || {};
+  applyLolBroadcast(lol);
   const conn = el('lol-conn');
   if (conn) {
     const connected = !!lol.connected;
@@ -25339,6 +25819,8 @@ function wireRlSceneAuto() {
   // RL auto-spectate + first-kickoff camera wiring REMOVED 2026-08 (the camera automation is gone).
   // Pause/resume now lives in the scorecard (scorecardHTML + wireScorecard) — see .js-rl-pause.
   // Enable/disable the animated replay transitions (shutter-slam wipes + Brazil flag) on the overlays.
+  const eeTog = el('chk-rl-easter-eggs');
+  if (eeTog && !eeTog._rlWired) { eeTog._rlWired = true; eeTog.addEventListener('change', function () { send('set_rl_easter_eggs', { on: this.checked }); }); }
   const rtTog = el('chk-rl-replay-transitions');
   if (rtTog && !rtTog._rlWired) {
     rtTog._rlWired = true;
@@ -26121,6 +26603,7 @@ function applyRlSceneAuto(data) {
   const hEn = el('chk-rl-hide-ui'); if (hEn && document.activeElement !== hEn) hEn.checked = !!(data && data.rlHudHidden);
   const rtOn = (data && data.rlReplayTransitions) !== false;
   const rtEn = el('chk-rl-replay-transitions'); if (rtEn && document.activeElement !== rtEn) rtEn.checked = rtOn;
+  const eeEn = el('chk-rl-easter-eggs'); if (eeEn && document.activeElement !== eeEn) eeEn.checked = !!(data && data.rlEasterEggs);
   const rtSel = el('sel-replay-style'); if (rtSel) rtSel.disabled = !rtOn;
   const srEn = el('chk-rl-sponsor-roll'); if (srEn && document.activeElement !== srEn) srEn.checked = !!(data && data.rlSponsorRoll);
   const wtEn = el('chk-worlds-ticker'); if (wtEn && document.activeElement !== wtEn) wtEn.checked = (data && data.worldsTicker) !== false;
@@ -26268,7 +26751,7 @@ function applySceneControl(obs) {
     } else {
       btn.disabled = true;
       btn.style.opacity = '0.45';
-      btn.title = sceneName ? 'Connect to OBS to use' : 'No scene mapped (Apps > Streaming software)';
+      btn.title = sceneName ? 'Connect to OBS to use' : 'No scene picked (Apps > Streaming software > Scene for each moment)';
     }
     btnWrap.appendChild(btn);
   });
@@ -26285,7 +26768,7 @@ function applySceneControl(obs) {
   if (hint) {
     hint.textContent = !connected
       ? 'Not connected to OBS. Connect it under Apps > Streaming software.'
-      : (anyMapped ? '' : 'No scenes mapped yet. Set them under Apps > Streaming software.');
+      : (anyMapped ? '' : 'No scenes picked yet. Pick them under Apps > Streaming software > Scene for each moment.');
   }
 }
 
@@ -26442,6 +26925,7 @@ el('check-obs-autoreplay')?.addEventListener('change', () => send('set_obs_setti
 el('check-obs-kickoff')?.addEventListener('change', () => send('set_obs_settings', getObsPayload()));
 el('select-obs-kickoff-scene')?.addEventListener('change', () => send('set_obs_settings', getObsPayload()));
 el('check-commercial-auto-return')?.addEventListener('change', function () { send('set_commercial_auto_return', { enabled: this.checked }); });
+document.querySelectorAll('#sw-scene-roles select[data-scene-key]').forEach((sel) => sel.addEventListener('change', () => send('set_obs_settings', getObsPayload())));
 
 el('btn-obs-test')?.addEventListener('click', () => {
   send('set_obs_settings', getObsPayload());
@@ -26638,28 +27122,43 @@ function renderIntegrationStore(data) {
                    !swS.enabled ? 'Off' : swS.connected ? swName + ' connected' : swName + ' not reachable') ? 1 : 0;
   on += set('twitch', tw.connected ? 'on' : 'off', tw.connected ? 'Connected' : 'Not connected') ? 1 : 0;
   const sggOk = !!(sgg.hasToken && (sgg.lastSyncAt || sgg.selectedEvent));
-  on += set('startgg', sgg.hasToken ? (sggOk ? 'on' : 'warn') : 'off', sgg.hasToken ? (sggOk ? 'Connected' : 'Token saved') : 'No token') ? 1 : 0;
+  const sggFail = !!(sgg.hasToken && sgg.lastError && !sgg.connected);
+  on += set('startgg', sgg.hasToken ? (sggOk && !sggFail ? 'on' : 'warn') : 'off',
+                       sgg.hasToken ? (sggFail ? 'Sync failing' : sggOk ? 'Connected' : 'Token saved') : 'No token') ? 1 : 0;
   on += set('challonge', ch.hasKey ? (ch.connected ? 'on' : 'warn') : 'off',
                          ch.hasKey ? (ch.connected ? 'Connected' : 'Key saved') : 'No key') ? 1 : 0;
   on += set('nxgen', nx.hasKey ? (nx.connected ? 'on' : 'warn') : 'off',
                      nx.hasKey ? (nx.connected ? 'Connected' : 'Key saved') : 'No key') ? 1 : 0;
   on += set('faceit', fc.hasKey ? (fc.connected ? 'on' : 'warn') : 'off',
                       fc.hasKey ? (fc.connected ? 'Connected' : 'Key saved') : 'No key') ? 1 : 0;
-  on += set('challengermode', cm.hasKey ? 'on' : 'off', cm.hasKey ? 'Key saved' : 'No key') ? 1 : 0;
+  on += set('challengermode', cm.hasKey ? (cm.connected ? 'on' : 'warn') : 'off',
+                              cm.hasKey ? (cm.connected ? 'Connected' : (cm.lastError ? 'Sync failing' : 'Key saved')) : 'No key') ? 1 : 0;
   on += set('sheets', sh.hasKey ? (sh.connected ? 'on' : 'warn') : 'off',
                       sh.hasKey ? (sh.connected ? 'Connected' : 'Key saved') : 'No key') ? 1 : 0;
   const rt = data.riot || {};
-  on += set('riot', rt.hasKey ? (rt.lastError ? 'warn' : 'on') : 'off',
-                    rt.hasKey ? (rt.lastError ? 'Key rejected' : 'Key saved') : 'No key') ? 1 : 0;
+  // A development key stops working 24 hours after it was made; we only know when it was pasted.
+  const rtAgeH = rt.keySavedAt ? (Date.now() - Date.parse(rt.keySavedAt)) / 3600000 : 0;
+  const rtExpired = rt.keyKind === 'development' && rtAgeH >= 24;
+  const rtSt = !rt.hasKey ? 'off' : (rt.lastError || rtExpired || !rt.lastOkAt) ? 'warn' : 'on';
+  const rtTxt = !rt.hasKey ? 'No key' : rt.lastError ? 'Key rejected' : rtExpired ? 'Development key expired'
+    : !rt.lastOkAt ? 'Key saved, not tested'
+    : rt.keyKind === 'development' && rt.keySavedAt ? 'Key works (' + Math.max(0, Math.floor(24 - rtAgeH)) + ' h left)' : 'Key works';
+  on += set('riot', rtSt, rtTxt) ? 1 : 0;
   on += set('rl',  data.rlConnected ? 'on' : 'off', data.rlConnected ? 'Connected' : 'Waiting for game') ? 1 : 0;
   on += set('cs2', (data.csgo && data.csgo.connected) ? 'on' : 'off',
                    (data.csgo && data.csgo.connected) ? 'Connected' : 'Waiting for game') ? 1 : 0;
   const sd = !!(data.streamdeck && data.streamdeck.connected);
-  on += set('streamdeck', sd ? 'on' : 'off', sd ? 'Connected' : 'Not installed') ? 1 : 0;
+  if (sd) window._sdSeen = true;
+  on += set('streamdeck', sd ? 'on' : (window._sdSeen ? 'warn' : 'off'), sd ? 'Connected' : (window._sdSeen ? 'Disconnected' : 'Not connected')) ? 1 : 0;
+  // Valorant only ever arrives through the Overwolf relay: say whether a relay is reporting at all.
+  const valRelay = Object.values((data.gameRelay && data.gameRelay.relays) || {}).some((r) => r && r.game === 'val' && Date.now() - r.lastSeen < 30000);
+  const vl = data.valorant || {};
+  on += set('valorant', vl.connected ? 'on' : (valRelay ? 'warn' : 'off'), vl.connected ? 'Relay live' : (valRelay ? 'Relay running, no match' : 'No relay')) ? 1 : 0;
+  on += set('lol', (data.lol && data.lol.connected) ? 'on' : 'off', (data.lol && data.lol.connected) ? 'Connected' : 'Waiting for League') ? 1 : 0;
   const dt = data.dota || {};
   on += set('dota2', dt.connected ? 'on' : 'off', dt.connected ? 'Connected' : (dt.cfgPath ? 'Waiting for game' : 'Not set up')) ? 1 : 0;
   const sdStatus = el('streamdeck-conn-status');
-  if (sdStatus) sdStatus.textContent = sd ? 'Plugin connected — keys are live.' : 'Plugin not connected.';
+  if (sdStatus) sdStatus.textContent = sd ? 'Plugin connected — keys are live.' : (window._sdSeen ? 'The plugin was connected and dropped: the keys do nothing until the Elgato app reconnects.' : 'Plugin not connected.');
   const count = el('int-strip-count');
   if (count) {
     const all = grid.querySelectorAll('.int-card .int-card-status');
@@ -28918,7 +29417,7 @@ if (!localStorage.getItem(DECK_KEY)) {
     { id: deckId(), type: 'view', target: 'scoreboard', label: 'Scoreboard', color: '#3b82f6' },
     { id: deckId(), type: 'trigger', target: 'breakScreen', label: 'Countdown', color: '#f59e0b' },
     { id: deckId(), type: 'trigger', target: 'winner', label: 'Winner', color: '#22c55e' },
-    { id: deckId(), type: 'trigger', target: 'intro', label: 'Line-up', color: '#22c55e' },
+    { id: deckId(), type: 'trigger', target: 'intro', label: GFX_NAMES.intro, color: '#22c55e' },
   ];
 }
 window._deck = _deck;
@@ -28941,7 +29440,7 @@ function deckFire(b) {
   else if (b.type === 'countdown') { send('set_break', { visible: true, seconds: Math.max(1, b.hold || 60), title: b.label || 'STARTING SOON' }); }
 }
 
-const DECK_ICONS = { scene: '▦', trigger: '✦', view: '▣', audio: '♪', source: '▥', playout: '▶', flow: '⚡', countdown: '⏱' };
+const DECK_ICONS = { scene: '▦', trigger: '✦', view: '▣', audio: '♪', source: '▥', playout: '▶', flow: '↯', countdown: '◷' };
 function deckTargetLabel(b) {
   if (b.type === 'scene') return b.target || '(no scene)';
   if (b.type === 'trigger') { const m = (typeof BB_TRIGGER_LABELS !== 'undefined' && BB_TRIGGER_LABELS[b.target]) || b.target; return m; }
@@ -29211,7 +29710,10 @@ function gfxSetPathVal(obj, dotted, val) {
   for (let i = 0; i < parts.length - 1; i++) { if (o[parts[i]] == null) o[parts[i]] = {}; o = o[parts[i]]; }
   o[parts[parts.length - 1]] = val;
 }
-const GFX_KEY2TRIG = { break: 'breakScreen', winner: 'winner', intro: 'intro', veto: 'veto', spotlight: 'watchlist' };
+// On-air tile key -> its Go Live trigger. Teams to Watch is the full-screen board on gfx.html's 'spotlight'
+// layer; the Player Spotlight tile is the in-game HUD's own overlay (set_spotlight) and must never map here:
+// it put the full-screen board over everything and then could not take it down.
+const GFX_KEY2TRIG = { break: 'breakScreen', winner: 'winner', intro: 'intro', veto: 'veto', watchlist: 'watchlist' };
 
 el('credits-pull-shifts')?.addEventListener('click', () => {
   const chosen = el('credits-shift-event')?.value || '';
@@ -29280,20 +29782,22 @@ function syncCreditsShiftEventSelect() {
   if (prev && (slugs.includes(prev) || prev === '__none__')) sel.value = prev;   // keep the producer's choice
   else if (activeSlug) sel.value = activeSlug;                                    // default to the linked event
 }
-// Punch-up graphics: only one of these can be live at a time — showing one auto-hides whichever
-// other one is live. Casters, Ticker, Sponsor Banner and Teams to Watch are NOT in this set — they
-// run as independent, persistent overlays alongside whatever punch-up graphic is showing.
-const GFX_ONAIR_EXCLUSIVE = new Set(['break', 'winner', 'intro', 'matchup', 'veto', 'draft', 'bracket', 'upcoming', 'standings', 'spotlight', 'teamspot', 'credits']);
+// Punch-up graphics: the layers of gfx.html, only one live at a time — showing one auto-hides whichever
+// other one is live. Casters, Ticker, Sponsor Banner, Player Spotlight and Team Spotlight are NOT in this
+// set: they are their own overlays and run alongside whatever punch-up graphic is showing. (Team
+// Spotlight used to be here: gfx.html has no layer for it, so it blanked the whole source.)
+const GFX_ONAIR_EXCLUSIVE = new Set(['break', 'winner', 'intro', 'matchup', 'veto', 'draft', 'bracket', 'upcoming', 'standings', 'watchlist', 'credits']);
 // overlay/gfx.html's internal LAYER_MAP names "Upcoming Matches" scene as 'schedule', not
 // 'upcoming' — set_gfx_active needs the LAYER_MAP name or gfx.html shows nothing at all even
 // though this board (correctly) thinks the graphic is live.
-const GFX_ONAIR_SCENE_KEY = { upcoming: 'schedule' };
+const GFX_ONAIR_SCENE_KEY = { upcoming: 'schedule', watchlist: 'spotlight' };
 function onairTrig(key) { return (typeof GOLIVE_TRIGGERS !== 'undefined' ? GOLIVE_TRIGGERS : []).find((t) => t.state === GFX_KEY2TRIG[key]); }
 function onairHide(s) { const trig = onairTrig(s.key); if (trig) send(trig.msg, { visible: false }); else send(s.msg, s.hideData || { visible: false }); }
 function onairShow(s) { const trig = onairTrig(s.key); if (trig) send(trig.msg, trig.show()); else send(s.msg, s.showData || { visible: true }); }
 // Resolve whether a scene is currently on — prefers a custom check() over the dot-path, so scenes
 // like Matchup (detected via gfxActive, not a dedicated .visible flag) work correctly.
 function onairIsOn(s, state) { return s.check ? s.check(state) : !!gfxPathVal(state, s.path); }
+window.onairShow = onairShow; window.onairIsOn = onairIsOn;   // Ctrl+K actions (navsearch.js)
 // Auto-cut OBS — the Graphics top bar's armed "cut to this scene when a graphic goes live" switch.
 // Push Live, the Go-Live triggers and the trigger gear all fire this; every on-air surface has to,
 // or a graphic pushed from one board goes live on gfx.html while OBS stays on the previous scene.
@@ -29320,7 +29824,7 @@ function onairPut(s, on) {
       if (onairIsOn(other, currentState)) { onairHide(other); if (!other.check) gfxSetPathVal(currentState, other.path, false); }
     });
     const liveScene = currentState && currentState.gfxActive;
-    if (liveScene && liveScene !== key) {
+    if (liveScene && liveScene !== key && liveScene !== (GFX_ONAIR_SCENE_KEY[key] || key)) {
       const sm = (typeof window._gfxSceneMeta !== 'undefined') ? window._gfxSceneMeta : {};
       if (sm[liveScene]) gfxHide(liveScene);
     }
@@ -29537,7 +30041,7 @@ function rdActive() {
 let _rdSegs = rdActive().segs;
 let _rdRunning = false, _rdIdx = -1, _rdTimer = null, _rdEditIdx = -1;
 function rdSave() { rdActive().segs = _rdSegs; try { localStorage.setItem(RDS_KEY, JSON.stringify(_rdStore)); } catch {} }
-const RD_TRIGGERS = [['breakScreen', 'Countdown'], ['winner', 'Winner'], ['intro', 'Line-up'], ['spotlight', 'Teams to Watch'], ['veto', 'Map Veto']];
+const RD_TRIGGERS = [['breakScreen', GFX_NAMES.breakScreen], ['winner', GFX_NAMES.winner], ['intro', GFX_NAMES.intro], ['spotlight', GFX_NAMES.spotlight], ['veto', GFX_NAMES.veto]];
 function rdTargetLabel(seg) {
   if (seg.type === 'scene') return seg.target || '(no scene)';
   if (seg.type === 'trigger') return (RD_TRIGGERS.find((t) => t[0] === seg.target) || [, seg.target])[1];
@@ -29568,12 +30072,12 @@ function rdRenderDriver() {
   if (!S.hasSegs) {
     set(posEl, ''); set(curEl, 'No segments yet'); set(nextEl, 'Add scenes, triggers, countdowns below');
     if (backBtn) backBtn.disabled = true;
-    if (goBtn) { goBtn.textContent = 'Start'; goBtn.disabled = true; }
+    if (goBtn) { goBtn.textContent = 'Start'; goBtn.disabled = true; goBtn.title = 'Add a segment first'; }
     if (stopBtn) stopBtn.style.display = 'none';
   } else if (!S.running) {
     set(posEl, `0 / ${S.total}`); set(curEl, 'Ready to start'); set(nextEl, S.next ? `First: ${S.next}` : '');
     if (backBtn) backBtn.disabled = true;
-    if (goBtn) { goBtn.textContent = 'Start'; goBtn.disabled = false; }
+    if (goBtn) { goBtn.textContent = 'Start'; goBtn.disabled = false; goBtn.title = ''; }
     if (stopBtn) stopBtn.style.display = 'none';
   } else {
     set(posEl, `Phase ${S.pos} / ${S.total}`); set(curEl, S.current || 'Segment');
@@ -34120,6 +34624,18 @@ function applyTwitchState(twitch) {
     // Not connected
     if (statusEl) statusEl.innerHTML = '<svg viewBox="0 0 24 24" width="9" height="9" style="vertical-align:middle"><circle cx="12" cy="12" r="12" fill="#f56565"/></svg> Not Connected';
     if (loginPanel) loginPanel.style.display = 'block';
+    // Chat dock: say why there is no chat and offer the fix, rather than 'Connecting...' forever.
+    const chatSt = el('chat-connection-status'), chatLd = el('chat-loading');
+    if (chatSt) chatSt.style.display = 'none';
+    if (chatLd) {
+      chatLd.style.display = 'inline'; chatLd.style.color = '';
+      chatLd.innerHTML = "Twitch isn't connected. <button type=\"button\" class=\"btn btn-sm btn-primary\" data-chat-connect style=\"margin-left:6px;\">Connect</button>";
+      const cb = chatLd.querySelector('[data-chat-connect]');
+      if (cb) cb.addEventListener('click', () => {
+        el('tab-integrations')?.click();
+        setTimeout(() => document.querySelector('.int-card[data-card="twitch"]')?.click(), 30);
+      });
+    }
     if (tokenDisplay) tokenDisplay.style.display = 'none';
 
     ['twitch-eventsub-section', 'twitch-chat-section', 'twitch-stream-section'].forEach(id => {
@@ -34252,7 +34768,12 @@ function renderPredQuickBar(twitch) {
   if (!activeEl || !createEl) return;
 
   const pred = twitch?.predictions?.current;
-  const isActive = pred && (pred.state === 'ACTIVE' || pred.state === 'active');
+  const st = pred ? String(pred.state || '').toUpperCase() : '';
+  // LOCKED is still in progress: voting has closed but the winner has not been declared. Treating
+  // only ACTIVE as live swapped the card back to the Create form, with no Declare Winner or Cancel.
+  const isActive = st === 'ACTIVE' || st === 'LOCKED';
+  const lockBtn = el('btn-qpred-lock');
+  if (lockBtn) lockBtn.style.display = st === 'ACTIVE' ? '' : 'none';
 
   if (isActive) {
     activeEl.style.display = 'block';
@@ -34264,7 +34785,10 @@ function renderPredQuickBar(twitch) {
     if (titleEl) titleEl.textContent = pred.title;
 
     const timerEl = el('qpred-timer');
-    if (timerEl && pred.endsAt) {
+    if (timerEl && st === 'LOCKED') {
+      timerEl.textContent = 'Voting closed: declare the winner';
+      timerEl.style.color = '#fbbf24';
+    } else if (timerEl && pred.endsAt) {
       const secsLeft = Math.max(0, Math.floor((new Date(pred.endsAt) - Date.now()) / 1000));
       if (secsLeft > 0) {
         const m = Math.floor(secsLeft / 60), s = secsLeft % 60;
@@ -34356,9 +34880,24 @@ el('btn-qpred-create')?.addEventListener('click', async () => {
   }
 });
 
-// Prediction quick bar — cancel
+// Prediction quick bar — lock voting now
+el('btn-qpred-lock')?.addEventListener('click', async () => {
+  const btn = el('btn-qpred-lock');
+  btn.disabled = true;
+  try {
+    const r = await fetch('http://127.0.0.1:3000/api/twitch/prediction/lock', { method: 'POST' });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Failed');
+  } catch (err) {
+    showToast('Could not lock the prediction: ' + err.message, '#c53030', 5000);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// Prediction quick bar — cancel (refunds everyone: asks first)
 el('btn-qpred-cancel')?.addEventListener('click', async () => {
   const btn = el('btn-qpred-cancel');
+  if (!await appConfirm('Cancel this prediction? Every viewer gets their points back.', 'Cancel prediction')) return;
   btn.disabled = true;
   try {
     const r = await fetch('http://127.0.0.1:3000/api/twitch/prediction/cancel', { method: 'POST' });
@@ -34973,6 +35512,19 @@ window.alert = function(msg) { showToast(String(msg || ''), '#ef4444'); };
 // getOrCreateWsToken/verifyClient) — fetched once from the HTTP API (same trust boundary
 // as the rest of the control panel's localhost:3000 calls) and cached for reconnects.
 let _wsToken = null;
+// The panel loads while the server process is still starting, so preview iframes pointed at :3000
+// (the bracket preview in index.html, the dashboard live.html frame) can hit ERR_CONNECTION_REFUSED
+// and sit on an error page. The first time the socket opens the server is up: reload them once.
+let _framesRetried = false;
+function retryServerFrames() {
+  if (_framesRetried) return;
+  _framesRetried = true;
+  document.querySelectorAll('iframe[src]').forEach((f) => {
+    const src = f.getAttribute('src') || '';
+    if (/^https?:\/\/(127\.0\.0\.1|localhost):3000\//.test(src)) f.src = src;
+  });
+}
+let _wsRetryMs = 250;
 async function connect() {
   if (!_wsToken) {
     try {
@@ -34984,10 +35536,12 @@ async function connect() {
   ws = new WebSocket(WS_URL + (_wsToken ? ('?token=' + encodeURIComponent(_wsToken)) : ''));
 
   ws.onopen = () => {
+    _wsRetryMs = 250;   // connected: the next drop retries quickly again
     setStatus(true);
     // Identify as the control panel so it isn't counted as a live overlay browser source.
     try { ws.send(JSON.stringify({ type: 'register', role: 'control' })); } catch (e) {}
     send('request_state');
+    retryServerFrames();
     // Heartbeat: prove the RECEIVE direction is alive. A half-open socket can still send
     // (so overlays/commands appear to work) while broadcasts silently stop arriving — which
     // froze the panel. Any inbound message refreshes _lastRx; if none for 25s, force-reconnect.
@@ -35005,6 +35559,10 @@ async function connect() {
     let msg;
     try { msg = JSON.parse(data); } catch { return; }
     if (msg.type === 'pong') return;   // heartbeat reply — nothing else to do
+    // The Event page hears every provider's load answer: one status line for all of them (site-events.js).
+    if (/^(event-result|challonge-result|challengermode-result|nxgen-result|faceit-result|competition_result)$/.test(msg.type) && window.__siteEvents && typeof window.__siteEvents.onProvResult === 'function') {
+      try { window.__siteEvents.onProvResult(msg.type, msg.data || {}); } catch (e) { console.warn('[event hub]', e && e.message); }
+    }
 
     if (msg.type === 'full_state') {
       // Resilient render: a throw in ANY one renderer must NOT blank the rest of the cockpit
@@ -35113,7 +35671,7 @@ async function connect() {
       if (panel && panel.style.display !== 'none' && el('tab-stats-content')?.classList.contains('active')) renderAdProof(msg.data);
     } else if (msg.type === 'lol_draft_status') {
       const s = el('draft-auto-status');
-      if (s && el('draft-game')?.value === 'league') { const d = msg.data || {}; s.textContent = d.status === 'off' ? '' : draftAutoStatusText(d.status, d.detail); }
+      if (s && draftGameOf(currentState) === 'league') { const d = msg.data || {}; s.textContent = d.status === 'off' ? '' : draftAutoStatusText(d.status, d.detail); }
     } else if (msg.type === 'lol_update') {
       applyLolState({ lol: msg.data });    // keep the League connection chip live at the poll rate
     } else if (msg.type === 'apex_update') {
@@ -35360,13 +35918,19 @@ async function connect() {
       const r = el('sheets-result');
       if (r) { r.textContent = msg.data.message || ''; r.style.color = msg.data.ok ? '#9ae6b4' : '#f56565'; }
       if (msg.data.notify && typeof showToast === 'function') showToast(msg.data.message || '', msg.data.ok ? '#22c55e' : '#f56565');
+    } else if (msg.type === 'rl-statsapi-result') {
+      const st = el('rl-statsapi-status');
+      if (st) { st.textContent = msg.data.message || ''; st.style.color = msg.data.ok ? 'var(--good,#48bb78)' : 'var(--danger-2,#f56565)'; st.dataset.result = '1'; }
+      showToast(msg.data.message || '', msg.data.ok ? '#22c55e' : '#f56565', msg.data.ok ? 6000 : 9000);
     } else if (msg.type === 'vmix-result') {
       const elx = el('vmix-result');
       if (elx) { elx.textContent = msg.data.message || ''; elx.style.color = msg.data.ok ? '#9ae6b4' : '#f56565'; }
+      if (msg.data.toast && msg.data.message) showToast(msg.data.message, msg.data.ok ? '#22c55e' : '#f56565', msg.data.ok ? 3000 : 8000);
     } else if (msg.type === 'autofollow-pushed') {
       showToast(msg.data.message || 'Auto-follow updated the match.', '#8b5cf6', 6000);
     } else if (msg.type === 'obs-ensure-result') {
       showToast(msg.data.message || (msg.data.ok ? 'Added to OBS.' : 'OBS error'), msg.data.ok ? '#22c55e' : '#c53030', 6000);
+      if (typeof window.__mxObsAddResult === 'function') window.__mxObsAddResult(msg.data);   // setup guide step 2
       // The BR overlay pack shows the outcome inline too — a toast disappears, and "did the
       // scene build work" is something a producer re-checks while setting up.
       const packSt = el('mlb-pack-status');
@@ -35434,6 +35998,7 @@ async function connect() {
       const d = msg.data || {};
       if (!d.ok) showToast(d.error || 'No camera link for that seat yet.', '#fbbf24', 5000);
       else if (window._tdCamWant === 'watch') { if (d.viewUrl) window.open(d.viewUrl, '_blank', 'noopener,width=960,height=560'); }
+      else if (!d.joinUrl) showToast((d.name || 'This caster') + ' uses their own camera link, so there is no join link to send: they go live through that link. Watch opens it.', '#fbbf24', 7000);
       else {
         const done = () => showToast('Copied. Send it to ' + (d.name || 'them') + ': it opens their camera and mic straight into desk seat ' + d.slot + '.', '#22c55e', 6000);
         try { navigator.clipboard.writeText(d.joinUrl).then(done, () => { customPrompt('Camera link', 'Copy this link', d.joinUrl, 'Close'); }); }
@@ -35446,6 +36011,21 @@ async function connect() {
       const d = msg.data || {};
       const st = el('apex-pg-status'); if (st) st.textContent = d.message || '';
       showToast(d.message || (d.ok ? 'Done.' : 'That did not work.'), d.ok ? '#22c55e' : '#f56565', d.ok ? 5000 : 8000);
+    } else if (msg.type === 'desk-cam-links') {
+      // Tonight > Copy all camera links: one message per seat, ready to paste into the talent chat.
+      const links = ((msg.data && msg.data.links) || []).filter((x) => x && x.ok);
+      if (!links.length) { showToast('Nobody is on the desk yet. Seat your casters first.', '#fbbf24', 5000); return; }
+      const lines = links.map((x) => x.label + ' - ' + (x.name || '') + ': ' + (x.joinUrl || ('uses their own camera link (' + (x.viewUrl || '') + ')')));
+      const text = lines.join('\n');
+      const done = () => showToast('Copied ' + links.length + ' camera link' + (links.length === 1 ? '' : 's') + '. Paste them into your talent chat: each opens that caster\'s camera and mic straight into their seat.', '#22c55e', 7000);
+      try { navigator.clipboard.writeText(text).then(done, () => customPrompt('Camera links', 'Copy these links', text, 'Close')); }
+      catch (er) { customPrompt('Camera links', 'Copy these links', text, 'Close'); }
+    } else if (msg.type === 'desk-cam-saved') {
+      const d = msg.data || {};
+      if (!d.ok) showToast(d.error || 'Could not save that camera link.', '#f56565', 6000);
+      else showToast(d.kind === 'room' ? (d.name || 'The caster') + ' is back on the desk room.'
+        : d.kind === 'vdo' ? (d.name || 'The caster') + ' now uses their own VDO.Ninja ' + (d.room ? 'room ' + d.room : 'link') + ' (stream ' + d.streamId + '). The desk overlay, Cam link, Watch and the monitor follow it.'
+        : (d.name || 'The caster') + ' now uses their own camera link on the desk overlay.', '#22c55e', 6000);
     } else if (msg.type === 'site-event-result') {
       if (window.__siteEvents) window.__siteEvents.onResult(msg.data || {});
     } else if (msg.type === 'site-event-action-result') {
@@ -35618,7 +36198,10 @@ async function connect() {
   ws.onclose = () => {
     setStatus(false);
     clearInterval(_hbTimer);
-    setTimeout(connect, 3000);
+    // Quick retries first: at launch the panel opens before the server is listening, and a flat
+    // 3s wait added up to 3s of "disconnected" after the server was already up. Backs off to 3s.
+    setTimeout(connect, _wsRetryMs);
+    _wsRetryMs = Math.min(3000, Math.round(_wsRetryMs * 1.7));
   };
 
   ws.onerror = () => ws.close();
@@ -36055,25 +36638,39 @@ el('minigame-auto-type')?.addEventListener('change', function() {
 });
 
 // ── Auto-prediction settings ────────────────────────────────────────────────
-el('btn-save-pred-settings')?.addEventListener('click', () => {
+// Saved on change (a tick that was never saved used to be lost, and the next state update unticked
+// it). While a save is pending, populateTwitchGameSettings leaves these fields alone.
+let _predAutoDirty = false, _predAutoTimer = null;
+function savePredAutoSettings(btn) {
+  clearTimeout(_predAutoTimer); _predAutoTimer = null;
   const autoCreate = el('pred-auto-create')?.checked ?? false;
   const template   = el('pred-auto-template')?.value || 'teams';
   const cooldown   = parseMmss(el('pred-auto-cooldown')?.value) * 1000; // MM:SS → ms
-  const btn = el('btn-save-pred-settings');
-  const orig = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = 'Saving…';
-  fetch('http://127.0.0.1:3000/api/twitch/prediction/settings', {
+  const orig = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+  return fetch('http://127.0.0.1:3000/api/twitch/prediction/settings', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ autoCreate, template, cooldown })
   })
   .then(r => r.json())
   .then(d => {
-    btn.textContent = d.error ? '✗ Error' : '✓ Saved';
-    setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 1800);
+    if (!d.error) _predAutoDirty = false;
+    else if (!btn && typeof showToast === 'function') showToast('Auto-prediction settings not saved: ' + d.error, '#f56565', 6000);
+    if (btn) { btn.textContent = d.error ? '✗ Error' : '✓ Saved'; setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 1800); }
   })
-  .catch(() => { btn.textContent = '✗ Failed'; btn.disabled = false; });
+  .catch(() => {
+    if (btn) { btn.textContent = '✗ Failed'; btn.disabled = false; }
+    else if (typeof showToast === 'function') showToast('Auto-prediction settings not saved: the app server did not answer.', '#f56565', 6000);
+  });
+}
+el('btn-save-pred-settings')?.addEventListener('click', () => savePredAutoSettings(el('btn-save-pred-settings')));
+['pred-auto-create', 'pred-auto-template', 'pred-auto-cooldown'].forEach((id) => {
+  el(id)?.addEventListener('change', () => {   // the voting window saves when the field is left, not mid-typing
+    _predAutoDirty = true;
+    clearTimeout(_predAutoTimer);
+    _predAutoTimer = setTimeout(() => savePredAutoSettings(null), 150);
+  });
 });
 
 // ── Prediction overlay display settings ─────────────────────────────────────
@@ -36212,7 +36809,7 @@ el('btn-save-minigame-settings')?.addEventListener('click', () => {
 // ── Populate Twitch Games settings from state ───────────────────────────────
 function populateTwitchGameSettings(twitch) {
   const ps = twitch?.predictions?.settings || {};
-  if (el('pred-auto-create'))    el('pred-auto-create').checked  = !!ps.autoCreate;
+  if (el('pred-auto-create') && !_predAutoDirty) el('pred-auto-create').checked = !!ps.autoCreate;
   // Last auto-prediction outcome (why it did / didn't fire on the last match start/end).
   const _la = twitch?.predictions?.lastAuto;
   const _laEl = el('pred-auto-status');
@@ -36224,8 +36821,10 @@ function populateTwitchGameSettings(twitch) {
       _laEl.style.display = '';
     } else { _laEl.style.display = 'none'; }
   }
-  if (el('pred-auto-template'))  el('pred-auto-template').value  = ps.template  || 'teams';
-  if (el('pred-auto-cooldown'))  el('pred-auto-cooldown').value  = formatMmss(Math.round((ps.cooldown ?? 300000) / 1000));
+  if (!_predAutoDirty) {
+    if (el('pred-auto-template'))  el('pred-auto-template').value  = ps.template  || 'teams';
+    if (el('pred-auto-cooldown') && document.activeElement !== el('pred-auto-cooldown')) el('pred-auto-cooldown').value = formatMmss(Math.round((ps.cooldown ?? 300000) / 1000));
+  }
   const loopSecs = ps.overlayLoop ?? 30;
   const isLoop = loopSecs > 0;
   if (el('pred-display-loop'))  el('pred-display-loop').checked  = isLoop;
@@ -36937,20 +37536,21 @@ async function _adPost(url, body, okMsg, color) {
     if (body) { opts.headers = { 'Content-Type': 'application/json' }; opts.body = JSON.stringify(body); }
     const r = await fetch('http://127.0.0.1:3000' + url, opts);
     const j = await r.json().catch(() => ({}));
-    if (r.ok && j.success) showToast(okMsg, color, 4000);
-    else {
-      const msg = String(j.error || 'request failed');
-      showToast(/twitch/i.test(msg) ? msg + (/not connected/i.test(msg) ? '. Connect it under Apps > Twitch.' : '') : 'Twitch: ' + msg, '#c53030', 5000);
-    }
-  } catch (err) { showToast('Twitch request failed: ' + err.message, '#c53030', 5000); }
+    if (r.ok && j.success) { showToast(okMsg, color, 4000); return true; }
+    const msg = String(j.error || 'request failed');
+    showToast(/twitch/i.test(msg) ? msg + (/not connected/i.test(msg) ? '. Connect it under Apps > Twitch.' : '') : 'Twitch: ' + msg, '#c53030', 5000);
+    return false;
+  } catch (err) { showToast('Twitch request failed: ' + err.message, '#c53030', 5000); return false; }
 }
 let _adLocalTimer = null;
-el('tb-ad-play')?.addEventListener('click', () => {
+el('tb-ad-play')?.addEventListener('click', async () => {
   if (!adsAreEnabled()) { showToast('Ads are turned off', '#c53030', 3000); closeAdMenu(); return; }
   const sel = el('tb-ad-length'); const length = parseInt(sel?.value) || 30;
   const label = (sel && sel.selectedOptions[0]) ? sel.selectedOptions[0].textContent : (length + 's');
-  // Start a client-side countdown immediately so the chip updates without waiting for EventSub.
-  // The EventSub twitch_ad_break handler will overwrite _adState with the accurate endsAt if it fires.
+  // Only once Twitch has taken it: the chip used to count down "Ad Break" for an ad that failed.
+  if (!await _adPost('/api/twitch/ad/run', { length }, `Running a ${label} Twitch ad break`, '#9147ff')) return;
+  // Client-side countdown so the chip updates without waiting for EventSub; the EventSub
+  // twitch_ad_break handler overwrites _adState with the accurate endsAt if it fires.
   _adState.adBreak = true;
   _adState.adBreakEndsAt = Date.now() + length * 1000;
   renderAdChip();

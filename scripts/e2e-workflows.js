@@ -1,5 +1,5 @@
 'use strict';
-// Plain-node end-to-end harness for the running NE Broadcast Suite server.
+// Plain-node end-to-end harness for the running Broadcast Studio server.
 // Run:  node scripts/e2e-workflows.js   (the app must be running; it restores every value it changes)
 // Protocol (server.js):
 //   WS  ws://localhost:3001  — client sends {type, data}; server broadcasts {type:'full_state', data:{...state}}

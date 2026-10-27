@@ -1,232 +1,136 @@
 <!DOCTYPE html>
 <html>
-<!-- NE Broadcast Suite — Overwolf GEP relay for Overwatch (game id 10844),
-     Marvel Rivals (game id 24890) and Valorant (game id 21640).
-     Load as an unpacked extension in the Overwolf client on the PC running the game:
-     Overwolf settings > About > Development options > Load unpacked extension.
-     Set SUITE_BASE below to the PC running NE Broadcast Suite.
-     NOTE (Marvel Rivals): GEP reads the LOCAL client, so this PC must be in the
-     match (player or coach seat). ult_charge is teammates-only per NetEase policy. -->
+<!-- Broadcast Studio Relay — background page. Reads Overwolf's Game Events Provider for the running
+     game and posts it to Broadcast Studio: to this PC's app (127.0.0.1:3000), or to the app's relay
+     listener on another PC with a pairing code. Game logic lives in relay-core.js; the settings window
+     (settings.html) talks to this page through window.relay. -->
 <head><meta charset="utf-8"><title>NE Relay</title></head>
 <body>
+<script src="relay-core.js"></script>
 <script>
-// Where NE Broadcast Suite is running (port 3000). localhost if it's the same PC.
-var SUITE_BASE = 'http://127.0.0.1:3000';
+'use strict';
+var VERSION = '0.3.0';
+var CONFIG_KEY = 'ne-relay-config', ID_KEY = 'ne-relay-id';
 
-// Per-game relay config, keyed by Overwolf game class id.
-var GAMES = {
-  10844: {  // Overwatch
-    url: SUITE_BASE + '/api/ow-gep',
-    features: ['gep_internal', 'game_info', 'match_info', 'kill', 'death', 'assist', 'roster']
-  },
-  24890: {  // Marvel Rivals
-    url: SUITE_BASE + '/api/mr-gep',
-    features: ['gep_internal', 'match_info', 'game_info']
-  },
-  21640: {  // Valorant — feature names taken from Overwolf's Valorant GEP docs, not guessed.
-    url: SUITE_BASE + '/api/val-gep',
-    features: ['gep_internal', 'me', 'game_info', 'match_info', 'kill', 'death']
-  }
-  // R6_TODO — Rainbow Six Siege. The suite side is built and live at /api/r6-gep; this entry is all
-  // that remains. Two values must be confirmed against Overwolf's own docs rather than guessed:
-  //   1. the R6 game class id (the numeric key below), and
-  //   2. the exact feature names R6 exposes.
-  // Then uncomment this block AND add the same class id to manifest.json > game_targeting.game_ids
-  // and the GameLaunch launch_events list, or Overwolf will never start the relay for R6.
-  //
-  // , <R6_CLASS_ID>: {
-  //     url: SUITE_BASE + '/api/r6-gep',
-  //     features: ['gep_internal', 'game_info', 'match_info', 'roster', 'kill', 'death']
-  //   }
-};
-
-// R6_TODO — when the R6 entry above is enabled, normalise its GEP payload into the shape
-// /api/r6-gep documents ({ roster, map, game_mode, match_id, round, score:{a,b}, side, operators,
-// events }) inside onInfo/onEvents, the same way Overwatch and Rivals are handled below. Keeping
-// the mapping in the relay means the suite endpoint never changes when Overwolf renames a field.
-var activeGame = null;      // class id of the running game (key into GAMES)
-var pendingEvents = [];
-var dirty = false;
-
-function freshBuf() {
-  return { roster: {}, map: null, game_mode: null, game_type: null, game_state: null,
-           match_id: null, scene: null, match_outcome: null,
-           banned_characters: [], selected_character: null,
-           player_stats: null, objective_progress: null,
-           // Valorant
-           scoreboard: {}, round_number: null, round_phase: null, match_score: null,
-           team: null, observing: null, pseudo_match_id: null };
+function loadConfig() {
+  try { return RelayCore.normalizeConfig(JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}')); }
+  catch (e) { return RelayCore.normalizeConfig({}); }
 }
-var stateBuf = freshBuf();
+function relayId() {
+  var id = localStorage.getItem(ID_KEY);
+  if (!id) { id = 'r' + Math.random().toString(36).slice(2, 10); localStorage.setItem(ID_KEY, id); }
+  return id;
+}
+var config = loadConfig();
+var pcName = localStorage.getItem('ne-relay-name') || '';
+var session = null;          // RelayCore.Session for the running game, or null
+var status = { game: '', gameName: '', features: 'idle', lastPostAt: 0, lastOkAt: 0, lastError: '', posts: 0, fails: 0,
+               suite: '', suiteVersion: '', lastHelloAt: 0 };
 
-// GEP delivers most structured values as JSON strings — decode when they look like JSON.
-function parseMaybeJson(v) {
-  if (typeof v !== 'string') return v;
-  var s = v.trim();
-  if (s && (s[0] === '{' || s[0] === '[')) { try { return JSON.parse(s); } catch (e) {} }
-  return v;
+// ── Sending ────────────────────────────────────────────────────────────────────────────────────
+function send(url, opts) {
+  var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  var t = ctl ? setTimeout(function () { ctl.abort(); }, 4000) : null;
+  if (ctl) opts.signal = ctl.signal;
+  return fetch(url, opts).then(function (r) {
+    if (t) clearTimeout(t);
+    return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; });
+  }, function (e) { if (t) clearTimeout(t); throw e; });
 }
 
-function post() {
-  if (!activeGame || (!dirty && !pendingEvents.length)) return;
-  var roster = Object.keys(stateBuf.roster).map(function (k) { return stateBuf.roster[k]; });
-  var body;
-  if (activeGame === 21640) {
-    // Valorant: the suite wants `scoreboard` (live) and `roster` (agent select) as arrays, plus
-    // the raw match_info values it normalises in backend/integrations/valorant-gep.js.
-    var board = Object.keys(stateBuf.scoreboard).map(function (k) { return stateBuf.scoreboard[k]; });
-    body = { scoreboard: board, roster: roster, map: stateBuf.map,
-      round_number: stateBuf.round_number, round_phase: stateBuf.round_phase,
-      match_score: stateBuf.match_score, team: stateBuf.team, observing: stateBuf.observing,
-      game_mode: stateBuf.game_mode, match_outcome: stateBuf.match_outcome,
-      pseudo_match_id: stateBuf.pseudo_match_id, events: pendingEvents };
-  } else if (activeGame === 10844) {
-    body = { roster: roster, map: stateBuf.map, game_mode: stateBuf.game_mode,
-      game_state: stateBuf.game_state, match_outcome: stateBuf.match_outcome, events: pendingEvents };
-  } else {
-    body = { roster: roster, map: stateBuf.map, game_mode: stateBuf.game_mode,
-      game_type: stateBuf.game_type, match_id: stateBuf.match_id, scene: stateBuf.scene,
-      match_outcome: stateBuf.match_outcome, banned_characters: stateBuf.banned_characters,
-      selected_character: stateBuf.selected_character, player_stats: stateBuf.player_stats,
-      objective_progress: stateBuf.objective_progress, events: pendingEvents };
-  }
-  pendingEvents = []; dirty = false;
-  try {
-    fetch(GAMES[activeGame].url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      .catch(function () {});
-  } catch (e) {}
-}
-setInterval(post, 1500);   // steady relay cadence; events also ride the next tick
-
-function takeRosterKey(k, v) {
-  var p = parseMaybeJson(v);
-  if (p && typeof p === 'object' && (p.player_name || p.hero_name || p.name || p.character_name)) {
-    stateBuf.roster[k] = p; dirty = true;
-  }
-}
-
-function onInfo(info) {
-  try {
-    var d = info && (info.info || info);
-    if (activeGame === 21640) {
-      // Valorant: everything useful rides under match_info. Key names are documented at
-      // overwolf.github.io/api/live-game-data/supported-games/valorant — scoreboard_N, roster_N
-      // and match_score all arrive as JSON strings.
-      var vmi = d.match_info || {};
-      Object.keys(vmi).forEach(function (k) {
-        if (/^scoreboard_[0-9]+$/.test(k)) {
-          var sp = parseMaybeJson(vmi[k]);
-          if (sp && typeof sp === 'object' && sp.name) { stateBuf.scoreboard[k] = sp; dirty = true; }
-          return;
-        }
-        if (/^roster_[0-9]+$/.test(k)) return takeRosterKey(k, vmi[k]);
-        var vv = vmi[k];
-        switch (k) {
-          case 'map':             stateBuf.map = String(vv); dirty = true; break;
-          case 'round_number':    stateBuf.round_number = parseInt(vv, 10) || 0; dirty = true; break;
-          case 'round_phase':     stateBuf.round_phase = String(vv); dirty = true; break;
-          case 'match_score':     stateBuf.match_score = parseMaybeJson(vv); dirty = true; break;
-          case 'team':            stateBuf.team = String(vv); dirty = true; break;
-          case 'observing':       stateBuf.observing = String(vv); dirty = true; break;
-          case 'game_mode':       stateBuf.game_mode = String(vv); dirty = true; break;
-          case 'match_outcome':   stateBuf.match_outcome = String(vv); dirty = true; break;
-          case 'pseudo_match_id': stateBuf.pseudo_match_id = String(vv); dirty = true; break;
-          // `score` is {won,lost} from the LOCAL player's point of view; match_score carries the
-          // same rounds per team index, which is what a scoreboard needs. Not relayed.
-        }
-      });
-      if (d.game_info && d.game_info.scene) { stateBuf.scene = String(d.game_info.scene); dirty = true; }
-      return;
-    }
-    if (activeGame === 24890) {
-      // Marvel Rivals: everything rides under match_info / game_info.
-      var mi = d.match_info || {};
-      Object.keys(mi).forEach(function (k) {
-        if (/^roster_\d+$/.test(k)) return takeRosterKey(k, mi[k]);
-        var v = mi[k];
-        switch (k) {
-          case 'map':               stateBuf.map = String(v); dirty = true; break;
-          case 'game_mode':         stateBuf.game_mode = String(v); dirty = true; break;
-          case 'game_type':         stateBuf.game_type = String(v); dirty = true; break;
-          case 'match_id':          stateBuf.match_id = String(v); dirty = true; break;
-          case 'match_outcome':     stateBuf.match_outcome = String(v); dirty = true; break;
-          case 'banned_characters': {
-            var bans = parseMaybeJson(v);
-            if (bans) { stateBuf.banned_characters = Array.isArray(bans) ? bans : [bans]; dirty = true; }
-            break;
-          }
-          case 'selected_character': stateBuf.selected_character = parseMaybeJson(v); dirty = true; break;
-          case 'player_stats':       stateBuf.player_stats = parseMaybeJson(v); dirty = true; break;
-          case 'objective_progress': stateBuf.objective_progress = parseMaybeJson(v); dirty = true; break;
-          // ability_cooldown_X / additional_ability_cd_X are local-player-only — not relayed.
-        }
-      });
-      if (d.game_info && d.game_info.scene) { stateBuf.scene = String(d.game_info.scene); dirty = true; }
-      return;
-    }
-    // Overwatch (original behaviour)
-    if (d.match_info) {
-      if (d.match_info.map) { stateBuf.map = String(d.match_info.map); dirty = true; }
-      if (d.match_info.match_outcome) { stateBuf.match_outcome = String(d.match_info.match_outcome); dirty = true; }
-    }
-    if (d.game_info) {
-      if (d.game_info.game_mode) { stateBuf.game_mode = String(d.game_info.game_mode); dirty = true; }
-      if (d.game_info.game_state) { stateBuf.game_state = String(d.game_info.game_state); dirty = true; }
-    }
-    if (d.roster) {
-      // roster arrives as roster_0..roster_11 keys holding JSON strings
-      Object.keys(d.roster).forEach(function (k) { takeRosterKey(k, d.roster[k]); });
-    }
-  } catch (e) {}
-}
-
-function onEvents(e) {
-  try {
-    ((e && e.events) || []).forEach(function (ev) {
-      var n = String(ev.name || '').toLowerCase();
-      if (['match_start', 'match_end', 'round_start', 'round_end'].indexOf(n) > -1) {
-        if (n === 'match_start' || n === 'round_start') stateBuf.match_outcome = null;
-        if (n === 'match_end' || n === 'match_start') {   // fresh lobby next map
-          stateBuf.roster = {};
-          stateBuf.scoreboard = {};
-          // bans are drafted pre-map (BEFORE match_start fires) — only clear once the map ends
-          if (n === 'match_end') stateBuf.banned_characters = [];
-        }
-        pendingEvents.push(n); dirty = true;
-      } else if (activeGame === 21640 && ['spike_planted', 'spike_defused', 'spike_detonated'].indexOf(n) > -1) {
-        pendingEvents.push(n); dirty = true;
-      } else if (n === 'kill_feed' && activeGame === 21640) {
-        pendingEvents.push({ name: 'kill_feed', data: parseMaybeJson(ev.data) || {} });
-        dirty = true;
-      } else if (n === 'kill_feed' && activeGame === 24890) {
-        var kf = parseMaybeJson(ev.data) || {};
-        pendingEvents.push({ name: 'kill_feed', data: { attacker: kf.attacker || null, victim: kf.victim || null } });
-        dirty = true;
-      }
-      // kill/death/assist counters are local-player-only — not relayed.
-    });
-  } catch (e2) {}
-}
-
-function setFeatures() {
-  if (!activeGame) return;
-  overwolf.games.events.setRequiredFeatures(GAMES[activeGame].features, function (r) {
-    if (!r || r.status !== 'success') setTimeout(setFeatures, 3000);   // game still loading — retry
+function postTick() {
+  if (!session) return;
+  var body = session.take();
+  if (!body) return;
+  var tgt = RelayCore.target(config, session.game.key);
+  if (!tgt) { status.lastError = 'Set the address and pairing code in the relay window.'; return; }
+  var headers = { 'Content-Type': 'application/json', 'X-NE-Relay-Id': relayId() };
+  Object.keys(tgt.headers).forEach(function (k) { headers[k] = tgt.headers[k]; });
+  status.lastPostAt = Date.now();
+  send(tgt.url, { method: 'POST', headers: headers, body: JSON.stringify(body) }).then(function (r) {
+    if (r.status === 200) { status.posts++; status.lastOkAt = Date.now(); status.lastError = ''; }
+    else { status.fails++; status.lastError = r.status === 403 ? 'Wrong pairing code.' : ('The app answered ' + r.status + '.'); }
+  }, function () {
+    status.fails++;
+    status.lastError = config.mode === 'lan' ? 'Cannot reach ' + config.host + ':' + config.port + '. Is the relay listener on in the app?' : 'Cannot reach Broadcast Studio on this PC. Is it running?';
   });
 }
+setInterval(postTick, 1000);
 
+// Heartbeat: the app lists every relay with its game and when it last reported.
+function hello(cfg) {
+  var h = RelayCore.helloTarget(cfg || config);
+  if (!h) return Promise.resolve({ ok: false, error: 'Set the address and pairing code first.' });
+  var payload = { code: h.code, relayId: relayId(), version: VERSION, game: session ? session.game.key : '', name: pcName };
+  return send(h.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).then(function (r) {
+    if (r.status === 200 && r.body && r.body.ok) return { ok: true, app: r.body.app || 'Broadcast Studio', version: r.body.version || '' };
+    return { ok: false, error: r.status === 403 ? 'Wrong pairing code.' : ('The app answered ' + r.status + '.') };
+  }, function () {
+    return { ok: false, error: (cfg || config).mode === 'lan' ? 'No answer from that address. Check the IP, the port and that the relay listener is on.' : 'Broadcast Studio is not running on this PC.' };
+  });
+}
+function heartbeat() {
+  hello().then(function (r) {
+    status.lastHelloAt = Date.now();
+    status.suite = r.ok ? 'connected' : 'unreachable';
+    status.suiteVersion = r.ok ? r.version : '';
+    if (!r.ok) status.lastError = r.error;
+  });
+}
+setInterval(heartbeat, 10000);
+setTimeout(heartbeat, 500);
+
+// ── Game events ────────────────────────────────────────────────────────────────────────────────
+function setFeatures() {
+  if (!session) return;
+  var want = session.game;
+  overwolf.games.events.setRequiredFeatures(want.features, function (r) {
+    if (!session || session.game !== want) return;
+    if (r && r.success !== false && r.status !== 'error') { status.features = 'ready'; return; }
+    status.features = 'waiting';
+    setTimeout(setFeatures, 3000);   // the game is still loading: GEP refuses until it is up
+  });
+}
 function detectGame(gi) {
-  if (!gi || !gi.isRunning) return;
-  var classId = Math.floor(gi.id / 10);
-  if (!GAMES[classId]) return;
-  if (activeGame !== classId) { activeGame = classId; stateBuf = freshBuf(); pendingEvents = []; }
+  if (!gi || !gi.isRunning) { if (session && gi && gi.isRunning === false) { session = null; status.game = ''; status.gameName = ''; status.features = 'idle'; } return; }
+  var game = RelayCore.forRunningGame(gi.id);
+  if (!game) return;
+  if (!session || session.game !== game) {
+    session = new RelayCore.Session(game);
+    status.game = game.key; status.gameName = game.name; status.features = 'waiting';
+    heartbeat();
+  }
   setFeatures();
 }
-
-overwolf.games.events.onInfoUpdates2.addListener(onInfo);
-overwolf.games.events.onNewEvents.addListener(onEvents);
-overwolf.games.onGameInfoUpdated.addListener(function (u) { detectGame(u && u.gameInfo); });
+overwolf.games.events.onInfoUpdates2.addListener(function (info) { if (session) session.onInfo(info); });
+overwolf.games.events.onNewEvents.addListener(function (e) { if (session) session.onEvents(e); });
+overwolf.games.onGameInfoUpdated.addListener(function (u) { if (u && u.gameInfo) detectGame(u.gameInfo); });
 overwolf.games.getRunningGameInfo(function (g) { detectGame(g); });
+
+// ── The settings window ────────────────────────────────────────────────────────────────────────
+function openSettings() {
+  overwolf.windows.obtainDeclaredWindow('settings', function (r) {
+    if (r && (r.success || r.status === 'success') && r.window) overwolf.windows.restore(r.window.id, function () {});
+  });
+}
+// Clicking the app in the Overwolf dock opens the window (this page has none of its own).
+overwolf.extensions.onAppLaunchTriggered.addListener(function () { openSettings(); });
+if (!localStorage.getItem(CONFIG_KEY)) openSettings();   // first run: ask where the app is
+
+window.relay = {
+  version: VERSION,
+  getStatus: function () { return JSON.parse(JSON.stringify(status)); },
+  getConfig: function () { return { mode: config.mode, host: config.host, port: config.port, code: config.code, name: pcName }; },
+  setConfig: function (c) {
+    config = RelayCore.normalizeConfig(c);
+    pcName = String((c && c.name) || '').slice(0, 40);
+    localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+    localStorage.setItem('ne-relay-name', pcName);
+    status.lastError = '';
+    heartbeat();
+  },
+  test: function (c) { return hello(RelayCore.normalizeConfig(c)); }
+};
 </script>
 </body>
 </html>

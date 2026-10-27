@@ -63,11 +63,14 @@ function renderStreamQueue(data) {
   // the queue refreshes on its own, so the row is dead space. Shown again if we disconnect.
   const slugRow = el('sgg-slug-row');
   if (slugRow) slugRow.style.display = sg.connected ? 'none' : 'flex';
+  if (typeof sggRetryPendingLoad === 'function') sggRetryPendingLoad();   // a start.gg link waiting on its token
   const status = el('sgg-status');
   if (status) {
     if (sg.connected && sg.queueFetchedAt) {
-      status.textContent = `Connected · ${(sg.queue || []).length} queued set(s) · updated ${new Date(sg.queueFetchedAt).toLocaleTimeString()}`;
-      status.style.color = '#9ae6b4';
+      // The queue polls every 20 s; older than 2 minutes means the polls are failing quietly.
+      const staleMin = Math.floor((Date.now() - sg.queueFetchedAt) / 60000);
+      status.textContent = `Connected · ${(sg.queue || []).length} queued set(s) · updated ${new Date(sg.queueFetchedAt).toLocaleTimeString()}` + (staleMin >= 2 && sg.queueEnabled ? ` (not updated for ${staleMin} min)` : '');
+      status.style.color = staleMin >= 2 && sg.queueEnabled ? '#fbbf24' : '#9ae6b4';
     } else if (sg.lastError) {
       status.textContent = sg.lastError;
       status.style.color = '#f56565';
@@ -834,7 +837,26 @@ function tickerContentPayload() {
 }
 el('btn-ticker-apply')?.addEventListener('click', () => {
   send('set_ticker', { ...tickerContentPayload(), visible: true });
+  setTickerDirty(false);
 });
+// Typed ticker lines are not sent until Apply. Until then the next state update must not replace
+// them (it used to whenever the box lost focus), and the editor says they are not on air yet.
+// var, not let: applyTickerState can run from applyState before this part's top level (TDZ).
+var _tickerMsgDirty = false;
+function setTickerDirty(on) {
+  _tickerMsgDirty = !!on;
+  const box = el('input-ticker-messages'); if (!box) return;
+  let tag = el('ticker-unsaved');
+  if (!tag) {
+    tag = document.createElement('div');
+    tag.id = 'ticker-unsaved'; tag.className = 'field-hint';
+    tag.style.cssText = 'color:#fbbf24; margin-top:4px;';
+    tag.textContent = 'Unsaved: these lines go on air when you press Apply.';
+    box.insertAdjacentElement('afterend', tag);
+  }
+  tag.style.display = on ? '' : 'none';
+}
+el('input-ticker-messages')?.addEventListener('input', () => setTickerDirty(true));
 el('select-ticker-source')?.addEventListener('change', function() {
   send('set_ticker', { source: this.value });
 });
@@ -854,7 +876,7 @@ function applyTickerState(data) {
   if (msgEl) {
     msgEl.disabled = false;
     msgEl.placeholder = isSgg ? 'Optional promo lines shown between the live scores…' : 'Powered by ACME Energy';
-    if (document.activeElement !== msgEl) msgEl.value = (ticker.messages || []).join('\n');
+    if (document.activeElement !== msgEl && !_tickerMsgDirty) msgEl.value = (ticker.messages || []).join('\n');
   }
   const speedEl = el('input-ticker-speed');
   if (speedEl && document.activeElement !== speedEl) {
@@ -1774,8 +1796,20 @@ function applyProductionState(data) {
   fillSceneSelect(el('ck-break-thenscene'), _obsScenes, brk.thenScene || '', 'After: stay');
   // The row is labelled "When it ends" now, so the option only has to name the outcome.
   fillSceneSelect(el('ptp-break-thenscene'), _obsScenes, brk.thenScene || '', 'Stay on break');
-  // NOTE: the topbar timer's title <select> is intentionally NOT synced from global break state —
-  // it defaults to "No title (timer only)" and only changes the title when the producer picks one.
+  // The dock and top-bar title selects show the live headline. They used to keep their own default,
+  // which the Show buttons then sent, wiping a headline set from Graphics.
+  ['ptp-break-title', 'ck-break-title'].forEach((id) => {
+    const sel = el(id);
+    if (!sel || document.activeElement === sel || typeof brk.title !== 'string') return;
+    let opt = Array.from(sel.options).find((o) => o.value === brk.title);
+    if (!opt) {
+      sel.querySelectorAll('option[data-custom]').forEach((o) => o.remove());
+      opt = document.createElement('option');
+      opt.value = brk.title; opt.textContent = brk.title; opt.dataset.custom = '1';
+      sel.appendChild(opt);
+    }
+    if (sel.value !== brk.title) sel.value = brk.title;
+  });
 
   const statusEl = el('break-status');
   if (statusEl) {
@@ -2245,9 +2279,12 @@ function renderPresets(presets) {
   });
 }
 
-el('btn-save-preset')?.addEventListener('click', () => {
+el('btn-save-preset')?.addEventListener('click', async () => {
   const name = (el('input-preset-name')?.value || '').trim();
   if (!name) { showToast('Enter a preset name.', '#ef4444'); return; }
+  // The server matches names case-insensitively and overwrites: say so first (UX-37).
+  const existing = ((currentState && currentState.presets) || []).find((p) => p && String(p.name || '').toLowerCase() === name.toLowerCase());
+  if (existing && !(await customConfirm('Replace preset', 'Replace the preset "' + existing.name + '" with the current setup?', 'Replace'))) return;
   send('save_preset', { name });
   el('input-preset-name').value = '';
 });

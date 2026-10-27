@@ -98,7 +98,7 @@ app.on('window-all-closed', () => {});
 
 app.whenReady().then(async () => {
   if (!(await serverUp())) {
-    console.error(`No app answering on ${BASE} — start NE Broadcast Suite first (this checker attaches to it).`);
+    console.error(`No app answering on ${BASE} — start Broadcast Studio first (this checker attaches to it).`);
     app.exit(2);
     return;
   }

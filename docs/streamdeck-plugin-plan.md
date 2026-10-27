@@ -1,6 +1,6 @@
 # Elgato Stream Deck Plugin — Research & Build Plan
 
-Goal: a first-party Stream Deck plugin ("NE Broadcast Suite") that drives this app
+Goal: a first-party Stream Deck plugin ("Broadcast Studio") that drives this app
 over its localhost WebSocket bridge, mirroring the in-app Production Deck — physical
 keys for scenes, flows, graphics, audio, replays, with live on-air feedback.
 
@@ -62,7 +62,8 @@ changes were required.
   fires `sendToPlugin {event:"getScenes"}`; plugin replies via
   `sendToPropertyInspector` with `{event:"getScenes", items:[{label,value}...]}`.
   PI debugging: `streamdeck dev` once, then http://localhost:23654/.
-- **App monitoring:** manifest `"ApplicationsToMonitor": {"windows": ["NE Broadcast Suite.exe"]}`
+- **App monitoring:** manifest `"ApplicationsToMonitor": {"windows": ["Broadcast Studio.exe",
+      "NE Broadcast Suite.exe"]}`
   gives `onApplicationDidLaunch/Terminate` — the canonical trigger for
   connect/disconnect instead of blind polling. Also handle `systemDidWakeUp`.
 - **Stream Deck + (dials):** `"Controllers": ["Encoder"]`, `$B1` layout
@@ -106,7 +107,7 @@ Target lists for Property Inspector dropdowns, all from `full_state.data`:
 ```
 com.armour-studios.ne-broadcast.sdPlugin/
 ├── manifest.json            SDKVersion 3, Nodejs 24, ApplicationsToMonitor,
-│                            Software.MinimumVersion 7.1, Category "NE Broadcast Suite"
+│                            Software.MinimumVersion 7.1, Category "Broadcast Studio"
 ├── bin/plugin.js            (rollup output)
 ├── imgs/…                   plugin + per-action icons (+@2x)
 └── ui/

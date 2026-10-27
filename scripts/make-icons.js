@@ -17,12 +17,27 @@ app.whenReady().then(async () => {
   await win.loadURL('data:text/html,<canvas></canvas>');
   const mark = 'data:image/png;base64,' + fs.readFileSync(MARK).toString('base64');
   const pngs = await win.webContents.executeJavaScript(`(async () => {
-    const img = new Image(); img.src = ${JSON.stringify(mark)}; await img.decode();
+    const src = new Image(); src.src = ${JSON.stringify(mark)}; await src.decode();
+    // Crop the mark to its visible pixels: the source has transparent margins, which made the mark
+    // look small on the taskbar however big the box below was.
+    const img = (() => {
+      const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+      const g = c.getContext('2d'); g.drawImage(src, 0, 0);
+      const a = g.getImageData(0, 0, c.width, c.height).data;
+      let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+      for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+        if (a[(y * c.width + x) * 4 + 3] > 16) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+      if (x1 < 0) return src;
+      const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+      o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+      return o;
+    })();
     function tile(size) {
       const c = document.createElement('canvas'); c.width = c.height = size;
       const g = c.getContext('2d');
-      // Small sizes get a bigger mark and no edge: detail disappears below 32px.
-      const small = size <= 24;
+      // Taskbar sizes (up to 48px at 150% scaling) get a bigger mark and no edge: detail disappears there.
+      const small = size <= 48;
       const pad = small ? 0 : size * 0.04, r = size * (small ? 0.18 : 0.22), s = size - pad * 2;
       const rr = (x, y, w, h, rad) => { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); };
       const bg = g.createLinearGradient(0, pad, 0, pad + s);
@@ -37,7 +52,7 @@ app.whenReady().then(async () => {
         rr(pad + g.lineWidth / 2, pad + g.lineWidth / 2, s - g.lineWidth, s - g.lineWidth, r); g.stroke();
       }
       // mark: keep its aspect, fit inside the tile
-      const box = s * (small ? 0.78 : 0.62);
+      const box = s * (small ? 0.8 : 0.7);
       const k = Math.min(box / img.width, box / img.height);
       const w = img.width * k, h = img.height * k;
       g.imageSmoothingQuality = 'high';

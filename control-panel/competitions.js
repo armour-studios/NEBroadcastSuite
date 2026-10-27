@@ -229,7 +229,7 @@ const cmpOpenPlatforms = () => {
   const btn = document.querySelector('#ev-subnav .ev-subnav-btn[data-evtab="startgg"]');
   if (btn && !btn.hidden) evShowSubtab('startgg');
   else {
-    showToast('Add a start.gg, Challonge, FACEIT or NXGEN key in Marketplace > Integrations first.', '#f59e0b', 4000);
+    showToast('Add a start.gg, Challonge, FACEIT or NXGEN key under ' + appsPath() + ' first.', '#f59e0b', 4000);
     document.querySelector('.js-goto-settings')?.click();
   }
 };

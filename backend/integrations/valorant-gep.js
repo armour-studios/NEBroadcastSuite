@@ -151,6 +151,7 @@ function applyGepUpdate(prev, body) {
     order: { score: 0 },
     chaos: { score: 0 },
     spikeState: p.spikeState || '',
+    spikeSite: p.spikeSite || '',   // 'A' | 'B' | 'C' once planted (the relay's planted_location)
     players: [],
     observed: null,
     roundHistory: [],
@@ -178,10 +179,14 @@ function applyGepUpdate(prev, body) {
   const events = Array.isArray(b.events) ? b.events : [];
   for (const ev of events) {
     const name = typeof ev === 'string' ? ev : String((ev && ev.name) || '');
-    if (name === 'spike_planted') next.spikeState = 'planted';
+    if (name === 'spike_planted') {
+      next.spikeState = 'planted';
+      const site = ev && typeof ev === 'object' && ev.data && String(ev.data.site || '').toUpperCase();
+      if (site && /^[ABC]$/.test(site)) next.spikeSite = site;
+    }
     else if (name === 'spike_defused') next.spikeState = 'defused';
     else if (name === 'spike_detonated') next.spikeState = 'detonated';
-    else if (name === 'match_start') { next.spikeState = ''; next.killfeed = []; }
+    else if (name === 'match_start') { next.spikeState = ''; next.spikeSite = ''; next.killfeed = []; }
     else if (name === 'kill_feed') {
       const row = normaliseKill(typeof ev === 'object' ? ev.data : null);
       if (row) next.killfeed = next.killfeed.concat([row]).slice(-8);
@@ -191,7 +196,7 @@ function applyGepUpdate(prev, body) {
   // Round
   const roundNum = b.round_number != null ? (Number(b.round_number) || 0) : ((p.round && p.round.number) || 1);
   const prevRound = (p.round && p.round.number) || 0;
-  if (roundNum > prevRound) next.spikeState = '';   // new round — the old spike state is stale
+  if (roundNum > prevRound) { next.spikeState = ''; next.spikeSite = ''; }   // new round — the old spike state is stale
   next.round.number = Math.max(1, roundNum);
   next.round.phase = mapPhase(b.round_phase != null ? b.round_phase : (p.round && p.round.rawPhase), next.spikeState);
   next.round.rawPhase = b.round_phase != null ? String(b.round_phase) : ((p.round && p.round.rawPhase) || '');

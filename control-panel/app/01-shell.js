@@ -79,6 +79,60 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 // ── Settings page: OBS-style category rail (left nav + filtered sections) ─────
 // The Settings page is one page of many `<section data-setcat="...">` blocks. The left rail filters
 // which category's sections are visible, so the long scroll becomes a tabbed, OBS-style dialog.
+// A remote logo that fails to load (offline, an expired start.gg / CDN link) shows a letter tile
+// with a hint instead of the broken-image icon, everywhere: event card, Match crests, dock tiles,
+// team lists (UX-35). error does not bubble, so this listens in the capture phase. The src is left
+// alone (the tile is drawn with CSS content), so code that compares src before re-setting it does
+// not re-request the dead link on every state update; a later good logo clears the tile on load.
+(function logoFallback() {
+  const tile = (txt) => 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#22262c"/><text x="32" y="41" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="26" font-weight="700" fill="#9aa1ab">' + txt.replace(/[<&>"]/g, '') + '</text></svg>');
+  document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (!img || img.tagName !== 'IMG') return;
+    const src = img.getAttribute('src') || '';
+    if (!/^https?:/i.test(src) || /^https?:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(src)) return;
+    const near = img.alt || (img.closest('[data-name]') && img.closest('[data-name]').getAttribute('data-name')) || '';
+    const letters = near.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+    img.dataset.logoBroken = '1';
+    img.style.content = 'url("' + tile(letters) + '")';
+    img.title = 'Logo could not load (offline or the link expired). Replace it in Teams.';
+  }, true);
+  document.addEventListener('load', (e) => {
+    const img = e.target;
+    if (img && img.tagName === 'IMG' && img.dataset.logoBroken === '1') { img.style.content = ''; delete img.dataset.logoBroken; img.removeAttribute('title'); }
+  }, true);
+})();
+// One display name per graphic (UX-41). Keys are the Graphics editor keys plus the trigger keys
+// the dock, bottom bar and rundown use (breakScreen = break, watchlist = spotlight, upcoming = schedule).
+const GFX_NAMES = {
+  break: 'Break', winner: 'Winner', intro: 'Team Intro', matchup: 'Matchup', ticker: 'Ticker',
+  preshow: 'Desk Show', series: 'Series Score', veto: 'Map Pool', draft: 'Pick / Ban', seriesstats: 'Series Stats',
+  spotlight: 'Teams to Watch', standings: 'Standings', schedule: 'Schedule', bracket: 'Bracket', credits: 'Credits',
+  brdrop: 'Drop Map', brcompare: 'Comparison', brvictory: 'Victory Royale',
+  breakScreen: 'Break', watchlist: 'Teams to Watch', upcoming: 'Schedule',
+};
+window.GFX_NAMES = GFX_NAMES;
+// A producer's scene press. In OBS Studio Mode it stages the scene in Preview (Take airs it), the
+// way OBS's own buttons behave; otherwise it cuts Program. Automations still cut directly.
+function studioModeOn(s) { s = s || currentState || {}; return !!(s.obs && s.obs.studioMode && s.obs.connected) && !(s.switcher && s.switcher.target === 'vmix'); }
+function cutOrPreviewScene(name) {
+  if (!name) return;
+  if (studioModeOn()) send('switcher_set_preview', { name });
+  else send('obs_switch_scene', { sceneName: name });
+}
+function takePreview() { send('switcher_take', { transition: 'Cut' }); }
+window.cutOrPreviewScene = cutOrPreviewScene; window.takePreview = takePreview; window.studioModeOn = studioModeOn;
+// Where the app cards live, by the name this layout shows: Classic "Marketplace > Integrations",
+// Modern "Apps > Connected apps". Messages that send the producer there use this.
+function appsPath(card) {
+  const modern = document.documentElement.getAttribute('data-ui') === 'modern';
+  return (modern ? 'Apps > Connected apps' : 'Marketplace > Integrations') + (card ? ' > ' + card : '');
+}
+// Open one app's card (the same path as clicking it).
+function openAppCard(key) {
+  el('tab-integrations')?.click();
+  setTimeout(() => document.querySelector('.int-card[data-card="' + key + '"]')?.click(), 30);
+}
 function setSwitchSettingsCat(cat) {
   cat = cat || 'general';
   const rail = el('set-rail'); if (!rail) return;
@@ -461,6 +515,33 @@ function _activePageTab() {
   const TD_SUPPORT_LABEL = { caster: 'Caster', producer: 'Producer', admin: 'Tournament Admin', coordinator: 'Coordinator', replay: 'Replay Op', stats: 'Statistician', moderator: 'Moderator', graphics: 'Graphics', flex: 'Flex', socials: 'Social' };
   const TD_SUPPORT_GROUPS = Object.keys(TD_SUPPORT_LABEL);
   window._tdSig = '';
+  // Tonight strip (top of the deck): seats filled, cameras connected (from the seat dots while the
+  // monitor runs), off-air staff; Check cameras starts the monitor, Copy all camera links asks the
+  // server for every seat's join link (desk_cam_links) and copies them as one message.
+  window._tdTonightRefresh = function () {
+    const d = window._tdTonightData || { seats: 0, staff: 0 };
+    const seats = el('td-tn-seats'), cams = el('td-tn-cams'), staff = el('td-tn-staff'), chk = el('td-tn-check');
+    if (!seats) return;
+    seats.textContent = d.seats + ' of 6';
+    staff.textContent = String(d.staff);
+    const dots = [...document.querySelectorAll('#td-slots .td-cam-dot')];
+    const live = typeof _directorOn !== 'undefined' && _directorOn;
+    const on = dots.filter((x) => x.dataset.conn === '1').length;
+    cams.textContent = !dots.length ? 'No desk cameras' : live ? (on + ' of ' + dots.length + ' connected') : 'Not checked';
+    cams.dataset.state = !dots.length || !live ? '' : on === dots.length ? 'ok' : 'warn';
+    if (chk) { chk.textContent = live ? 'Checking' : 'Check cameras'; chk.disabled = !!live; }
+  };
+  if (!window._tdTonightWired) {
+    window._tdTonightWired = true;
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('#td-tn-check, #td-tn-links'); if (!b) return;
+      if (b.id === 'td-tn-check') {
+        const start = el('cf-dc-start');
+        if (start) start.click(); else if (typeof cfStartDirectorConsoles === 'function') { window._directorUserStopped = false; cfStartDirectorConsoles(); }
+        setTimeout(window._tdTonightRefresh, 400);
+      } else send('desk_cam_links', {});
+    });
+  }
   window.renderTalentDeck = function renderTalentDeck(data) {
     const wrap = el('td-slots');
     if (!wrap || !data) return;
@@ -475,7 +556,7 @@ function _activePageTab() {
     const shifts = (data.casters && data.casters.shifts) || [];
     const supportList = (data.casters && Array.isArray(data.casters.support)) ? data.casters.support : [];
     const stationRooms = (window._cfStationDetail && window._cfStationDetail.rooms) || [];
-    const sig = JSON.stringify({ c: crew.map((c) => [c.id, c.name, c.handle, c.group, c.country || '']), s: [1, 2, 3, 4].map(slotName), sid: ((data.casters && data.casters.list) || []).map((x) => x.slot + ':' + x.streamId), r: roles, l: labels, sh: shifts.map((s) => s.id + s.name), sup: supportList.map((s) => s.crewId + (s.role || '')), rm: stationRooms.map((r) => r.id + r.connected + '/' + r.slots) });
+    const sig = JSON.stringify({ c: crew.map((c) => [c.id, c.name, c.handle, c.group, c.country || '']), s: [1, 2, 3, 4].map(slotName), sid: ((data.casters && data.casters.list) || []).map((x) => x.slot + ':' + x.streamId + ':' + (x.camLink || '')), r: roles, l: labels, sh: shifts.map((s) => s.id + s.name), sup: supportList.map((s) => s.crewId + (s.role || '')), rm: stationRooms.map((r) => r.id + r.connected + '/' + r.slots) });
     if (sig === window._tdSig) return;
     window._tdSig = sig;
     const disp = (c) => c.handle || c.name;   // gamertag-first, matching the desk
@@ -485,6 +566,8 @@ function _activePageTab() {
     // or cleared even though the desk still had them.
     // Placeholder says "Search crew…", so a partial name has to resolve — an exact-equality test
     // rejected everything short of the full string and wiped the field.
+    // A typed name with no crew record: ask, then the caller adds them (save_caster_to_library) and seats them.
+    const tdAddNewCrew = (typed, seat) => appConfirm('Nobody in your crew is called "' + typed + '". Add them as crew and put them in ' + seat + '?', 'Add and seat', false);
     const tdMatch = (typed) => {
       const r = crewResolve(typed, crew);
       return r.member || null;
@@ -496,18 +579,25 @@ function _activePageTab() {
     // Each seat's stream id (what the desk overlay views), for the camera-connected dot.
     const deskList = (data.casters && Array.isArray(data.casters.list)) ? data.casters.list : [];
     const sidOf = (n) => { const e = deskList.find((x) => Number(x.slot) === n); return e ? (e.streamId || '') : ''; };
+    // The seat's camera: the desk room (default), the caster's own VDO.Ninja room, or any other link.
+    const camOf = (n) => { const e = deskList.find((x) => Number(x.slot) === n); return e ? (e.camLink || '') : ''; };
     const cell = (label, id, cur, variant, slot) => {
       const curC = crew.find((c) => c.name === cur);
       // Fall back to the raw slot name when the occupant isn't a crew record (e.g. added straight to
       // the desk) so the slot still SHOWS who's in it — a blank slot you can't clear was the bug.
       return `<div class="td-slot td-slot--${variant}"><span class="td-slot-lbl">${esc(label)}</span>
         <input type="text" class="input-text td-sel" id="${id}" value="${esc(curC ? disp(curC) : (cur || ''))}" placeholder="Search crew…" autocomplete="off">
-        ${slot && cur ? `<div class="td-cam">${sidOf(slot) ? `<span class="cf-ln-conn td-cam-dot" data-stream="${esc(sidOf(slot))}" data-conn="0" title="Start monitoring (Live monitor) to see whether their camera is connected"></span>` : ''}<button type="button" class="td-cam-btn" data-tdcam="copy" data-slot="${slot}" title="Copy the camera link: it opens ${esc(cur)}'s camera and mic straight into this desk seat">Cam link</button><button type="button" class="td-cam-btn" data-tdcam="watch" data-slot="${slot}" title="Watch this seat's camera feed in a window">Watch</button></div>` : ''}</div>`;
+        ${slot && cur ? `<div class="td-cam">${sidOf(slot) && camOf(slot) !== 'url' ? `<span class="cf-ln-conn td-cam-dot" data-stream="${esc(sidOf(slot))}" data-conn="0" title="Start monitoring (Live monitor) to see whether their camera is connected"></span>` : ''}`
+          + (camOf(slot) === 'url' ? `<button type="button" class="td-cam-btn" data-tdcam="watch" data-slot="${slot}" title="Open ${esc(cur)}'s own camera link">Watch</button>`
+            : `<button type="button" class="td-cam-btn" data-tdcam="copy" data-slot="${slot}" title="Copy the camera link: it opens ${esc(cur)}'s camera and mic straight into ${camOf(slot) === 'vdo' ? 'their own room' : 'this desk seat'}">Cam link</button><button type="button" class="td-cam-btn" data-tdcam="watch" data-slot="${slot}" title="Watch this seat's camera feed in a window">Watch</button>`)
+          + `<button type="button" class="td-cam-btn td-cam-own${camOf(slot) ? ' is-own' : ''}" data-tdcam="own" data-slot="${slot}" data-name="${esc(cur)}" title="${camOf(slot) ? (camOf(slot) === 'vdo' ? 'Using their own VDO.Ninja room. Click to change or go back to the desk room.' : 'Using their own camera link (no join link or connected dot for non-VDO.Ninja links). Click to change.') : 'Use their own camera link instead of the desk room'}">${camOf(slot) ? 'Own link' : 'Use own link'}</button></div>` : ''}</div>`;
     };
     wrap.innerHTML =
       cell('Host', 'td-host', roles.host || '', 'host')
       + [1, 2, 3, 4].map((n) => cell(labels[n] || ('Caster ' + n), 'td-c' + n, slotName(n), 'caster', n)).join('')
       + cell('Observer', 'td-obs', roles.observer || '', 'obs');
+    window._tdTonightData = { seats: ['host', 1, 2, 3, 4, 'obs'].filter((k) => k === 'host' ? !!roles.host : k === 'obs' ? !!roles.observer : !!slotName(k)).length, staff: supportList.length };
+    if (typeof window._tdTonightRefresh === 'function') window._tdTonightRefresh();
     if (typeof cfUpdateConnStatus === 'function') cfUpdateConnStatus();
     // Camera buttons on a filled seat: the join link is asked for on demand (it carries the room
     // password, so it never rides the state broadcast). Delegated once on the wrapper.
@@ -515,8 +605,19 @@ function _activePageTab() {
       wrap._tdCamWired = true;
       wrap.addEventListener('click', (e) => {
         const b = e.target.closest('[data-tdcam]'); if (!b) return;
+        const slot = Number(b.getAttribute('data-slot'));
+        if (b.getAttribute('data-tdcam') === 'own') {
+          // Their own camera link: VDO.Ninja (any room) keeps the overlay, dot, Cam link, Watch and the
+          // monitor working; any other video page shows as-is on the desk. Empty = the desk room again.
+          const e2 = ((currentState.casters && currentState.casters.list) || []).find((x) => Number(x.slot) === slot) || {};
+          const curLink = e2.camLink ? (e2.camUrl || '') : '';
+          customPrompt('Camera link for ' + (b.getAttribute('data-name') || 'this seat'),
+            'Paste their own camera link: a VDO.Ninja view or push link (any room, obs.ninja or self-hosted), or any other video page. Leave it empty to use the desk room.',
+            curLink, 'Save').then((v) => { if (v == null) return; send('set_caster_cam_link', { slot, url: String(v).trim() }); });
+          return;
+        }
         window._tdCamWant = b.getAttribute('data-tdcam');
-        send('desk_cam_link', { slot: Number(b.getAttribute('data-slot')) });
+        send('desk_cam_link', { slot });
       });
     }
     // The slots are re-rendered from scratch on every state change, so the dropdown is re-mounted
@@ -548,20 +649,36 @@ function _activePageTab() {
           return;
         }
         const m = tdMatch(typed);
-        if (!m) { this.value = ''; showToast(`No crew member named "${typed}" — use + Add Crew above to create them first.`, '#fbbf24'); return; }
+        if (!m) {
+          // A name nobody has yet: offer to add them and seat them in one go (it used to wipe the
+          // field and send the producer off to + Add Crew).
+          const input = this;
+          tdAddNewCrew(typed, (labels[n] || ('Caster ' + n))).then((yes) => {
+            if (yes) send('save_caster_to_library', { name: typed.slice(0, 40), kind: 'caster', deskSlot: n });
+            else input.value = '';
+          });
+          return;
+        }
         this.value = disp(m);
         send('save_caster_to_library', { name: m.name, kind: 'caster', social: m.social, socialHandle: m.socialHandle, country: m.country, deskSlot: n });
       });
     });
-    const sendRoles = () => {
+    const sendRoles = async (e) => {
       const hostInp = el('td-host'), obsInp = el('td-obs');
       const hostTyped = (hostInp?.value || '').trim(), obsTyped = (obsInp?.value || '').trim();
       const hostM = tdMatch(hostTyped), obsM = tdMatch(obsTyped);
-      if (hostTyped && !hostM) { if (hostInp) hostInp.value = ''; showToast(`No crew member named "${hostTyped}" — use + Add Crew above to create them first.`, '#fbbf24'); }
-      else if (hostInp && hostM) hostInp.value = disp(hostM);
-      if (obsTyped && !obsM) { if (obsInp) obsInp.value = ''; showToast(`No crew member named "${obsTyped}" — use + Add Crew above to create them first.`, '#fbbf24'); }
-      else if (obsInp && obsM) obsInp.value = disp(obsM);
-      send('set_show_roles', { host: hostM ? hostM.name : '', observer: obsM ? obsM.name : '' });
+      // Only the field that just changed can offer "add as crew"; the other keeps what it had.
+      const changed = e && e.target;
+      let hostName = hostM ? hostM.name : '', obsName = obsM ? obsM.name : '';
+      if (hostTyped && !hostM) {
+        if (changed === hostInp && await tdAddNewCrew(hostTyped, 'Host')) { send('save_caster_to_library', { name: hostTyped.slice(0, 40), kind: 'caster' }); hostName = hostTyped.slice(0, 40); }
+        else { if (hostInp) hostInp.value = roles.host || ''; hostName = roles.host || ''; }
+      } else if (hostInp && hostM) hostInp.value = disp(hostM);
+      if (obsTyped && !obsM) {
+        if (changed === obsInp && await tdAddNewCrew(obsTyped, 'Observer')) { send('save_caster_to_library', { name: obsTyped.slice(0, 40), kind: 'caster' }); obsName = obsTyped.slice(0, 40); }
+        else { if (obsInp) obsInp.value = roles.observer || ''; obsName = roles.observer || ''; }
+      } else if (obsInp && obsM) obsInp.value = disp(obsM);
+      send('set_show_roles', { host: hostName, observer: obsName });
     };
     el('td-host')?.addEventListener('change', sendRoles);
     el('td-obs')?.addEventListener('change', sendRoles);
@@ -2254,7 +2371,9 @@ function renderDccHostsGrid() {
         });
         return;
       }
-      if (gen)    { send('regenerate_group_room', { group: gen.dataset.genCfgroup }); setTimeout(refresh, 400); return; }
+      // A member with no join link: make the group room if there is none, never reset a live one
+      // (force:false), so talent already in it are not cut off (UX-38).
+      if (gen)    { send('regenerate_group_room', { group: gen.dataset.genCfgroup, force: false }); setTimeout(refresh, 400); return; }
       if (copy)   { const u = copy.dataset.copyUrl; if (u) navigator.clipboard?.writeText(u).catch(() => {}); return; }
       if (edit)   { if (typeof window._openCrewFormEdit === 'function') window._openCrewFormEdit(edit.dataset.editLib); return; }
       if (obsPush) {

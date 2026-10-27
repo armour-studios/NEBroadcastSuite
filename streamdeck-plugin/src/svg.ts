@@ -7,6 +7,22 @@ const esc = (s: string): string =>
 
 const trunc = (s: string, n: number): string => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 
+/** A line that fits the 72px key: the font shrinks from `size` down to `min` as the text grows,
+ *  and only text too long even at `min` is cut. (Stream Deck's SVG renderer has no textLength,
+ *  so the width is estimated from Segoe UI semibold's measured averages per character class.) */
+function textWidth(text: string, size: number): number {
+  let em = 0;
+  for (const ch of text) em += ch === " " ? 0.27 : /[MWmw]/.test(ch) ? 0.85 : /[A-Z%]/.test(ch) ? 0.64 : /[0-9]/.test(ch) ? 0.55 : 0.52;
+  return em * size;
+}
+function fit(text: string, size: number, min: number, width = 58): { text: string; size: number } {
+  let t = text;
+  while (t.length > 1 && textWidth(t, min) > width) t = t.slice(0, -2) + "…";
+  let s = size;
+  while (s > min && textWidth(t, s) > width) s -= 0.5;
+  return { text: t, size: s };
+}
+
 /** Glyphs drawn in a 24x24 box; "{c}" is replaced with the tile's glyph colour. */
 export const GLYPHS: Record<string, string> = {
   "adjust-score":   `<text x="12" y="17" font-family="Segoe UI, Arial" font-size="14" font-weight="800" text-anchor="middle" fill="{c}">+1</text>`,
@@ -34,6 +50,11 @@ export const GLYPHS: Record<string, string> = {
   "run-of-show":    `<g fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round"><path d="M4 5h16M4 11h9M4 17h9"/><path d="M16 14l5 3-5 3z" fill="{c}"/></g>`,
   "countdown-controls": `<g fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2"/><path d="M9 2h6"/><path d="M19 4l2 2"/></g>`,
   "output-control": `<g fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2.5" fill="{c}"/><path d="M8.2 7.8a6 6 0 0 0 0 8.4M15.8 7.8a6 6 0 0 1 0 8.4M5.2 4.8a10 10 0 0 0 0 14.4M18.8 4.8a10 10 0 0 1 0 14.4"/></g>`,
+  "studio-mode":    `<g fill="none" stroke="{c}" stroke-width="2" stroke-linejoin="round"><rect x="2" y="6" width="8.5" height="7" rx="1.5"/><rect x="13.5" y="6" width="8.5" height="7" rx="1.5"/><path d="M8 18h8M13.5 15.5 16 18l-2.5 2.5" stroke-linecap="round"/></g>`,
+  "take":           `<g fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M10 8.5 14 11l-4 2.5z" fill="{c}"/><path d="M8 21h8"/></g>`,
+  "ftb":            `<g><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="{c}" stroke-width="2"/><rect x="6" y="8" width="12" height="6" rx="1" fill="{c}"/><path d="M8 21h8" stroke="{c}" stroke-width="2" stroke-linecap="round"/></g>`,
+  "prediction":     `<g fill="{c}"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="16" y="9" width="4" height="11" rx="1" opacity=".55"/></g>`,
+  "chat-mode":      `<g fill="none" stroke="{c}" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v10H10l-4 4v-4H4z"/><path d="M8 10h8" stroke-linecap="round"/></g>`,
   "offline":        `<g stroke="{c}" stroke-width="4" stroke-linecap="round" fill="none"><path d="M26 46 46 26"/><path d="M30 26h-8v8"/><path d="M42 46h8v-8"/></g>`
 };
 
@@ -46,25 +67,33 @@ export interface TileOpts {
   pill?: string;          // pill text shown while on (e.g. LIVE, ON AIR, MUTED)
 }
 
+/** The status pill in the top-right corner, sized to its text so LOCKED / ON AIR never spill out. */
+function pill(text: string, accent: string): string {
+  const t = trunc(text, 8);
+  const w = Math.max(24, Math.round(t.length * 5.2 + 9));
+  const x = 67 - w;
+  return `<rect x="${x}" y="5" width="${w}" height="12" rx="6" fill="${accent}"/>` +
+    `<text x="${x + w / 2}" y="13.5" font-family="Segoe UI, Arial" font-size="7" font-weight="800" fill="#0b0d12" text-anchor="middle">${esc(t)}</text>`;
+}
+
 export function tile(o: TileOpts): string {
   const accent = o.accent || "#22c55e";
   const glyphColor = o.on ? accent : "#8b93a7";
   const glyph = (GLYPHS[o.glyph] || GLYPHS["gfx-onair"]).replaceAll("{c}", glyphColor);
   const labelY = o.sub ? 52 : 57;
+  const label = o.label ? fit(o.label, 11, 8) : null;
+  const sub = o.sub ? fit(o.sub, 8.5, 7, 62) : null;
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">` +
     `<rect width="72" height="72" rx="12" fill="#16181f"/>` +
     (o.on ? `<rect x="1.5" y="1.5" width="69" height="69" rx="10.5" fill="none" stroke="${accent}" stroke-width="3"/>` : "") +
     `<g transform="translate(21,7) scale(1.25)">${glyph}</g>` +
-    (o.on && o.pill
-      ? `<rect x="36" y="5" width="31" height="12" rx="6" fill="${accent}"/>` +
-        `<text x="51.5" y="13.5" font-family="Segoe UI, Arial" font-size="7" font-weight="800" fill="#0b0d12" text-anchor="middle">${esc(o.pill)}</text>`
+    (o.on && o.pill ? pill(o.pill, accent) : "") +
+    (label
+      ? `<text x="36" y="${labelY}" font-family="Segoe UI, Arial" font-size="${label.size}" font-weight="600" fill="#e6e9f0" text-anchor="middle">${esc(label.text)}</text>`
       : "") +
-    (o.label
-      ? `<text x="36" y="${labelY}" font-family="Segoe UI, Arial" font-size="11" font-weight="600" fill="#e6e9f0" text-anchor="middle">${esc(trunc(o.label, 11))}</text>`
-      : "") +
-    (o.sub
-      ? `<text x="36" y="64" font-family="Segoe UI, Arial" font-size="8.5" font-weight="600" fill="#79808f" text-anchor="middle">${esc(trunc(o.sub, 14))}</text>`
+    (sub
+      ? `<text x="36" y="64" font-family="Segoe UI, Arial" font-size="${sub.size}" font-weight="600" fill="#79808f" text-anchor="middle">${esc(sub.text)}</text>`
       : "") +
     `</svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
@@ -72,13 +101,13 @@ export function tile(o: TileOpts): string {
 
 /** Score tiles: team-coloured bar, name, big number, corner badge. */
 export function scoreKeySvg(opts: { color: string; name: string; value: string; badge: string }): string {
-  const name = esc(trunc(opts.name, 9));
+  const name = fit(opts.name, 11, 8);
   const color = /^#[0-9a-fA-F]{6}$/.test(opts.color) ? opts.color : "#3b82f6";
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">` +
     `<rect width="72" height="72" rx="12" fill="#16181f"/>` +
     `<rect x="8" y="8" width="56" height="5" rx="2.5" fill="${color}"/>` +
-    `<text x="36" y="27" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#c8cdd8" text-anchor="middle">${name}</text>` +
+    `<text x="36" y="27" font-family="Segoe UI, Arial, sans-serif" font-size="${name.size}" font-weight="600" fill="#c8cdd8" text-anchor="middle">${esc(name.text)}</text>` +
     `<text x="36" y="56" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="800" fill="#ffffff" text-anchor="middle">${esc(opts.value)}</text>` +
     `<text x="63" y="66" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="${color}" text-anchor="end">${esc(opts.badge)}</text>` +
     `</svg>`;
@@ -131,7 +160,7 @@ export function textKeySvg(opts: { text: string; sub: string; on: boolean; accen
     shown.map((l, i) =>
       `<text x="36" y="${startY + i * 13}" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="800" fill="${opts.on ? "#ffffff" : "#c8cdd8"}" text-anchor="middle">${esc(trunc(l, 13))}</text>`
     ).join("") +
-    `<text x="36" y="64" font-family="Segoe UI, Arial, sans-serif" font-size="8" font-weight="600" fill="#79808f" text-anchor="middle">${esc(trunc(opts.sub, 16))}</text>` +
+    `<text x="36" y="64" font-family="Segoe UI, Arial, sans-serif" font-size="${fit(opts.sub, 8, 7, 62).size}" font-weight="600" fill="#79808f" text-anchor="middle">${esc(fit(opts.sub, 8, 7, 62).text)}</text>` +
     `</svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
@@ -146,7 +175,7 @@ export function clockKeySvg(opts: { value: string; sub: string; on: boolean; acc
     (opts.on ? `<rect x="1.5" y="1.5" width="69" height="69" rx="10.5" fill="none" stroke="${accent}" stroke-width="3"/>` : "") +
     `<g transform="translate(26,6) scale(0.85)">${GLYPHS["break-countdown"].replaceAll("{c}", opts.on ? accent : "#8b93a7")}</g>` +
     `<text x="36" y="47" font-family="Segoe UI, Arial, sans-serif" font-size="${size}" font-weight="800" fill="${opts.on ? "#ffffff" : "#c8cdd8"}" text-anchor="middle">${esc(opts.value)}</text>` +
-    `<text x="36" y="64" font-family="Segoe UI, Arial, sans-serif" font-size="8.5" font-weight="600" fill="#79808f" text-anchor="middle">${esc(trunc(opts.sub, 14))}</text>` +
+    `<text x="36" y="64" font-family="Segoe UI, Arial, sans-serif" font-size="${fit(opts.sub, 8.5, 7, 62).size}" font-weight="600" fill="#79808f" text-anchor="middle">${esc(fit(opts.sub, 8.5, 7, 62).text)}</text>` +
     `</svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }

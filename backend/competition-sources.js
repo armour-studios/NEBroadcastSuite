@@ -58,7 +58,7 @@ async function readPublicTab(sheetId, tab) {
   const r = await fetchText(url);
   const type = String(r.headers['content-type'] || '');
   if (r.status === 401 || r.status === 403 || /text\/html/.test(type)) {
-    throw new Error('Google would not share this sheet. Set General access to "Anyone with the link" (Viewer), or connect a service account in Settings ▸ Google Sheets.');
+    throw new Error('Google would not share this sheet. Set General access to "Anyone with the link" (Viewer), or add a service account in the Google Sheets card under Apps.');
   }
   if (r.status === 404) throw new Error('No spreadsheet at that link.');
   if (r.status !== 200) throw new Error('Google Sheets answered ' + r.status + '.');

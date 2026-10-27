@@ -1,4 +1,4 @@
-# NE Broadcast Suite — AI Producer / Director Architecture (research draft)
+# Broadcast Studio — AI Producer / Director Architecture (research draft)
 
 **Status:** research draft v1 · **Author:** Armour Studios · **Audience:** us + Nameless backend
 **Goal:** evolve the Production → **Director** tab into a full **AI producer/director** that (a) recommends camera cuts, scene changes, and clips to the producer, (b) learns each producer's style, and (c) trains shared per-game models from the accept/decline signal, with video + audio + tags streamed to a central server.

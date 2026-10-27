@@ -25,14 +25,50 @@
   // or an existing panel banner already says it), grace (ms the problem must hold
   // before it shows: connections flap while the app starts), test(state) -> message or '',
   // fixes [{ label, run }].
+  // Feeds the game-feed-lost check watches, by the source a producer would restart.
+  const FEED_SOURCE = {
+    csgo: 'CS2 (game state integration)', valorant: 'The Overwolf relay (Valorant)', league: 'The League client',
+    dota2: 'Dota 2 (game state integration)', apex: 'Apex Legends LiveAPI', rainbow6: 'The Overwolf relay (Rainbow Six)',
+  };
+  const _feedSeen = {};   // games whose feed was live at some point this session
+  let _sdWasUp = false;   // the Stream Deck plugin connected at some point this session
   const CHECKS = [
     {
+      // The Stream Deck plugin was connected and dropped (Elgato app closed or crashed): the keys
+      // look fine on the desk but do nothing.
+      id: 'streamdeck-lost', level: 'warn', pages: ['principal'], grace: 10000,
+      test: (s) => {
+        const up = !!(s.streamdeck && s.streamdeck.connected);
+        if (up) { _sdWasUp = true; return ''; }
+        return _sdWasUp ? 'The Stream Deck plugin disconnected, so its keys do nothing. Open the Elgato Stream Deck app; it reconnects by itself.' : '';
+      },
+      fixes: [{ label: 'Stream Deck settings', ghost: true, run: () => openApp('streamdeck') }],
+    },
+    {
+      // The ACTIVE switcher (OBS / Streamlabs, or vMix when it is the target) is down. It used to
+      // look at OBS only, so a vMix drop raised nothing, and it never said why.
       id: 'switcher-down', level: 'bad', pages: [], grace: 8000,
-      test: (s) => (s.obs && s.obs.enabled && !s.obs.connected && !(s.vmix && s.vmix.connected))
-        ? switcherName(s) + ' is not connected, so scene cuts, replays and Add to OBS do nothing.' : '',
+      test: (s) => {
+        const vm = s.switcher && s.switcher.target === 'vmix';
+        const sw = vm ? (s.vmix || {}) : (s.obs || {});
+        if (!sw.enabled || sw.connected) return '';
+        const name = vm ? 'vMix' : switcherName(s);
+        const err = String(sw.lastError || '');
+        // OBS errors arrive already explained (backend/integrations/obs-errors.js): show them as they are.
+        const why = /^(Nothing is answering|No reply from|Could not find|OBS refused)/.test(err) ? ' ' + err
+          : /auth|password|identif/i.test(err) ? ' The password was refused: check it in Settings.'
+          : /ECONNREFUSED|not reachable|refused/i.test(err) ? (vm ? ' Start vMix and turn on its Web API (Settings > Web Controller).' : ' Start ' + name + ' and turn on its WebSocket server (Tools > WebSocket Server Settings).')
+          : (err ? ' (' + err + ')' : '');
+        return name + ' is not connected, so scene cuts, replays and Add to ' + name + ' do nothing.' + why;
+      },
       fixes: [
-        { label: 'Reconnect', run: () => { if (typeof send === 'function') send('obs_test_connection'); } },
-        { label: 'Settings', ghost: true, run: () => openApp('obs') },
+        { label: 'Reconnect', run: () => {
+          if (typeof send !== 'function') return;
+          const s = st();
+          if (s.switcher && s.switcher.target === 'vmix') send('vmix_test_connection', { toast: true });
+          else send('obs_test_connection', { toast: true });
+        } },
+        { label: 'Settings', ghost: true, run: () => openApp('obs') },   // OBS, Streamlabs and vMix share one Streaming software screen
       ],
     },
     {
@@ -42,10 +78,22 @@
       fixes: [{ label: 'Check again', run: () => { if (typeof send === 'function') send('obs_test_connection'); } }],
     },
     {
-      id: 'rl-stats', level: 'warn', pages: ['principal'], grace: 15000,
-      test: (s) => (s.activeGame === 'rocket-league' && !s.rlConnected)
-        ? 'Rocket League is not sending match data, so the HUD, scores and player cams stay empty. Start the game, and check its Stats API is on.' : '',
-      fixes: [{ label: 'How to turn it on', run: openRlSettings }],
+      // Only when the Stats API is off (or the game was not found): with it on, no data before a
+      // match is normal and the bar was noise producers learned to ignore. Hidden stays hidden for
+      // the session (sticky).
+      id: 'rl-stats', level: 'warn', pages: ['principal'], grace: 15000, sticky: true,
+      test: (s) => {
+        if (s.activeGame !== 'rocket-league' || s.rlConnected) return '';
+        const api = (s.rlStatsApi && s.rlStatsApi.state) || 'unknown';
+        if (api === 'on') return '';
+        if (api === 'off') return 'Rocket League\'s Stats API is off, so the HUD, scores and player cams stay empty. Turn it on with one click, then restart the game.';
+        if (api === 'missing') return 'Rocket League was not found in Steam or Epic, so its Stats API could not be checked. Set it up by hand in the Rocket League connection settings.';
+        return 'Rocket League is not sending match data, so the HUD, scores and player cams stay empty. Start the game, and check its Stats API is on.';
+      },
+      fixes: [
+        { label: 'Turn on Stats API', run: () => { if (typeof send === 'function') send('rl_statsapi_enable'); } },
+        { label: 'Settings', ghost: true, run: openRlSettings },
+      ],
     },
     {
       // Connected but silent DURING a match (the socket is up, nothing arrives): the HUD is showing
@@ -55,6 +103,23 @@
       test: (s) => (s.activeGame === 'rocket-league' && s.rlConnected && s.rlStale && s.view === 'hud' && !s.awaitingKickoff && !s.rlPaused)
         ? 'Rocket League stopped sending match data mid-game, so scores and the clock on air are frozen. Check the game is still running; the feed reconnects by itself.' : '',
       fixes: [],
+    },
+    {
+      // The active game's live feed (CS2 / Dota GSI, the League client, the Overwolf relay for
+      // Valorant and Rainbow Six, Apex LiveAPI) was live this session and has gone quiet, so the
+      // scorebug on air is frozen. Rocket League has its own rl-stale check above. League and
+      // Valorant also go quiet when a game ends, so this is a warning that names the source.
+      id: 'game-feed-lost', level: 'warn', pages: [], grace: 5000,
+      test: (s) => {
+        const id = s.activeGame;
+        const hub = window.GamesHub && window.GamesHub.status;
+        if (!hub || !FEED_SOURCE[id]) return '';
+        const on = hub(id, s).st === 'on';
+        if (on) { _feedSeen[id] = true; return ''; }
+        if (!_feedSeen[id]) return '';
+        return FEED_SOURCE[id] + ' stopped sending live data, so the scores on air are frozen until it comes back. Between games this is normal; if a match is on, check it is still running.';
+      },
+      fixes: [{ label: 'Game setup', ghost: true, run: () => { if (typeof window._ghOpen === 'function') window._ghOpen(st().activeGame); } }],
     },
     {
       // An integration that keeps failing (start.gg, Challonge, FACEIT, Sheets...). It backs off and
@@ -88,21 +153,24 @@
       fixes: [{ label: 'Reconnect Twitch', run: () => openApp('twitch') }],
     },
     {
-      id: 'startgg', level: 'warn', pages: ['events'], grace: 0,
+      id: 'startgg', level: 'warn', pages: ['events', 'principal'], grace: 0,   // principal = the Modern Event page
       test: (s) => (s.startgg && s.startgg.enabled && s.startgg.lastError) ? 'start.gg: ' + String(s.startgg.lastError).replace(/\s*\(Settings[^)]*\)/, '') : '',
       fixes: [{ label: 'Open start.gg', run: () => openApp('startgg') }],
     },
   ];
 
   const since = {};          // id -> when the problem was first seen (cleared when it passes)
-  const hidden = new Set();  // ids hidden with "Not now" (until the problem clears)
+  // ids hidden with "Not now": until the problem clears, or for the whole session on a sticky check.
+  const STICKY_KEY = 'ne_fixbar_hidden';
+  const hidden = new Set((() => { try { return JSON.parse(sessionStorage.getItem(STICKY_KEY) || '[]'); } catch (e) { return []; } })());
+  const saveSticky = () => { try { sessionStorage.setItem(STICKY_KEY, JSON.stringify(CHECKS.filter((c) => c.sticky && hidden.has(c.id)).map((c) => c.id))); } catch (e) {} };
 
   function evaluate() {
     const s = st(), now = Date.now(), open = [];
     CHECKS.forEach((c) => {
       let msg = '';
       try { msg = c.test(s) || ''; } catch (_) { msg = ''; }
-      if (!msg) { delete since[c.id]; hidden.delete(c.id); return; }
+      if (!msg) { delete since[c.id]; if (!c.sticky) hidden.delete(c.id); return; }
       if (!since[c.id]) since[c.id] = now;
       if (now - since[c.id] < (c.grace || 0)) return;
       open.push({ c, msg });
@@ -195,7 +263,7 @@
       return;
     }
     const hide = e.target.closest && e.target.closest('[data-fix-hide]');
-    if (hide) { hidden.add(hide.getAttribute('data-fix-hide')); lastSig = ''; render(); }
+    if (hide) { hidden.add(hide.getAttribute('data-fix-hide')); saveSticky(); lastSig = ''; render(); }
   });
 
   setInterval(render, 1000);

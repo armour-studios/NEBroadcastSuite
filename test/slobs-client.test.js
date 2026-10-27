@@ -5,7 +5,8 @@
 // app sends to OBS, including "Add to OBS" and "Build show scenes".
 const assert = require('assert');
 const { createSlobsClient } = require('../backend/integrations/slobs-client');
-const { placeOverlay, buildShowScenes, SHOW_SCENES } = require('../backend/obs-overlay-place');
+const { placeOverlay, buildShowScenes } = require('../backend/obs-overlay-place');
+const SUITE = require('../obs/show-suite');
 
 const { fakeStreamlabs, TOKEN } = require('./fixtures/fake-streamlabs');
 
@@ -96,22 +97,23 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.strictEqual(fake.order('Main')[0], 'NE Scoreboard', 'moved back to the top');
   assert.strictEqual(sb.settings.url, 'http://localhost:3000/live.html?v=2');
 
-  // Build show scenes on Streamlabs: scenes created (PROMISE result path), NE Graphics on top.
+  // Build show scenes on Streamlabs: the suite's scenes created (PROMISE result path), Live Graphics on top.
   await wait(1100);
+  const GFX = SUITE.SOURCES.gfx.name, HUD = SUITE.SOURCES.hud.name;
   const r = await buildShowScenes(c, 'http://localhost:3000', {});
-  assert.strictEqual(r.created.length, SHOW_SCENES.length);
-  for (const def of SHOW_SCENES) assert.strictEqual(fake.order(def.scene)[0], 'NE Graphics', def.scene + ' has NE Graphics on top');
-  assert.strictEqual(r.mapping.inGame, 'NE In Game');
-  // One NE Graphics source shared by every scene, not one per scene.
-  assert.strictEqual([...fake.sources.values()].filter((s) => s.name === 'NE Graphics').length, 1);
+  assert.strictEqual(r.created.length, SUITE.SCENES.filter((x) => x.name).length);
+  for (const n of ['In Game', 'Starting Soon', 'Post-Game']) assert.strictEqual(fake.order(n)[0], GFX, n + ' has Live Graphics on top');
+  assert.strictEqual(r.mapping.inGame, 'In Game');
+  // One Live Graphics source shared by every scene, not one per scene.
+  assert.strictEqual([...fake.sources.values()].filter((s) => s.name === GFX).length, 1);
 
   // Source show / hide, and the visibility event.
   await wait(1100);
-  assert.strictEqual(await c.setSceneItemEnabled('NE In Game', 'NE Scoreboard', false), true);
+  assert.strictEqual(await c.setSceneItemEnabled('In Game', HUD, false), true);
   await wait(30);
-  const items = await c.getSceneItemList('NE In Game');
-  assert.strictEqual(items.find((i) => i.sourceName === 'NE Scoreboard').sceneItemEnabled, false);
-  assert.strictEqual(items.find((i) => i.sourceName === 'NE Graphics').sceneItemIndex, items.length - 1, 'top layer has the highest OBS index');
+  const items = await c.getSceneItemList('In Game');
+  assert.strictEqual(items.find((i) => i.sourceName === HUD).sceneItemEnabled, false);
+  assert.strictEqual(items.find((i) => i.sourceName === GFX).sceneItemIndex, items.length - 1, 'top layer has the highest OBS index');
 
   // Go live / record: Start only toggles when off, Stop only when on.
   await c.call('StartStream');

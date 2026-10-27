@@ -24,7 +24,7 @@
 -->
 <head>
   <meta charset="UTF-8">
-  <title>NE Broadcast Suite — Winner</title>
+  <title>Broadcast Studio — Winner</title>
   <link rel="stylesheet" href="/fonts.css">
   <style>
     :root {
@@ -295,13 +295,17 @@
         const mine = Number(s[side]) || 0, theirs = Number(s[other]) || 0;
         if (mine + theirs > 0) score = mine + ' | ' + theirs;   // rendered as hi <em>|</em> lo
       }
+      // Frozen by the server when the series closed while this was on air: the result of THAT series,
+      // not whatever match has been loaded since.
+      const fz = w.frozen && typeof w.frozen === 'object' ? w.frozen : null;
+      if (fz) { loser = fz.loser || ''; score = fz.score || ''; }
       return {
         name: name || 'WINNER',
         logo: logo || null,
         color: color || null,
         subtitle: w.subtitle || '',
         loser, score,
-        round: data.roundLabel || '',
+        round: fz ? (fz.round || '') : (data.roundLabel || ''),
         bestOf: Number(data.bestOf) || 0,
         event: data.eventName || '',
         style: STYLE_Q || (STYLES.includes(w.style) ? w.style : 'slam'),
