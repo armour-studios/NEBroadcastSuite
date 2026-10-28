@@ -247,8 +247,14 @@
     card.innerHTML = '<div class="mx-lo">'
       + '<button type="button" class="mx-lo-thumb" data-lp="overlays" title="Change the overlay style"><img src="' + esc(thumb(cur.path)) + '" alt="" loading="lazy"></button>'
       + '<span class="mx-lo-t">' + (gameLogo(s, g) ? '<span class="mx-lo-k"><img alt="" src="' + esc(gameLogo(s, g)) + '">' + esc(gameName(s, g)) + ' overlay</span>' : '<span class="mx-lo-k">' + esc(gameName(s, g)) + ' overlay</span>')
-      + '<b>' + esc(cur.name) + '</b>'
-      + '<span class="mx-lo-acts">' + (n > 1 ? '<button type="button" class="mx-link" data-lp="overlays">Change style (' + n + ')</button>' : '<button type="button" class="mx-link" data-lp="overlays">Open Overlays</button>')
+      // More than one style: switch it right here (the same set_theme the Overlays page's "Use this
+      // style" sends) instead of a trip to the Overlays page.
+      + (n > 1
+        ? '<select class="mx-lo-pick" data-game="' + esc(g) + '" title="Overlay style for ' + esc(gameName(s, g)) + ': changes it everywhere it is used">'
+          + themesOf(s, g).map(function (t) { return '<option value="' + esc(t.id) + '"' + (t.id === cur.id ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('')
+          + '</select>'
+        : '<b>' + esc(cur.name) + '</b>')
+      + '<span class="mx-lo-acts">' + (n > 1 ? '<button type="button" class="mx-link" data-lp="overlays">See all styles</button>' : '<button type="button" class="mx-link" data-lp="overlays">Open Overlays</button>')
       + (canOver ? (isOver ? '<span class="mx-lo-on">Over the game</span>' : prompt ? '' : '<button type="button" class="mx-link" data-lp="over">Show over the game</button>') : '')
       // The game's own settings (connection, overlay, automation...), one click from the overlay it drives.
       + '<button type="button" class="mx-link mx-lo-set" data-lp="settings" data-game="' + esc(g) + '" title="' + esc(gameName(s, g)) + ' settings: connection, overlay, automation">'
@@ -256,6 +262,10 @@
       + '</span></span></div>'
       + (prompt ? '<div class="mx-lp-prompt"><span>' + esc(gameName(s, g)) + ' is sending live data. Show the ' + esc(cur.name) + ' over the game?</span><button type="button" class="mx-btn mx-btn-sm mx-btn-primary" data-lp="over">Show over the game</button></div>' : '');
   }
+  document.addEventListener('change', function (e) {
+    var sel = e.target.closest && e.target.closest('#dbk-look-ov .mx-lo-pick'); if (!sel) return;
+    if (typeof send === 'function') send('set_theme', { game: sel.getAttribute('data-game'), theme: sel.value });
+  });
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('#dbk-look-ov [data-lp]'); if (!b) return;
     var s = st(), cur = currentTheme(s, s.activeGame);

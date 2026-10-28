@@ -47,4 +47,9 @@ ok(/postMessage\(\{ type: 'ne-preview', live: true \}/.test(sb) && /_pwBadge\.te
 ok(/_pwEmbedded \? '44px/.test(sb), 'UX-51: badge drawn big when embedded in the panel');
 ok(/Showing sample teams until it connects to the app\./.test(uis) && /e\.data\.type === 'ne-preview'/.test(uis), 'UX-51: panel caption follows the preview');
 
+// Dashboard brand bar: the game's overlay style changes in place (no trip to the Overlays page).
+const ovp = read('control-panel/overlays-page.js');
+ok(/class="mx-lo-pick" data-game=/.test(ovp) && /closest\('#dbk-look-ov \.mx-lo-pick'\)/.test(ovp) && /send\('set_theme', \{ game: sel\.getAttribute\('data-game'\), theme: sel\.value \}\)/.test(ovp),
+  'Dashboard overlay card switches the style in place');
+
 console.log('ux-p2: all ' + pass + ' checks passed');
