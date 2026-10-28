@@ -481,6 +481,13 @@ module.exports = function registerAuthRoutes(c) {
     res.json({ url: `https://discord.com/oauth2/authorize?${params}` });
   });
 
+  // The browser page a failed Discord sign-in lands on. Producers run the packaged app, so it says
+  // what to do next in plain words; the technical reason sits underneath for a bug report.
+  function discordFailPage(title, msg, detail) {
+    const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Broadcast Studio</title><style>*{box-sizing:border-box;margin:0;padding:0}html,body{height:100%;background:#111318;color:#e8eaf0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;display:flex;align-items:center;justify-content:center}.card{background:#1a1d24;border:1px solid #2a2e3a;border-radius:16px;padding:36px 32px;text-align:center;width:380px}.logo{width:36px;height:36px;object-fit:contain;margin-bottom:18px;opacity:.85}.ring{width:60px;height:60px;border-radius:50%;background:rgba(245,101,101,.1);border:2px solid rgba(245,101,101,.3);display:flex;align-items:center;justify-content:center;margin:0 auto 18px}.title{font-size:17px;font-weight:600;margin-bottom:8px}.msg{font-size:13px;color:#9aa0ae;line-height:1.55;margin-bottom:16px}.steps{text-align:left;font-size:12.5px;color:#9aa0ae;line-height:1.6;margin:0 0 16px 18px}details{text-align:left;font-size:12px;color:#6b7280;margin-bottom:18px}summary{cursor:pointer}code{display:block;margin-top:6px;padding:8px;border-radius:6px;background:#111318;color:#cbd0da;white-space:pre-wrap;word-break:break-word}.btn{background:#2a2e3a;border:none;color:#e8eaf0;padding:8px 20px;border-radius:8px;font-size:13px;cursor:pointer}.btn:hover{background:#333740}</style></head><body><div class="card"><img src="/assets/images/small.png" class="logo" alt=""><div class="ring"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#f56565" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></div><div class="title">${esc(title)}</div><div class="msg">${esc(msg)}</div><ol class="steps"><li>Close this window and go back to Broadcast Studio.</li><li>Press Sign in with Discord again.</li><li>Still failing? Copy the technical details below and include them when you ask for help.</li></ol>${detail ? `<details><summary>Technical details</summary><code>${esc(detail)}</code></details>` : ''}<button class="btn" onclick="window.close()">Close window</button></div></body></html>`;
+  }
+
   // GET /api/oauth/discord/callback - Discord redirects here after auth
   app.get('/api/oauth/discord/callback', async (req, res) => {
     const { code, state: stateParam, error, error_description } = req.query;
@@ -488,7 +495,7 @@ module.exports = function registerAuthRoutes(c) {
       return res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Broadcast Studio</title><style>*{box-sizing:border-box;margin:0;padding:0}html,body{height:100%;background:#111318;color:#e8eaf0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;display:flex;align-items:center;justify-content:center}.card{background:#1a1d24;border:1px solid #2a2e3a;border-radius:16px;padding:40px 36px;text-align:center;width:320px;animation:fadeIn .3s ease-out}.logo{width:36px;height:36px;object-fit:contain;margin-bottom:20px;opacity:.85}.ring{width:64px;height:64px;border-radius:50%;background:rgba(245,101,101,.1);border:2px solid rgba(245,101,101,.3);display:flex;align-items:center;justify-content:center;margin:0 auto 20px}.title{font-size:17px;font-weight:600;margin-bottom:8px}.msg{font-size:13px;color:#6b7280;margin-bottom:24px;line-height:1.5}.btn{background:#2a2e3a;border:none;color:#e8eaf0;padding:8px 20px;border-radius:8px;font-size:13px;cursor:pointer}.btn:hover{background:#333740}@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}</style></head><body><div class="card"><img src="/assets/images/small.png" class="logo" alt=""><div class="ring"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#f56565" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></div><div class="title">Discord Error</div><div class="msg">${String(error_description || error || '').replace(/[<>&"']/g, '')}</div><button class="btn" onclick="window.close()">Close Window</button></div></body></html>`);
     }
     if (!code) {
-      return res.status(400).send('Missing authorization code');
+      return res.status(400).send(discordFailPage('Sign-in did not finish', 'Discord sent the browser back without a sign-in code.', 'Missing authorization code'));
     }
 
     const _sess = stateParam ? oauthSessions.get(stateParam) : null;
@@ -504,7 +511,7 @@ module.exports = function registerAuthRoutes(c) {
     const forceBackend = process.env.DISCORD_USE_BACKEND === '1';
     const useBackend = cloud.configured() && (forceBackend || !DISCORD_CLIENT_SECRET);
     if (!useBackend && !DISCORD_CLIENT_SECRET) {
-      return res.status(500).send('Discord login is not configured — no backend (BROADCAST_REMOTE_URL) and no DISCORD_CLIENT_SECRET.');
+      return res.status(500).send(discordFailPage('Discord sign-in is not set up', 'This copy of the app has no way to finish a Discord sign-in. Update to the latest version.', 'No backend (BROADCAST_REMOTE_URL) and no DISCORD_CLIENT_SECRET.'));
     }
     // The login used PKCE (code_challenge), so the token exchange REQUIRES the matching code_verifier
     // we stashed at init. It lives in memory, so it's gone if the server restarted (or nodemon reloaded
@@ -514,7 +521,7 @@ module.exports = function registerAuthRoutes(c) {
       state.discord.connected = false;
       state.discord.lastError = 'Login session expired (the app restarted mid-login) — just click Sign in with Discord again.';
       try { broadcast(bridgeClients, { type: 'full_state', data: buildLiveState() }); } catch (e) {}
-      return res.status(400).send(state.discord.lastError);
+      return res.status(400).send(discordFailPage('Sign-in expired', 'The app restarted while you were signing in, so this sign-in can no longer finish.', state.discord.lastError));
     }
 
     try {
@@ -612,7 +619,7 @@ module.exports = function registerAuthRoutes(c) {
       state.discord.connected = false;
       state.discord.lastError = String(reason).slice(0, 220);
       try { broadcast(bridgeClients, { type: 'full_state', data: buildLiveState() }); } catch (e) {}
-      res.status(500).send(`Discord authentication failed: ${reason} — check the terminal for details.`);
+      res.status(500).send(discordFailPage('Discord sign-in failed', 'Discord did not accept the sign-in. This is usually a one-off: try again.', reason));
     }
   });
 

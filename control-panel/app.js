@@ -27368,6 +27368,12 @@ function applyDirectorState(d) {
     if (reason) reason.textContent = d.enabled ? 'Waiting for broadcast-worthy moment' : 'Enable director to get suggestions';
     if (meta) meta.textContent = '';
   }
+  // Accept / Decline / Lock act on the current suggestion: off when there is none.
+  ['btn-director-accept', 'btn-director-decline', 'btn-director-lock'].forEach((id) => {
+    const b = el(id); if (!b) return;
+    b.disabled = !d.primary;
+    b.title = d.primary ? (id === 'btn-director-decline' ? 'Trains the AI against this recommendation' : '') : 'No suggestion right now';
+  });
 
   const altWrap = el('director-alternates-wrap');
   const altList = el('director-alternates');
@@ -27436,7 +27442,11 @@ function applyDirectorState(d) {
     const las = d.lastAutoSwitch;
     asStatus.textContent = las
       ? `Last auto-switch: ${las.target}${las.key ? ` (key ${las.key})` : ''}`
-      : (d.autoSwitch ? 'Auto-switch armed — CS2 observer keys' : '');
+      // "Armed" only when it can actually fire: CS2, director on. Any other game has no camera keys.
+      : !d.autoSwitch ? ''
+        : currentState.activeGame !== 'csgo' ? 'Auto-switch is on, but only CS2 has observer keys: nothing switches for this game.'
+          : d.enabled === false ? 'Auto-switch is on, but the director is off.'
+            : 'Auto-switch armed: CS2 observer keys';
   }
 
   const learn = el('director-learning');
@@ -33513,6 +33523,9 @@ function loadClipPreview(clip) {
     tags: Array.isArray(clip.tags) ? clip.tags.slice() : [],
     _url: url
   };
+  // Show now stays disabled until there is a clip to show (it looked ready, then failed on click).
+  const showNow = el('rp-to-program');
+  if (showNow) { showNow.disabled = !url; showNow.title = url ? 'Play this moment on air now (uses the trim points)' : 'Load a clip first'; }
   selectedClipId = clip.id || null;
   const v = el('clip-preview-video');
   if (v) {
@@ -33862,7 +33875,7 @@ function sendToScreen(bus, transitionOverride) {
   const t = transitionOverride || liveTransitionOpts();
   if (bus === 'program') {
     stopOtherProgramSources('program');   // don't let a running playlist fight this single clip
-    if (!programScene) showToast('No OBS scene selected — pick a scene next to "To Air" so OBS switches to the replay-player source.', '#fbbf24', 5000);
+    if (!programScene) { showToast('No OBS scene picked: choose one in "Plays in" so OBS switches to the replay.', '#fbbf24', 5000); el('rp-program-scene')?.focus(); }
     beginReplayProgram(undefined, t);
   } else if (bus === 'preview') {
     _previewSentAt = Date.now();
@@ -34094,7 +34107,7 @@ function qrailClipToAir(clip) {
   if (!url) { showToast('Clip file not found on disk', '#f56565'); return; }
   stopOtherProgramSources('program');   // a running playlist must not fight this clip
   const scene = (el('rp-program-scene')?.value || '').trim();
-  if (!scene) showToast('No replay OBS scene set (REPLAYS page, next to "To Air") — OBS will not auto-switch.', '#fbbf24', 5000);
+  if (!scene) showToast('No replay scene picked: choose one in "Plays in" on the Replays page, or OBS will not switch to the replay.', '#fbbf24', 5000);
   beginReplayProgram();
   const t = liveTransitionOpts();
   send('replay_play', {

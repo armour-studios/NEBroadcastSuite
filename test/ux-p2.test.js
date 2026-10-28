@@ -1,0 +1,31 @@
+// node test/ux-p2.test.js
+// UX audit 2026-10-15, P2 items (docs/audits/ux-audit-2026-10-15.md): source-level checks that the
+// fixes stay in.
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+let pass = 0;
+const ok = (c, why) => { assert.ok(c, why); pass++; };
+const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+
+// UX-52: a failed Discord sign-in shows a styled page with next steps, never "check the terminal".
+const auth = read('backend/http/auth.js');
+ok(!/check the terminal/.test(auth), 'UX-52: no "check the terminal" message');
+ok(/function discordFailPage\(title, msg, detail\)/.test(auth), 'UX-52: styled failure page');
+ok((auth.match(/discordFailPage\('/g) || []).length >= 4, 'UX-52: every plain-text failure on the callback uses it');
+ok(/replace\(\/\[&<>"'\]\/g/.test(auth), 'UX-52: the reason is escaped');
+
+// UX-46: Show now starts disabled until a clip is loaded; the toasts name "Plays in".
+const html = read('control-panel/index.html');
+ok(/id="rp-to-program"[^>]*disabled/.test(html), 'UX-46: Show now starts disabled');
+const rp = read('control-panel/app/14-qrail-replays.js');
+ok(/showNow\.disabled = !url/.test(rp), 'UX-46: loading a clip enables it');
+ok(!/next to "To Air"/.test(rp) && /"Plays in"/.test(rp), 'UX-46: toasts point at "Plays in"');
+
+// UX-47: the AI director no longer says "armed" for every game, and its buttons need a suggestion.
+const dir = read('control-panel/app/12-marketplace-replays.js');
+ok(/b\.disabled = !d\.primary/.test(dir), 'UX-47: Accept / Decline / Lock need a suggestion');
+ok(/currentState\.activeGame !== 'csgo' \? 'Auto-switch is on, but only CS2/.test(dir), 'UX-47: armed only for CS2');
+
+console.log('ux-p2: all ' + pass + ' checks passed');

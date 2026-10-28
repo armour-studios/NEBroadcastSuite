@@ -351,6 +351,12 @@ function applyDirectorState(d) {
     if (reason) reason.textContent = d.enabled ? 'Waiting for broadcast-worthy moment' : 'Enable director to get suggestions';
     if (meta) meta.textContent = '';
   }
+  // Accept / Decline / Lock act on the current suggestion: off when there is none.
+  ['btn-director-accept', 'btn-director-decline', 'btn-director-lock'].forEach((id) => {
+    const b = el(id); if (!b) return;
+    b.disabled = !d.primary;
+    b.title = d.primary ? (id === 'btn-director-decline' ? 'Trains the AI against this recommendation' : '') : 'No suggestion right now';
+  });
 
   const altWrap = el('director-alternates-wrap');
   const altList = el('director-alternates');
@@ -419,7 +425,11 @@ function applyDirectorState(d) {
     const las = d.lastAutoSwitch;
     asStatus.textContent = las
       ? `Last auto-switch: ${las.target}${las.key ? ` (key ${las.key})` : ''}`
-      : (d.autoSwitch ? 'Auto-switch armed — CS2 observer keys' : '');
+      // "Armed" only when it can actually fire: CS2, director on. Any other game has no camera keys.
+      : !d.autoSwitch ? ''
+        : currentState.activeGame !== 'csgo' ? 'Auto-switch is on, but only CS2 has observer keys: nothing switches for this game.'
+          : d.enabled === false ? 'Auto-switch is on, but the director is off.'
+            : 'Auto-switch armed: CS2 observer keys';
   }
 
   const learn = el('director-learning');
