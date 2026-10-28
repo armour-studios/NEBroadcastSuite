@@ -755,6 +755,13 @@ body.drop-down .game-sub,body.drop-down .ot-subbar{top:calc(102px + var(--drop-c
    uses the replay wipe to hide the in-game UI transition). Solid, no alpha. */
 .replay-wipe.style-cinema .replay-scrim{
   background:linear-gradient(180deg,#05070c 0%,#080c15 44%,#05070c 100%);}
+/* A full replay BACKGROUND (markReplaySkin -> .is-bg) goes ABOVE this solid cover and below the
+   letterbox, type and logo. At the base z-index 0 it sat under the opaque cover, so in this style
+   the sponsor background never showed, on the intro or the outro. */
+.replay-wipe.style-cinema .replay-scrim{z-index:0;}
+.replay-wipe.style-cinema .replay-skin.is-bg{z-index:1;}
+/* outro: darker, like the slam outro's heavier scrim, so the outro logo stands out on the sponsor art */
+.replay-wipe.style-cinema.logo-only .replay-skin.is-bg{filter:brightness(.55);}
 .replay-wipe.style-cinema.play .replay-scrim,
 .replay-wipe.style-cinema.play .replay-skin{animation:rwcVeil var(--rp-dur) cubic-bezier(.4,0,.2,1) both;}
 /* Snap SOLID fast (opaque by ~7% ≈ 0.18s) so it hides the cut instantly; hold through the middle;
@@ -3523,14 +3530,9 @@ function devCloseScenes(){ ['spotlight','breakScreen','winner','intro'].forEach(
   const bar=el('devbar'); if(!bar) return;
   bar.addEventListener('click', e=>{ const b=e.target.closest('button[data-dev]'); if(b && DEV_ACTIONS[b.dataset.dev]) DEV_ACTIONS[b.dataset.dev](); });
   window.addEventListener('keydown', e=>{ if(e.key==='`'||e.key==='~'){ bar.classList.toggle('show'); } });
-  // Show by default in a normal browser, but NEVER inside an OBS browser source. OBS injects
-  // window.obsstudio into the page (and the parent frame, since live.html embeds this same-origin).
-  // ?dev forces it on anywhere; the ` (backtick) key still toggles it.
-  const inOBS=(()=>{ try{ if(window.obsstudio) return true; }catch(e){}
-                     try{ if(window.parent && window.parent!==window && window.parent.obsstudio) return true; }catch(e){}
-                     return false; })();
-  const framed=(()=>{ try{ return window.self!==window.top; }catch(e){ return true; } })();   // control-panel previews embed this page
-  if((!inOBS && !framed) || /[?&]dev\b/.test(location.search)) bar.classList.add('show');
+  // Only with ?dev (the ` backtick key still toggles it). It used to show in any browser that was not
+  // OBS, which put the test buttons ON AIR in vMix's browser input and any other non-OBS source.
+  if(/[?&]dev\b/.test(location.search)) bar.classList.add('show');
 })();
 </script>
 </body>

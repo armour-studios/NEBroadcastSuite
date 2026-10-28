@@ -745,7 +745,8 @@ function devAction(a){
 }
 (function initDev(){
   const devMode=new URLSearchParams(location.search).get('dev')==='1';
-  if (window.obsstudio && !devMode) return;
+  // Only with ?dev=1: anywhere that is not OBS (vMix, the app's previews) used to show it on air.
+  if (!devMode) return;
   const panel=$('dev-panel'), fab=$('dev-fab');
   panel.classList.add('open');
   panel.querySelectorAll('[data-dev]').forEach(b=>b.addEventListener('click',()=>devAction(b.getAttribute('data-dev'))));

@@ -169,6 +169,13 @@
    uses the replay wipe to hide the in-game UI transition). Solid, no alpha. */
 .replay-wipe.style-cinema .replay-scrim{
   background:linear-gradient(180deg,#05070c 0%,#080c15 44%,#05070c 100%);}
+/* A full replay BACKGROUND (markReplaySkin -> .is-bg) goes ABOVE this solid cover and below the
+   letterbox, type and logo. At the base z-index 0 it sat under the opaque cover, so in this style
+   the sponsor background never showed, on the intro or the outro. */
+.replay-wipe.style-cinema .replay-scrim{z-index:0;}
+.replay-wipe.style-cinema .replay-skin.is-bg{z-index:1;}
+/* outro: darker, like the slam outro's heavier scrim, so the outro logo stands out on the sponsor art */
+.replay-wipe.style-cinema.logo-only .replay-skin.is-bg{filter:brightness(.55);}
 .replay-wipe.style-cinema.play .replay-scrim,
 .replay-wipe.style-cinema.play .replay-skin{animation:rwcVeil var(--rp-dur) cubic-bezier(.4,0,.2,1) both;}
 /* Snap SOLID fast (opaque by ~7% ≈ 0.18s) so it hides the cut instantly; hold through the middle;
