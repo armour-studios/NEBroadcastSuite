@@ -28,4 +28,11 @@ const dir = read('control-panel/app/12-marketplace-replays.js');
 ok(/b\.disabled = !d\.primary/.test(dir), 'UX-47: Accept / Decline / Lock need a suggestion');
 ok(/currentState\.activeGame !== 'csgo' \? 'Auto-switch is on, but only CS2/.test(dir), 'UX-47: armed only for CS2');
 
+// UX-50: the Modern sidebar tightens on short windows so Library is not hidden under the footer.
+const css = read('control-panel/ui-modern.css');
+ok(/@media \(max-height: 1000px\) and \(min-width: 901px\)[\s\S]{0,200}\.mx-item \{ height: 35px; \}/.test(css), 'UX-50: tighter rows under 1000px tall');
+
+// UX-43: the Match details hint no longer points at team boxes "below" in a drawer that has none.
+ok(!/in the team boxes below/.test(html) && /in its team card on the Match page/.test(html), 'UX-43: record hint names the Match page');
+
 console.log('ux-p2: all ' + pass + ' checks passed');

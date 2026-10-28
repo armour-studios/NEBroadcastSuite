@@ -238,6 +238,14 @@ html[data-ui="modern"] .mx-item.is-active::before {
 }
 html[data-ui="modern"] .mx-item-ico { display: inline-flex; flex: 0 0 auto; color: #80858f; }
 html[data-ui="modern"] .mx-item-ico svg { width: 19px; height: 19px; }
+/* Short windows (a 1080p laptop with the taskbar, ~950px): at full spacing the last page (Library >
+   Analytics) ended up under the sticky Apps / Settings footer with no sign the list scrolls. Tighter
+   rows fit the whole list down to about 900px. (UX-50) */
+@media (max-height: 1000px) and (min-width: 901px) {
+  html[data-ui="modern"] .mx-item { height: 35px; }
+  html[data-ui="modern"] .mx-group { padding: 10px 10px 4px; }
+  html[data-ui="modern"] .mx-item.is-active::before { top: 7px; bottom: 7px; }
+}
 html[data-ui="modern"] .mx-item:hover .mx-item-ico { color: var(--text); }
 html[data-ui="modern"] .mx-item.is-active .mx-item-ico { color: var(--mx-accent-2); }
 html[data-ui="modern"] .mx-item-label { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
