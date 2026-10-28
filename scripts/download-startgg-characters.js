@@ -84,6 +84,9 @@ async function download(game, id) {
   const list = [];
   for (const c of (vg.characters || [])) {
     if (!c || !c.name) continue;
+    // Plain text only: start.gg spells Guilty Gear's "Asuka R#" with the music sharp sign, which
+    // test/no-emoji.test.js (rightly) flags in anything the panel shows.
+    c.name = String(c.name).replace(/\u266F/g, '#').trim();
     const s = slug(c.name);
     const art = pickArt(c.images);
     let ok = false;
