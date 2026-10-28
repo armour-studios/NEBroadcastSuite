@@ -139,6 +139,10 @@
     transition: opacity 0.35s ease, max-height 0.35s ease;
   }
   .mid.buying { background: transparent; }
+  /* Manual scoring: no round clock, so the map name takes its place above ROUND N. */
+  .mid.manual .mid-series:not(:empty) { opacity: 1; max-height: 30px; font-size: 20px; letter-spacing: 3px; margin-bottom: 2px; }
+  .mid.manual .roundlbl { font-size: 12px; color: #cdd2da; }
+  .mid.manual.planted-glow .mid-series, .mid.manual.defusing-glow .mid-series { display: none; }
   .mid .timer              { transition: opacity 0.35s ease, max-height 0.35s ease; }
   /* Buy-phase full-width centered overlay — sits inside .topbar (position:relative) */
   .buy-cover {
@@ -1071,10 +1075,15 @@ function setNum(id, v) {
 // ── Side logic ────────────────────────────────────────────────────────────
 // ORDER = attackers first half (rounds 1-12)
 function atkSideForRound(round) {
-  if (round <= 12) return 'order';
-  if (round <= 24) return 'chaos';
-  return Math.floor((round - 25) / 2) % 2 === 0 ? 'order' : 'chaos';
+  let s;
+  if (round <= 12) s = 'order';
+  else if (round <= 24) s = 'chaos';
+  else s = Math.floor((round - 25) / 2) % 2 === 0 ? 'order' : 'chaos';
+  // Manual scoring can start the blue team (ORDER) on defence.
+  if (_sideFlip) s = s === 'order' ? 'chaos' : 'order';
+  return s;
 }
+let _sideFlip = false;
 function roundLabel(round, phase) {
   if (!round || phase === 'warmup') return 'WARMUP';
   if (round > 24) return `OT · R${round}`;
@@ -1089,6 +1098,7 @@ let bestOf       = 1;
 let brand        = null;
 let appEventName = '';
 let valState  = null;
+let appValManual = null;   // state.valManual: rounds scored from the panel when there is no relay
 let spTimer   = null;
 // Dev simulation
 let devState  = null;
@@ -1726,8 +1736,40 @@ function renderSponsors(b) {
 
 // ── Main render ────────────────────────────────────────────────────────────
 let prevRoundTotal = 0;
+// ── Manual scoring (no relay) ─────────────────────────────────────────────
+// The relay wins whenever it is sending. Without it the HUD runs from the panel's Valorant
+// scoring (Game settings > Valorant > Overlay): team names, logos, colours and the series from
+// the Match panel, the round score / map / starting side / spike from state.valManual. Player
+// cards, economy and the alive count need the relay, so they stay empty. ?manual=0 keeps the old
+// "not detected" behaviour.
+function manualVal(m) {
+  const h = (m && Array.isArray(m.history)) ? m.history : [];
+  const blue = h.filter(s => s === 'blue').length, orange = h.length - blue;
+  return {
+    connected: true, manual: true,
+    map: { name: m && m.map || '', displayName: m && m.map || '' },
+    // startTime 1 / gameTime 0: a round is in progress (ROUND N label) with no clock to show.
+    round: { number: Math.min(h.length + 1, 99), phase: 'live', startTime: 1, gameTime: 0 },
+    order: { score: blue }, chaos: { score: orange },
+    spikeState: (m && m.spike) || '',
+    roundHistory: h.map((s, i) => ({ round: i + 1, winner: s === 'blue' ? 'ORDER' : 'CHAOS' })),
+    players: [],
+  };
+}
+function effectiveVal() {
+  if (valState && valState.connected) { _sideFlip = false; return valState; }
+  if (new URLSearchParams(location.search).get('manual') === '0') { _sideFlip = false; return valState; }
+  _sideFlip = !!(appValManual && appValManual.blueAtkFirst === false);
+  return manualVal(appValManual);
+}
+
 function render(v) {
   const offline = el('val-offline');
+  // Manual mode: the map name sits in the centre panel where the round clock would be.
+  const midBox = el('cs-mid'), midMap = el('val-mid-series');
+  const manualMap = !!(v && v.manual && v.map && v.map.displayName);
+  if (midBox) midBox.classList.toggle('manual', !!(v && v.manual));
+  if (midMap) midMap.textContent = manualMap ? v.map.displayName.toUpperCase() : '';
   if (!v || !v.connected) { if (offline) offline.classList.remove('hidden'); renderTeamBlocks(null); return; }
   if (offline) offline.classList.add('hidden');
 
@@ -1855,11 +1897,12 @@ async function connect() {
       brand        = d.brand || null;
       appEventName = d.eventName || appEventName;
       valState  = d.valorant || null;
-      if (!devState) render(valState);
+      appValManual = d.valManual || null;
+      if (!devState) render(effectiveVal());
       renderSponsors(brand);
     } else if (msg.type === 'valorant_update') {
       valState = msg.data;
-      if (!devState) render(valState);
+      if (!devState) render(effectiveVal());
     }
   };
   sock.onclose = () => setTimeout(connect, 800);
@@ -1925,7 +1968,7 @@ function devAction(action) {
   if (action === 'live') {
     _devStopTimer();
     devState = null; prevRoundTotal = 0;
-    render(lastRealValState || valState);
+    render(effectiveVal());
     return;
   }
   if (action === 'reset' || action === 'load-demo') {
@@ -2007,7 +2050,8 @@ function devAction(action) {
 
 (function initDevPanel() {
   const devMode = new URLSearchParams(location.search).get('dev') === '1';
-  if (window.obsstudio && !devMode) return; // hide inside OBS unless ?dev=1
+  // Only with ?dev=1: vMix and the app's own previews are not OBS, and showed the tools on air.
+  if (!devMode) return;
   const panel = el('dev-panel'), fab = el('dev-fab');
   if (!panel || !fab) return;
   panel.classList.add('open');

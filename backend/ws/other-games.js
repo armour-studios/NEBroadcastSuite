@@ -1,13 +1,20 @@
 'use strict';
-// Rainbow Six, Bedwars — panel messages (moved out of server.js's message dispatcher).
+// Rainbow Six, Bedwars, Valorant manual scoring — panel messages (moved out of server.js's message dispatcher).
 // Registered by server.js through registerWsHandlers once every declaration there has run, so the
 // dependencies below are bound once and can be used directly; values server.js reassigns are
 // read and written through ctx (bedwarsToken).
+const valManual = require('../valorant-manual');
 let
   broadcastFullState, saveAppState, state;
 let ctx;
 
 const handlers = {
+  // Valorant scored by hand (no relay): round won, undo, typed score, map, starting side, spike.
+  val_manual(msg, ws) {
+    state.valManual = valManual.apply(state.valManual, msg.data);
+    broadcastFullState(); saveAppState();
+  },
+
   // Build a manual league seeded from a start.gg event's entrants (teams + rosters).
   // Live-data automation toggles for the manually-scored titles. Both default OFF: automation
   // that moves the scoreboard without the producer asking for it is a liability on air.

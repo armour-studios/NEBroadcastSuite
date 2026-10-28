@@ -9090,6 +9090,58 @@
       </div>
         </div></details>
       </div>
+      <div class="gh-pane" data-gtab="overlay">
+        <div class="gh-group">
+          <div class="gh-group-title">Score rounds without the relay</div>
+          <p class="field-hint" style="margin:0 0 10px; max-width:620px;">No relay needed: the Valorant HUD runs from these scores, with the team names, logos, colours and
+            series from the Match panel. When the relay is sending, the HUD uses live data instead. Player cards and economy need the relay.</p>
+          <span id="valm-mode" class="prod-chip">The HUD is using these scores</span>
+          <div class="valm-board">
+            <div class="valm-side valm-side--blue">
+              <span class="valm-name" id="valm-name-blue">Blue</span>
+              <span class="valm-score" id="valm-score-blue">0</span>
+              <button type="button" class="btn btn-primary btn-sm" data-valm="round" data-side="blue">Won the round</button>
+            </div>
+            <div class="valm-mid">
+              <span class="valm-round" id="valm-round">Round 1</span>
+              <span class="valm-sides" id="valm-sides"></span>
+            </div>
+            <div class="valm-side valm-side--orange">
+              <span class="valm-name" id="valm-name-orange">Orange</span>
+              <span class="valm-score" id="valm-score-orange">0</span>
+              <button type="button" class="btn btn-primary btn-sm" data-valm="round" data-side="orange">Won the round</button>
+            </div>
+          </div>
+          <div class="field-row" style="gap:8px; flex-wrap:wrap; margin-top:10px;">
+            <button type="button" class="btn btn-ghost btn-sm" data-valm="undo">Undo last round</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-valm="set">Type the score</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-valm="reset">New map (0-0)</button>
+          </div>
+        </div>
+        <div class="gh-group">
+          <div class="gh-group-title">Map and sides</div>
+          <div class="field-row" style="gap:12px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="valm-map" class="input" list="valm-maps" placeholder="Map (e.g. Ascent)" maxlength="40" style="width:200px;">
+            <datalist id="valm-maps"><option>Abyss</option><option>Ascent</option><option>Bind</option><option>Breeze</option><option>Corrode</option><option>Fracture</option><option>Haven</option><option>Icebox</option><option>Lotus</option><option>Pearl</option><option>Split</option><option>Sunset</option></datalist>
+            <span class="field-hint" style="margin:0;" id="valm-start-lbl">Blue starts on</span>
+            <div class="seg" id="valm-start" role="group">
+              <button type="button" class="seg-btn active" data-atk="1">Attack</button>
+              <button type="button" class="seg-btn" data-atk="0">Defence</button>
+            </div>
+          </div>
+          <p class="field-hint" style="margin-top:8px;">Sides swap on the HUD at round 13 and every two rounds in overtime.</p>
+        </div>
+        <div class="gh-group">
+          <div class="gh-group-title">Spike</div>
+          <div class="field-row" style="gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" data-valm="spike" data-state="planted">Planted</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-valm="spike" data-state="defused">Defused</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-valm="spike" data-state="detonated">Detonated</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-valm="spike" data-state="">Clear</button>
+          </div>
+          <p class="field-hint" style="margin-top:8px;">Planted starts the 45-second spike timer on the HUD. Recording the round clears it.</p>
+        </div>
+      </div>
     </div>
 
     <!-- League of Legends -->
