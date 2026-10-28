@@ -604,7 +604,7 @@ function renderVetoManager(data) {
 
   // Map grid (signature-guarded so we don't rebuild every full_state)
   if (grid) {
-    const sig = JSON.stringify((v.maps || []).map(m => [m._id, m.action, m.by]));
+    const sig = JSON.stringify((v.maps || []).map(m => [m._id, m.action, m.by, m.atk]));
     if (grid.dataset.sig !== sig) {
       grid.dataset.sig = sig;
       grid.innerHTML = '';
@@ -627,6 +627,21 @@ function renderVetoManager(data) {
         }
         const lbl = document.createElement('div'); lbl.className = 'vm-label';
         lbl.textContent = m.name + (m.action === 'decider' ? ' · ' + deciderWord : ''); card.appendChild(lbl);
+        // Played maps: which team starts on attack (T side in CS2). Click the team; again to clear.
+        const sideGame = v.game || (currentState && currentState.activeGame);
+        if ((m.action === 'pick' || m.action === 'decider') && ['valorant', 'rainbow6', 'csgo'].includes(sideGame)) {
+          const row = document.createElement('div'); row.className = 'vm-sides';
+          const word = sideGame === 'csgo' ? 'T' : 'ATK';
+          ['a', 'b'].forEach((s) => {
+            const b = document.createElement('button'); b.type = 'button'; b.className = 'vm-side' + (m.atk === s ? ' is-on' : '');
+            b.textContent = sideName(s) + ' ' + word;
+            b.title = sideName(s) + (sideGame === 'csgo' ? ' starts on T side' : ' starts on attack');
+            if (m.atk === s) { b.style.background = sideColor(s); b.style.color = teamInk(sideColor(s)); }
+            b.addEventListener('click', (e) => { e.stopPropagation(); send('veto_side', { mapId: m._id, atk: m.atk === s ? '' : s }); });
+            row.appendChild(b);
+          });
+          card.appendChild(row);
+        }
         // Clicking an undecided map applies the current step.
         if (!m.action && v.turn) card.addEventListener('click', () => send('veto_action', { mapId: m._id }));
         else card.style.cursor = 'default';

@@ -160,6 +160,12 @@
     .map-card .name { text-align: center; font-family: 'Rajdhani', var(--main-font); font-weight: 700; font-size: 2.1em; line-height: 1;
       color: #fff; text-transform: uppercase; letter-spacing: .02em; padding: 0 14px 16px; text-shadow: 0 2px 10px rgba(0,0,0,.7); }
     .card-foot .ban-row + .name, .card-foot .name + .ban-row { margin-top: 0; }
+    /* Starting sides on a map still to be played (who starts on attack / T side). */
+    .card-sides { display: flex; flex-direction: column; gap: 6px; align-items: stretch; padding: 0 14px; margin-bottom: 14px; }
+    .card-side { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 10px;
+      background: rgba(8,10,14,.78); border-left: 4px solid var(--tc); font-family: 'Rajdhani', var(--main-font); font-weight: 700; line-height: 1; }
+    .card-side-team { font-size: 1.15em; letter-spacing: 0.08em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .card-side-word { font-size: 0.95em; letter-spacing: 0.2em; color: var(--tc); white-space: nowrap; }
 
     /* Winner / picking-team hex badge, roughly where the reference board's flag sits. */
     .card-hex { position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%); z-index: 1;
@@ -503,6 +509,23 @@
         return playedIdx;
       });
 
+      // Who starts where. The words follow the game: CS2 halves are T / CT, others attack / defense.
+      function buildSides(atk, d) {
+        const g = (d.veto && d.veto.game) || d.activeGame || '';
+        const words = g === 'csgo' ? ['T SIDE', 'CT SIDE'] : ['ATTACK', 'DEFENSE'];
+        const row = document.createElement('div'); row.className = 'card-sides';
+        [[atk, words[0]], [atk === 'a' ? 'b' : 'a', words[1]]].forEach(([side, word]) => {
+          const t = side === 'a' ? blue : orange;
+          const chip = document.createElement('div'); chip.className = 'card-side';
+          chip.style.setProperty('--tc', t.color || '#fff');
+          const tag = document.createElement('span'); tag.className = 'card-side-team'; tag.textContent = shortTag(t);
+          const w = document.createElement('span'); w.className = 'card-side-word'; w.textContent = word;
+          chip.appendChild(tag); chip.appendChild(w);
+          row.appendChild(chip);
+        });
+        return row;
+      }
+
       rowEl.innerHTML = '';
       maps.forEach((m, i) => {
         const t = teamFor(m.by, data);
@@ -524,7 +547,12 @@
         const mode = buildModeEl(m.mode);
         const name = document.createElement('div'); name.className = 'name'; name.textContent = (m.name || 'TBA').toUpperCase();
 
-        const foot = document.createElement('div'); foot.className = 'card-foot'; foot.appendChild(name);
+        const foot = document.createElement('div'); foot.className = 'card-foot';
+        // Starting sides on a map still to be played: "COE ATTACK" / "BVU DEFENSE" (T / CT in CS2).
+        const sides = !completed && (m.action === 'pick' || m.action === 'decider') && (m.atk === 'a' || m.atk === 'b')
+          ? buildSides(m.atk, data) : null;
+        if (sides) foot.appendChild(sides);
+        foot.appendChild(name);
         card.appendChild(img); card.appendChild(shade); card.appendChild(mode); card.appendChild(foot);
 
         if (m.action === 'pick' && t) card.style.borderBottomColor = t.color;

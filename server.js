@@ -10576,7 +10576,9 @@ function rebuildVetoBoard() {
     return {
       _id: m.id, name: m.name, mode: m.type || '', image: m.image || '',
       action, by,
-      winner: prev.winner || '', score: { a: Number(prev.score?.a) || 0, b: Number(prev.score?.b) || 0 }
+      winner: prev.winner || '', score: { a: Number(prev.score?.a) || 0, b: Number(prev.score?.b) || 0 },
+      // Starting side survives the rebuild, but only while the map is still played (pick/decider).
+      atk: (action === 'pick' || action === 'decider') && ['a', 'b'].includes(prev.atk) ? prev.atk : ''
     };
   });
 
@@ -14218,7 +14220,8 @@ registerWsHandlers({
       action: ['ban', 'pick', 'decider'].includes(m.action) ? m.action : '',
       by: ['a', 'b'].includes(m.by) ? m.by : '',
       winner: ['a', 'b', 'draw'].includes(m.winner) ? m.winner : '',   // 'draw' = played, nobody won
-      score: { a: Number(m.score?.a) || 0, b: Number(m.score?.b) || 0 }
+      score: { a: Number(m.score?.a) || 0, b: Number(m.score?.b) || 0 },
+      atk: ['a', 'b'].includes(m.atk) ? m.atk : ''   // which team starts on attack (T side in CS2)
     })) : cur.maps;
     const vetoVisible = ('visible' in v) ? !!v.visible : !!cur.visible;
     state.veto = {
@@ -14252,6 +14255,14 @@ registerWsHandlers({
   },
   veto_undo()  { vetoUndo();  saveAppState(); broadcastFullState(); },
   veto_reset() { vetoReset(); saveAppState(); broadcastFullState(); },
+  veto_side(msg) {   // which team starts on attack on one map: { mapId | index, atk: 'a'|'b'|'' }
+    const d = msg.data || {};
+    const maps = (state.veto && state.veto.maps) || [];
+    const m = d.mapId ? maps.find((x) => x._id === d.mapId) : maps[Number(d.index)];
+    if (!m) return;
+    m.atk = ['a', 'b'].includes(d.atk) ? d.atk : '';
+    saveAppState(); broadcastFullState();
+  },
   veto_result(msg) {   // record a played-map score/winner
     const d = msg.data || {};
     vetoResult(d.mapId, d.winner, d.score);

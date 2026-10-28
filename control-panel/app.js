@@ -3908,6 +3908,14 @@ function gfxShow(key) {
     window.addEventListener('scroll', () => { if (dd.classList.contains('show')) close(); }, { capture: true, passive: true });
     return box;
   }
+  // Games played in attack / defense halves get a "Starts on attack" pick per map (shown on the
+  // map pick overlay). CS2 calls the attacking side T. null = no sides for this game.
+  function mpSideWords() {
+    const g = (currentState && ((currentState.veto && currentState.veto.game) || currentState.activeGame)) || '';
+    if (g === 'csgo') return { label: 'Starts T side', atk: 'T side' };
+    if (g === 'valorant' || g === 'rainbow6') return { label: 'Starts on attack', atk: 'Attack' };
+    return null;
+  }
   function mpMinSlots(bo) { return Math.max(1, Math.ceil((Number(bo) || 5) / 2)); }   // maps needed to CLINCH
   function mpMaxSlots(bo) { return Math.max(1, Number(bo) || 5); }                    // can't exceed the format
   // count omitted → max(existing picks, the format's minimum). Pass it explicitly for Add/Remove/BO-change.
@@ -4019,6 +4027,31 @@ function gfxShow(key) {
       const pickBox = document.createElement('div'); pickBox.className = 'mp-pickbox';
       pickBox.appendChild(pickLbl); pickBox.appendChild(pickSeg); pickBox.appendChild(pick);
 
+      // ── Bottom line: who starts on attack (games with attack / defense halves) ──
+      const sideWords = mpSideWords();
+      const atk = document.createElement('select'); atk.className = 'mp-atk'; atk.hidden = true;
+      atk.innerHTML = '<option value=""></option><option value="a"></option><option value="b"></option>';
+      atk.value = (m.atk === 'a' || m.atk === 'b') ? m.atk : '';
+      const atkBox = document.createElement('div'); atkBox.className = 'mp-pickbox mp-atkbox';
+      if (sideWords) {
+        const atkLbl = document.createElement('span'); atkLbl.className = 'mp-lbl'; atkLbl.textContent = sideWords.label;
+        const atkSeg = document.createElement('div'); atkSeg.className = 'mp-seg'; atkSeg.setAttribute('role', 'group');
+        atkSeg.setAttribute('aria-label', sideWords.label);
+        [['a', tagA, _cA, _tA], ['b', tagB, _cB, _tB]].forEach(([v, txt, col, full]) => {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'mp-seg-btn'; b.dataset.v = v;
+          b.textContent = txt; b.title = full + ' starts on ' + sideWords.atk.toLowerCase() + ' on this map'; b.style.setProperty('--seg', col);
+          b.addEventListener('click', () => {
+            atk.value = atk.value === v ? '' : v;   // clicking the active team clears it
+            paintAtk(); atk.dispatchEvent(new Event('change', { bubbles: true }));
+          });
+          atkSeg.appendChild(b);
+        });
+        const paintAtk = () => atkSeg.querySelectorAll('.mp-seg-btn').forEach((b) => b.classList.toggle('is-on', b.dataset.v === atk.value));
+        paintAtk();
+        atkBox.appendChild(atkLbl); atkBox.appendChild(atkSeg);
+      } else atkBox.hidden = true;
+      atkBox.appendChild(atk);
+
       // ── Bottom line: result ──
       const mkScore = (cls, val, team, color) => {
         const box = document.createElement('div'); box.className = 'mp-step';
@@ -4078,9 +4111,9 @@ function gfxShow(key) {
       paintResult();
       const res = document.createElement('div'); res.className = 'mp-resultbox';
       res.appendChild(A.box); res.appendChild(sep); res.appendChild(B.box); res.appendChild(draw); res.appendChild(clr);
-      bottom.appendChild(pickBox); bottom.appendChild(res);
+      bottom.appendChild(pickBox); bottom.appendChild(atkBox); bottom.appendChild(res);
 
-      [sel, modeSel, pick, A.inp, B.inp].forEach((inp) => { inp.addEventListener('input', mpSendDebounced); inp.addEventListener('change', mpSendDebounced); });
+      [sel, modeSel, pick, atk, A.inp, B.inp].forEach((inp) => { inp.addEventListener('input', mpSendDebounced); inp.addEventListener('change', mpSendDebounced); });
       card.appendChild(top); card.appendChild(bottom);
       const bans = mpBansRow(i, { tagA, tagB, _cA, _cB, imgUrl });
       if (bans) card.appendChild(bans);
@@ -4234,6 +4267,8 @@ function gfxShow(key) {
       // Pick attribution — same action/by fields the guided veto writes, so the
       // mapscreen overlay shows its "TEAM PICK" / "DECIDER" chips.
       const pk = (row.querySelector('.mp-pick-by') || {}).value || '';
+      const at = (row.querySelector('.mp-atk') || {}).value || '';
+      const atk = (at === 'a' || at === 'b') ? at : '';
       const modeOverride = (row.querySelector('.mp-mode-select') || {}).value || '';
       const drawBtn = row.querySelector('.mp-draw');
       const isDraw = !!(drawBtn && drawBtn.classList.contains('is-on'));
@@ -4245,7 +4280,7 @@ function gfxShow(key) {
           action: pk === 'decider' ? 'decider' : 'pick',
           by: (pk === 'a' || pk === 'b') ? pk : '',
           winner: isDraw ? 'draw' : (hasScore && sa !== sb) ? (sa > sb ? 'a' : 'b') : '',
-          score: { a: sa, b: sb }
+          score: { a: sa, b: sb }, atk
         };
       }
       return {
@@ -4255,7 +4290,7 @@ function gfxShow(key) {
         action: pk === 'decider' ? 'decider' : 'pick',
         by: (pk === 'a' || pk === 'b') ? pk : '',
         winner: isDraw ? 'draw' : (hasScore && sa !== sb) ? (sa > sb ? 'a' : 'b') : '',
-        score: { a: sa, b: sb }
+        score: { a: sa, b: sb }, atk
       };
     });
     return keepBlanks ? rows : rows.filter((m) => m.name);   // sent payload skips unselected slots
@@ -17482,7 +17517,7 @@ function renderVetoManager(data) {
 
   // Map grid (signature-guarded so we don't rebuild every full_state)
   if (grid) {
-    const sig = JSON.stringify((v.maps || []).map(m => [m._id, m.action, m.by]));
+    const sig = JSON.stringify((v.maps || []).map(m => [m._id, m.action, m.by, m.atk]));
     if (grid.dataset.sig !== sig) {
       grid.dataset.sig = sig;
       grid.innerHTML = '';
@@ -17505,6 +17540,21 @@ function renderVetoManager(data) {
         }
         const lbl = document.createElement('div'); lbl.className = 'vm-label';
         lbl.textContent = m.name + (m.action === 'decider' ? ' · ' + deciderWord : ''); card.appendChild(lbl);
+        // Played maps: which team starts on attack (T side in CS2). Click the team; again to clear.
+        const sideGame = v.game || (currentState && currentState.activeGame);
+        if ((m.action === 'pick' || m.action === 'decider') && ['valorant', 'rainbow6', 'csgo'].includes(sideGame)) {
+          const row = document.createElement('div'); row.className = 'vm-sides';
+          const word = sideGame === 'csgo' ? 'T' : 'ATK';
+          ['a', 'b'].forEach((s) => {
+            const b = document.createElement('button'); b.type = 'button'; b.className = 'vm-side' + (m.atk === s ? ' is-on' : '');
+            b.textContent = sideName(s) + ' ' + word;
+            b.title = sideName(s) + (sideGame === 'csgo' ? ' starts on T side' : ' starts on attack');
+            if (m.atk === s) { b.style.background = sideColor(s); b.style.color = teamInk(sideColor(s)); }
+            b.addEventListener('click', (e) => { e.stopPropagation(); send('veto_side', { mapId: m._id, atk: m.atk === s ? '' : s }); });
+            row.appendChild(b);
+          });
+          card.appendChild(row);
+        }
         // Clicking an undecided map applies the current step.
         if (!m.action && v.turn) card.addEventListener('click', () => send('veto_action', { mapId: m._id }));
         else card.style.cursor = 'default';
