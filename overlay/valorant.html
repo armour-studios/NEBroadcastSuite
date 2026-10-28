@@ -2007,7 +2007,8 @@ function devAction(action) {
 
 (function initDevPanel() {
   const devMode = new URLSearchParams(location.search).get('dev') === '1';
-  if (window.obsstudio && !devMode) return; // hide inside OBS unless ?dev=1
+  // Only with ?dev=1: vMix and the app's own previews are not OBS, and showed the tools on air.
+  if (!devMode) return;
   const panel = el('dev-panel'), fab = el('dev-fab');
   if (!panel || !fab) return;
   panel.classList.add('open');

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  valorant-frame.html — the Valorant overlay for the game's OWN interface (no relay, no live data).
+  Valorant already shows the round score, clock and agents in its top bar, the minimap top left, the
+  kill feed top right and the player / ability bar bottom centre, so this only adds what the game
+  does not know, in the space it leaves free:
+    - a team plate under each half of the game's top bar (logo, name, maps won)
+    - an event strip bottom left (event, game N, best-of)
+    - a sponsor bug bottom right (the brand kit's sponsors, rotating)
+  Team names, logos, colours, series and event come from the Match panel.
+    ?y=104        how far down the plates sit (px on the 1920x1080 canvas), to clear the game's bar
+    ?gap=40       space between the two plates either side of the centre line (the round clock)
+    ?event=0      no event strip          ?sponsors=0   no sponsor bug
+    ?guide=1      outlines where Valorant's own interface sits, for lining the overlay up
+  The live-data alternative is valorant.html (needs the Overwolf relay).
+-->
+<head>
+  <meta charset="UTF-8">
+  <title>Broadcast Studio — Valorant frame</title>
+  <link rel="stylesheet" href="scene.css" />
+  <style>
+    html, body { width: 1920px; height: 1080px; margin: 0; overflow: hidden; background: transparent; }
+    #vf { position: absolute; inset: 0; font-family: 'Rajdhani', var(--main-font), sans-serif; opacity: 0; transition: opacity .4s ease;
+      --ta: #ff4655; --tb: #23c08a; --y: 104px; --gap: 40px; --accent: #ff4655; }
+    #vf.show { opacity: 1; }
+
+    /* ── Team plates: under each half of the game's top bar, meeting at the centre line ── */
+    .plate { position: absolute; top: var(--y); height: 44px; width: 400px; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+      background: linear-gradient(180deg, rgba(15,25,35,.92), rgba(9,14,20,.94)); box-shadow: 0 8px 24px rgba(0,0,0,.45);
+      transform: translateY(-14px); opacity: 0; transition: transform .5s cubic-bezier(.2,.8,.2,1), opacity .4s ease; }
+    #vf.show .plate { transform: none; opacity: 1; }
+    .plate.a { right: calc(50% + var(--gap) / 2); clip-path: polygon(0 0, 100% 0, 100% 100%, 14px 100%, 0 calc(100% - 14px)); border-bottom: 3px solid var(--ta); }
+    .plate.b { left: calc(50% + var(--gap) / 2); flex-direction: row-reverse; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); border-bottom: 3px solid var(--tb); }
+    .plate::after { content: ''; position: absolute; top: 0; bottom: 0; width: 4px; }
+    .plate.a::after { right: 0; background: var(--ta); }
+    .plate.b::after { left: 0; background: var(--tb); }
+    .logo { width: 32px; height: 32px; object-fit: contain; flex-shrink: 0; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
+    .name { flex: 1; min-width: 0; font-size: 24px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #fff; line-height: 1;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .plate.a .name { text-align: right; }
+    .plate.b .name { text-align: left; }
+    .pips { display: flex; gap: 4px; flex-shrink: 0; }
+    .pip { width: 8px; height: 8px; transform: rotate(45deg); background: rgba(255,255,255,.18); }
+    .plate.a .pip.on { background: var(--ta); box-shadow: 0 0 8px var(--ta); }
+    .plate.b .pip.on { background: var(--tb); box-shadow: 0 0 8px var(--tb); }
+    .plate.b .pips { flex-direction: row-reverse; }
+
+    /* ── Event strip: bottom left, clear of the minimap and the ability bar ── */
+    .ev { position: absolute; left: 36px; bottom: 34px; display: flex; align-items: stretch; max-width: 500px;
+      background: rgba(9,14,20,.9); box-shadow: 0 8px 24px rgba(0,0,0,.45); opacity: 0; transform: translateX(-16px);
+      transition: transform .5s cubic-bezier(.2,.8,.2,1) .1s, opacity .4s ease .1s; }
+    #vf.show .ev { opacity: 1; transform: none; }
+    .ev-mark { width: 6px; background: var(--accent); flex-shrink: 0; }
+    .ev-text { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 9px 18px 9px 14px; min-width: 0; }
+    .ev-name { font-size: 18px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; line-height: 1.05;
+      color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ev-game { font-size: 14px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; line-height: 1;
+      color: var(--accent); white-space: nowrap; }
+    .ev-name:empty { display: none; }
+
+    /* ── Sponsor bug: bottom right ── */
+    .sp { position: absolute; right: 36px; bottom: 34px; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px 0 14px;
+      background: rgba(9,14,20,.88); box-shadow: 0 8px 24px rgba(0,0,0,.45); border-left: 3px solid var(--accent); opacity: 0; transition: opacity .4s ease; }
+    #vf.show .sp.has { opacity: 1; }
+    .sp-lbl { font-size: 11px; font-weight: 700; letter-spacing: .24em; color: rgba(255,255,255,.55); text-transform: uppercase; writing-mode: vertical-rl; transform: rotate(180deg); }
+    .sp-slot { display: flex; align-items: center; justify-content: center; width: 150px; height: 40px; }
+    .sp-slot img { max-width: 150px; max-height: 40px; object-fit: contain; animation: spIn .5s ease; }
+    .sp-slot span { font-size: 20px; font-weight: 700; color: #fff; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; animation: spIn .5s ease; }
+    @keyframes spIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+    /* ── ?guide=1: where Valorant's own interface sits on a 1920x1080 capture ── */
+    .guide { position: absolute; border: 2px dashed rgba(255,214,0,.9); background: rgba(255,214,0,.08); pointer-events: none; }
+    .guide b { position: absolute; left: 4px; top: 2px; font: 700 12px ui-monospace, monospace; color: #ffd600; background: rgba(0,0,0,.7); padding: 1px 5px; }
+  </style>
+</head>
+<body>
+  <div id="vf"></div>
+  <script src="scene-base.js"></script>
+  <script>
+  (function () {
+    const root = document.getElementById('vf');
+    const num = (k, d, lo, hi) => { const v = Number(SceneBase.qp(k)); return Number.isFinite(v) && SceneBase.qp(k) !== null && SceneBase.qp(k) !== '' ? Math.max(lo, Math.min(hi, v)) : d; };
+    root.style.setProperty('--y', num('y', 104, 0, 900) + 'px');
+    root.style.setProperty('--gap', num('gap', 40, 0, 600) + 'px');
+    const SHOW_EV = SceneBase.qp('event') !== '0';
+    const SHOW_SP = SceneBase.qp('sponsors') !== '0';
+
+    function mk(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+    // Plates and strip are rebuilt only when what they show changes; the sponsor bug keeps its own timer.
+    let _sig = '';
+    function render(data) {
+      const A = SceneBase.teamSide(data, 'blue'), B = SceneBase.teamSide(data, 'orange');
+      const ser = data.series || {};
+      const bo = Math.max(1, Number(data.bestOf) || 1);
+      const gameNo = Math.max(1, (data.game && data.game.number) || ((Number(ser.blue) || 0) + (Number(ser.orange) || 0) + 1));
+      const accent = SceneBase.brandAccent(data) || '#ff4655';
+      const sig = JSON.stringify([A.name, A.logo, A.color, B.name, B.logo, B.color, ser.blue, ser.orange, bo, gameNo, data.eventName, accent]);
+      if (sig !== _sig) {
+        _sig = sig;
+        root.style.setProperty('--ta', A.color || '#ff4655');
+        root.style.setProperty('--tb', B.color || '#23c08a');
+        root.style.setProperty('--accent', accent);
+        const need = Math.ceil(bo / 2);
+        const plate = (t, s) => {
+          const box = mk('div', 'plate ' + s);
+          if (t.logo) { const im = mk('img', 'logo'); im.src = t.logo; im.alt = ''; im.onerror = () => im.remove(); box.appendChild(im); }
+          box.appendChild(mk('div', 'name', t.name || (s === 'a' ? 'Team A' : 'Team B')));
+          if (bo > 1) {
+            const won = Number(ser[s === 'a' ? 'blue' : 'orange']) || 0;
+            const p = mk('div', 'pips');
+            for (let i = 0; i < need; i++) p.appendChild(mk('span', 'pip' + (i < won ? ' on' : '')));
+            box.appendChild(p);
+          }
+          return box;
+        };
+        const kids = [plate(A, 'a'), plate(B, 'b')];
+        if (SHOW_EV) {
+          const ev = mk('div', 'ev');
+          ev.appendChild(mk('div', 'ev-mark'));
+          const tx = mk('div', 'ev-text');
+          tx.appendChild(mk('div', 'ev-name', data.eventName || ''));
+          tx.appendChild(mk('div', 'ev-game', bo > 1 ? 'Game ' + gameNo + ' · Best of ' + bo : 'Game ' + gameNo));
+          ev.appendChild(tx);
+          kids.push(ev);
+        }
+        if (SHOW_SP) kids.push(spBox);
+        if (GUIDE) kids.push(...GUIDE);
+        root.replaceChildren(...kids);
+      }
+      renderSponsors(data.brand);
+      root.classList.add('show');
+    }
+
+    // ── Sponsors (brand kit), rotating ──
+    const spBox = mk('div', 'sp');
+    const spLbl = mk('div', 'sp-lbl', 'Partners');
+    const spSlot = mk('div', 'sp-slot');
+    spBox.append(spLbl, spSlot);
+    let spTimer = null, spSig = '', spI = 0;
+    function renderSponsors(b) {
+      const list = (b && Array.isArray(b.sponsors) ? b.sponsors : []).filter((s) => s && (s.logo || s.name));
+      const sig = JSON.stringify([list.map((s) => [s.logo, s.name]), b && b.sponsorLabel, b && b.sponsorInterval]);
+      if (sig === spSig) return;
+      spSig = sig;
+      clearInterval(spTimer); spTimer = null; spI = 0;
+      spBox.classList.toggle('has', list.length > 0);
+      spLbl.textContent = (b && b.sponsorLabel) || 'Partners';
+      if (!list.length) { spSlot.replaceChildren(); return; }
+      const show = () => {
+        const s = list[spI++ % list.length];
+        if (s.logo) { const im = mk('img'); im.src = s.logo; im.alt = s.name || ''; spSlot.replaceChildren(im); }
+        else spSlot.replaceChildren(mk('span', '', s.name));
+      };
+      show();
+      if (list.length > 1) spTimer = setInterval(show, Math.max(3, Number(b.sponsorInterval) || 6) * 1000);
+    }
+
+    // ── ?guide=1: Valorant's own interface at 1920x1080, approximate ──
+    const GUIDE = SceneBase.qp('guide') === '1' ? [
+      ['Top bar: score, clock, agents', 400, 0, 1120, 92],
+      ['Minimap', 24, 24, 370, 370],
+      ['Kill feed', 1480, 90, 416, 260],
+      ['Player / abilities', 620, 950, 680, 130],
+    ].map(([label, x, y, w, h]) => {
+      const g = mk('div', 'guide'); g.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;`;
+      g.appendChild(mk('b', '', label)); return g;
+    }) : null;
+
+    SceneBase.connect((data) => render(data));
+  })();
+  </script>
+</body>
+</html>
