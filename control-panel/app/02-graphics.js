@@ -1493,6 +1493,10 @@ function gfxShow(key) {
     mpSendDebounced();
     return prefill.length;
   }
+  el('mp-from-startgg')?.addEventListener('click', () => {
+    const b = el('mp-from-startgg'); if (b) { b.disabled = true; setTimeout(() => { b.disabled = false; }, 4000); }
+    send('veto_from_startgg', {});
+  });
   el('mp-from-series')?.addEventListener('click', () => {
     const n = mpPullSeries();
     if (n) showToast('Pulled ' + n + ' map(s) from the series editor', '#22c55e');

@@ -217,6 +217,7 @@ const { SocialPublisher } = require('./backend/social-publisher');
 const liquipedia         = require('./backend/integrations/liquipedia-client');
 const riot               = require('./backend/integrations/riot-client');
 const valGep             = require('./backend/integrations/valorant-gep');
+const vetoStartgg        = require('./backend/veto-startgg');
 const { PredictionManager } = require('./backend/integrations/twitch-predictions');
 const { WheelManager } = require('./backend/integrations/twitch-wheel');
 const { MiniGameManager } = require('./backend/integrations/twitch-minigames');
@@ -14255,6 +14256,32 @@ registerWsHandlers({
   },
   veto_undo()  { vetoUndo();  saveAppState(); broadcastFullState(); },
   veto_reset() { vetoReset(); saveAppState(); broadcastFullState(); },
+  // Maps and scores from the loaded start.gg set's reported games (Map Pool > Fill from start.gg).
+  async veto_from_startgg(msg, ws) {
+    const reply = (ok, message) => { try { ws.send(JSON.stringify({ type: 'veto-startgg', data: { ok, message } })); } catch (e) {} };
+    try {
+      const sg = state.startgg || {};
+      const setId = String(sg.setId || sg.lastPushedSetId || '');
+      if (!startggApiToken) return reply(false, 'Add your start.gg API token under Apps > start.gg first.');
+      if (!setId) return reply(false, 'No start.gg set is loaded. Load the set from the stream queue or the bracket first.');
+      const res = await createStartGgClient(startggApiToken).request(`query VetoMaps($id: ID!) {
+        set(id: $id) { id slots { entrant { id } } games { orderNum winnerId entrant1Score entrant2Score stage { name } } } }`, { id: setId });
+      const set = res && res.set;
+      if (!set) return reply(false, 'start.gg could not find that set.');
+      const games = vetoStartgg.gamesFromSet(set, state.teams && state.teams.blue && state.teams.blue.entrantId);
+      if (!games.length) return reply(false, 'start.gg has no maps reported for this set yet. The TO reports them game by game on start.gg.');
+      const v = state.veto || (state.veto = { visible: false, title: '', maps: [] });
+      const game = v.game || state.activeGame;
+      const pool = vetoData.mergedMapPools(state.gameConfigs)[game] || [];
+      const r = vetoStartgg.mergeIntoBoard(v.maps, games, pool, Array.isArray(v.pool));
+      v.maps = r.maps.slice(0, 7);
+      saveAppState(); broadcastFullState();
+      const n = r.matched + r.added;
+      reply(true, n + ' map' + (n === 1 ? '' : 's') + ' from start.gg' + (r.missing.length ? '. Not on the veto board: ' + r.missing.join(', ') : '') + '.');
+    } catch (e) {
+      reply(false, 'start.gg: ' + (e && e.message || e));
+    }
+  },
   veto_side(msg) {   // which team starts on attack on one map: { mapId | index, atk: 'a'|'b'|'' }
     const d = msg.data || {};
     const maps = (state.veto && state.veto.maps) || [];

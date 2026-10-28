@@ -4349,6 +4349,10 @@ function gfxShow(key) {
     mpSendDebounced();
     return prefill.length;
   }
+  el('mp-from-startgg')?.addEventListener('click', () => {
+    const b = el('mp-from-startgg'); if (b) { b.disabled = true; setTimeout(() => { b.disabled = false; }, 4000); }
+    send('veto_from_startgg', {});
+  });
   el('mp-from-series')?.addEventListener('click', () => {
     const n = mpPullSeries();
     if (n) showToast('Pulled ' + n + ' map(s) from the series editor', '#22c55e');
@@ -36148,6 +36152,10 @@ async function connect() {
     } else if (msg.type === 'dota-result') {
       const r = el('dota-result');
       if (r) { r.textContent = msg.data.message || ''; r.style.color = msg.data.ok ? '#9ae6b4' : '#f56565'; }
+    } else if (msg.type === 'veto-startgg') {
+      const d = msg.data || {};
+      const b = el('mp-from-startgg'); if (b) b.disabled = false;
+      showToast(d.message || (d.ok ? 'Maps filled from start.gg.' : 'Could not fill from start.gg.'), d.ok ? '#22c55e' : '#f56565', d.ok ? 4000 : 7000);
     } else if (msg.type === 'csgo-result') {
       const resultEl = el('csgo-result');
       if (resultEl) {
