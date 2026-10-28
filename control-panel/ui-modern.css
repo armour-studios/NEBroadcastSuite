@@ -2397,8 +2397,6 @@ html[data-ui="modern"] .mx-rl-act { display: flex; flex-wrap: wrap; align-items:
 html[data-ui="modern"] .mx-rl-act[hidden] { display: none; }
 html[data-ui="modern"] .mx-rl-k { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-right: auto; }
 html[data-ui="modern"] .mx-rl-act .mx-btn.is-on { color: #fbbf24; border-color: rgba(245,158,11,.45); }
-/* Run the show: the hero first, then the brand bar, then the cards (#mx-cr and #dash-grid are order 1). */
-html[data-ui="modern"][data-cr-mode="run"][data-mx-view="live"] #tab-principal-content > #dash-brandkit { order: 1; }
 html[data-ui="modern"] .mx-team-name[data-len="l"] { font-size: 18px; }
 html[data-ui="modern"] .mx-team-name[data-len="xl"] { font-size: 15px; }
 

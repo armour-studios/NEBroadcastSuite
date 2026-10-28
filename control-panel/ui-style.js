@@ -1649,12 +1649,11 @@
     if (m === 'setup' || m === 'run') return m;
     return s && wizProgress(s).complete ? 'run' : 'setup';
   }
-  // Run the show: the hero (teams, score, Live now) is the first thing under the page title, and
-  // the brand kit bar sits under the live cards. Set up the show: the brand bar is back on top.
+  // The brand kit bar sits on top of the Dashboard in both modes. Run the show used to move it under
+  // the whole cockpit (hero, clocks, Up next, Deck): ~1500px down, so it was never seen mid-show.
   function placeBrandBar(mode) {
     var bk = $('dash-brandkit');
     if (!bk || !cr || bk.parentNode !== cr.parentNode) return;
-    if (mode === 'run') { if (cr.nextSibling !== bk) cr.parentNode.insertBefore(bk, cr.nextSibling); return; }
     var first = ['dash-tour-cta', 'dash-nameless-cta'].map($).filter(function (n) { return n && n.parentNode === cr.parentNode; })
       .concat([cr]).sort(function (a, b) { return a.compareDocumentPosition(b) & 4 ? -1 : 1; })[0];
     if (first && first !== bk && bk.nextSibling !== first) cr.parentNode.insertBefore(bk, first);
