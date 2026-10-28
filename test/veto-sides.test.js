@@ -27,6 +27,7 @@ const buildSides = new Function('document', 'blue', 'orange', 'shortTag', 'retur
 const text = (row) => row.children.map((c) => c.children.map((x) => x.textContent).join(' ')).join(' / ');
 ok(text(buildSides('b', { veto: { game: 'valorant' } })) === 'BVU ATTACK / COE DEFENSE', 'Valorant: attack / defense');
 ok(text(buildSides('a', { veto: { game: 'csgo' } })) === 'COE T SIDE / BVU CT SIDE', 'CS2: T side / CT side');
+ok(text(buildSides('a', { veto: { game: 'overwatch' } })) === 'COE ATTACK / BVU DEFENSE', 'other games: attack / defense');
 ok(/!completed && \(m\.action === 'pick' \|\| m\.action === 'decider'\)/.test(html), 'sides show only on maps still to be played');
 
 console.log('veto-sides: all ' + pass + ' checks passed');

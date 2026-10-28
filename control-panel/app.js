@@ -3908,13 +3908,15 @@ function gfxShow(key) {
     window.addEventListener('scroll', () => { if (dd.classList.contains('show')) close(); }, { capture: true, passive: true });
     return box;
   }
-  // Games played in attack / defense halves get a "Starts on attack" pick per map (shown on the
-  // map pick overlay). CS2 calls the attacking side T. null = no sides for this game.
+  // Every map game gets a "Starts on attack" pick per map (shown on the map pick overlay); CS2 calls
+  // the attacking side T. Stage games (Smash and the other fighting games) have no sides: null.
   function mpSideWords() {
-    const g = (currentState && ((currentState.veto && currentState.veto.game) || currentState.activeGame)) || '';
+    const v = (currentState && currentState.veto) || {};
+    const g = (v.game || (currentState && currentState.activeGame)) || '';
+    const gd = (currentState && currentState.games && currentState.games[g]) || {};
+    if (v.kind === 'stage' || gd.format === '1v1' || (gd.features || []).includes('fgc')) return null;
     if (g === 'csgo') return { label: 'Starts T side', atk: 'T side' };
-    if (g === 'valorant' || g === 'rainbow6') return { label: 'Starts on attack', atk: 'Attack' };
-    return null;
+    return { label: 'Starts on attack', atk: 'Attack' };
   }
   function mpMinSlots(bo) { return Math.max(1, Math.ceil((Number(bo) || 5) / 2)); }   // maps needed to CLINCH
   function mpMaxSlots(bo) { return Math.max(1, Number(bo) || 5); }                    // can't exceed the format
@@ -17542,7 +17544,7 @@ function renderVetoManager(data) {
         lbl.textContent = m.name + (m.action === 'decider' ? ' · ' + deciderWord : ''); card.appendChild(lbl);
         // Played maps: which team starts on attack (T side in CS2). Click the team; again to clear.
         const sideGame = v.game || (currentState && currentState.activeGame);
-        if ((m.action === 'pick' || m.action === 'decider') && ['valorant', 'rainbow6', 'csgo'].includes(sideGame)) {
+        if ((m.action === 'pick' || m.action === 'decider') && v.kind !== 'stage') {
           const row = document.createElement('div'); row.className = 'vm-sides';
           const word = sideGame === 'csgo' ? 'T' : 'ATK';
           ['a', 'b'].forEach((s) => {

@@ -207,8 +207,12 @@
     .ban-name { font-family: 'Rajdhani', var(--main-font); font-weight: 600; font-size: .95em; color: #e7eaf0;
       letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
     /* Pick caption under the hex — names the team that took the map, in its colour. */
+    /* One line, centred under the logo: the hex box is absolutely placed, so without nowrap it
+       shrank to half the card and broke "BVU PICK" over two left-aligned lines. The right padding
+       is short by the letter-spacing, which otherwise trails after the last letter. */
     .card-pick { font-family: 'Rajdhani', var(--main-font); font-weight: 700; font-size: 1.25em; letter-spacing: 0.2em;
-      color: #fff; text-transform: uppercase; padding: 6px 16px 5px; border-radius: 6px;
+      color: #fff; text-transform: uppercase; padding: 6px calc(16px - 0.2em) 5px 16px; border-radius: 6px;
+      white-space: nowrap; text-align: center;
       background: rgba(8,10,14,.82); border-bottom: 2px solid var(--tc, #fff); }
 
     /* Sponsor rail — pinned bottom, active brand kit (desk placement first). */

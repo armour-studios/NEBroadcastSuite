@@ -629,7 +629,7 @@ function renderVetoManager(data) {
         lbl.textContent = m.name + (m.action === 'decider' ? ' · ' + deciderWord : ''); card.appendChild(lbl);
         // Played maps: which team starts on attack (T side in CS2). Click the team; again to clear.
         const sideGame = v.game || (currentState && currentState.activeGame);
-        if ((m.action === 'pick' || m.action === 'decider') && ['valorant', 'rainbow6', 'csgo'].includes(sideGame)) {
+        if ((m.action === 'pick' || m.action === 'decider') && v.kind !== 'stage') {
           const row = document.createElement('div'); row.className = 'vm-sides';
           const word = sideGame === 'csgo' ? 'T' : 'ATK';
           ['a', 'b'].forEach((s) => {

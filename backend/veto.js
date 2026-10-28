@@ -34,18 +34,20 @@ const MAP_POOLS = {
   ],
   // Valorant — `tier` works like CS2's: the guided veto bans from the 7-map Active Pool by default
   // (STD7 is authored for 7), the producer can pick Reserve or all maps; Map Pool / Series list all.
-  // Maps with no image fall back to the generated /assets/valorant/maps/<id>.svg placeholder.
+  // Map art: valorant-api.com splash images at 1000x563. A map with no image falls back to the
+  // generated /assets/valorant/maps/<id>.svg placeholder.
   valorant: [
-    { id: 'ascent',   name: 'Ascent',   tier: 'Active Pool', image: '' },
-    { id: 'bind',     name: 'Bind',     tier: 'Active Pool', image: '' },
-    { id: 'haven',    name: 'Haven',    tier: 'Active Pool', image: '' },
-    { id: 'lotus',    name: 'Lotus',    tier: 'Active Pool', image: '' },
-    { id: 'split',    name: 'Split',    tier: 'Active Pool', image: '' },
-    { id: 'sunset',   name: 'Sunset',   tier: 'Active Pool', image: '' },
+    { id: 'ascent',   name: 'Ascent',   tier: 'Active Pool', image: '/assets/valorant/maps/ascent.webp' },
+    { id: 'bind',     name: 'Bind',     tier: 'Active Pool', image: '/assets/valorant/maps/bind.webp' },
+    { id: 'haven',    name: 'Haven',    tier: 'Active Pool', image: '/assets/valorant/maps/haven.webp' },
+    { id: 'lotus',    name: 'Lotus',    tier: 'Active Pool', image: '/assets/valorant/maps/lotus.webp' },
+    { id: 'split',    name: 'Split',    tier: 'Active Pool', image: '/assets/valorant/maps/split.webp' },
+    { id: 'sunset',   name: 'Sunset',   tier: 'Active Pool', image: '/assets/valorant/maps/sunset.webp' },
     { id: 'abyss',    name: 'Abyss',    tier: 'Active Pool', image: '/assets/valorant/maps/abyss.webp' },
     { id: 'breeze',   name: 'Breeze',   tier: 'Reserve',     image: '/assets/valorant/maps/breeze.webp' },
     { id: 'corrode',  name: 'Corrode',  tier: 'Reserve',     image: '/assets/valorant/maps/corrode.webp' },
     { id: 'fracture', name: 'Fracture', tier: 'Reserve',     image: '/assets/valorant/maps/fracture.webp' },
+    { id: 'icebox',   name: 'Icebox',   tier: 'Reserve',     image: '/assets/valorant/maps/icebox.webp' },
     { id: 'pearl',    name: 'Pearl',    tier: 'Reserve',     image: '/assets/valorant/maps/pearl.webp' },
     { id: 'summit',   name: 'Summit',   tier: 'Reserve',     image: '/assets/valorant/maps/summit.webp' }
   ],
