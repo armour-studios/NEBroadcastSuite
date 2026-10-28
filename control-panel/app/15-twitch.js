@@ -270,6 +270,15 @@ function updateModeBtnUI(settings) {
   });
 }
 
+// Why Twitch refused a chat mode change, in words the producer can act on.
+function twitchChatModeError(body, what) {
+  const raw = String((body && body.error) || '');
+  const msg = /not connected/i.test(raw) ? 'Connect Twitch first (Apps > Twitch).'
+    : /scope|permission|unauthori[sz]ed|forbidden|401|403/i.test(raw) ? 'Twitch did not allow it: reconnect Twitch (Apps > Twitch) to give the app moderator access to chat.'
+      : (raw || 'Twitch did not answer.');
+  showToast((what || 'Chat mode') + ' not changed. ' + msg, '#f56565', 6000);
+}
+
 async function toggleChatMode(mode) {
   const idMap = { subOnly: 'embed-mode-sub', emoteOnly: 'embed-mode-emote', followerOnly: 'embed-mode-follower', slowMode: 'embed-mode-slow' };
   const btn = el(idMap[mode]);
@@ -283,8 +292,8 @@ async function toggleChatMode(mode) {
       const flowsIdMap = { subOnly: 'flows-toggle-sub', emoteOnly: 'flows-toggle-emote', followerOnly: 'flows-toggle-follower', slowMode: 'flows-toggle-slow' };
       const chk = el(flowsIdMap[mode]);
       if (chk) chk.checked = !isActive;
-    }
-  } catch (_) {}
+    } else twitchChatModeError(await r.json().catch(() => ({})));
+  } catch (e) { twitchChatModeError({ error: e && e.message }); }
 }
 
 el('btn-embed-settings')?.addEventListener('click', () => {

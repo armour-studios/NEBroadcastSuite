@@ -1982,19 +1982,25 @@ el('btn-reset-all-wf')?.addEventListener('click', () => el('btn-reset-all')?.cli
     'flows-toggle-follower': (on) => ({ followerOnly: on }),
     'flows-toggle-slow':     (on) => ({ slowMode: on, slowModeSeconds: on ? 30 : 0 }),
   };
+  // A switch that Twitch refused goes back to where it was, with the reason (it used to stay flipped
+  // with nothing said, so the producer believed slow mode was on during a flood).
   Object.entries(chatModeMap).forEach(([id, buildBody]) => {
     el(id)?.addEventListener('change', async function () {
+      const box = this, on = box.checked;
       try {
-        await fetch('http://127.0.0.1:3000/api/twitch/chat/settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(buildBody(this.checked)) });
-      } catch (_) {}
+        const r = await fetch('http://127.0.0.1:3000/api/twitch/chat/settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(buildBody(on)) });
+        if (!r.ok) { box.checked = !on; twitchChatModeError(await r.json().catch(() => ({}))); }
+      } catch (e) { box.checked = !on; twitchChatModeError({ error: e && e.message }); }
     });
   });
 
   // Shield mode (separate endpoint)
   el('flows-toggle-shield')?.addEventListener('change', async function () {
+    const box = this, on = box.checked;
     try {
-      await fetch('http://127.0.0.1:3000/api/twitch/chat/shield', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active: this.checked }) });
-    } catch (_) {}
+      const r = await fetch('http://127.0.0.1:3000/api/twitch/chat/shield', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active: on }) });
+      if (!r.ok) { box.checked = !on; twitchChatModeError(await r.json().catch(() => ({})), 'Shield mode'); }
+    } catch (e) { box.checked = !on; twitchChatModeError({ error: e && e.message }, 'Shield mode'); }
   });
 
   // ── Raid ───────────────────────────────────────────────────────────────────

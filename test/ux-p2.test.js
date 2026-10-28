@@ -35,4 +35,10 @@ ok(/@media \(max-height: 1000px\) and \(min-width: 901px\)[\s\S]{0,200}\.mx-item
 // UX-43: the Match details hint no longer points at team boxes "below" in a drawer that has none.
 ok(!/in the team boxes below/.test(html) && /in its team card on the Match page/.test(html), 'UX-43: record hint names the Match page');
 
+// UX-44: a chat mode Twitch refuses says why, and the dock switch goes back.
+const panels = read('control-panel/app/03-panels.js'), tw = read('control-panel/app/15-twitch.js');
+ok(/function twitchChatModeError\(body, what\)/.test(tw), 'UX-44: one place words the failure');
+ok((panels.match(/box\.checked = !on; twitchChatModeError/g) || []).length >= 4, 'UX-44: dock switches revert and say why (modes + shield)');
+ok(/else twitchChatModeError\(/.test(tw), 'UX-44: chat panel mode buttons say why');
+
 console.log('ux-p2: all ' + pass + ' checks passed');
