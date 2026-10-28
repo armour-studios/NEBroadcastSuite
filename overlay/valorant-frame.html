@@ -9,8 +9,11 @@
     - an event strip bottom left (event, game N, best-of)
     - a sponsor bug bottom right (the brand kit's sponsors, rotating)
   Team names, logos, colours, series and event come from the Match panel.
-    ?y=104        how far down the plates sit (px on the 1920x1080 canvas), to clear the game's bar
-    ?gap=40       space between the two plates either side of the centre line (the round clock)
+    ?y=86         how far down the plates sit (px on the 1920x1080 canvas), to clear the game's bar
+    ?gap=200      space between the two plates either side of the centre line (the clock and its V)
+  Positions measured on a real 1080p spectator capture (2026-10-28): the team bars run x 395-860 and
+  1060-1525 with their bottom edge at y ~75; the clock's V reaches y ~130 between x 860 and 1060;
+  health starts at x ~535 bottom left; credits sit in the bottom-right corner.
     ?event=0      no event strip          ?sponsors=0   no sponsor bug
     ?guide=1      outlines where Valorant's own interface sits, for lining the overlay up
   The live-data alternative is valorant.html (needs the Overwolf relay).
@@ -22,11 +25,11 @@
   <style>
     html, body { width: 1920px; height: 1080px; margin: 0; overflow: hidden; background: transparent; }
     #vf { position: absolute; inset: 0; font-family: 'Rajdhani', var(--main-font), sans-serif; opacity: 0; transition: opacity .4s ease;
-      --ta: #ff4655; --tb: #23c08a; --y: 104px; --gap: 40px; --accent: #ff4655; }
+      --ta: #ff4655; --tb: #23c08a; --y: 86px; --gap: 200px; --accent: #ff4655; }
     #vf.show { opacity: 1; }
 
     /* ── Team plates: under each half of the game's top bar, meeting at the centre line ── */
-    .plate { position: absolute; top: var(--y); height: 44px; width: 400px; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+    .plate { position: absolute; top: var(--y); height: 44px; width: 420px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 16px;
       background: linear-gradient(180deg, rgba(15,25,35,.92), rgba(9,14,20,.94)); box-shadow: 0 8px 24px rgba(0,0,0,.45);
       transform: translateY(-14px); opacity: 0; transition: transform .5s cubic-bezier(.2,.8,.2,1), opacity .4s ease; }
     #vf.show .plate { transform: none; opacity: 1; }
@@ -47,7 +50,7 @@
     .plate.b .pips { flex-direction: row-reverse; }
 
     /* ── Event strip: bottom left, clear of the minimap and the ability bar ── */
-    .ev { position: absolute; left: 36px; bottom: 34px; display: flex; align-items: stretch; max-width: 500px;
+    .ev { position: absolute; left: 36px; bottom: 34px; display: flex; align-items: stretch; max-width: 470px;
       background: rgba(9,14,20,.9); box-shadow: 0 8px 24px rgba(0,0,0,.45); opacity: 0; transform: translateX(-16px);
       transition: transform .5s cubic-bezier(.2,.8,.2,1) .1s, opacity .4s ease .1s; }
     #vf.show .ev { opacity: 1; transform: none; }
@@ -60,7 +63,7 @@
     .ev-name:empty { display: none; }
 
     /* ── Sponsor bug: bottom right ── */
-    .sp { position: absolute; right: 36px; bottom: 34px; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px 0 14px;
+    .sp { position: absolute; right: 36px; bottom: 74px; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px 0 14px;
       background: rgba(9,14,20,.88); box-shadow: 0 8px 24px rgba(0,0,0,.45); border-left: 3px solid var(--accent); opacity: 0; transition: opacity .4s ease; }
     #vf.show .sp.has { opacity: 1; }
     .sp-lbl { font-size: 11px; font-weight: 700; letter-spacing: .24em; color: rgba(255,255,255,.55); text-transform: uppercase; writing-mode: vertical-rl; transform: rotate(180deg); }
@@ -81,8 +84,8 @@
   (function () {
     const root = document.getElementById('vf');
     const num = (k, d, lo, hi) => { const v = Number(SceneBase.qp(k)); return Number.isFinite(v) && SceneBase.qp(k) !== null && SceneBase.qp(k) !== '' ? Math.max(lo, Math.min(hi, v)) : d; };
-    root.style.setProperty('--y', num('y', 104, 0, 900) + 'px');
-    root.style.setProperty('--gap', num('gap', 40, 0, 600) + 'px');
+    root.style.setProperty('--y', num('y', 86, 0, 900) + 'px');
+    root.style.setProperty('--gap', num('gap', 200, 0, 900) + 'px');
     const SHOW_EV = SceneBase.qp('event') !== '0';
     const SHOW_SP = SceneBase.qp('sponsors') !== '0';
 
@@ -159,10 +162,12 @@
 
     // ── ?guide=1: Valorant's own interface at 1920x1080, approximate ──
     const GUIDE = SceneBase.qp('guide') === '1' ? [
-      ['Top bar: score, clock, agents', 400, 0, 1120, 92],
-      ['Minimap', 24, 24, 370, 370],
-      ['Kill feed', 1480, 90, 416, 260],
-      ['Player / abilities', 620, 950, 680, 130],
+      ['Top bar: score, clock, agents', 395, 0, 1130, 76],
+      ['Clock V', 860, 76, 200, 56],
+      ['Minimap', 15, 15, 410, 425],
+      ['Spectators + kill feed', 1480, 8, 425, 340],
+      ['Health / abilities', 530, 860, 860, 220],
+      ['Credits', 1780, 1018, 125, 52],
     ].map(([label, x, y, w, h]) => {
       const g = mk('div', 'guide'); g.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;`;
       g.appendChild(mk('b', '', label)); return g;
