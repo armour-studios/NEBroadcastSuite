@@ -41,4 +41,10 @@ ok(/function twitchChatModeError\(body, what\)/.test(tw), 'UX-44: one place word
 ok((panels.match(/box\.checked = !on; twitchChatModeError/g) || []).length >= 4, 'UX-44: dock switches revert and say why (modes + shield)');
 ok(/else twitchChatModeError\(/.test(tw), 'UX-44: chat panel mode buttons say why');
 
+// UX-51: the preview says sample teams until real data arrives; the badge is readable when embedded.
+const sb = read('overlay/scene-base.js'), uis = read('control-panel/ui-style.js');
+ok(/postMessage\(\{ type: 'ne-preview', live: true \}/.test(sb) && /_pwBadge\.textContent = 'PREVIEW';/.test(sb), 'UX-51: live data drops "sample data" and tells the panel');
+ok(/_pwEmbedded \? '44px/.test(sb), 'UX-51: badge drawn big when embedded in the panel');
+ok(/Showing sample teams until it connects to the app\./.test(uis) && /e\.data\.type === 'ne-preview'/.test(uis), 'UX-51: panel caption follows the preview');
+
 console.log('ux-p2: all ' + pass + ' checks passed');

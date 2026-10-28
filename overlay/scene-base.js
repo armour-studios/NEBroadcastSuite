@@ -603,14 +603,18 @@
       const standalone = !PREVIEW && (global.parent === global);
 
       // Preview: render sample data immediately (live WS data, if any, overrides it).
+      let _pwBadge = null;
       if (PREVIEW) {
         document.documentElement.classList.add('preview');
         // Safety net: if a ?preview=1 URL ever ends up pasted into a real OBS Browser Source
         // (e.g. copied from the control panel's "Preview" button instead of "Copy"/"Open"), this
         // makes it obvious on sight instead of silently airing fabricated team names as if real.
-        const _pwBadge = document.createElement('div');
+        _pwBadge = document.createElement('div');
         _pwBadge.textContent = 'PREVIEW — SAMPLE DATA';
-        _pwBadge.style.cssText = 'position:fixed;top:10px;left:10px;z-index:999999;font:800 13px/1 ui-monospace,monospace;'
+        // Inside the panel the 1920px page is scaled to a few hundred px wide, so a 13px badge
+        // shrank to an unreadable ~2px: draw it big when embedded. (UX-51)
+        const _pwEmbedded = global.parent !== global;
+        _pwBadge.style.cssText = 'position:fixed;top:10px;left:10px;z-index:999999;font:800 ' + (_pwEmbedded ? '44px/1.1' : '13px/1') + ' ui-monospace,monospace;'
           + 'letter-spacing:.08em;color:#0b0d12;background:#ffcc00;padding:5px 10px;border-radius:5px;'
           + 'box-shadow:0 2px 10px rgba(0,0,0,.5);pointer-events:none;';
         const _mountBadge = () => { const p = document.body || document.documentElement; if (p) p.appendChild(_pwBadge); };
@@ -756,6 +760,13 @@
             // sceneBg is applied by the injected scene-bg.js, which observes this same socket for
             // every overlay (not just the ones loading this file) — nothing to do here.
             _lastFull = msg.data;
+            // Preview: real data has replaced the sample. Say so on the badge, and tell the panel
+            // so its caption stops saying "sample teams". (UX-51)
+            if (_pwBadge && !_pwBadge.dataset.live) {
+              _pwBadge.dataset.live = '1';
+              _pwBadge.textContent = 'PREVIEW';
+              try { global.parent.postMessage({ type: 'ne-preview', live: true }, '*'); } catch (e) {}
+            }
             try { onState(msg.data); } catch (e) { console.error('[scene] render error', e); }
             refreshInk();
             reportHoles();

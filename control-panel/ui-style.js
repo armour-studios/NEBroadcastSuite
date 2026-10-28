@@ -2575,8 +2575,21 @@
     if (!col || gfxPv) return;
     gfxPv = mk('aside', 'mx-only mx-gfx-preview');
     gfxPv.innerHTML = '<div class="mx-gfx-pv-box"><iframe scrolling="no" title="Preview"></iframe><span class="mx-gfx-pv-empty">No preview for this graphic</span></div>'
-      + '<p class="mx-gfx-pv-cap">Preview of <b></b>. It shows saved changes, as the overlay in OBS does.</p>';
+      + '<p class="mx-gfx-pv-cap">Preview of <b></b>. <span class="mx-gfx-pv-state"></span></p>';
     col.appendChild(gfxPv);
+    // The preview draws sample teams until its own connection to the app delivers the real state
+    // (scene-base.js posts { type: 'ne-preview', live: true } then). Say which one is showing:
+    // the caption used to promise "saved changes" while FROST vs EMBER sat in the frame. (UX-51)
+    var pvState = function (live) {
+      var s = gfxPv.querySelector('.mx-gfx-pv-state');
+      if (s) s.textContent = live ? 'It shows saved changes, as the overlay in OBS does.' : 'Showing sample teams until it connects to the app.';
+    };
+    pvState(false);
+    window.addEventListener('message', function (e) {
+      var f = gfxPv && gfxPv.querySelector('iframe');
+      if (f && e.source === f.contentWindow && e.data && e.data.type === 'ne-preview') pvState(!!e.data.live);
+    });
+    gfxPv._pvState = pvState;
     // Tag fields once so the two-column grid knows which rows need the full width.
     var rows = col.querySelectorAll('.gfx-scene-body > .field-row');
     for (var i = 0; i < rows.length; i++) {
@@ -2602,7 +2615,7 @@
     gfxPv.querySelector('.mx-gfx-pv-cap b').textContent = nameTxt;
     gfxPv.classList.toggle('is-empty', !url);
     if (!url) { if (f.src) f.removeAttribute('src'); return; }
-    if (f.getAttribute('src') !== url) { f.src = url; f.addEventListener('load', gfxPvFit, { once: true }); }
+    if (f.getAttribute('src') !== url) { if (gfxPv._pvState) gfxPv._pvState(false); f.src = url; f.addEventListener('load', gfxPvFit, { once: true }); }
     gfxPvFit();
   }
   function unloadGfxPreview() {
