@@ -217,7 +217,6 @@ const { SocialPublisher } = require('./backend/social-publisher');
 const liquipedia         = require('./backend/integrations/liquipedia-client');
 const riot               = require('./backend/integrations/riot-client');
 const valGep             = require('./backend/integrations/valorant-gep');
-const valManual          = require('./backend/valorant-manual');
 const { PredictionManager } = require('./backend/integrations/twitch-predictions');
 const { WheelManager } = require('./backend/integrations/twitch-wheel');
 const { MiniGameManager } = require('./backend/integrations/twitch-minigames');
@@ -993,9 +992,6 @@ let state = {
     matchId: '',
     localSide: '',    // 'attack' | 'defense' — the RELAY PC's side this half, not the match's
   },
-  // Valorant scored from the panel when there is no relay (backend/valorant-manual.js). The HUD
-  // uses it only while state.valorant is not connected.
-  valManual: valManual.defaults(),
   lol: {                                                   // League Live Client Data API (port 2999, spectator)
     connected: false,
     lastUpdate: 0,
@@ -4226,7 +4222,6 @@ function loadState() {
       if (state.fontFamily === 'Bourgeois') state.fontFamily = 'Industry';
       if (typeof saved.followSetGame === 'boolean') state.followSetGame = saved.followSetGame;
       if (saved.worldsSidebar && typeof saved.worldsSidebar === 'object') state.worldsSidebar = sanitizeWorldsSidebar(saved.worldsSidebar);
-      if (saved.valManual && typeof saved.valManual === 'object') state.valManual = { ...valManual.sanitize(saved.valManual), spike: '' };
       if (saved.scorebarDrop && typeof saved.scorebarDrop === 'object') state.scorebarDrop = sanitizeScorebarDrop(saved.scorebarDrop);
       if (saved.brandSlotValues && typeof saved.brandSlotValues === 'object') Object.keys(state.brandSlotValues).forEach((k) => { if (typeof saved.brandSlotValues[k] === 'string') state.brandSlotValues[k] = saved.brandSlotValues[k].slice(0, 80); });
       // Merged field-by-field, not assigned wholesale: a state.json written before this feature

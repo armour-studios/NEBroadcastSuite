@@ -99,7 +99,6 @@ const STATE_SCHEMA = {
   dota: S('live', 'custom', 'custom'),   // Dota 2 GSI: settings + the latest parsed frame (10 players, ~6KB)
   csgo: S('live', false),
   valorant: S('live', false),
-  valManual: S('live', 'plain', 'custom'),   // Valorant rounds scored from the panel (small: a list of sides)
   lol: S('live', false),
   apex: S('live', 'custom', 'custom'),
   br: S('live', 'custom', 'custom'),

@@ -1238,67 +1238,6 @@ function applyValorantState(data) {
     conn.textContent = connected ? ('Valorant: relay live' + where) : 'Valorant: waiting for the Overwolf relay';
     conn.className = 'prod-chip' + (connected ? ' ok' : '');
   }
-  renderValManual(data);
-}
-
-// ── Valorant scored by hand (no relay): backend/valorant-manual.js, HUD manual mode ──
-let _valmWired = false;
-function wireValManual() {
-  if (_valmWired) return;
-  _valmWired = true;
-  const go = (d) => send('val_manual', d);
-  document.querySelectorAll('[data-valm]').forEach((b) => b.addEventListener('click', () => {
-    const op = b.getAttribute('data-valm');
-    const m = currentState.valManual || {};
-    if (op === 'round') go({ op, side: b.getAttribute('data-side') });
-    else if (op === 'undo') go({ op });
-    else if (op === 'spike') go({ op, state: b.getAttribute('data-state') || '' });
-    else if (op === 'reset') {
-      if (!(m.history && m.history.length)) return;
-      appConfirm('Clear the round score for a new map? The series score stays as it is.', 'New map').then((ok) => { if (ok) go({ op }); });
-    } else if (op === 'set') {
-      const h = m.history || [], b0 = h.filter((x) => x === 'blue').length;
-      customPrompt('Type the score', 'Blue - Orange, e.g. 7-5', b0 + '-' + (h.length - b0), 'Set').then((v) => {
-        if (v == null) return;
-        const mm = String(v).match(/^\s*(\d{1,2})\s*[-:\s]\s*(\d{1,2})\s*$/);
-        if (!mm) { showToast('Type it as two numbers, like 7-5.', '#fbbf24', 4000); return; }
-        go({ op, blue: Number(mm[1]), orange: Number(mm[2]) });
-      });
-    }
-  }));
-  const map = el('valm-map');
-  if (map) map.addEventListener('change', () => go({ op: 'map', map: map.value }));
-  document.querySelectorAll('#valm-start .seg-btn').forEach((b) => b.addEventListener('click', () => go({ op: 'side', blueAtkFirst: b.getAttribute('data-atk') === '1' })));
-}
-function renderValManual(data) {
-  if (!el('valm-score-blue')) return;
-  wireValManual();
-  const m = data.valManual || {}, h = m.history || [];
-  const blue = h.filter((x) => x === 'blue').length, orange = h.length - blue;
-  const t = data.teams || {};
-  const bn = (t.blue && t.blue.name) || 'Blue', on = (t.orange && t.orange.name) || 'Orange';
-  el('valm-name-blue').textContent = bn;
-  el('valm-name-orange').textContent = on;
-  el('valm-score-blue').textContent = blue;
-  el('valm-score-orange').textContent = orange;
-  const round = h.length + 1;
-  el('valm-round').textContent = round > 24 ? 'Overtime, round ' + round : 'Round ' + round;
-  // Who attacks this round (same rule as the HUD's atkSideForRound).
-  let blueAtk = round <= 12 ? true : round <= 24 ? false : Math.floor((round - 25) / 2) % 2 === 0;
-  if (m.blueAtkFirst === false) blueAtk = !blueAtk;
-  el('valm-sides').textContent = (blueAtk ? bn : on) + ' attacking';
-  const lbl = el('valm-start-lbl'); if (lbl) lbl.textContent = bn + ' starts on';
-  document.querySelectorAll('#valm-start .seg-btn').forEach((b) => b.classList.toggle('active', (b.getAttribute('data-atk') === '1') === (m.blueAtkFirst !== false)));
-  const map = el('valm-map');
-  if (map && document.activeElement !== map) map.value = m.map || '';
-  const live = !!(data.valorant && data.valorant.connected);
-  const mode = el('valm-mode');
-  if (mode) {
-    mode.textContent = live ? 'The relay is sending: the HUD uses live data, not these scores' : 'The HUD is using these scores';
-    mode.className = 'prod-chip' + (live ? '' : ' ok');
-  }
-  const sp = m.spike || '';
-  document.querySelectorAll('[data-valm="spike"]').forEach((b) => b.classList.toggle('is-on', sp !== '' && (b.getAttribute('data-state') || '') === sp));
 }
 
 // ── League broadcast controls: gold graph, Replay API interface hiding, spawn times ──

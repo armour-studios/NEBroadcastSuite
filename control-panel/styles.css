@@ -12070,16 +12070,3 @@ body.gfx-board-open { overflow: hidden; }
 .inuse-badge:empty { display: none; }
 /* A remote logo that failed to load (offline, expired CDN link): letter tile, not a broken icon. */
 img[data-logo-broken="1"] { background: var(--surface3, #22262c); border-radius: 6px; }
-
-/* Valorant scored by hand (Game settings > Valorant > Overlay; app/11-brand-games.js renderValManual) */
-.valm-board { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; margin-top: 12px; max-width: 640px;
-  padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface2); }
-.valm-side { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
-.valm-name { font-size: 13px; font-weight: 700; color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.valm-side--blue .valm-name { color: #60a5fa; }
-.valm-side--orange .valm-name { color: #fb923c; }
-.valm-score { font-size: 40px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: #fff; }
-.valm-mid { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
-.valm-round { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--label); }
-.valm-sides { font-size: 11px; color: var(--muted); max-width: 140px; }
-[data-valm="spike"].is-on { outline: 2px solid #ff4655; outline-offset: 1px; }

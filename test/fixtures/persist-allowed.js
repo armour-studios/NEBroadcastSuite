@@ -32,7 +32,6 @@ module.exports = {
   'brawlhalla.lastError': STATUS, 'brawlhalla.lastLookupAt': STATUS,
   'lanSeats.agent.token': 'pairing token, regenerated',
   'gameRelay.code': 'pairing code: only the XXXX-XXXX format is kept (the test writes another value)',
-  'valManual.spike': 'a planted spike never survives a restart (it would start the HUD spike timer at boot)',
   'ticker.obeysVisible': 'migration marker: always true after load',
   'ticker.visible': 'a save without the marker (the test writes obeysVisible false) predates the overlay obeying the switch, so the ticker is switched on once'
 };
