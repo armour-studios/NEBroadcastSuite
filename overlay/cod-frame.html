@@ -13,9 +13,10 @@
     ?pos=bottom   the scorebug at the bottom centre instead of the top
     ?event=0      no event in the strip      ?maps=0   no series card      ?sponsors=0   no sponsor cube
     ?cardy=24     how far down the series card sits      ?every=12   seconds per sponsor on the cube
-    ?guide=1      outlines where a default CoD multiplayer HUD usually sits (minimap top left, kill
-                  feed bottom left, ammo and streaks bottom right). Not yet measured on a real
-                  capture: send a spectator screenshot to line it up exactly.
+    ?guide=1      outlines where the CoD HUD sits. Measured on a Black Ops 7 CDL capture (2026-10-29):
+                  minimap x 125-360 y 75-300, the mode / timer / score widget under it (x 135-400,
+                  y 305-490), streaks and equipment x 1600-1780 y 710-830, weapons and ammo
+                  x 1330-1770 y 850-975. The top centre and the top right are free.
 -->
 <head>
   <meta charset="UTF-8">
@@ -309,11 +310,12 @@
       if (GUIDE && !GUIDE[0].parentNode) root.append(...GUIDE);
     }
 
-    // ── ?guide=1: where a default CoD multiplayer HUD usually sits (approximate, not yet measured) ──
+    // ── ?guide=1: the CoD HUD, measured on a Black Ops 7 CDL capture ──
     const GUIDE = SceneBase.qp('guide') === '1' ? [
-      ['Minimap + score / timer (approx.)', 20, 20, 360, 360],
-      ['Kill feed (approx.)', 20, 640, 520, 260],
-      ['Ammo / equipment / streaks (approx.)', 1500, 860, 400, 200],
+      ['Minimap', 125, 75, 235, 225],
+      ['Mode / timer / score', 135, 305, 265, 185],
+      ['Streaks / equipment', 1600, 710, 180, 120],
+      ['Weapons / ammo', 1330, 850, 440, 125],
     ].map(([label, x, y, w, h]) => { const g = mk('div', 'guide'); g.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;`; g.appendChild(mk('b', '', label)); return g; }) : null;
 
     SceneBase.connect((data) => render(data));
