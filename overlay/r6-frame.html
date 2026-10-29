@@ -4,7 +4,7 @@
   r6-frame.html — the Rainbow Six Siege overlay for the game's OWN spectator HUD (no live data: Siege
   has no public spectator feed). A pro-league top strip, after the EWC / BLAST broadcasts:
     - left: the brand kit's sponsors on a turning cube, then the event line ("EVENT | ROUND")
-    - centre: a light plate with both team logos, each team's maps won as pills, and the
+    - centre: a dark plate with both team logos, each team's maps won as pills, and the
       brand logo between them
     - right: the series maps as picture tiles: PLAYING / UPCOMING / DECIDER, a played map shows
       the winner's tag and the score in the winner's colour
@@ -50,28 +50,31 @@
       background: linear-gradient(115deg, transparent 0 45%, rgba(255,255,255,.18) 45% 52%, transparent 52%); }
     .ev b { font-size: 20px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1; }
 
-    /* ── centre: a light plate. Each half: the team logo at its outer end and the maps-won pills
-       between it and the brand; a team-colour line along the bottom. The brand logo sits in its own
-       colours on a dark keystone in the middle (so a white logo still shows). ── */
+    /* ── centre: a dark plate (lighter than the strip, so it still reads as the centre piece). Each
+       half: the team logo at its outer end over a wash of the team colour, the maps-won pills between
+       it and the brand, a team-colour line along the bottom. The brand logo sits in the middle,
+       right above the game's clock. Pills are flat, whole-pixel bars (no inset shading or blur). ── */
     .mid { flex-shrink: 0; width: 660px; position: relative; display: flex; align-items: stretch;
-      background: linear-gradient(180deg, #f8f9fb, #dde1e7); clip-path: polygon(24px 0, 100% 0, calc(100% - 24px) 100%, 0 100%); }
-    .mside { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; padding: 0 18px 0 40px; }
-    .mside.b { flex-direction: row-reverse; padding: 0 40px 0 18px; }
+      background: linear-gradient(180deg, #23262c, #111317); clip-path: polygon(24px 0, 100% 0, calc(100% - 24px) 100%, 0 100%); }
+    .mside { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; padding: 0 16px 0 40px; }
+    .mside.a { background: linear-gradient(90deg, color-mix(in srgb, var(--ta) 34%, transparent), transparent 70%); }
+    .mside.b { flex-direction: row-reverse; padding: 0 40px 0 16px; background: linear-gradient(270deg, color-mix(in srgb, var(--tb) 30%, transparent), transparent 70%); }
     .mside::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--ta); }
     .mside.b::after { background: var(--tb); }
     .mside .lg { width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .mside .lg img { max-width: 50px; max-height: 46px; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
-    .mside .lg b { font-size: 18px; font-weight: 800; color: #15161a; letter-spacing: .02em; }
-    .pills { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .mside .lg img { max-width: 50px; max-height: 46px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.5)); }
+    .mside .lg b { font-size: 18px; font-weight: 800; color: #fff; letter-spacing: .02em; }
+    .pills { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; }
     .mside.b .pills { flex-direction: row-reverse; }
-    .pill { width: 34px; height: 12px; border-radius: 6px; background: rgba(20,22,26,.12); box-shadow: inset 0 1px 2px rgba(0,0,0,.2); transition: background .35s, box-shadow .35s; }
-    .mside.a .pill.on { background: var(--ta); box-shadow: inset 0 -2px 0 rgba(0,0,0,.18), 0 0 10px color-mix(in srgb, var(--ta) 65%, transparent); }
-    .mside.b .pill.on { background: var(--tb); box-shadow: inset 0 -2px 0 rgba(0,0,0,.18), 0 0 10px color-mix(in srgb, var(--tb) 65%, transparent); }
+    .pill { width: 30px; height: 8px; border-radius: 2px; background: rgba(255,255,255,.16); transition: background .35s; }
+    .mside.a .pill.on { background: var(--ta); }
+    .mside.b .pill.on { background: var(--tb); }
     .mside .pill.won { animation: pillWin .6s ease; }
-    @keyframes pillWin { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
-    .brand { width: 176px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, #16181c, #050506);
-      clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 16px 100%); }
-    .brand img { max-width: 124px; max-height: 40px; object-fit: contain; }
+    @keyframes pillWin { 0% { filter: brightness(1); } 35% { filter: brightness(1.8); } 100% { filter: brightness(1); } }
+    .brand { width: 168px; flex-shrink: 0; position: relative; display: flex; align-items: center; justify-content: center; background: #08090b; }
+    .brand::before, .brand::after { content: ''; position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.1); }
+    .brand::before { left: 0; } .brand::after { right: 0; }
+    .brand img { max-width: 120px; max-height: 40px; object-fit: contain; }
     .brand span { font-size: 18px; font-weight: 800; letter-spacing: .1em; color: #fff; text-transform: uppercase; white-space: nowrap; }
 
     /* ── right: map tiles ── */
