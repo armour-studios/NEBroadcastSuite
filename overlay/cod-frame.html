@@ -270,13 +270,13 @@
     function renderMaps(data) {
       const played = playedMaps(data);
       const ser = data.series || {}, bo = Math.max(1, Number(data.bestOf) || 1);
-      const sig = JSON.stringify([played.map((m) => [m.name, m.mode, m.winner, m.score, m.action]), ser.blue, ser.orange, bo]);
+      const sig = JSON.stringify([played.map((m) => [m.name, m.mode, m.winner, m.score, m.action]), ser.blue, ser.orange, bo, data.seriesLabel]);
       if (sig === mapsSig) return;
       mapsSig = sig;
       if (!SHOW_MAPS || !played.length) { put('maps', null); return; }
       const nowIdx = played.findIndex((m) => !isDone(m));
       const box = mk('div', 'ser'), hd = mk('div', 'ser-hd');
-      hd.appendChild(mk('span', 'ser-t', 'Series · Bo' + bo));
+      hd.appendChild(mk('span', 'ser-t', 'Series · ' + SceneBase.seriesText(data, true)));
       const sc = mk('span', 'ser-sc'); sc.append(mk('span', 'a', String(Number(ser.blue) || 0)), mk('i', '', '-'), mk('span', 'b', String(Number(ser.orange) || 0)));
       hd.appendChild(sc); box.appendChild(hd);
       played.forEach((m, i) => {

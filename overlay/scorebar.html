@@ -89,7 +89,7 @@
       const tr = data.teamRecords || {};
       const recA = tr.lineOn ? (tr.blueLine || '') : (tr.enabled ? (tr.blue || '') : '');
       const recB = tr.lineOn ? (tr.orangeLine || '') : (tr.enabled ? (tr.orange || '') : '');
-      const sig = JSON.stringify([A.name, A.logo, A.color, B.name, B.logo, B.color, ser.blue, ser.orange, bo, gameNo, data.eventName, visible, SceneBase.brandAccent(data), recA, recB]);
+      const sig = JSON.stringify([A.name, A.logo, A.color, B.name, B.logo, B.color, ser.blue, ser.orange, bo, data.seriesLabel, gameNo, data.eventName, visible, SceneBase.brandAccent(data), recA, recB]);
       if (sig === _sig) return;
       _sig = sig;
       root.className = 'pos-' + POS + (visible ? ' show' : '');
@@ -113,7 +113,7 @@
       if (POS === 'split') { root.replaceChildren(side(A, 'a'), side(B, 'b')); return; }
       const bar = mk('div', 'bar');
       const mid = mk('div', 'mid');
-      mid.appendChild(mk('div', 'mid-top', 'Game ' + gameNo + '  ·  Bo' + bo));
+      mid.appendChild(mk('div', 'mid-top', 'Game ' + gameNo + '  ·  ' + SceneBase.seriesText(data, true)));
       // Both sides' maps won: left team's pips, a gap, the right team's (mirrored).
       const pr = mk('div', 'pips');
       [...pips(data, 'a').childNodes].forEach((p) => pr.appendChild(p));

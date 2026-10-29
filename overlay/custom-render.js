@@ -71,7 +71,7 @@
     { id: 'team.orange.seriesPct', group: 'Teams', label: 'Right team series progress', kind: 'number', get: function (s) { return seriesPct(s, 'orange'); } },
     { id: 'match.series', group: 'Match', label: 'Series score (2 - 1)', kind: 'text', get: function (s) { var x = (s && s.series) || {}; return (x.blue || 0) + ' - ' + (x.orange || 0); } },
     { id: 'match.score', group: 'Match', label: 'Game score (3 - 1)', kind: 'text', live: true, get: function (s) { var g = (s && s.game) || {}; return (g.blueScore || 0) + ' - ' + (g.orangeScore || 0); } },
-    { id: 'match.bestOf', group: 'Match', label: 'Best of (BEST OF 5)', kind: 'text', get: function (s) { return 'BEST OF ' + ((s && s.bestOf) || 5); } },
+    { id: 'match.bestOf', group: 'Match', label: 'Series format (BEST OF 5 / FIRST TO 3)', kind: 'text', get: function (s) { var bo = (s && s.bestOf) || 5, ft = s && s.seriesLabel === 'ft' && bo > 1; return ft ? 'FIRST TO ' + Math.ceil(bo / 2) : 'BEST OF ' + bo; } },
     { id: 'match.game', group: 'Match', label: 'Game number (GAME 2)', kind: 'text', get: function (s) { return 'GAME ' + ((s && s.game && s.game.number) || 1); } },
     { id: 'match.round', group: 'Match', label: 'Round', kind: 'text', get: function (s) { return (s && s.roundLabel) || ''; } },
     { id: 'match.clock', group: 'Match', label: 'Game clock (4:32, +0:41 in OT)', kind: 'text', live: true, get: clock },

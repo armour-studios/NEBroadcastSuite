@@ -550,7 +550,7 @@ const recLine = (tr) => (tr && tr.lineOn !== undefined) ? Object.assign({}, tr, 
         ser: (data.series ? (data.series.blue || 0) + '-' + (data.series.orange || 0) : '') + ':' + ((data.match || {}).seriesVisible !== false),
         // bestOf rides the sig too — the Format row derives its NUMBER from it, so without this
         // the card would keep a stale "BO3" after the producer changed best-of in Match ▸ Teams.
-        fmt: ((data.match || {}).format || '') + ':' + (data.bestOf || ''),
+        fmt: ((data.match || {}).format || '') + ':' + (data.bestOf || '') + ':' + (data.seriesLabel || ''),
         ttl: intro.title || '',
         rnd: (pairMatch && pairMatch.round) || '',
         opp: (opp.name || '') + '|' + ((opp.customLogo || opp.logo || '')).slice(0, 40),
@@ -603,7 +603,7 @@ const recLine = (tr) => (tr && tr.lineOn !== undefined) ? Object.assign({}, tr, 
       const serOn = (data.match || {}).seriesVisible !== false && (sb + so) > 0
         && (!fmtN || (sb + so) <= fmtN);
       if (serOn) ts.push(row('Series', `${serMine} – ${serTheirs}`, 'hero'));
-      if (fmt) ts.push(row('Format', fmtN ? 'BO' + fmtN : esc(fmt.toUpperCase())));
+      if (fmt) ts.push(row('Format', fmtN ? SceneBase.seriesText({ bestOf: fmtN, seriesLabel: data.seriesLabel }, true) : esc(fmt.toUpperCase())));
       // Next Game only when it provably exists: format known, series undecided,
       // and the game number fits the format — never "Game 7" in a BO5.
       const nextGame = sb + so + 1;

@@ -1354,7 +1354,7 @@
 
       const bo = data.bestOf || 5;
       const gameNum = (data.game && data.game.number != null) ? data.game.number : 1;
-      el('vs-bo').textContent = 'BO' + bo;
+      el('vs-bo').textContent = SceneBase.seriesText(data, true);
       el('vs-game').textContent = 'GAME ' + gameNum;
 
       // Event bar is hidden via CSS; still populate it harmlessly.
@@ -1364,7 +1364,7 @@
       // Series meta bar: a custom label (e.g. "UPCOMING MATCH") overrides "BEST OF X · GAME X" when set.
       const gameLabel = (data.gameLabel || '').toString().trim();
       if (gameLabel) el('duo-bestof-text').textContent = gameLabel.toUpperCase();
-      else el('duo-bestof-text').innerHTML = 'BEST OF <b>' + bo + '</b> &nbsp;·&nbsp; GAME <b>' + gameNum + '</b>';
+      else el('duo-bestof-text').innerHTML = SceneBase.seriesText(data).toUpperCase().replace(/(\d+)$/, '<b>$1</b>') + ' &nbsp;·&nbsp; GAME <b>' + gameNum + '</b>';
 
       renderPresentedBy(data);
       renderBrandStrip(data);

@@ -724,8 +724,9 @@ const recLine = (tr) => (tr && tr.lineOn !== undefined) ? Object.assign({}, tr, 
       const titleOff = QP.get('title') === 'off';
       const round = firstNonEmpty(data.roundLabel, data.match && data.match.division,
                                   titleOff ? '' : firstNonEmpty(data.eventName, smash.title));
-      const bestOf = spellFormat(firstNonEmpty(data.match && data.match.format,
-                                   Number(data.bestOf) > 0 ? ('Best of ' + data.bestOf) : ''));
+      // a bo-style format follows the match's series wording (Best of / First to)
+      const fmtIn = firstNonEmpty(data.match && data.match.format, Number(data.bestOf) > 0 ? SceneBase.seriesText(data) : '');
+      const bestOf = spellFormat(data.seriesLabel === 'ft' && /^bo\s*[-.]?\s*\d+$/i.test(str(fmtIn)) ? SceneBase.seriesText(data) : fmtIn);
       applyFrameSet(buildFrameSet(
         { side: smash.blue, record: recOn ? str(tr.blue) : '' },
         { side: smash.orange, record: recOn ? str(tr.orange) : '' }, round, bestOf));

@@ -867,7 +867,7 @@ function render(state){
   mrBuildHistoryBar('mr-hist-cards',hist,tA,tB,mr.gameMode||'convergence',mr.showMapLabels!==false);
 
   setText('mr-event-name',(state.eventName||'TOURNAMENT').toUpperCase());
-  setText('mr-event-format',bestOf?'BO'+bestOf:(mr.format||'BO5'));
+  setText('mr-event-format',bestOf?SceneBase.seriesText({bestOf:bestOf,seriesLabel:state.seriesLabel},true):(mr.format||'BO5'));
 
   // Bans — max 3 per team
   const bans=Array.isArray(mr.bansByMap)?mr.bansByMap:[];

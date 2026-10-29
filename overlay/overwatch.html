@@ -526,7 +526,8 @@ function render(state){
   const displayGame=Math.min(Math.max(1,gameNum),bestOf);
   setText('ow-map-of',String(displayGame));
   // FT3 = first to N map wins; BO5 = best of N maps (producer's pick on the scorecard).
-  setText('ow-map-ft',ow.seriesLabel==='bo' ? 'BO'+bestOf : 'FT'+Math.ceil(bestOf/2));
+  // the app-wide series wording once it is set (Dashboard / Match), else this scoreboard's own pill setting
+  setText('ow-map-ft',(state.seriesLabel||ow.seriesLabel)==='bo' ? 'BO'+bestOf : 'FT'+Math.ceil(bestOf/2));
 
   renderSponsors(brand);
 

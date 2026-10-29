@@ -336,6 +336,15 @@
     brandColor(data) {
       return (data && data.brand && data.brand.color) || cssVar('--accent', FALLBACK_ACCENT);
     },
+    /** The series format in words, from bestOf + seriesLabel ('ft' = first to N wins, else best of):
+        seriesText(data) -> 'Best of 5' / 'First to 3'; seriesText(data, true) -> 'BO5' / 'FT3'.
+        A single game reads 'Best of 1' / 'BO1' either way. */
+    seriesText(data, short) {
+      const bo = Math.max(1, Number(data && data.bestOf) || 1);
+      const ft = !!data && data.seriesLabel === 'ft' && bo > 1;
+      const n = ft ? Math.ceil(bo / 2) : bo;
+      return short ? (ft ? 'FT' : 'BO') + n : (ft ? 'First to ' : 'Best of ') + n;
+    },
     brandAccent(data) {
       return (data && data.brand && data.brand.accent) || cssVar('--accent-2', FALLBACK_ACCENT2);
     },

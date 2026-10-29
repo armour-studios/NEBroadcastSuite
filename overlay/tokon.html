@@ -568,7 +568,9 @@
       if (logo) { if (sl.getAttribute('src') !== logo) sl.src = logo; sl.classList.remove('is-hidden'); }
       else sl.classList.add('is-hidden');
       const bo = Number(data.bestOf) || 0;
-      const fmt = spellFormat(firstNonEmpty(data.match && data.match.format, bo > 0 ? ('Best of ' + bo) : ''));
+      // a bo-style format follows the match's series wording (Best of / First to)
+      const fmtIn = firstNonEmpty(data.match && data.match.format, bo > 0 ? SceneBase.seriesText(data) : '');
+      const fmt = spellFormat(data.seriesLabel === 'ft' && /^bo\s*[-.]?\s*\d+$/i.test(str(fmtIn)) ? SceneBase.seriesText(data) : fmtIn);
       const gameN = Number(data.game && data.game.number) || 0;
       const game = gameN > 0 ? ('Game ' + gameN + (bo > 0 ? ' of ' + bo : '')) : '';
       const round = firstNonEmpty(data.roundLabel, data.match && data.match.division);

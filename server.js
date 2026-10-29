@@ -1126,6 +1126,9 @@ let state = {
     victory: { visible: false, team: '', players: [], stage: '', match: '', elims: 0, at: 0 }
   },
   bestOf: 5,
+  // How every overlay words the series: 'bo' = Best of N, 'ft' = First to N wins (N = ceil(bestOf / 2)).
+  // '' = never set: best of everywhere, and the Overwatch scoreboard keeps its own owMatch.seriesLabel.
+  seriesLabel: '',
   teams: {
     blue:   { name: 'BLUE TEAM',   logo: null, color: '#055fdb', abbr: null, players: [] },
     orange: { name: 'ORANGE TEAM', logo: null, color: '#e97139', abbr: null, players: [] }
@@ -14536,6 +14539,7 @@ registerWsHandlers({
   ow_set_series_label(msg) {
     if (!state.owMatch) state.owMatch = { visible: false, format: 'FT3', currentMapIdx: 0, bansByMap: [] };
     state.owMatch.seriesLabel = (msg.data && msg.data.label) === 'bo' ? 'bo' : 'ft';
+    state.seriesLabel = state.owMatch.seriesLabel;   // one series wording for every overlay
     saveAppState(); broadcastFullState();
   },
   ow_set_map_labels(msg) {

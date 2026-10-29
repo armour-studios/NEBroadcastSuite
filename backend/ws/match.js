@@ -184,6 +184,16 @@ const handlers = {
     broadcastFullState();
   },
 
+  // Series wording on every overlay: 'bo' = Best of N, 'ft' = First to N wins (Overwatch, FGC).
+  set_series_label(msg) {
+    const v = msg.data && msg.data.label;
+    if (v !== 'bo' && v !== 'ft') return;
+    state.seriesLabel = v;
+    if (state.owMatch) state.owMatch.seriesLabel = v;
+    saveAppState();
+    broadcastFullState();
+  },
+
   set_best_of(msg, ws) {
     state.bestOf = msg.data.value || 5;
     state.game.number = Math.min(state.game.number, state.bestOf);

@@ -307,6 +307,7 @@
         loser, score,
         round: fz ? (fz.round || '') : (data.roundLabel || ''),
         bestOf: Number(data.bestOf) || 0,
+        series: Number(data.bestOf) ? SceneBase.seriesText(data) : '',
         event: data.eventName || '',
         style: STYLE_Q || (STYLES.includes(w.style) ? w.style : 'slam'),
       };
@@ -356,7 +357,7 @@
       const bits = [];
       if (r.round) bits.push({ text: r.round, accent: true });
       if (r.subtitle && !/^\s*\d+\s*[–—-]\s*\d+\s*$/.test(r.subtitle)) bits.push({ text: r.subtitle });
-      if (r.bestOf) bits.push({ text: 'Best of ' + r.bestOf });
+      if (r.bestOf) bits.push({ text: r.series || ('Best of ' + r.bestOf) });
       if (r.event) bits.push({ text: r.event });
       const meta = el('sl-meta');
       meta.innerHTML = '';

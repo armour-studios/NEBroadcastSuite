@@ -262,6 +262,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 
 // ── App-side state (from full_state) ──
 let layout = 'wide', layoutPinned = false;   // ?layout=wide|stacked pins it (testing / a fixed OBS source)
+let seriesLbl = '';   // 'ft' = First to N wins (state.seriesLabel)
 let teams = { blue: {}, orange: {} }, eventName = '', bestOf = 3, vetoMaps = [], brand = null;
 const _lib = { brand: null };
 
@@ -356,7 +357,7 @@ const spentOf = (p) => { const s = roundStartMoney[p.steamid]; return s != null 
 function renderChips(cs) {
   const name = cs.map && cs.map.name;
   const parts = [];
-  if (bestOf) parts.push('BO' + bestOf);
+  if (bestOf) parts.push(seriesLbl === 'ft' && bestOf > 1 ? 'FT' + Math.ceil(bestOf / 2) : 'BO' + bestOf);
   if (name) parts.push('Playing on ' + esc(mapLabel(name)));
   const lbl = mapLabel(name).toLowerCase();
   const v = vetoMaps.find((m) => m && String(m.name || '').toLowerCase() === lbl);
@@ -656,6 +657,7 @@ function applyFull(d) {
   if (tm.orange && tm.orange.color) document.documentElement.style.setProperty('--b', tm.orange.color);
   eventName = (d.eventName || '').trim();
   if (d.bestOf) bestOf = d.bestOf;
+  seriesLbl = d.seriesLabel || '';
   if ('veto' in d) vetoMaps = (d.veto && Array.isArray(d.veto.maps)) ? d.veto.maps : [];
   brand = d.brand || null;
   renderSponsors();

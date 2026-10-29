@@ -1380,6 +1380,12 @@ html[data-ui="modern"] .mx-hero-round::placeholder { color: #5c616b; }
 html[data-ui="modern"] .mx-hero-round:hover { background: var(--mx-hover); }
 html[data-ui="modern"] .mx-hero-round:focus { background: var(--surface3); border-color: var(--mx-accent); color: var(--text); }
 html[data-ui="modern"] .mx-score-mid { gap: 8px; }
+/* Best of / First to: a quiet word toggle above the length buttons */
+html[data-ui="modern"] .mx-hero-fmt { display: inline-flex; gap: 10px; margin-top: 2px; }
+html[data-ui="modern"] .mx-hero-fmt button { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .02em; cursor: pointer; }
+html[data-ui="modern"] .mx-hero-fmt button:hover { color: var(--text); }
+html[data-ui="modern"] .mx-hero-fmt button.is-on { color: var(--text); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+html[data-ui="modern"] .mx-bo .mx-seg + .mx-seg { margin-left: 8px; }
 html[data-ui="modern"] .mx-hero-bo { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: rgba(255,255,255,.05); border: 1px solid var(--border); }
 html[data-ui="modern"] .mx-hero-bo button { height: 26px; min-width: 38px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 html[data-ui="modern"] .mx-hero-bo button:hover { color: var(--text); background: var(--mx-hover); }

@@ -236,7 +236,7 @@
     var bo = Number(data.bestOf) || 0;
     var gameNo = Number(data.game && data.game.number) || 0;
     var gameTxt = gameNo ? 'GAME ' + gameNo + (bo > 1 ? ' OF ' + bo : '') : '';
-    var boTxt = bo > 1 ? 'BEST OF ' + bo : '';
+    var boTxt = bo > 1 ? SceneBase.seriesText(data).toUpperCase() : '';
     var main = label || gameTxt || boTxt;
     var sub = label ? [gameTxt, boTxt].filter(Boolean).join(' · ') : (gameTxt ? boTxt : '');
     el('rd-main').textContent = main;

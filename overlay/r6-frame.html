@@ -164,12 +164,12 @@
     function renderMaps(data, A, B) {
       const played = playedMaps(data), bo = Math.max(1, Number(data.bestOf) || 1);
       const gameNo = Math.max(1, (data.game && data.game.number) || 1);
-      const sig = JSON.stringify([SHOW_MAPS, played.map((m) => [m.name, m.image, m.winner, m.score, m.action]), A.name, A.abbr, B.name, B.abbr, bo, gameNo]);
+      const sig = JSON.stringify([SHOW_MAPS, played.map((m) => [m.name, m.image, m.winner, m.score, m.action]), A.name, A.abbr, B.name, B.abbr, bo, data.seriesLabel, gameNo]);
       if (sig === mapsSig) return; mapsSig = sig;
       right.replaceChildren();
       if (!SHOW_MAPS) return;
       const tile = (cls, img, k, m) => { const t = mk('div', 'tile ' + cls); const i = mk('div', 'img'); if (img) i.style.backgroundImage = "url('" + img + "')"; const tx = mk('div', 'tx'); tx.append(k, mk('div', 'm', m)); t.append(i, tx); return t; };
-      if (!played.length) { right.appendChild(tile('now', '', mk('div', 'k', 'Game ' + gameNo + (bo > 1 ? ' of ' + bo : '')), bo > 1 ? 'Best of ' + bo : '')); return; }
+      if (!played.length) { right.appendChild(tile('now', '', mk('div', 'k', 'Game ' + gameNo + (bo > 1 ? ' of ' + bo : '')), bo > 1 ? SceneBase.seriesText(data) : '')); return; }
       const nowIdx = played.findIndex((m) => !isDone(m));
       // at most four tiles (the map being played, the one before it and what is left); they share the
       // right-hand side, whole pixels, overlapping 14px at the slants

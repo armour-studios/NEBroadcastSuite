@@ -820,7 +820,7 @@ function splitTeamName(name) {
       el('sa').textContent = sa;
       el('sb').textContent = sb;
       el('scorerow').classList.toggle('is-zero', sa === 0 && sb === 0);
-      el('bo').textContent = 'BEST OF ' + bo;
+      el('bo').textContent = SceneBase.seriesText(data).toUpperCase();
     }
 
     if (location.protocol === 'file:') {

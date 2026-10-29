@@ -210,14 +210,14 @@
       const ser = data.series || {}, bo = Math.max(1, Number(data.bestOf) || 1);
       const T = data.teams || {};
       const tag = (side) => { const t = T[side === 'a' ? 'blue' : 'orange'] || {}; const n = String(t.name || ''); return String(t.abbr || (n.split(/\s+/).length > 1 ? n.split(/\s+/).map((w) => w[0]).join('') : n)).toUpperCase().slice(0, 6); };
-      const sig = JSON.stringify([played.map((m) => [m.name, m.image, m.winner, m.score, m.action, m.by, m.atk]), ser.blue, ser.orange, bo, tag('a'), tag('b')]);
+      const sig = JSON.stringify([played.map((m) => [m.name, m.image, m.winner, m.score, m.action, m.by, m.atk]), ser.blue, ser.orange, bo, data.seriesLabel, tag('a'), tag('b')]);
       if (sig === mapsSig) return;
       mapsSig = sig;
       if (!SHOW_MAPS || !played.length) { put('maps', null); return; }
       const nowIdx = played.findIndex((m) => !(m.winner === 'a' || m.winner === 'b' || m.winner === 'draw'));
       const box = mk('div', 'ser');
       const hd = mk('div', 'ser-hd');
-      hd.appendChild(mk('span', 'ser-t', 'Series · Bo' + bo));
+      hd.appendChild(mk('span', 'ser-t', 'Series · ' + SceneBase.seriesText(data, true)));
       const sc = mk('span', 'ser-sc');
       sc.append(mk('span', 'a', String(Number(ser.blue) || 0)), mk('i', '', '-'), mk('span', 'b', String(Number(ser.orange) || 0)));
       hd.appendChild(sc);

@@ -103,6 +103,7 @@ const STATE_SCHEMA = {
   apex: S('live', 'custom', 'custom'),
   br: S('live', 'custom', 'custom'),
   bestOf: S('live', 'plain', 'custom'),
+  seriesLabel: S('live', 'plain', 'typed'),   // 'bo' Best of / 'ft' First to / '' unset
   teams: S('live', 'plain', 'custom'),
   teamPlayers: S('live', false),
   series: S('live', 'plain', 'custom'),

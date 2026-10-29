@@ -528,7 +528,7 @@
 
       $('event').textContent = data.eventName || '';
       $('round').textContent = data.roundLabel || '';
-      $('bo').textContent = data.bestOf ? 'Best of ' + data.bestOf : '';
+      $('bo').textContent = data.bestOf ? SceneBase.seriesText(data) : '';
 
       // Table design shares one grid template between its header and rows; it has to follow COLS.
       document.documentElement.style.setProperty('--tbl-cols', '1fr repeat(' + COLS.length + ',80px)');

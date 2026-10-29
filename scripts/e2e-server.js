@@ -131,6 +131,15 @@ app.whenReady().then(async () => {
   if (gameBefore) send('set_active_game', { game: gameBefore });
   await until(() => state.activeGame === gameBefore);
 
+  console.log('\nseries wording');
+  send('set_series_label', { label: 'ft' });
+  check('First to is saved for every overlay (and the Overwatch pill follows)', await until(() => state.seriesLabel === 'ft' && state.owMatch && state.owMatch.seriesLabel === 'ft'), state.seriesLabel);
+  send('set_series_label', { label: 'nonsense' });
+  await wait(300);
+  check('an unknown wording is ignored', state.seriesLabel === 'ft');
+  send('set_series_label', { label: 'bo' });
+  check('and back to Best of', await until(() => state.seriesLabel === 'bo'));
+
   console.log('\nper-game rosters');
   const libT = (n) => (state.savedTeams || []).find((t) => t.name === n);
   const sideNames = (side) => ((state.teams[side] || {}).players || []).map((p) => p.name).join(',');

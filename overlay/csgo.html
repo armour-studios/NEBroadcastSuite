@@ -1010,11 +1010,11 @@ function renderVetoStrip(cs){
   let liveIdx = maps.findIndex(m => vetoKey(m.name) === liveKey && liveKey);
   if (liveIdx < 0) liveIdx = maps.findIndex(m => !m.winner && !(m.score && (m.score.a || m.score.b)));
 
-  const sig = bestOf + '|' + liveIdx + '|' + JSON.stringify(maps.map(m => [m.name, m.winner, m.score && m.score.a, m.score && m.score.b]));
+  const sig = bestOf + seriesLbl + '|' + liveIdx + '|' + JSON.stringify(maps.map(m => [m.name, m.winner, m.score && m.score.a, m.score && m.score.b]));
   if (box.dataset.sig === sig) return;   // only rebuild on change
   box.dataset.sig = sig;
 
-  let html = bestOf ? `<span class="vs-bo">Best of ${bestOf}</span>` : '';
+  let html = bestOf ? `<span class="vs-bo">${seriesWords()}</span>` : '';
   maps.forEach((m, i) => {
     const done = m.winner === 'a' || m.winner === 'b' || !!(m.score && (m.score.a || m.score.b));
     const cls = (i === liveIdx ? ' live' : done ? ' done' : '')
@@ -1121,6 +1121,9 @@ function renderTeamRecords(tr){
 const CS_LOGO_FALLBACK = '/assets/games/cs2.svg';   // shown when a team has no logo set
 let eventName = '';
 let bestOf = 5;   // series format (Bo-N), set from the control panel via full_state
+let seriesLbl = '';   // 'ft' = First to N wins (state.seriesLabel)
+// 'Best of 5' / 'First to 3' (this page does not load scene-base.js, which has the shared SceneBase.seriesText)
+const seriesWords = () => (seriesLbl === 'ft' && bestOf > 1 ? 'First to ' + Math.ceil(bestOf / 2) : 'Best of ' + bestOf);
 let series = { blue: 1, orange: 2 };   // maps won in the series (control-panel driven, like RL); demo values until full_state
 let showHistory = false;   // round-history overlay visibility (control-panel toggle)
 let builtinRadar = true;   // true = our built-in auto-zoom radar (default), false = external (boltobserv)
@@ -2128,7 +2131,7 @@ function render(cs){
   renderVetoStrip(cs);   // sets vetoStripOn — the strip already carries the series format
   const mapTxt = mapLabel(cs.map && cs.map.name);
   const mapHtml = (mapTxt || '') +
-    ((bestOf && !vetoStripOn) ? `${mapTxt ? '  ·  ' : ''}<span class="bo">BEST OF ${bestOf}</span>` : '');
+    ((bestOf && !vetoStripOn) ? `${mapTxt ? '  ·  ' : ''}<span class="bo">${seriesWords().toUpperCase()}</span>` : '');
   const mapEl = el('cs-map');
   if (mapEl.dataset.html !== mapHtml){ mapEl.dataset.html = mapHtml; mapEl.innerHTML = mapHtml; }   // only touch the DOM on change
   el('tb-sub').classList.toggle('hidden', !mapHtml);
@@ -2194,6 +2197,7 @@ async function connect(){
         if (d.fontFamily) document.documentElement.style.setProperty('--main-font', `'${d.fontFamily}', sans-serif`);
         eventName = (d.eventName || '').trim();
         if (d.bestOf) bestOf = d.bestOf;
+        seriesLbl = d.seriesLabel || '';
         if (d.series) series = d.series;
         // Series map strip (top-left) — picks/decider only; absent key = leave as-is.
         if ('veto' in d) vetoMaps = (d.veto && Array.isArray(d.veto.maps)) ? d.veto.maps : [];

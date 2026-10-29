@@ -60,7 +60,7 @@
     return JSON.stringify([
       (s.teams && s.teams.blue && [s.teams.blue.name, s.teams.blue.abbr, s.teams.blue.color]) || 0,
       (s.teams && s.teams.orange && [s.teams.orange.name, s.teams.orange.abbr, s.teams.orange.color]) || 0,
-      s.series, s.game && s.game.number, s.bestOf, s.activeGame, s.view, !!s.rlPaused, !!s.rlConnected,
+      s.series, s.game && s.game.number, s.bestOf, s.seriesLabel, s.activeGame, s.view, !!s.rlPaused, !!s.rlConnected,
       !!b.visible, b.endsAt || 0, b.frozenSeconds, b.title,
       !!(s.ticker && s.ticker.visible), !!(s.casters && s.casters.visible), !!((s.mainBanner || s.banner || {}).visible),
       graphicChips().map((c) => c.id + (c.on ? '+' : '-')).join(','), onAirList(s).map((x) => x.key).join(','),
@@ -161,7 +161,7 @@
 
     el.innerHTML = `
       <section class="dkc-card dkc-match">
-        <div class="dkc-head dkc-head-center"><span>Match</span><span class="dkc-sub">Best of ${esc(bestOf)}</span><span class="dkc-head-pad" aria-hidden="true">Match</span></div>
+        <div class="dkc-head dkc-head-center"><span>Match</span><span class="dkc-sub">${s.seriesLabel === 'ft' && bestOf > 1 ? 'First to ' + Math.ceil(bestOf / 2) : 'Best of ' + esc(bestOf)}</span><span class="dkc-head-pad" aria-hidden="true">Match</span></div>
         <div class="dkc-board">
           ${[['blue', tb, 'Blue'], ['orange', to, 'Orange']].map(([side, t, fb]) => `
             <div class="dkc-team" style="--team:${esc(t.color || (side === 'blue' ? '#3b82f6' : '#f97316'))}">

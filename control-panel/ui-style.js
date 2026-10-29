@@ -852,7 +852,9 @@
       +     '<div class="mx-score-mid"><span class="mx-score-dash">:</span><span class="mx-game"></span>'
       +       '<span class="mx-game-ctl"><button type="button" class="mx-ic" data-cr="game" data-d="-1" title="Previous game">' + svg('minus') + '</button>'
       +       '<button type="button" class="mx-ic" data-cr="game" data-d="1" title="Next game">' + svg('plus') + '</button></span>'
-      +       '<span class="mx-seg mx-hero-bo" title="Best of">' + [1, 3, 5, 7].map(function (n) { return '<button type="button" data-cr="bo" data-n="' + n + '">Bo' + n + '</button>'; }).join('') + '</span></div>'
+      // Series: worded Best of N or First to N wins (Overwatch, FGC); the length buttons read Bo5 / FT3
+      +       '<span class="mx-hero-fmt" title="How the overlays word the series"><button type="button" data-cr="fmt" data-v="bo">Best of</button><button type="button" data-cr="fmt" data-v="ft">First to</button></span>'
+      +       '<span class="mx-seg mx-hero-bo" title="Series length">' + [1, 3, 5, 7].map(function (n) { return '<button type="button" data-cr="bo" data-n="' + n + '">Bo' + n + '</button>'; }).join('') + '</span></div>'
       +     scoreHTML('orange')
       +   '</div>'
       +   teamHTML('orange')
@@ -988,6 +990,7 @@
       if (k === 'take') { if (typeof window.takePreview === 'function') window.takePreview(); setTimeout(renderControlRoom, 120); return; }
       if (k === 'team') { var te = b.closest('.mx-team'); if (te.classList.contains('is-edit')) closeTeamPickers(); else openTeamPicker(te, state() || {}); return; }
       if (k === 'bo' && typeof send === 'function') send('set_best_of', { value: parseInt(b.getAttribute('data-n'), 10) });
+      else if (k === 'fmt' && typeof send === 'function') send('set_series_label', { label: b.getAttribute('data-v') });
       else if (k === 'score' && typeof send === 'function') send('adjust_series', { side: b.getAttribute('data-side'), delta: d });
       else if (k === 'game' && typeof send === 'function') send('adjust_game_number', { delta: d });
       else if (k === 'swap') { var sw = $('btn-swap-teams'); if (sw) sw.click(); }
@@ -1036,7 +1039,7 @@
     var games = s.games || {}, g = games[s.activeGame] || {};
     var labels = g.teamLabels || { a: 'Blue', b: 'Orange' };
     var sig = JSON.stringify([teams.blue && teams.blue.name, teams.orange && teams.orange.name, teams.blue && teams.blue.color, teams.orange && teams.orange.color,
-      ser.blue, ser.orange, s.game && s.game.number, s.bestOf, s.eventName, s.roundLabel, obs.connected, obs.currentScene, labels.a, labels.b,
+      ser.blue, ser.orange, s.game && s.game.number, s.bestOf, s.seriesLabel, s.eventName, s.roundLabel, obs.connected, obs.currentScene, labels.a, labels.b,
       ($('preview-logo-blue') || {}).src, ($('preview-logo-orange') || {}).src]);
     if (cr._sig !== sig) {
       cr._sig = sig;
@@ -1063,8 +1066,16 @@
       cr.querySelector('.mx-hero-event').textContent = s.eventName || 'No event loaded';
       var rin = cr.querySelector('.mx-hero-round');
       if (document.activeElement !== rin) rin.value = s.roundLabel || '';
+      var ft = s.seriesLabel === 'ft';
       var bos = cr.querySelectorAll('.mx-hero-bo button');
-      for (var bi = 0; bi < bos.length; bi++) bos[bi].classList.toggle('is-on', parseInt(bos[bi].getAttribute('data-n'), 10) === bo);
+      for (var bi = 0; bi < bos.length; bi++) {
+        var bn = parseInt(bos[bi].getAttribute('data-n'), 10);
+        bos[bi].classList.toggle('is-on', bn === bo);
+        bos[bi].textContent = ft && bn > 1 ? 'FT' + Math.ceil(bn / 2) : 'Bo' + bn;
+        bos[bi].title = ft && bn > 1 ? 'First to ' + Math.ceil(bn / 2) + ' wins (up to ' + bn + ' games)' : 'Best of ' + bn;
+      }
+      var fmts = cr.querySelectorAll('.mx-hero-fmt button');
+      for (var fi = 0; fi < fmts.length; fi++) fmts[fi].classList.toggle('is-on', fmts[fi].getAttribute('data-v') === (ft ? 'ft' : 'bo'));
       var air = cr.querySelector('.mx-hero-air');
       air.textContent = obs.connected ? (obs.currentScene ? 'Live: ' + obs.currentScene : 'OBS connected') : 'OBS not connected';
       air.setAttribute('data-state', obs.connected ? (obs.currentScene ? 'live' : 'ok') : 'off');
@@ -1443,7 +1454,7 @@
   function renderSeries(s) {
     var maps = ((s.match && s.match.maps) || []).filter(function (m) { return m && (m.name || m.played || m.scoreA || m.scoreB); });
     var bo = Number(s.bestOf) || 0;
-    cr.querySelector('.mx-series-bo').textContent = bo ? 'Best of ' + bo : '';
+    cr.querySelector('.mx-series-bo').textContent = bo ? (s.seriesLabel === 'ft' && bo > 1 ? 'First to ' + Math.ceil(bo / 2) : 'Best of ' + bo) : '';
     var host = cr.querySelector('.mx-series-maps');
     var teams = s.teams || {};
     var sig = JSON.stringify([maps, teams.blue && teams.blue.color, teams.orange && teams.orange.color]);
@@ -1493,13 +1504,16 @@
     matchHead = mk('div', 'mx-only mx-match-head');
     matchHead.innerHTML = '<div><h3 class="section-title">Match details</h3>'
       + '<p class="section-desc">How the match is described on the overlays.</p></div>'
-      + '<div class="mx-field mx-bo"><span>Best of</span><div class="mx-seg">'
+      + '<div class="mx-field mx-bo"><span>Series</span><div class="mx-seg">'
+      + '<button type="button" data-fmt="bo">Best of</button><button type="button" data-fmt="ft">First to</button></div><div class="mx-seg">'
       + [1, 3, 5, 7].map(function (n) { return '<button type="button" data-bo="' + n + '">' + n + '</button>'; }).join('')
       + '</div></div>';
     panel.parentNode.insertBefore(matchHead, panel);
     matchHead.addEventListener('click', function (e) {
       var b = e.target.closest('[data-bo]');
       if (b && typeof send === 'function') send('set_best_of', { value: parseInt(b.getAttribute('data-bo'), 10) });
+      var f = e.target.closest('[data-fmt]');
+      if (f && typeof send === 'function') send('set_series_label', { label: f.getAttribute('data-fmt') });
       setTimeout(renderMatchExtras, 80);
     });
   }
@@ -1527,8 +1541,16 @@
     var s = state() || {};
     renderDirtyTeams(s);
     var bo = Number(s.bestOf) || 0;
+    var ft = s.seriesLabel === 'ft';
+    // First to: the buttons read the wins needed (1 / 2 / 3 / 4 for a Bo1 / 3 / 5 / 7)
     Array.prototype.forEach.call(matchHead.querySelectorAll('[data-bo]'), function (b) {
-      b.classList.toggle('is-on', Number(b.getAttribute('data-bo')) === bo);
+      var n = Number(b.getAttribute('data-bo'));
+      b.classList.toggle('is-on', n === bo);
+      b.textContent = ft ? String(Math.ceil(n / 2)) : String(n);
+      b.title = ft ? 'First to ' + Math.ceil(n / 2) + ' (up to ' + n + ' games)' : 'Best of ' + n;
+    });
+    Array.prototype.forEach.call(matchHead.querySelectorAll('[data-fmt]'), function (b) {
+      b.classList.toggle('is-on', b.getAttribute('data-fmt') === (ft ? 'ft' : 'bo'));
     });
   }
 
