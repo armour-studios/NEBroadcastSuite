@@ -3,21 +3,21 @@
 <!--
   cod-frame.html — the Call of Duty overlay for the game's OWN interface (no live data; CoD has no
   public spectator feed). A CDL-style broadcast package:
-    - a scorebug, top centre: each team's logo, name and record / seed, the series score and
-      best-of, and under it a strip with the event, the map number, the MODE and the MAP being played
-      (from the map pick: Map Pool / veto, where each CoD slot gets a mode)
-    - a series card, top right: every map of the series with its mode, who picked it, the score and
-      winner, the map being played, what is next
-    - the brand kit's sponsors on a turning cube, under the series card
+    - the team scorebug, top centre: angled team-colour blocks with each logo, the team name (and
+      seed / record), the maps won, and a centre chip with the MODE being played and "GAME N · BEST OF N" (from the
+      map pick: Map Pool / veto, where each CoD slot gets a mode). The sides slide out from behind
+      the centre chip once; a won map flips the score and flashes its block. Nothing loops.
+    - a series list, top right: every map with its mode, the score in the winner's colour, LIVE / NEXT
+    - an info bar, bottom centre: the event and the brand kit's sponsors on a turning
+      cube (the bottom centre is free in the CoD HUD: the weapons sit bottom right)
   Team names, logos, colours, records / seeds, series, maps and event come from the app.
-    ?pos=bottom   the scorebug at the bottom centre instead of the top
-    ?event=1      the event name in a tab under the scorebug (off by default: cleaner)
-    ?maps=0       no series card      ?sponsors=0   no sponsor cube
-    ?cardy=24     how far down the series card sits      ?every=12   seconds per sponsor on the cube
+    ?pos=bottom   the scorebug at the bottom centre instead of the top (the info bar moves up top)
+    ?maps=0       no series list        ?sponsors=0   no sponsor cube        ?event=0   no event name
+    ?cardy=24     how far down the series list sits      ?every=12   seconds per sponsor on the cube
     ?guide=1      outlines where the CoD HUD sits. Measured on a Black Ops 7 CDL capture (2026-10-29):
                   minimap x 125-360 y 75-300, the mode / timer / score widget under it (x 135-400,
                   y 305-490), streaks and equipment x 1600-1780 y 710-830, weapons and ammo
-                  x 1330-1770 y 850-975. The top centre and the top right are free.
+                  x 1330-1770 y 850-975. The top centre, the top right and the bottom centre are free.
 -->
 <head>
   <meta charset="UTF-8">
@@ -26,78 +26,103 @@
   <style>
     html, body { width: 1920px; height: 1080px; margin: 0; overflow: hidden; background: transparent; }
     #cf { position: absolute; inset: 0; font-family: 'Rajdhani', var(--main-font), sans-serif;
-      --ta: #055fdb; --tb: #e97139; --accent: #f2c230; --cardy: 24px;
-      --glass: linear-gradient(180deg, rgba(16,20,28,.96), rgba(8,10,15,.97)); }
+      --ta: #055fdb; --tb: #e97139; --accent: #f2c230; --cardy: 24px; --ink: #0b0d12; --panel: #11141a; --sk: -14deg; }
 
-    /* Clean look: flat panels, one team-colour edge, no gradients, glows or sheens. */
-    /* ── Scorebug: edge | logo | name (+ seed / record) | score  ·  mode / map  ·  score | name | logo | edge ── */
-    .bug { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center;
-      animation: bugIn .55s cubic-bezier(.2,.85,.25,1) both; }
-    #cf.pos-bottom .bug { top: auto; bottom: 14px; flex-direction: column-reverse; animation-name: bugUp; }
-    @keyframes bugIn { from { opacity: 0; transform: translate(-50%, -14px); } to { opacity: 1; transform: translate(-50%, 0); } }
-    @keyframes bugUp { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
-    .bug-row { display: flex; height: 52px; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
-    .side { display: flex; align-items: stretch; background: #101217; }
-    .side.b { flex-direction: row-reverse; }
-    .side::before { content: ''; width: 5px; flex-shrink: 0; }
-    .side.a::before { background: var(--ta); } .side.b::before { background: var(--tb); }
-    .tile { width: 52px; display: flex; align-items: center; justify-content: center; }
-    .tile img { width: 32px; height: 32px; object-fit: contain; }
-    .tile b { font-size: 15px; font-weight: 700; color: rgba(255,255,255,.85); letter-spacing: .04em; }
-    .panel { width: 260px; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 14px 0 2px; min-width: 0; }
-    .side.b .panel { align-items: flex-end; padding: 0 2px 0 14px; }
-    .name { font-size: 22px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: #fff; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-    .line2 { display: flex; }
-    .rec { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.5); line-height: 1; white-space: nowrap; }
+    /* ═══ Team scorebug ═══════════════════════════════════════════════════════════════════
+       [logo block | name panel | score block]  [mode chip]  [score block | name panel | logo block]
+       Every block is skewed (--sk) with its content counter-skewed, so the bar reads angled and fast
+       while the logos and text stay upright. */
+    .bug { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); display: flex; align-items: center; height: 66px; }
+    #cf.pos-bottom .bug { top: auto; bottom: 22px; }
+    .half { display: flex; align-items: stretch; height: 58px; filter: drop-shadow(0 8px 18px rgba(0,0,0,.45)); }
+    .half.a { animation: outL .75s cubic-bezier(.2,.85,.25,1) .15s both; }
+    .half.b { flex-direction: row-reverse; animation: outR .75s cubic-bezier(.2,.85,.25,1) .15s both; }
+    /* the halves slide out from behind the centre chip */
+    @keyframes outL { from { transform: translateX(46%); clip-path: inset(0 0 0 100%); } to { transform: none; clip-path: inset(0 0 0 0); } }
+    @keyframes outR { from { transform: translateX(-46%); clip-path: inset(0 100% 0 0); } to { transform: none; clip-path: inset(0 0 0 0); } }
+    .blk { position: relative; transform: skewX(var(--sk)); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .blk > * { transform: skewX(calc(-1 * var(--sk))); }
+    /* logo block: solid team colour, logo a touch larger than the block feels */
+    .logoblk { width: 76px; margin: 0 -1px; }
+    .a .logoblk { background: var(--ta); } .b .logoblk { background: var(--tb); }
+    .logoblk::before { content: ''; position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255,255,255,.28), transparent 45%, rgba(0,0,0,.28)); }
+    .logoblk img { position: relative; width: 50px; height: 50px; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,.4)); }
+    .logoblk b { position: relative; font-size: 22px; font-weight: 800; font-style: italic; color: #fff; letter-spacing: .02em; }
+    /* name panel: dark, with a still texture of the team colour's stripes */
+    .namblk { width: 336px; justify-content: flex-start; background: var(--panel); }
+    .b .namblk { justify-content: flex-end; }
+    .namblk::before { content: ''; position: absolute; inset: -20px -60px; opacity: .14;
+      background: repeating-linear-gradient(90deg, var(--tc) 0 2px, transparent 2px 14px); }
+    .a .namblk { --tc: var(--ta); } .b .namblk { --tc: var(--tb); }
+    .namblk::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--tc); }
+    .nm { position: relative; display: flex; flex-direction: column; gap: 5px; padding: 0 22px; min-width: 0; max-width: 100%; }
+    .b .nm { align-items: flex-end; }
+    .name { font-size: 27px; font-weight: 800; font-style: italic; letter-spacing: .015em; text-transform: uppercase; color: #fff; line-height: .95;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; text-shadow: 0 2px 8px rgba(0,0,0,.5); }
+    .rec { font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; line-height: 1; white-space: nowrap; color: color-mix(in srgb, var(--tc) 55%, #fff); }
     .rec:empty { display: none; }
-    .pips { display: none; }
-    .score { width: 52px; display: flex; align-items: center; justify-content: center; background: #f2f3f5;
-      font-size: 30px; font-weight: 700; color: #0e1014; line-height: 1; font-variant-numeric: tabular-nums; }
-    .score.bump span { display: inline-block; animation: bump .5s ease; }
-    @keyframes bump { 40% { transform: scale(1.25); } }
-    .mid { width: 128px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; background: #181b21; }
-    .mid-mode { font-size: 16px; font-weight: 700; letter-spacing: .14em; color: var(--accent); line-height: 1; text-transform: uppercase; }
-    .mid-map { font-size: 11px; font-weight: 600; letter-spacing: .14em; color: rgba(255,255,255,.8); line-height: 1; text-transform: uppercase; white-space: nowrap; max-width: 118px; overflow: hidden; text-overflow: ellipsis; }
-    .mid-n { display: none; }
-    .ev { height: 22px; display: flex; align-items: center; padding: 0 16px; background: #101217; white-space: nowrap; max-width: 700px; }
-    .ev span { font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.6); overflow: hidden; text-overflow: ellipsis; }
-    .ev:empty { display: none; }
+    /* score block: team colour, big number; a won map flips the number and flashes the block */
+    .scblk { width: 64px; margin: 0 -1px; perspective: 300px; }
+    .a .scblk { background: color-mix(in srgb, var(--ta) 82%, #000); } .b .scblk { background: color-mix(in srgb, var(--tb) 82%, #000); }
+    .scblk span { display: block; font-size: 40px; font-weight: 800; font-style: italic; color: #fff; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 2px 8px rgba(0,0,0,.35); }
+    .scblk.win span { animation: flip .7s cubic-bezier(.2,.85,.25,1); }
+    .scblk.win::after { content: ''; position: absolute; inset: 0; background: #fff; animation: flash .7s ease-out both; }
+    @keyframes flip { 0% { transform: skewX(calc(-1 * var(--sk))) rotateX(90deg); } 100% { transform: skewX(calc(-1 * var(--sk))) rotateX(0); } }
+    @keyframes flash { 0% { opacity: .85; } 100% { opacity: 0; } }
 
-    /* ── Series card: top right, one line per map ── */
-    .ser { position: absolute; right: 24px; top: var(--cardy); width: 230px; background: #101217; box-shadow: 0 6px 18px rgba(0,0,0,.35);
-      animation: serIn .5s ease .2s both; }
+    /* centre chip: the mode big, the map under it */
+    .chip { position: relative; z-index: 2; width: 184px; height: 66px; margin: 0 -8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+      background: var(--ink); clip-path: polygon(12% 0, 88% 0, 100% 50%, 88% 100%, 12% 100%, 0 50%); animation: chipIn .45s cubic-bezier(.2,.85,.25,1) both; }
+    .chip::before { content: ''; position: absolute; inset: 0; clip-path: inherit; box-shadow: inset 0 0 0 2px var(--accent); opacity: .9;
+      background: linear-gradient(180deg, rgba(255,255,255,.06), transparent); }
+    @keyframes chipIn { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+    .chip-mode { position: relative; font-size: 22px; font-weight: 800; font-style: italic; letter-spacing: .1em; color: var(--accent); line-height: 1; text-transform: uppercase; }
+    .chip-map { position: relative; font-size: 10px; font-weight: 700; letter-spacing: .14em; color: #fff; line-height: 1; text-transform: uppercase; white-space: nowrap; max-width: 156px; overflow: hidden; text-overflow: ellipsis; }
+
+    /* ═══ Series list: top right, one line per map ═════════════════════════════════════════ */
+    .ser { position: absolute; right: 24px; top: var(--cardy); width: 230px; background: var(--panel); box-shadow: 0 8px 20px rgba(0,0,0,.4);
+      animation: serIn .5s ease .3s both; }
     @keyframes serIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
     .ser-hd { display: flex; align-items: center; height: 28px; padding: 0 12px; border-bottom: 1px solid rgba(255,255,255,.08); }
     .ser-t { font-size: 10px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: rgba(255,255,255,.5); }
-    .ser-sc { margin-left: auto; display: flex; gap: 5px; font-size: 14px; font-weight: 700; color: #fff; }
-    .ser-sc i { font-style: normal; color: rgba(255,255,255,.35); }
+    .ser-sc { margin-left: auto; display: flex; gap: 5px; font-size: 14px; font-weight: 800; color: #fff; }
+    .ser-sc .a { color: var(--ta); } .ser-sc .b { color: var(--tb); } .ser-sc i { font-style: normal; color: rgba(255,255,255,.35); }
     .ser-row { position: relative; display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 12px; }
     .ser-row + .ser-row { border-top: 1px solid rgba(255,255,255,.05); }
-    .ser-art { display: none; }
-    .ser-tag { width: 34px; flex-shrink: 0; font-size: 10px; font-weight: 700; letter-spacing: .1em; color: var(--accent); }
-    .ser-mid { flex: 1; min-width: 0; }
-    .ser-name { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1; }
-    .ser-sub { display: none; }
+    .ser-tag { width: 34px; flex-shrink: 0; font-size: 10px; font-weight: 800; letter-spacing: .1em; color: var(--accent); }
+    .ser-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1; }
     .ser-res { font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; }
     .ser-res .w { color: var(--wc, #fff); }
     .ser-row.done .ser-name { color: rgba(255,255,255,.55); }
     .ser-row.done::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; background: var(--wc, transparent); }
     .ser-row.now { background: rgba(255,255,255,.05); }
     .ser-row.now::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
-    .ser-row.now .ser-res { font-size: 10px; font-weight: 700; letter-spacing: .16em; color: var(--accent); }
+    .ser-row.now .ser-res { font-size: 10px; font-weight: 800; letter-spacing: .16em; color: var(--accent); }
+    .ser-row.now .ser-res::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 5px; vertical-align: 1px; animation: blink 1.6s ease-in-out infinite; }
+    @keyframes blink { 50% { opacity: .25; } }
     .ser-row.next .ser-name, .ser-row.next .ser-res { color: rgba(255,255,255,.4); }
     .ser-row.next .ser-res { font-size: 10px; letter-spacing: .14em; }
 
-    /* ── Sponsor cube: under the series card, logo only ── */
-    .sp { position: absolute; right: 24px; width: 230px; height: 46px; perspective: 700px; animation: serIn .5s ease .3s both; }
-    .sp-cube { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transform: translateZ(-23px) rotateX(0deg); }
-    .sp-face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; background: #101217; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
-    .sf-front { transform: rotateX(0deg) translateZ(23px); }
-    .sf-top { transform: rotateX(90deg) translateZ(23px); }
-    .sp-hd { display: none; }
-    .sp-logo { position: absolute; inset: 7px 16px; display: flex; align-items: center; justify-content: center; }
+    /* ═══ Info bar: bottom centre — event | Game N · BoN | sponsor cube ═══════════════════════ */
+    .info { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: stretch; height: 44px;
+      background: var(--panel); box-shadow: 0 8px 20px rgba(0,0,0,.4); animation: infoIn .55s cubic-bezier(.2,.85,.25,1) .4s both; }
+    #cf.pos-bottom .info { bottom: auto; top: 16px; }
+    @keyframes infoIn { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    .info::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--accent); }
+    .info-ev { display: flex; align-items: center; padding: 0 18px; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #fff;
+      white-space: nowrap; max-width: 560px; overflow: hidden; text-overflow: ellipsis; }
+    .info-ev:empty { display: none; }
+    .info-ev:empty + .info-sp { border-left: 0; }
+    .info-sp { width: 170px; border-left: 1px solid rgba(255,255,255,.1); }
+    .info-sp:empty { display: none; }
+    .sp { position: relative; width: 100%; height: 100%; perspective: 600px; }
+    .sp-cube { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transform: translateZ(-22px) rotateX(0deg); }
+    .sp-face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; background: var(--panel); }
+    .sf-front { transform: rotateX(0deg) translateZ(22px); }
+    .sf-top { transform: rotateX(90deg) translateZ(22px); }
+    .sp-logo { position: absolute; inset: 8px 16px; display: flex; align-items: center; justify-content: center; }
     .sp-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
-    .sp-logo span { font-size: 16px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #fff; white-space: nowrap; }
+    .sp-logo span { font-size: 15px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #fff; white-space: nowrap; }
 
     .guide { position: absolute; border: 2px dashed rgba(255,214,0,.9); background: rgba(255,214,0,.08); pointer-events: none; }
     .guide b { position: absolute; left: 4px; top: 2px; font: 700 12px ui-monospace, monospace; color: #ffd600; background: rgba(0,0,0,.7); padding: 1px 5px; }
@@ -110,16 +135,15 @@
   (function () {
     const root = document.getElementById('cf');
     const num = (k, d, lo, hi) => { const q = SceneBase.qp(k); const v = Number(q); return q !== null && q !== '' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
-    const BOTTOM = SceneBase.qp('pos') === 'bottom';
-    if (BOTTOM) root.classList.add('pos-bottom');
+    if (SceneBase.qp('pos') === 'bottom') root.classList.add('pos-bottom');
     root.style.setProperty('--cardy', num('cardy', 24, 0, 900) + 'px');
-    const SHOW_EV = SceneBase.qp('event') === '1', SHOW_MAPS = SceneBase.qp('maps') !== '0', SHOW_SP = SceneBase.qp('sponsors') !== '0';
+    const SHOW_EV = SceneBase.qp('event') !== '0', SHOW_MAPS = SceneBase.qp('maps') !== '0', SHOW_SP = SceneBase.qp('sponsors') !== '0';
     const EVERY = num('every', 12, 4, 120) * 1000;
 
     function mk(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
     function put(id, node) { const old = root.querySelector('[data-slot="' + id + '"]'); if (node) node.setAttribute('data-slot', id); if (old && node) old.replaceWith(node); else if (old) old.remove(); else if (node) root.appendChild(node); }
     const tagOf = (t) => { const n = String((t && t.name) || ''); const w = n.split(/\s+/).filter(Boolean); return String((t && t.abbr) || (w.length > 1 ? w.map((x) => x[0]).join('') : n)).toUpperCase().slice(0, 6); };
-    // CDL short mode names for the series card (the strip under the scorebug spells them out).
+    // CDL short mode names (HP / SND / OVL / CTRL).
     const SHORT = { 'hardpoint': 'HP', 'search & destroy': 'SND', 'search and destroy': 'SND', 'overload': 'OVL', 'control': 'CTRL' };
     const shortMode = (m) => SHORT[String(m || '').toLowerCase().trim()] || m;
     const isDone = (m) => m.winner === 'a' || m.winner === 'b' || m.winner === 'draw';
@@ -127,75 +151,76 @@
       const v = data.veto || {};
       return (Array.isArray(v.maps) ? v.maps : []).filter((m) => m && m.name && (m.action === 'pick' || m.action === 'decider'));
     }
+    function currentMap(data) {
+      const ser = data.series || {}, maps = playedMaps(data);
+      const gameNo = Math.max(1, (data.game && data.game.number) || ((Number(ser.blue) || 0) + (Number(ser.orange) || 0) + 1));
+      return { gameNo, cur: maps.find((m) => !isDone(m)) || maps[gameNo - 1] || null };
+    }
 
-    // ── Scorebug ── rebuilt (and re-animated) when a team changes; scores, pips and the centre update in place.
+    // ── Team scorebug ── rebuilt (and re-animated) when a team changes; scores and the chip update in place.
     let bug = null, teamSig = '', lastSer = null;
     function buildBug(A, B) {
-      const b = mk('div', 'bug'), row = mk('div', 'bug-row');
-      const side = (t, s) => {
-        const box = mk('div', 'side ' + s);
-        const tile = mk('div', 'tile');
-        if (t.logo) { const im = mk('img'); im.src = t.logo; im.alt = ''; im.onerror = () => { im.remove(); tile.appendChild(mk('b', '', tagOf(t))); }; tile.appendChild(im); }
-        else tile.appendChild(mk('b', '', tagOf(t)));
-        const panel = mk('div', 'panel'), l2 = mk('div', 'line2');
-        l2.append(mk('div', 'rec'), mk('div', 'pips'));
-        panel.append(mk('div', 'name', t.name || (s === 'a' ? 'Team A' : 'Team B')), l2);
-        const sc = mk('div', 'score'); sc.appendChild(mk('span', '', '0'));
-        box.append(tile, panel, sc);
-        return box;
+      const b = mk('div', 'bug');
+      const half = (t, s) => {
+        const h = mk('div', 'half ' + s);
+        const lb = mk('div', 'blk logoblk');
+        if (t.logo) { const im = mk('img'); im.src = t.logo; im.alt = ''; im.onerror = () => { im.remove(); lb.appendChild(mk('b', '', tagOf(t))); }; lb.appendChild(im); }
+        else lb.appendChild(mk('b', '', tagOf(t)));
+        const nb = mk('div', 'blk namblk');
+        const nm = mk('div', 'nm'); nm.append(mk('div', 'name', t.name || (s === 'a' ? 'Team A' : 'Team B')), mk('div', 'rec'));
+        nb.appendChild(nm);
+        const sb = mk('div', 'blk scblk'); sb.appendChild(mk('span', '', '0'));
+        h.append(lb, nb, sb);
+        return h;
       };
-      const mid = mk('div', 'mid');
-      mid.append(mk('div', 'mid-mode'), mk('div', 'mid-map'), mk('div', 'mid-n'));
-      row.append(side(A, 'a'), mid, side(B, 'b'));
-      b.append(row, mk('div', 'ev'));
+      const chip = mk('div', 'chip'); chip.append(mk('div', 'chip-mode'), mk('div', 'chip-map'));
+      b.append(half(A, 'a'), chip, half(B, 'b'));
       return b;
     }
-    function updateBug(data, A, B) {
+    function updateBug(data) {
       const ser = data.series || {}, bo = Math.max(1, Number(data.bestOf) || 1);
       const sa = Number(ser.blue) || 0, sb = Number(ser.orange) || 0;
-      // record / seed under each name ("SEED 3 · 5-1")
       const tr = data.teamRecords || {};
       const recs = [tr.lineOn ? (tr.blueLine || '') : (tr.enabled ? (tr.blue || '') : ''), tr.lineOn ? (tr.orangeLine || '') : (tr.enabled ? (tr.orange || '') : '')];
       bug.querySelectorAll('.rec').forEach((n, i) => { if (n.textContent !== recs[i]) n.textContent = recs[i]; });
-      // series score (maps won), with a bump when it moves
-      bug.querySelectorAll('.score').forEach((box, i) => {
+      bug.querySelectorAll('.scblk').forEach((box, i) => {
         const v = i ? sb : sa, prev = lastSer ? lastSer[i] : v;
         box.firstChild.textContent = v;
-        if (v > prev) { box.classList.remove('bump'); void box.offsetWidth; box.classList.add('bump'); }
+        if (v > prev) { box.classList.remove('win'); void box.offsetWidth; box.classList.add('win'); }
       });
       lastSer = [sa, sb];
-      // series pips per side
-      const need = bo > 1 ? Math.ceil(bo / 2) : 0;
-      bug.querySelectorAll('.pips').forEach((p, i) => {
-        const won = i ? sb : sa;
-        if (p.children.length !== need) { p.replaceChildren(); for (let k = 0; k < need; k++) p.appendChild(mk('span', 'pip')); }
-        [].forEach.call(p.children, (pip, k) => {
-          const on = k < won;
-          if (on && !pip.classList.contains('on') && bug._ready) { pip.classList.remove('pop'); void pip.offsetWidth; pip.classList.add('pop'); }
-          pip.classList.toggle('on', on);
-        });
-      });
-      // centre: the MODE big, the map under it, "Map N · Bo N" (the map being played, from the map pick)
-      const maps = playedMaps(data);
-      const gameNo = Math.max(1, (data.game && data.game.number) || (sa + sb + 1));
-      const cur = maps.find((m) => !isDone(m)) || maps[gameNo - 1] || null;
-      bug.querySelector('.mid-mode').textContent = cur && cur.mode ? shortMode(cur.mode) : 'Map ' + gameNo;
-      bug.querySelector('.mid-map').textContent = cur ? cur.name : '';
-      bug.querySelector('.mid-n').textContent = (cur && cur.mode ? 'Map ' + gameNo + ' · ' : '') + 'Bo' + bo;
-      const ev = bug.querySelector('.ev');
-      const evTxt = SHOW_EV ? (data.eventName || '') : '';
-      if (ev._t !== evTxt) { ev._t = evTxt; ev.replaceChildren(); if (evTxt) ev.appendChild(mk('span', '', evTxt)); }
+      const { gameNo, cur } = currentMap(data);
+      const mode = cur && cur.mode ? shortMode(cur.mode) : '';
+      bug.querySelector('.chip-mode').textContent = mode || 'Game ' + gameNo;
+      bug.querySelector('.chip-map').textContent = mode ? 'Game ' + gameNo + (bo > 1 ? ' · Best of ' + bo : '') : (bo > 1 ? 'Best of ' + bo : '');
     }
 
-    // ── Series card ──
+    // ── Info bar: event | Game N · BoN | sponsor cube ──
+    let info = null, infoSig = '';
+    function renderInfo(data) {
+      const bo = Math.max(1, Number(data.bestOf) || 1);
+      const { gameNo } = currentMap(data);
+      if (!info) {
+        info = mk('div', 'info');
+        info.append(mk('div', 'info-ev'), mk('div', 'info-sp'));
+        put('info', info);
+      }
+      const sig = JSON.stringify([SHOW_EV && data.eventName, gameNo, bo]);
+      if (sig !== infoSig) {
+        infoSig = sig;
+        info.querySelector('.info-ev').textContent = SHOW_EV ? (data.eventName || '') : '';
+      }
+    }
+
+    // ── Series list ──
     let mapsSig = '';
     function renderMaps(data) {
       const played = playedMaps(data);
-      const ser = data.series || {}, bo = Math.max(1, Number(data.bestOf) || 1), T = data.teams || {};
-      const sig = JSON.stringify([played.map((m) => [m.name, m.image, m.mode, m.winner, m.score, m.action, m.by]), ser.blue, ser.orange, bo, tagOf(T.blue), tagOf(T.orange)]);
+      const ser = data.series || {}, bo = Math.max(1, Number(data.bestOf) || 1);
+      const sig = JSON.stringify([played.map((m) => [m.name, m.mode, m.winner, m.score, m.action]), ser.blue, ser.orange, bo]);
       if (sig === mapsSig) return;
       mapsSig = sig;
-      if (!SHOW_MAPS || !played.length) { put('maps', null); placeCube(); return; }
+      if (!SHOW_MAPS || !played.length) { put('maps', null); return; }
       const nowIdx = played.findIndex((m) => !isDone(m));
       const box = mk('div', 'ser'), hd = mk('div', 'ser-hd');
       hd.appendChild(mk('span', 'ser-t', 'Series · Bo' + bo));
@@ -204,73 +229,51 @@
       played.forEach((m, i) => {
         const done = isDone(m);
         const row = mk('div', 'ser-row' + (done ? ' done' : i === nowIdx ? ' now' : ' next'));
-        row.style.animationDelay = (0.35 + i * 0.07) + 's';
         if (m.winner === 'a') row.style.setProperty('--wc', 'var(--ta)');
         if (m.winner === 'b') row.style.setProperty('--wc', 'var(--tb)');
-        const art = mk('div', 'ser-art');
-        // Real map art when there is some; the generated placeholders (.svg) read as an empty box,
-        // so those maps get a mode tile instead.
-        if (m.image && !/\.svg(\?|$)/i.test(m.image)) art.style.backgroundImage = 'url("' + String(m.image).replace(/"/g, '%22') + '")';
-        else { art.classList.add('is-mode'); art.appendChild(mk('b', '', m.mode ? shortMode(m.mode) : String(i + 1))); }
         row.appendChild(mk('span', 'ser-tag', m.mode ? shortMode(m.mode) : 'M' + (i + 1)));
-        const mid = mk('div', 'ser-mid'); mid.appendChild(mk('div', 'ser-name', m.name));
-        const sub = mk('div', 'ser-sub');
-        const tileHasMode = art.classList.contains('is-mode') && m.mode;
-        if (m.mode && !tileHasMode) sub.appendChild(mk('span', 'mode', shortMode(m.mode)));
-        const extra = m.action === 'decider' ? 'Decider' : (m.by === 'a' || m.by === 'b') ? null : '';
-        if (extra === null) { if (m.mode && !tileHasMode) sub.appendChild(document.createTextNode(' · ')); sub.append(mk('span', m.by === 'a' ? 'ta' : 'tb', tagOf(m.by === 'a' ? T.blue : T.orange)), document.createTextNode(' pick')); }
-        else if (extra) { if (m.mode && !tileHasMode) sub.appendChild(document.createTextNode(' · ')); sub.appendChild(document.createTextNode(extra)); }
-        else if (!m.mode) sub.textContent = 'Map ' + (i + 1);
-        mid.appendChild(sub);
-        const res = mk('div', 'ser-res');
+        row.appendChild(mk('span', 'ser-name', m.name));
+        const res = mk('span', 'ser-res');
         if (done) {
           const a = (m.score && m.score.a) || 0, b = (m.score && m.score.b) || 0;
           if (m.winner === 'draw') res.textContent = a + '-' + b;
           else { const w = mk('span', 'w', String(m.winner === 'a' ? a : b)); res.append(m.winner === 'a' ? w : document.createTextNode(String(a)), document.createTextNode('-'), m.winner === 'b' ? w : document.createTextNode(String(b))); }
-        } else res.textContent = i === nowIdx ? 'Live' : 'Next';
-        row.append(art, mid, res); box.appendChild(row);
+        } else res.textContent = i === nowIdx ? 'Live' : (m.action === 'decider' ? 'Decider' : 'Next');
+        row.appendChild(res);
+        box.appendChild(row);
       });
       put('maps', box);
-      placeCube();
     }
 
-    // ── Sponsor cube ── sits 10px under the series card (or at the card's spot without one)
-    let spSig = '', spList = [], spIdx = 0, spTimer = null, spRolling = false, spBox = null;
-    function placeCube() {
-      if (!spBox) return;
-      const card = root.querySelector('.ser');
-      const top = num('cardy', 24, 0, 900) + (card ? card.offsetHeight + 8 : 0);
-      spBox.style.top = top + 'px';
-    }
-    function fill(face, s, label) {
-      face.querySelector('.sp-hd').textContent = label || '';
+    // ── Sponsor cube (inside the info bar) ──
+    let spSig = '', spList = [], spIdx = 0, spTimer = null, spRolling = false;
+    function fill(face, s) {
       const lg = face.querySelector('.sp-logo'); lg.replaceChildren();
       if (!s) return;
       if (s.logo) { const im = mk('img'); im.src = s.logo; im.alt = s.name || ''; lg.appendChild(im); } else lg.appendChild(mk('span', '', s.name));
     }
     function renderSponsors(b) {
+      const slot = info && info.querySelector('.info-sp'); if (!slot) return;
       const list = (b && Array.isArray(b.railSponsors) && b.railSponsors.length ? b.railSponsors : (b && b.sponsors) || []).filter((s) => s && (s.logo || s.name));
-      const label = (b && b.sponsorLabel != null) ? b.sponsorLabel : 'Partners';
-      const sig = JSON.stringify([list.map((s) => [s.logo, s.name]), label]);
+      const sig = JSON.stringify(list.map((s) => [s.logo, s.name]));
       if (sig === spSig) return;
       spSig = sig; spList = list; spIdx = 0; clearInterval(spTimer); spTimer = null; spRolling = false;
-      if (!SHOW_SP || !list.length) { put('sp', null); spBox = null; return; }
-      spBox = mk('div', 'sp');
-      const cube = mk('div', 'sp-cube');
-      const face = (cls) => { const f = mk('div', 'sp-face ' + cls); f.append(mk('div', 'sp-hd'), mk('div', 'sp-logo')); return f; };
+      slot.replaceChildren();
+      if (!SHOW_SP || !list.length) return;
+      const sp = mk('div', 'sp'), cube = mk('div', 'sp-cube');
+      const face = (cls) => { const f = mk('div', 'sp-face ' + cls); f.appendChild(mk('div', 'sp-logo')); return f; };
       const front = face('sf-front'), topF = face('sf-top');
-      cube.append(front, topF); spBox.appendChild(cube);
-      fill(front, list[0], label); fill(topF, list[1 % list.length], label);
-      put('sp', spBox); placeCube();
+      cube.append(front, topF); sp.appendChild(cube); slot.appendChild(sp);
+      fill(front, list[0]); fill(topF, list[1 % list.length]);
       if (list.length > 1) spTimer = setInterval(() => {
         if (spRolling) return; spRolling = true;
         cube.style.transition = 'transform .8s cubic-bezier(.34,.02,.2,1)';
-        cube.style.transform = 'translateZ(-29px) rotateX(-90deg)';
+        cube.style.transform = 'translateZ(-22px) rotateX(-90deg)';
         setTimeout(() => {
           spIdx = (spIdx + 1) % spList.length;
-          fill(front, spList[spIdx], label);
-          cube.style.transition = 'none'; cube.style.transform = 'translateZ(-29px) rotateX(0deg)'; void cube.offsetWidth;
-          fill(topF, spList[(spIdx + 1) % spList.length], label);
+          fill(front, spList[spIdx]);
+          cube.style.transition = 'none'; cube.style.transform = 'translateZ(-22px) rotateX(0deg)'; void cube.offsetWidth;
+          fill(topF, spList[(spIdx + 1) % spList.length]);
           spRolling = false;
         }, 800);
       }, EVERY);
@@ -283,12 +286,14 @@
       root.style.setProperty('--accent', SceneBase.brandAccent(data) || '#f2c230');
       const tsig = JSON.stringify([A.name, A.logo, B.name, B.logo]);
       if (tsig !== teamSig || !bug) {
-        teamSig = tsig; lastSer = null;
-        const nb = buildBug(A, B); put('bug', nb); bug = nb;
-        setTimeout(() => { if (bug) bug._ready = true; }, 900);
+        teamSig = tsig; lastSer = null; const nb = buildBug(A, B); put('bug', nb); bug = nb;
+        // A long name steps its type down until it fits its panel (never below 18px), rather than "…".
+        const fit = () => nb.querySelectorAll('.name').forEach((n) => { const room = n.closest('.namblk').clientWidth - 52; let px = 27; n.style.fontSize = px + 'px'; while (n.scrollWidth > room && px > 18) { px -= 1; n.style.fontSize = px + 'px'; } });
+        fit(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
       }
-      updateBug(data, A, B);
+      updateBug(data);
       renderMaps(data);
+      renderInfo(data);
       renderSponsors(data.brand);
       if (GUIDE && !GUIDE[0].parentNode) root.append(...GUIDE);
     }
