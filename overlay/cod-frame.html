@@ -52,6 +52,9 @@
        plain line box sat the letters high. Trimmed, names, scores, the record and the centre line up on the
        letters themselves in any font. ('zoom', not a scale transform, sizes the bar so text stays crisp.) */
     .bar .name, .bar .rec, .bar .seed, .bar .scblk span, .bar .chip-mode, .bar .chip-tag { text-box: trim-both cap alphabetic; line-height: 1; }
+    /* without text-box (older Chromium, e.g. OBS): capAlign() shifts each text instead; the trimmed
+       boxes' height is lost, so the name block keeps its spacing with a larger gap */
+    #cf.no-trim .nm { gap: 8px; }
     .logoblk { width: 46px; height: 46px; flex-shrink: 0; }
     .logoblk img { width: 46px; height: 46px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.5)); }
     .logoblk b { font-size: 16px; font-weight: 700; color: #fff; }
@@ -189,6 +192,29 @@
       b.append(bar);
       return b;
     }
+    // Cap alignment for browsers without CSS text-box trimming (OBS's built-in Chromium is older than
+    // the 133 that added it): measure the font's real capital height and line box with a canvas and
+    // nudge each text so its capitals sit on the centre of its box. Industry, the usual brand font,
+    // carries tall ascent / descent space that otherwise sits every name and score high.
+    const TRIM_OK = SceneBase.qp('trim') !== '0' && window.CSS && CSS.supports && CSS.supports('text-box', 'trim-both cap alphabetic');
+    if (!TRIM_OK) root.classList.add('no-trim');
+    const _cv = document.createElement('canvas').getContext('2d');
+    function capAlign() {
+      if (TRIM_OK || !bug) return;
+      bug.querySelectorAll('.name, .rec, .seed, .scblk span, .chip-mode, .chip-tag').forEach((n) => {
+        if (!n.textContent) return;
+        const cs = getComputedStyle(n), fs = parseFloat(cs.fontSize) || 16;
+        _cv.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+        const m = _cv.measureText('H');
+        const asc = m.fontBoundingBoxAscent, desc = m.fontBoundingBoxDescent, cap = m.actualBoundingBoxAscent;
+        if (!(asc > 0) || !(cap > 0)) return;
+        const lh = parseFloat(cs.lineHeight) || fs;
+        const baseline = (lh - (asc + desc)) / 2 + asc;          // where the baseline sits in the line box
+        const shift = lh / 2 - (baseline - cap / 2);            // move the capitals' centre to the box centre
+        n.style.position = 'relative'; n.style.top = shift.toFixed(2) + 'px';
+      });
+    }
+
     function updateBug(data) {
       const ser = data.series || {}, bo = Math.max(1, Number(data.bestOf) || 1);
       const sa = Number(ser.blue) || 0, sb = Number(ser.orange) || 0;
@@ -318,6 +344,7 @@
         fit(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
       }
       updateBug(data);
+      capAlign(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(capAlign);
       renderMaps(data);
       renderInfo(data);
       renderSponsors(data.brand);
