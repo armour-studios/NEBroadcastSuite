@@ -365,7 +365,7 @@
         (x.card ? [x.card.tier, x.card.rating, x.card.peakRating, x.card.globalRank, x.card.regionRank, x.card.wins, x.card.losses, (x.card.legends[0] || {}).id].join('~') : ''),
         x.seats.map((s) => [s.stocks, s.legend, s.name, (s.card ? s.card.tier : '')].join('|')).join(';')].join('~');
       const sig = [sigOf(A), sigOf(B), doubles, start, bh.title || '', bh.showRank, bh.showLegend,
-        data.eventName || '', data.bestOf || '', data.roundLabel || '',
+        data.eventName || '', data.bestOf || '', data.seriesLabel || '', data.roundLabel || '',
         (SceneBase.brandLogo(data) || '').slice(0, 40), data.fontFamily || ''].join('§');
       if (sig === _sig) { if (typeof CasterRail !== 'undefined') CasterRail.render(data); return; }
       _sig = sig;
@@ -425,7 +425,7 @@
       if (ev) mid.push('<span class="ev">' + esc(ev) + '</span>');
       const label = bh.title || (doubles ? '2v2 Doubles' : '1v1 Singles');
       if (label) mid.push('<span class="bo">' + esc(String(label).toUpperCase()) + '</span>');
-      if (data.bestOf) mid.push('<span class="bo">BO' + data.bestOf + '</span>');
+      if (data.bestOf) mid.push('<span class="bo">' + SceneBase.seriesText(data, true) + '</span>');
       el('ctxM').innerHTML = mid.join('<span class="sep">·</span>');
 
       // Brand mark on the seam.
