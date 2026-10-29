@@ -3275,7 +3275,7 @@ function resolveClockTarget(hhmm) {
 const GAME_DEFAULT_COLORS = {
   'rocket-league': { a: '#055fdb', b: '#e97139' },
   'csgo':          { a: '#5b8def', b: '#d6a44a' },   // CT blue / T tan
-  'valorant':      { a: '#ff4655', b: '#23c08a' },   // Attackers / Defenders
+  'valorant':      { a: '#23c08a', b: '#ff4655' },   // as in the game's own HUD: left team teal, right team red
   'league':        { a: '#2a7fff', b: '#e0383e' },   // Blue / Red
   'dota2':         { a: '#5aae4a', b: '#d34c3e' },   // Radiant / Dire
   'overwatch':     { a: '#055fdb', b: '#e0383e' },   // Defenders blue / Attackers red
