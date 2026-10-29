@@ -6193,12 +6193,18 @@ function buildLiveState() {
     presets: savedPresets.map((p) => ({ id: p.id, name: p.name, game: p.game })),
     facecams: savedFacecams,
     formattedTime: formatTime(state.game.time),
-    // resolved season/league record line per side (tiny), plus each side's start.gg seed when shown
-    teamRecords: Object.assign(resolveTeamRecords(), {
-      showSeed: !!(state.teamRecord && state.teamRecord.showSeed),
-      seedBlue: Number(state.teams.blue && state.teams.blue.seed) || 0,
-      seedOrange: Number(state.teams.orange && state.teams.orange.seed) || 0,
-    }),
+    // resolved season/league record line per side (tiny), plus each side's start.gg seed when shown.
+    // blueLine / orangeLine = the two together ("SEED 3 · 5-1", or whichever is switched on), and
+    // lineOn = either is showing: what every overlay without its own seed chip shows under a name.
+    teamRecords: (() => {
+      const tr = resolveTeamRecords();
+      const showSeed = !!(state.teamRecord && state.teamRecord.showSeed);
+      const seedBlue = Number(state.teams.blue && state.teams.blue.seed) || 0;
+      const seedOrange = Number(state.teams.orange && state.teams.orange.seed) || 0;
+      const line = (seed, rec) => [showSeed && seed ? 'SEED ' + seed : '', tr.enabled && rec ? rec : ''].filter(Boolean).join(' · ');
+      const blueLine = line(seedBlue, tr.blue), orangeLine = line(seedOrange, tr.orange);
+      return Object.assign(tr, { showSeed, seedBlue, seedOrange, blueLine, orangeLine, lineOn: !!(blueLine || orangeLine) });
+    })(),
     leagueStandings: resolveLeagueStandings(),   // in-app league W/L+place per side — overlay fallback when no bracket
     flows: state.flows || [],
     flowVars: state.flowVars || {},

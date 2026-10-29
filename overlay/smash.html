@@ -818,7 +818,7 @@
       const smash = data.smash || { blue: {}, orange: {}, startStocks: 3 };
       const active = data.activePlayer || {};
       const profiles = data.playerProfiles || {};
-      const tr = data.teamRecords || {};
+      const tr = recLine(data.teamRecords);
       const recOn = !!tr.enabled;
 
       // per-side accent = effective team colour (respects the Match ▸ Teams colour mode)

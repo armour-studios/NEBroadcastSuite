@@ -542,7 +542,7 @@
         bench: intro.showBench !== false,   // the Show bench switch changes which rows draw
         sp: spons.map((s) => s && s.logo).join(','),
         foot: intro.showFooter === true,
-        tr: (data.teamRecords || {}).enabled ? (data.teamRecords[side] || '') : '',
+        tr: recLine(data.teamRecords).enabled ? (recLine(data.teamRecords)[side] || '') : '',
         ev: evName,
         hd: ((data.eventName || '') + '|' + (SceneBase.brandLogo(data) || '').slice(0, 48)),
         ser: (data.series ? (data.series.blue || 0) + '-' + (data.series.orange || 0) : '') + ':' + ((data.match || {}).seriesVisible !== false),
@@ -577,7 +577,7 @@
       el('lh-tname').textContent = (team.name || 'TEAM').toUpperCase();
       el('lh-right-lbl').textContent = (intro.title || 'Starting Lineup');
 
-      const tr = data.teamRecords || {};
+      const tr = recLine(data.teamRecords);
       const record = tr.enabled ? (tr[side] || '') : '';
       el('lh-sub').textContent = (intro.title || 'STARTING LINE-UP').toUpperCase();
 

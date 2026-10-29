@@ -666,7 +666,7 @@
       const teams = data.teams || {};
       const series = data.series || {};
       const smash = data.smash || { blue: {}, orange: {}, startStocks: 3 };
-      const tr = data.teamRecords || {};
+      const tr = recLine(data.teamRecords);
       const recOn = !!tr.enabled;
 
       const cA = str(teams.blue && teams.blue.color) || '#b81e2b';

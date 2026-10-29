@@ -1084,6 +1084,8 @@ function roundLabel(round, phase) {
 // ── State ─────────────────────────────────────────────────────────────────
 let appTeams     = { blue: {}, orange: {} };
 let appTeamRecords = { enabled: false, blue: '', orange: '' };
+// Record + start.gg seed as one line per side (server teamRecords.blueLine / orangeLine / lineOn).
+const recLine = (tr) => (tr && tr.lineOn !== undefined) ? Object.assign({}, tr, { enabled: tr.lineOn, blue: tr.blueLine, orange: tr.orangeLine }) : (tr || {});
 let appSeries    = { blue: 0, orange: 0 };
 let bestOf       = 1;
 let brand        = null;
@@ -1849,7 +1851,7 @@ async function connect() {
       if ('brand' in d) _lib.brand = d.brand; else d.brand = _lib.brand;
       applyBrand(d);
       appTeams     = { blue: (d.teams && d.teams.blue) || {}, orange: (d.teams && d.teams.orange) || {} };
-      appTeamRecords = d.teamRecords || { enabled: false, blue: '', orange: '' };
+      appTeamRecords = recLine(d.teamRecords || { enabled: false, blue: '', orange: '' });
       appSeries    = d.series || { blue: 0, orange: 0 };
       bestOf       = d.bestOf || 1;
       brand        = d.brand || null;

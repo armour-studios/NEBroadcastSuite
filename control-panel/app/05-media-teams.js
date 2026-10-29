@@ -2754,6 +2754,8 @@ document.querySelectorAll('#tr-source-seg .seg-btn').forEach((b) => {
     }
   };
   ['tr-w-', 'tr-l-', 'tr-pts-'].forEach((p) => el(p + side)?.addEventListener('change', push));
+  // Seed: typed for a league with no start.gg event (an event team arrives with its start.gg seed).
+  el('tr-seed-' + side)?.addEventListener('change', (e) => send('set_team_seed', { side, seed: Number(e.target.value) || 0 }));
 });
 // Auto team names from the live game (match saved library → logos/colours).
 el('chk-auto-teams-game')?.addEventListener('change', (e) => send('set_auto_teams_from_game', { enabled: e.target.checked }));
@@ -2854,6 +2856,11 @@ function syncSeriesDeskUI(data) {
     const src = side === 'blue' ? (tRec.rawBlue || {}) : (tRec.rawOrange || {});
     const setv = (id, v) => { const e = el(id); if (e && document.activeElement !== e) e.value = (v == null ? '' : v); };
     setv('tr-w-' + side, src.w); setv('tr-l-' + side, src.l); setv('tr-pts-' + side, src.pts);
+    // Seed row: shown while "Show start.gg seed" is on.
+    const seedRow = el('team-seed-row-' + side);
+    if (seedRow) seedRow.style.display = tr.showSeed ? '' : 'none';
+    const seed = Number(data.teams && data.teams[side] && data.teams[side].seed) || 0;
+    setv('tr-seed-' + side, seed > 0 ? seed : '');
   });
 }
 

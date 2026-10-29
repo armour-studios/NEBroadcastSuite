@@ -1104,6 +1104,8 @@ function mapLabel(n){
 
 let appTeams = { blue: { name: 'TEAM A', logo: null }, orange: { name: 'TEAM B', logo: null } };
 let appTeamRecords = { enabled: false, blue: '', orange: '' };
+// Record + start.gg seed as one line per side (server teamRecords.blueLine / orangeLine / lineOn).
+const recLine = (tr) => (tr && tr.lineOn !== undefined) ? Object.assign({}, tr, { enabled: tr.lineOn, blue: tr.blueLine, orange: tr.orangeLine }) : (tr || {});
 
 // Season / league record line beside the series pips. Server resolves the string per the
 // producer-chosen metric (season W-L / week / points / placement); empty = hide.
@@ -2205,7 +2207,7 @@ async function connect(){
         const tC  = (teams.orange && teams.orange.color) || '#e0b35a';
         document.documentElement.style.setProperty('--ct', ctC);
         document.documentElement.style.setProperty('--t', tC);
-        appTeamRecords = d.teamRecords || { enabled: false, blue: '', orange: '' };
+        appTeamRecords = recLine(d.teamRecords || { enabled: false, blue: '', orange: '' });
         renderTeamRecords(appTeamRecords);
         brand = d.brand || null;   // null when no client kit is active → rail hides
         applyBrand();

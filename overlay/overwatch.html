@@ -499,7 +499,7 @@ function render(state){
   const tA=teams.blue||{}, tB=teams.orange||{};
   setText('ow-name-a',(tA.name||'TEAM A').toUpperCase());
   setText('ow-name-b',(tB.name||'TEAM B').toUpperCase());
-  const tr=state.teamRecords||{}, trOn=!!tr.enabled;
+  const tr=recLine(state.teamRecords), trOn=!!tr.enabled;
   const recA=document.getElementById('ow-record-a'), recB=document.getElementById('ow-record-b');
   if(recA){ const show=trOn&&tr.blue; recA.textContent=show?tr.blue:''; recA.classList.toggle('hidden',!show); }
   if(recB){ const show=trOn&&tr.orange; recB.textContent=show?tr.orange:''; recB.classList.toggle('hidden',!show); }

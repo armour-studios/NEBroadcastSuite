@@ -33,6 +33,15 @@ const handlers = {
     }
   },
 
+  // A team's seed typed in the team card (leagues with no start.gg event). Shown on the overlays
+  // with "Show start.gg seed" on; a different team on that side brings its own (start.gg or none).
+  set_team_seed(msg) {
+    const d = msg.data || {};
+    if (d.side !== 'blue' && d.side !== 'orange') return;
+    state.teams[d.side].seed = Math.max(0, Math.min(9999, Math.floor(Number(d.seed) || 0)));
+    saveAppState(); broadcastFullState();
+  },
+
   set_team(msg, ws) {
     if (msg.data.side === 'blue' || msg.data.side === 'orange') {
       // A DIFFERENT team arriving without a roster or colour (bracket Go Live, platform sync

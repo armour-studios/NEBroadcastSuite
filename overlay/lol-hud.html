@@ -345,6 +345,8 @@
   </div>
 
 <script>
+// Record + start.gg seed as one line per side (server teamRecords.blueLine / orangeLine / lineOn).
+const recLine = (tr) => (tr && tr.lineOn !== undefined) ? Object.assign({}, tr, { enabled: tr.lineOn, blue: tr.blueLine, orange: tr.orangeLine }) : (tr || {});
 // ── Data Dragon (item / summoner-spell icons) ────────────────────────────────
 let DDVER = '15.13.1';
 fetch('https://ddragon.leagueoflegends.com/api/versions.json')
@@ -655,7 +657,7 @@ async function connect(){
     if (msg.type==='full_state'){
       const d=msg.data; applyBrand(d);
       appTeams={ blue:(d.teams&&d.teams.blue)||{}, orange:(d.teams&&d.teams.orange)||{} };
-      appTeamRecords = d.teamRecords || { enabled: false, blue: '', orange: '' };
+      appTeamRecords = recLine(d.teamRecords || { enabled: false, blue: '', orange: '' });
       if (d.lol&&typeof d.lol.hudMode==='string') hudModePref=d.lol.hudMode;
       lolState=d.lol||null;
       $('offline').classList.toggle('hidden', !!(lolState&&lolState.connected));

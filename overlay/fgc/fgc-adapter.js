@@ -371,6 +371,8 @@
   // name + logo. state.teamRecords is the server's resolved {enabled, blue, orange} blob.
   function applyTeamRecords(state) {
     var tr = (state && state.teamRecords) || {};
+    // Record + start.gg seed as one line (server blueLine / orangeLine / lineOn) when present.
+    if (tr.lineOn !== undefined) tr = { enabled: tr.lineOn, blue: tr.blueLine, orange: tr.orangeLine };
     var rec1 = tr.enabled ? str(tr.blue) : '';
     var rec2 = tr.enabled ? str(tr.orange) : '';
     var t1 = document.getElementById('team1Score');
