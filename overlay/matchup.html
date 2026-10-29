@@ -434,7 +434,10 @@
     body.look-vs .mu-bottom--b .mu-pips { flex-direction: row; justify-content: center; }
     body.look-vs .mu-players { position: absolute; left: 0; right: 0; top: calc(var(--crest) + 40px + 150px);
       flex-direction: row; flex-wrap: nowrap; justify-content: center; gap: 0; }
-    body.look-vs .mu-player { font-size: 22px; letter-spacing: .1em; line-height: 1.2; padding: 2px 16px; position: relative; white-space: nowrap; color: rgba(255,255,255,.85); }
+    /* --pfs / --ppad: fitPlayers() steps the roster row down to fit its half (whole pixels); .wrap = two lines */
+    body.look-vs .mu-player { font-size: var(--pfs, 22px); letter-spacing: .1em; line-height: 1.2; padding: 2px var(--ppad, 16px); position: relative; white-space: nowrap; color: rgba(255,255,255,.85); }
+    body.look-vs .mu-players.wrap { flex-wrap: wrap; row-gap: 6px; }
+    body.look-vs .mu-break { flex-basis: 100%; height: 0; }
     body.look-vs .mu-player + .mu-player::before { content: ''; position: absolute; left: 0; top: 22%; bottom: 22%; width: 2px; background: rgba(255,255,255,.22); }
 
     /* Centre column on the exact centre line; every piece is placed from --vs-y. */
@@ -691,6 +694,32 @@ function splitTeamName(name) {
       });
     }
 
+    // The roster row under each crest is one line, centred in the team's half: six long tags at 22px
+    // ran wider than the half and off the screen. Step the type down in whole pixels until the row
+    // fits its half (to 15px); still too wide (very long tags) = two even rows, each as big as fits.
+    function fitPlayers(container) {
+      if (!container || container.style.display === 'none') return;
+      container.querySelectorAll('.mu-break').forEach((b) => b.remove());
+      container.style.removeProperty('--pfs'); container.style.removeProperty('--ppad'); container.classList.remove('wrap');
+      const kids = Array.from(container.children);
+      if (!kids.length || getComputedStyle(container).flexDirection !== 'row') return;
+      const room = container.clientWidth - 40;
+      const sum = (list) => list.reduce((w, k) => w + k.offsetWidth, 0);
+      const size = (px) => { container.style.setProperty('--pfs', px + 'px'); container.style.setProperty('--ppad', Math.round(px * 0.72) + 'px'); };
+      const top = parseInt(getComputedStyle(kids[0]).fontSize, 10) || 22;
+      let px = top;
+      while (sum(kids) > room && px > 15) size(--px);
+      if (sum(kids) <= room) return;
+      // two rows: break after the first half (the break element also drops the divider that would
+      // start row two), then grow back to the largest size where the wider row fits
+      const half = Math.ceil(kids.length / 2), rows = [kids.slice(0, half), kids.slice(half)];
+      const br = document.createElement('div'); br.className = 'mu-break'; container.insertBefore(br, kids[half]);
+      container.classList.add('wrap');
+      px = top; size(px);
+      while (Math.max(sum(rows[0]), sum(rows[1])) > room && px > 12) size(--px);
+    }
+    const fitRosters = () => { fitPlayers(el('players1')); fitPlayers(el('players2')); };
+
     function render(data) {
       data = data || {};
       el('stage').classList.add('show');
@@ -783,6 +812,7 @@ function splitTeamName(name) {
       fitTeamNames();
       renderPips(el('pips2'), orange.series, winsNeeded);
       renderPlayers(el('players2'), orange.players, data.playerProfiles, showRealName);
+      fitRosters(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitRosters);
 
       // ── Center ──
       const sa = blue.series ?? 0;
