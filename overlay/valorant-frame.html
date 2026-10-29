@@ -7,20 +7,22 @@
   does not know, in the space it leaves free:
     - an event tab across the very top, above the agents and the clock (event · Game N of N)
     - a team plate under each half of the game's top bar (logo, name, maps won)
-    - the series maps bottom left, from the map pick (played scores, the map being played, next)
-    - the brand kit's sponsors bottom right, between the ammo and the credits, on a turning cube
+    - a series card under the minimap: series score, then every map from the map pick with its art,
+      who picked it, the score and winner, the map being played (and who starts on attack), the decider
+    - the brand kit's sponsors bottom right, above the ammo and credits, on a turning cube
       (the same cube as the RL Worlds overlay)
   Team names, logos, colours, series, maps and event come from the app. With the Dashboard's "Game"
   overlay colours, the left plate is teal and the right red, like the bars above them.
     ?y=86         how far down the plates sit (px on the 1920x1080 canvas), to clear the game's bar
     ?gap=200      space between the two plates either side of the centre line (the clock and its V)
-    ?event=0      no event tab        ?maps=0   no series maps        ?sponsors=0   no sponsor cube
+    ?event=0      no event tab        ?maps=0   no series card        ?sponsors=0   no sponsor cube
+    ?mapy=462     how far down the series card starts (under the minimap circle)
     ?every=12     seconds per sponsor on the cube
     ?guide=1      outlines where Valorant's own interface sits, for lining the overlay up
   Positions measured on a real 1080p spectator capture (2026-10-28): the team bars run x 395-860 and
   1060-1525 with their bottom edge at y ~75 and the agent portraits from y ~17; the clock's V reaches
-  y ~130 between x 860 and 1060; health starts at x ~535 bottom left; the ammo ends at x ~1385 and the
-  credits start at x ~1790 bottom right.
+  y ~130 between x 860 and 1060; the minimap circle ends at y ~440; health starts at x ~535 bottom
+  left; the ammo ends at x ~1385 and the credits start at x ~1790 (y ~1018) bottom right.
   The live-data alternative is valorant.html (needs the Overwolf relay).
 -->
 <head>
@@ -81,32 +83,39 @@
     .pip.pop { animation: pipPop .9s cubic-bezier(.2,.9,.3,1.4); }
     @keyframes pipPop { 0% { transform: rotate(45deg) scale(.4); } 40% { transform: rotate(45deg) scale(2.1); } 100% { transform: rotate(45deg) scale(1); } }
 
-    /* ── Series maps: bottom left, left of the health readout (x ~535) ── */
-    .maps { position: absolute; left: 36px; bottom: 30px; display: flex; gap: 6px; animation: rise .6s cubic-bezier(.2,.85,.25,1) .2s both; }
-    @keyframes rise { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
-    .mp { position: relative; width: var(--mw, 140px); height: 54px; overflow: hidden; background: #0b0f15 center/cover no-repeat;
-      box-shadow: 0 6px 18px rgba(0,0,0,.45); border-bottom: 3px solid rgba(255,255,255,.18); }
-    .mp::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,12,18,.35), rgba(8,12,18,.88)); }
-    .mp > * { position: relative; }
-    .mp-name { position: absolute; left: 9px; right: 9px; bottom: 6px; font-size: 15px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #fff;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1; }
-    .mp-top { position: absolute; left: 9px; right: 9px; top: 6px; display: flex; justify-content: space-between; font-size: 11px; font-weight: 700;
-      letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.62); line-height: 1; }
-    .mp-score { color: #fff; letter-spacing: .04em; }
-    .mp.done { filter: saturate(.55); }
-    .mp.won-a { border-bottom-color: var(--ta); }
-    .mp.won-b { border-bottom-color: var(--tb); }
-    .mp.now { border-bottom-color: var(--accent); box-shadow: 0 6px 18px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.18); }
-    .mp.now .mp-top b { color: var(--accent); }
-    .mp.now .mp-top b::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 5px; vertical-align: 1px;
-      animation: blink 1.6s ease-in-out infinite; }
+    /* ── Series card: under the minimap circle (left side, y ~462), the map pool history ── */
+    .ser { position: absolute; left: 22px; top: var(--mapy, 462px); width: 300px; background: var(--glass); box-shadow: 0 10px 26px rgba(0,0,0,.45);
+      border-left: 3px solid var(--accent); animation: serIn .6s cubic-bezier(.2,.85,.25,1) .25s both; }
+    @keyframes serIn { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+    .ser-hd { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.015)); }
+    .ser-t { font-size: 11px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: rgba(255,255,255,.62); }
+    .ser-sc { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 700; color: #fff; letter-spacing: .04em; }
+    .ser-sc .a { color: var(--ta); } .ser-sc .b { color: var(--tb); } .ser-sc i { font-style: normal; color: rgba(255,255,255,.4); }
+    .ser-row { position: relative; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 12px 0 0; border-top: 1px solid rgba(255,255,255,.06);
+      animation: rowIn .45s ease both; }
+    @keyframes rowIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+    .ser-art { width: 74px; height: 46px; flex-shrink: 0; background: #0b0f15 center/cover no-repeat; position: relative; }
+    .ser-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 40%, rgba(8,12,18,.95)); }
+    .ser-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .ser-name { font-size: 16px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #fff; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ser-sub { font-size: 10.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.55); line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ser-sub .ta { color: var(--ta); } .ser-sub .tb { color: var(--tb); }
+    .ser-res { font-size: 17px; font-weight: 700; letter-spacing: .03em; color: #fff; white-space: nowrap; }
+    .ser-res .w { color: var(--wc, #fff); }
+    .ser-row.done .ser-art { filter: grayscale(.65) brightness(.75); }
+    .ser-row.done::before { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 3px; background: var(--wc, transparent); }
+    .ser-row.now { background: linear-gradient(90deg, rgba(255,255,255,.05), rgba(255,255,255,.0)); }
+    .ser-row.now .ser-res { font-size: 11px; font-weight: 800; letter-spacing: .16em; color: var(--accent); }
+    .ser-row.now .ser-res::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: 1px;
+      box-shadow: 0 0 8px var(--accent); animation: blink 1.6s ease-in-out infinite; }
     @keyframes blink { 50% { opacity: .25; } }
-    .mp.next { opacity: .75; }
+    .ser-row.next { opacity: .62; }
+    .ser-row.next .ser-res { font-size: 11px; font-weight: 800; letter-spacing: .14em; color: rgba(255,255,255,.5); }
 
-    /* ── Sponsor cube: bottom right, between the ammo (ends x ~1385) and the credits (x ~1790).
+    /* ── Sponsor cube: bottom right, above the ammo and the credits (credits at y ~1018).
        A real 3D box: the front face turns over its top edge and the top face (already carrying the
        next sponsor) comes down into place; same build as rl-worlds.html's partner tab. ── */
-    .sp { position: absolute; right: 142px; bottom: 24px; width: 260px; height: 58px; perspective: 820px; animation: rise .6s cubic-bezier(.2,.85,.25,1) .3s both; }
+    .sp { position: absolute; right: 36px; bottom: 96px; width: 260px; height: 58px; perspective: 820px; animation: rise .6s cubic-bezier(.2,.85,.25,1) .3s both; }
     .sp-cube { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transform: translateZ(-29px) rotateX(0deg); }
     .sp-face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; background: var(--glass); box-shadow: 0 10px 22px rgba(0,0,0,.5); }
     .sp-face::before, .sp-face::after { content: ''; position: absolute; top: 0; bottom: 0; width: 3px; z-index: 3; background: var(--accent); }
@@ -140,7 +149,7 @@
     const SHOW_MAPS = SceneBase.qp('maps') !== '0';
     const SHOW_SP = SceneBase.qp('sponsors') !== '0';
     const EVERY = num('every', 12, 4, 120) * 1000;
-    const MAPS_MAX = 470;   // clear of Valorant's health readout
+    root.style.setProperty('--mapy', num('mapy', 462, 0, 1000) + 'px');
 
     function mk(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
     function slot(id) { let n = root.querySelector('[data-slot="' + id + '"]'); return n; }
@@ -181,32 +190,54 @@
       put('top', t);
     }
 
-    // ── Series maps (from the map pick): played maps with their score, the one being played, next ──
+    // ── Series card (from the map pick): series score, then each map: art, who picked it, the score and
+    // winner, the map in play (with who starts on attack, from the map pick's sides), what is next ──
     let mapsSig = '';
     function renderMaps(data) {
       const v = data.veto || {};
       const all = Array.isArray(v.maps) ? v.maps.filter((m) => m && m.name) : [];
-      // A guided veto marks played maps pick / decider (bans never get played); a hand-made board
-      // marks them pick / decider too, so anything else is a ban.
+      // Played maps are the picks and the decider (bans never get played).
       const played = all.filter((m) => m.action === 'pick' || m.action === 'decider');
-      const sig = JSON.stringify(played.map((m) => [m.name, m.image, m.winner, m.score, m.action, m.by]));
+      const ser = data.series || {}, bo = Math.max(1, Number(data.bestOf) || 1);
+      const T = data.teams || {};
+      const tag = (side) => { const t = T[side === 'a' ? 'blue' : 'orange'] || {}; const n = String(t.name || ''); return String(t.abbr || (n.split(/\s+/).length > 1 ? n.split(/\s+/).map((w) => w[0]).join('') : n)).toUpperCase().slice(0, 6); };
+      const sig = JSON.stringify([played.map((m) => [m.name, m.image, m.winner, m.score, m.action, m.by, m.atk]), ser.blue, ser.orange, bo, tag('a'), tag('b')]);
       if (sig === mapsSig) return;
       mapsSig = sig;
       if (!SHOW_MAPS || !played.length) { put('maps', null); return; }
       const nowIdx = played.findIndex((m) => !(m.winner === 'a' || m.winner === 'b' || m.winner === 'draw'));
-      const w = Math.min(140, Math.floor((MAPS_MAX - 6 * (played.length - 1)) / played.length));
-      const box = mk('div', 'maps');
+      const box = mk('div', 'ser');
+      const hd = mk('div', 'ser-hd');
+      hd.appendChild(mk('span', 'ser-t', 'Series · Bo' + bo));
+      const sc = mk('span', 'ser-sc');
+      sc.append(mk('span', 'a', String(Number(ser.blue) || 0)), mk('i', '', '-'), mk('span', 'b', String(Number(ser.orange) || 0)));
+      hd.appendChild(sc);
+      box.appendChild(hd);
       played.forEach((m, i) => {
         const done = m.winner === 'a' || m.winner === 'b' || m.winner === 'draw';
-        const c = mk('div', 'mp' + (done ? ' done' + (m.winner === 'a' ? ' won-a' : m.winner === 'b' ? ' won-b' : '') : i === nowIdx ? ' now' : ' next'));
-        c.style.setProperty('--mw', w + 'px');
-        if (m.image) c.style.backgroundImage = 'url("' + String(m.image).replace(/"/g, '%22') + '")';
-        const top = mk('div', 'mp-top');
-        top.appendChild(mk('b', '', done ? 'Map ' + (i + 1) : i === nowIdx ? 'Now' : m.action === 'decider' ? 'Decider' : 'Map ' + (i + 1)));
-        if (done) top.appendChild(mk('span', 'mp-score', ((m.score && m.score.a) || 0) + '-' + ((m.score && m.score.b) || 0)));
-        c.appendChild(top);
-        c.appendChild(mk('div', 'mp-name', m.name));
-        box.appendChild(c);
+        const row = mk('div', 'ser-row' + (done ? ' done' : i === nowIdx ? ' now' : ' next'));
+        row.style.animationDelay = (0.35 + i * 0.08) + 's';
+        if (m.winner === 'a') row.style.setProperty('--wc', 'var(--ta)');
+        if (m.winner === 'b') row.style.setProperty('--wc', 'var(--tb)');
+        const art = mk('div', 'ser-art');
+        if (m.image) art.style.backgroundImage = 'url("' + String(m.image).replace(/"/g, '%22') + '")';
+        const mid = mk('div', 'ser-mid');
+        mid.appendChild(mk('div', 'ser-name', m.name));
+        const sub = mk('div', 'ser-sub');
+        const tagSpan = (side, text) => { const sp = mk('span', side === 'a' ? 'ta' : 'tb', text); return sp; };
+        if (i === nowIdx && (m.atk === 'a' || m.atk === 'b')) { sub.append(tagSpan(m.atk, tag(m.atk)), document.createTextNode(' starts attack')); }
+        else if (m.action === 'decider') sub.textContent = 'Decider';
+        else if (m.by === 'a' || m.by === 'b') sub.append(tagSpan(m.by, tag(m.by)), document.createTextNode(' pick'));
+        else sub.textContent = 'Map ' + (i + 1);
+        mid.appendChild(sub);
+        const res = mk('div', 'ser-res');
+        if (done) {
+          const a = (m.score && m.score.a) || 0, b = (m.score && m.score.b) || 0;
+          if (m.winner === 'draw') res.textContent = a + '-' + b;
+          else { const w = mk('span', 'w', String(m.winner === 'a' ? a : b)); res.append(m.winner === 'a' ? w : document.createTextNode(String(a)), document.createTextNode('-'), m.winner === 'b' ? w : document.createTextNode(String(b))); }
+        } else res.textContent = i === nowIdx ? 'Live' : 'Next';
+        row.append(art, mid, res);
+        box.appendChild(row);
       });
       put('maps', box);
     }
