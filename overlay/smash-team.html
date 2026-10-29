@@ -452,6 +452,8 @@
   <script src="/smash-fighters.js"></script>
   <script src="/caster-rail.js"></script>
   <script>
+// Record + start.gg seed as one line per side (server teamRecords.blueLine / orangeLine / lineOn).
+const recLine = (tr) => (tr && tr.lineOn !== undefined) ? Object.assign({}, tr, { enabled: tr.lineOn, blue: tr.blueLine, orange: tr.orangeLine }) : (tr || {});
     const QP = new URLSearchParams(location.search);
     // ?chips=0 is the old name for this; keep honouring it so saved OBS sources don't break.
     const SHOW_INFO = QP.get('info') !== '0' && QP.get('chips') !== '0';

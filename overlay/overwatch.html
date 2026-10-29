@@ -311,6 +311,8 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:transparent;
 </div>
 <script src="scene-base.js"></script>
 <script>
+// Record + start.gg seed as one line per side (server teamRecords.blueLine / orangeLine / lineOn).
+const recLine = (tr) => (tr && tr.lineOn !== undefined) ? Object.assign({}, tr, { enabled: tr.lineOn, blue: tr.blueLine, orange: tr.orangeLine }) : (tr || {});
 const HERO_ROLES = {
   dva:'tank',dmon:'tank',domina:'tank',doomfist:'tank','junker-queen':'tank',mauga:'tank',hazard:'tank',
   orisa:'tank',ramattra:'tank',reinhardt:'tank',roadhog:'tank',

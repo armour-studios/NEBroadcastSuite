@@ -427,6 +427,8 @@
 
   <script src="scene-base.js"></script>
   <script>
+// Record + start.gg seed as one line per side (server teamRecords.blueLine / orangeLine / lineOn).
+const recLine = (tr) => (tr && tr.lineOn !== undefined) ? Object.assign({}, tr, { enabled: tr.lineOn, blue: tr.blueLine, orange: tr.orangeLine }) : (tr || {});
     const el = (id) => document.getElementById(id);
     const stage = el('stage'), rows = el('lh-rows');
     const sideOverride = SceneBase.qp('side');
