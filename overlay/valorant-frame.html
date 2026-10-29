@@ -115,7 +115,7 @@
     /* ── Sponsor cube: bottom right, above the ammo and the credits (credits at y ~1018).
        A real 3D box: the front face turns over its top edge and the top face (already carrying the
        next sponsor) comes down into place; same build as rl-worlds.html's partner tab. ── */
-    .sp { position: absolute; right: 36px; bottom: 96px; width: 260px; height: 58px; perspective: 820px; animation: rise .6s cubic-bezier(.2,.85,.25,1) .3s both; }
+    .sp { position: absolute; right: 36px; bottom: 66px; width: 260px; height: 58px; perspective: 820px; animation: rise .6s cubic-bezier(.2,.85,.25,1) .3s both; }
     .sp-cube { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transform: translateZ(-29px) rotateX(0deg); }
     .sp-face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; background: var(--glass); box-shadow: 0 10px 22px rgba(0,0,0,.5); }
     .sp-face::before, .sp-face::after { content: ''; position: absolute; top: 0; bottom: 0; width: 3px; z-index: 3; background: var(--accent); }
