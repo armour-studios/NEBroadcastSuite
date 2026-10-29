@@ -5,7 +5,7 @@ const ENUM = 'validated against a fixed list of choices (the test writes an inva
 const HIDDEN = 'graphics always come back hidden after a restart (never on air at boot)';
 const STATUS = 'live status, recomputed at runtime';
 module.exports = {
-  activeGame: ENUM, 'themesByGame.rocket-league': ENUM, 'themesByGame.csgo': ENUM, colorMode: ENUM,
+  activeGame: ENUM, 'themesByGame.rocket-league': ENUM, 'themesByGame.csgo': ENUM, 'themesByGame.cod': ENUM, colorMode: ENUM,
   'worldsSidebar.source': ENUM, 'seriesStats.design': ENUM, speedUnit: ENUM, 'perfMode.broadcastRate': ENUM,
   'casters.nameMode': ENUM, 'ticker.source': ENUM, 'draftLook.layout': ENUM, 'draftLook.stripPos': ENUM, 'draftLook.owBanCount': ENUM,
   'dota.radiantSide': ENUM, lolHudMode: ENUM, 'br.game': ENUM, 'br.scoringPreset': ENUM,

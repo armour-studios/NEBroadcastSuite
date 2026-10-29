@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  lobby-cams.html — a lobby / ban-phase screen for ANY game: the game's own lobby (operator bans,
+  agent select, draft, map vote...) shown in a window, a scoreboard across the top and every
+  player's camera down each side, sponsors underneath. After the BLAST R6 ban screen.
+    - The window is a HOLE: put a Game Capture (or a screen share / Display Capture) UNDER this
+      overlay in OBS and fit it to the window. Default window: x 360 y 186, 1200 x 675 (16:9).
+    - Player cams: each team's roster (Match > Teams), matched to the saved player cams the HUDs use
+      (Talent > Cameras > Player cams): account id, then exact name, then the name ignoring case and
+      spacing. A player without a cam (or with "Show on HUD" off) gets a name card.
+  Team names, logos, colours, series, event and sponsors come from the app.
+    ?title=Bans    the line under the score (default: the round label, else "Lobby")
+    ?cams=5        cams per side (1-6; default the game's roster size)
+    ?bg=0          no painted background (use the Scenes background fill or your own OBS layer)
+    ?sponsors=0    no sponsor row        ?guide=1   labels the window with its OBS position
+-->
+<head>
+  <meta charset="UTF-8">
+  <title>Broadcast Studio — Lobby with cams</title>
+  <link rel="stylesheet" href="scene.css" />
+  <style>
+    html, body { width: 1920px; height: 1080px; margin: 0; overflow: hidden; background: transparent; }
+    #lc { position: absolute; inset: 0; --ta: #2e7dd1; --tb: #e08a2a; --wx: 360px; --wy: 186px; --ww: 1200px; --wh: 675px;
+      font-family: var(--main-font, 'Rajdhani'), 'Rajdhani', sans-serif; color: #fff; }
+    /* the painted background, with the window cut out of it (mask: everything XOR the window) */
+    .bg { position: absolute; inset: 0;
+      background: radial-gradient(900px 700px at 0% 50%, color-mix(in srgb, var(--ta) 24%, transparent), transparent 70%),
+                  radial-gradient(900px 700px at 100% 50%, color-mix(in srgb, var(--tb) 24%, transparent), transparent 70%),
+                  linear-gradient(180deg, #101217, #07080a);
+      -webkit-mask: linear-gradient(#000 0 0) 0 0 / 100% 100% no-repeat, linear-gradient(#000 0 0) var(--wx) var(--wy) / var(--ww) var(--wh) no-repeat;
+      -webkit-mask-composite: xor; mask-composite: exclude; }
+    #lc.no-bg .bg { display: none; }
+    .win { position: absolute; left: var(--wx); top: var(--wy); width: var(--ww); height: var(--wh); box-sizing: border-box; pointer-events: none;
+      box-shadow: 0 0 0 2px rgba(255,255,255,.16), 0 18px 50px rgba(0,0,0,.5); }
+    .win::before, .win::after { content: ''; position: absolute; top: -2px; bottom: -2px; width: 4px; }
+    .win::before { left: -2px; background: var(--ta); } .win::after { right: -2px; background: var(--tb); }
+    .win b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 700 20px ui-monospace, monospace; color: #ffd600; background: rgba(0,0,0,.7); padding: 6px 12px; white-space: nowrap; }
+
+    /* ── scoreboard across the top ── */
+    .head { position: absolute; left: 360px; width: 1200px; top: 24px; height: 138px; display: flex; align-items: center; animation: hdIn .5s cubic-bezier(.2,.8,.25,1) backwards; }
+    @keyframes hdIn { from { opacity: 0; transform: translateY(-14px); } }
+    .side { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 22px; padding: 0 26px; position: relative;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--ta) 30%, #0b0c10), #0b0c10 80%); }
+    .side.b { flex-direction: row-reverse; background: linear-gradient(270deg, color-mix(in srgb, var(--tb) 30%, #0b0c10), #0b0c10 80%); }
+    .side::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--ta); }
+    .side.b::after { background: var(--tb); }
+    .side .lg { width: 96px; height: 96px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    .side .lg img { max-width: 96px; max-height: 96px; object-fit: contain; filter: drop-shadow(0 4px 12px rgba(0,0,0,.5)); }
+    .side .lg b { font-size: 30px; font-weight: 800; }
+    .side .nm { min-width: 0; font-size: 40px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; line-height: 1; white-space: nowrap; }
+    .side .sc { margin-left: auto; font-size: 64px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    .side.b .sc { margin-left: 0; margin-right: auto; }
+    .ctr { width: 220px; flex-shrink: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #050608; }
+    .ctr img { max-width: 150px; max-height: 54px; object-fit: contain; }
+    .ctr .t { font-size: 22px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+    .ctr .g { font-size: 13px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: rgba(255,255,255,.6); white-space: nowrap; }
+
+    /* ── cams down each side ── */
+    .col { position: absolute; top: 24px; bottom: 24px; width: var(--cw, 296px); display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+    .col.a { left: 32px; } .col.b { right: 32px; }
+    .cam { position: relative; width: var(--cw, 296px); flex-shrink: 0; background: #0b0c10; box-shadow: 0 8px 22px rgba(0,0,0,.45); animation: camIn .45s ease backwards; }
+    @keyframes camIn { from { opacity: 0; transform: translateY(10px); } }
+    .cam .v { position: relative; width: var(--cw, 296px); height: var(--ch, 166px); overflow: hidden; background: #111318; }
+    .cam .v iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .cam .v .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: .18; }
+    .cam .v .ph img { max-width: 40%; max-height: 60%; object-fit: contain; }
+    .cam .pl { display: flex; align-items: center; height: 32px; padding: 0 12px; gap: 8px; border-top: 3px solid var(--ta); }
+    .col.b .cam .pl { border-top-color: var(--tb); }
+    .cam .pl b { font-size: 17px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1; }
+
+    /* ── under the window: event + sponsors ── */
+    .foot { position: absolute; left: 360px; width: 1200px; top: 880px; bottom: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+    .foot .ev { font-size: 22px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .foot .ev:empty { display: none; }
+    .spr { display: flex; align-items: center; justify-content: center; gap: 44px; height: 48px; max-width: 100%; overflow: hidden; }
+    .spr:empty { display: none; }
+    .spr img { max-height: 44px; max-width: 170px; object-fit: contain; opacity: .92; }
+    .spr span { font-size: 16px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.85); white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div id="lc"><div class="bg"></div><div class="win"></div></div>
+  <script src="scene-base.js"></script>
+  <script>
+  (function () {
+    const root = document.getElementById('lc');
+    const qp = (k) => SceneBase.qp(k);
+    if (qp('bg') === '0') root.classList.add('no-bg');
+    const SHOW_SP = qp('sponsors') !== '0';
+    function mk(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+    const tagOf = (t) => { const n = String((t && t.name) || ''); const w = n.split(/\s+/).filter(Boolean); return String((t && t.abbr) || (w.length > 1 ? w.map((x) => x[0]).join('') : n)).toUpperCase().slice(0, 4); };
+    if (qp('guide') === '1') root.querySelector('.win').appendChild(mk('b', '', 'Game capture: x 360  y 186  1200 x 675'));
+
+    // Player cam matching, the same order as the HUDs (rl-hud.html findFacecam): a real account id,
+    // then the exact name, then the name ignoring case and spacing. Bot / hidden ids ('0', 'Unknown') never match.
+    const key = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const idOf = (v) => { const s = String(v || ''); const raw = s.indexOf('|') >= 0 ? s.split('|')[1] : s; return (raw && !/^0*$/.test(raw) && !/^unknown$/i.test(raw)) ? raw : ''; };
+    function camFor(p, cams) {
+      if (!p || !cams.length) return null;
+      const id = idOf(p.primaryid || p.platformId);
+      if (id) { const byId = cams.find((c) => c.platformId && String(c.platformId) === id); if (byId) return byId; }
+      const nm = p.name || p.gamertag || '';
+      return cams.find((c) => c.name === nm) || cams.find((c) => key(c.name) === key(nm)) || null;
+    }
+
+    const head = mk('div', 'head'), colA = mk('div', 'col a'), colB = mk('div', 'col b'), foot = mk('div', 'foot');
+    const fev = mk('div', 'ev'), spr = mk('div', 'spr'); foot.append(fev, spr);
+    root.append(head, colA, colB, foot);
+
+    let headSig = '';
+    function renderHead(data, A, B) {
+      const ser = data.series || {}, bo = Math.max(1, Number(data.bestOf) || 1);
+      const gameNo = Math.max(1, (data.game && data.game.number) || ((Number(ser.blue) || 0) + (Number(ser.orange) || 0) + 1));
+      const title = qp('title') || data.roundLabel || 'Lobby';
+      const brand = SceneBase.brandLogo(data) || '';
+      const sig = JSON.stringify([A.name, A.customLogo, A.abbr, B.name, B.customLogo, B.abbr, ser.blue, ser.orange, bo, gameNo, title, brand]);
+      if (sig === headSig) return; headSig = sig;
+      const side = (t, s, score) => {
+        const d = mk('div', 'side ' + s), lg = mk('div', 'lg');
+        if (t.customLogo) { const im = mk('img'); im.src = t.customLogo; im.alt = ''; lg.appendChild(im); } else lg.appendChild(mk('b', '', tagOf(t)));
+        const nm = mk('div', 'nm', t.name || '');
+        d.append(lg, nm, mk('div', 'sc', String(score)));
+        return d;
+      };
+      const ctr = mk('div', 'ctr');
+      if (brand) { const im = mk('img'); im.src = brand; im.alt = ''; ctr.appendChild(im); }
+      ctr.append(mk('div', 't', title), mk('div', 'g', 'Game ' + gameNo + (bo > 1 ? ' of ' + bo : '')));
+      head.replaceChildren(side(A, 'a', Number(ser.blue) || 0), ctr, side(B, 'b', Number(ser.orange) || 0));
+      // a long name steps down until it fits beside the logo and score (never cut off)
+      head.querySelectorAll('.nm').forEach((n) => {
+        let px = 40; n.style.fontSize = px + 'px';
+        const room = () => n.parentNode.clientWidth - 26 * 2 - 96 - 22 * 2 - (n.nextSibling ? n.nextSibling.offsetWidth : 0);
+        while (n.scrollWidth > room() && px > 18) { px -= 2; n.style.fontSize = px + 'px'; }
+      });
+    }
+
+    // cams: one card per roster slot, rebuilt only when a player or a link changes (so the video never restarts)
+    const colSig = { a: '', b: '' };
+    function renderCams(col, s, team, data, n) {
+      const cams = data.facecamsEnabled === false ? [] : (data.facecams || data.savedFacecams || []);
+      const players = (team.players || []).slice(0, n);
+      while (players.length < n) players.push(null);
+      const rows = players.map((p) => { const c = camFor(p, cams); return [p ? (p.name || p.gamertag || '') : '', c && c.link ? c.link : '']; });
+      const sig = JSON.stringify([rows, team.customLogo]);
+      if (sig === colSig[s]) return; colSig[s] = sig;
+      const old = {}; col.querySelectorAll('iframe').forEach((f) => { old[f.getAttribute('src')] = f; });
+      col.replaceChildren(...rows.map(([name, link], i) => {
+        const card = mk('div', 'cam'), v = mk('div', 'v'); card.style.animationDelay = (i * 60) + 'ms';
+        if (link) {
+          const f = old[link] || mk('iframe'); if (!old[link]) { f.src = link; f.allow = 'autoplay; encrypted-media'; f.referrerPolicy = 'no-referrer'; }
+          v.appendChild(f);
+        } else {
+          const ph = mk('div', 'ph'); if (team.customLogo) { const im = mk('img'); im.src = team.customLogo; im.alt = ''; ph.appendChild(im); }
+          v.appendChild(ph);
+        }
+        const pl = mk('div', 'pl'); pl.appendChild(mk('b', '', name || 'Player ' + (i + 1)));
+        card.append(v, pl);
+        return card;
+      }));
+    }
+
+    let spSig = '';
+    function renderFoot(data) {
+      const ev = data.eventName || '';
+      if (fev.textContent !== ev) fev.textContent = ev;
+      const b = data.brand || {};
+      const list = SHOW_SP ? (Array.isArray(b.sponsors) && b.sponsors.length ? b.sponsors : (b.railSponsors || [])).filter((s) => s && (s.logo || s.name)).slice(0, 8) : [];
+      const sig = JSON.stringify(list.map((s) => [s.logo, s.name]));
+      if (sig === spSig) return; spSig = sig;
+      spr.replaceChildren(...list.map((s) => { if (s.logo) { const im = mk('img'); im.src = s.logo; im.alt = s.name || ''; return im; } return mk('span', '', s.name); }));
+    }
+
+    function render(data) {
+      const A = SceneBase.teamSide(data, 'blue'), B = SceneBase.teamSide(data, 'orange');
+      root.style.setProperty('--ta', A.color || '#2e7dd1');
+      root.style.setProperty('--tb', B.color || '#e08a2a');
+      const g = (data.games || {})[data.activeGame] || {};
+      const q = Number(qp('cams'));
+      const n = Math.max(1, Math.min(6, Number.isFinite(q) && q > 0 ? q : (Number(g.rosterSize) || Math.max(A.players.length, B.players.length) || 5)));
+      // cams fill the height: 16:9, whole pixels, at most 296 x 166 (five per side fit at about 290 wide)
+      const per = Math.floor((1032 - (n - 1) * 12) / n) - 32, ch = Math.min(166, per), cw = Math.min(296, Math.floor(ch * 16 / 9));
+      root.style.setProperty('--ch', ch + 'px'); root.style.setProperty('--cw', cw + 'px');
+      renderHead(data, A, B);
+      renderCams(colA, 'a', A, data, n);
+      renderCams(colB, 'b', B, data, n);
+      renderFoot(data);
+    }
+    SceneBase.connect((data) => render(data));
+  })();
+  </script>
+</body>
+</html>

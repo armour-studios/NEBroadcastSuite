@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  r6-frame.html — the Rainbow Six Siege overlay for the game's OWN spectator HUD (no live data: Siege
+  has no public spectator feed). A pro-league top strip, after the EWC / BLAST broadcasts:
+    - left: the brand kit's sponsors on a turning cube, then the event line ("EVENT | ROUND")
+    - centre: a light plate with both team logos, each team's maps won as slanted pips, and the
+      brand logo between them
+    - right: the series maps as picture tiles: PLAYING / UPCOMING / DECIDER, a played map shows
+      the winner's tag and the score in the winner's colour
+  The game's own top bar (team names, score, clock, round, bans) sits just under the strip, so the
+  strip stays one thin row across the very top.
+  Team names, logos, colours, series, maps (Map Pool / veto), event and sponsors come from the app.
+    ?h=58        the strip's height (px)               ?maps=0   no map tiles
+    ?sponsors=0  no sponsor cube                       ?event=0  no event line
+    ?every=12    seconds per sponsor on the cube
+    ?guide=1     outlines where the Siege spectator HUD sits (measured on an EWC 2025 capture, scaled to
+                 1920x1080): top bar x 652-1268 y 64-118, round / bans under it to y 190, the team
+                 status rows y 64-100, player cards along the bottom (y 850-1068).
+-->
+<head>
+  <meta charset="UTF-8">
+  <title>Broadcast Studio — Rainbow Six frame</title>
+  <link rel="stylesheet" href="scene.css" />
+  <style>
+    html, body { width: 1920px; height: 1080px; margin: 0; overflow: hidden; background: transparent; }
+    #rf { position: absolute; inset: 0; --ta: #2e7dd1; --tb: #e08a2a; --h: 58px; font-family: var(--main-font, 'Rajdhani'), 'Rajdhani', sans-serif; }
+    /* Every size is a whole pixel and nothing is centred with a transform: OBS's browser draws text
+       between pixels blurry. Weight 800: Industry 700 draws some capitals a pixel short at 16-18px. */
+    .strip { position: absolute; left: 0; top: 0; width: 1920px; height: var(--h); display: flex; align-items: stretch;
+      background: linear-gradient(180deg, #121316, #050506); border-bottom: 1px solid rgba(255,255,255,.1);
+      box-shadow: 0 8px 22px rgba(0,0,0,.45); animation: stripIn .5s cubic-bezier(.2,.8,.25,1) backwards; }
+    @keyframes stripIn { from { opacity: 0; transform: translateY(-14px); } }
+
+    /* ── left: sponsor cube + event line ── */
+    .left { flex: 1; min-width: 0; display: flex; align-items: stretch; }
+    .spon { width: 200px; flex-shrink: 0; position: relative; }
+    .spon:empty { display: none; }
+    .sp { position: relative; width: 100%; height: 100%; perspective: 600px; }
+    .sp-cube { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transform: translateZ(calc(var(--h) / -2)) rotateX(0deg); }
+    .sp-face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; background: #08090a; }
+    .sf-front { transform: rotateX(0deg) translateZ(calc(var(--h) / 2)); }
+    .sf-top { transform: rotateX(90deg) translateZ(calc(var(--h) / 2)); }
+    .sp-logo { position: absolute; inset: 10px 22px; display: flex; align-items: center; justify-content: center; }
+    .sp-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .sp-logo span { font-size: 15px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #fff; white-space: nowrap; }
+    .ev { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0 28px; position: relative; }
+    .spon:not(:empty) + .ev::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 22px;
+      background: linear-gradient(115deg, transparent 0 45%, rgba(255,255,255,.18) 45% 52%, transparent 52%); }
+    .ev b { font-size: 20px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1; }
+
+    /* ── centre: the light plate ── */
+    .mid { flex-shrink: 0; width: 560px; position: relative; display: flex; align-items: center; justify-content: center; gap: 18px;
+      background: #eef0f3; clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
+    .mid .lg { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .mid .lg img { max-width: 44px; max-height: 44px; object-fit: contain; }
+    .mid .lg b { font-size: 16px; font-weight: 800; color: #15161a; letter-spacing: .02em; }
+    /* the brand logo in its own colours on a dark slanted badge (a white logo vanished on the light plate) */
+    .mid .brand { width: 132px; height: 46px; display: flex; align-items: center; justify-content: center; background: #0a0b0d;
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+    .mid .brand img { max-width: 100px; max-height: 34px; object-fit: contain; }
+    .mid .brand span { font-size: 18px; font-weight: 800; letter-spacing: .06em; color: #fff; text-transform: uppercase; white-space: nowrap; }
+    .pips { display: flex; gap: 6px; }
+    .pip { width: 30px; height: 18px; background: transparent; box-shadow: inset 0 0 0 2px rgba(20,22,26,.18); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+    .pips.a .pip.on { background: var(--ta); box-shadow: none; }
+    .pips.b .pip.on { background: var(--tb); box-shadow: none; }
+
+    /* ── right: map tiles ── */
+    .right { flex: 1; min-width: 0; display: flex; align-items: stretch; justify-content: flex-end; }
+    .tile { position: relative; width: 188px; flex-shrink: 0; overflow: hidden; margin-left: -14px;
+      clip-path: polygon(16px 0, 100% 0, 100% 100%, 0 100%); background: #1a1c22; }
+    .tile:first-child { margin-left: 0; }
+    .tile .img { position: absolute; inset: 0; background-size: cover; background-position: center; filter: brightness(.55) saturate(.9); }
+    .tile.done .img { filter: grayscale(1) brightness(.35); }
+    .tile.now .img { filter: brightness(.75); }
+    .tile::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--wc, transparent); }
+    .tile.now::after { background: #fff; }
+    .tile .tx { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 0 12px 0 22px; }
+    .tile .k { font-size: 16px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #fff; line-height: 1; white-space: nowrap; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+    .tile .k .w { color: var(--wc, #fff); }
+    .tile .m { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.8); line-height: 1; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+    .tile.done .m { color: rgba(255,255,255,.55); }
+
+    .guide { position: absolute; border: 2px dashed rgba(255,214,0,.9); background: rgba(255,214,0,.08); pointer-events: none; }
+    .guide b { position: absolute; left: 4px; top: 2px; font: 700 12px ui-monospace, monospace; color: #ffd600; background: rgba(0,0,0,.7); padding: 1px 5px; }
+  </style>
+</head>
+<body>
+  <div id="rf"></div>
+  <script src="scene-base.js"></script>
+  <script>
+  (function () {
+    const root = document.getElementById('rf');
+    const num = (k, d, lo, hi) => { const q = SceneBase.qp(k); const v = Number(q); return q !== null && q !== '' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+    root.style.setProperty('--h', Math.round(num('h', 58, 36, 120)) + 'px');
+    const SHOW_EV = SceneBase.qp('event') !== '0', SHOW_MAPS = SceneBase.qp('maps') !== '0', SHOW_SP = SceneBase.qp('sponsors') !== '0';
+    const EVERY = num('every', 12, 4, 120) * 1000;
+    function mk(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+    const tagOf = (t) => { const n = String((t && t.name) || ''); const w = n.split(/\s+/).filter(Boolean); return String((t && t.abbr) || (w.length > 1 ? w.map((x) => x[0]).join('') : n)).toUpperCase().slice(0, 5); };
+    const isDone = (m) => m.winner === 'a' || m.winner === 'b' || m.winner === 'draw';
+    const playedMaps = (data) => { const v = data.veto || {}; return (Array.isArray(v.maps) ? v.maps : []).filter((m) => m && m.name && (m.action === 'pick' || m.action === 'decider')); };
+    // Siege map art: the map pick's own picture only (the app's placeholder cards print the map name
+    // in big type, which fought the tile's own text); a map without one gets a plain dark tile.
+    const mapArt = (m) => m.image || '';
+
+    // the strip's three parts are built once; each fills in place
+    const strip = mk('div', 'strip'), left = mk('div', 'left'), spon = mk('div', 'spon'), ev = mk('div', 'ev'), evb = mk('b');
+    const mid = mk('div', 'mid'), right = mk('div', 'right');
+    ev.appendChild(evb); left.append(spon, ev); strip.append(left, mid, right); root.appendChild(strip);
+
+    let midSig = '';
+    function renderMid(data, A, B) {
+      const ser = data.series || {}, bo = Math.max(1, Number(data.bestOf) || 1), need = bo > 1 ? Math.ceil(bo / 2) : 0;
+      const brand = SceneBase.brandLogo(data) || '';
+      const sig = JSON.stringify([A.customLogo, A.name, A.abbr, B.customLogo, B.name, B.abbr, brand, data.eventName, ser.blue, ser.orange, need]);
+      if (sig === midSig) return; midSig = sig;
+      const logo = (t) => { const d = mk('div', 'lg'); if (t.customLogo) { const im = mk('img'); im.src = t.customLogo; im.alt = ''; im.onerror = () => { im.remove(); d.appendChild(mk('b', '', tagOf(t))); }; d.appendChild(im); } else d.appendChild(mk('b', '', tagOf(t))); return d; };
+      const pips = (s, won) => { const p = mk('div', 'pips ' + s); for (let k = 0; k < need; k++) p.appendChild(mk('span', 'pip' + (k < won ? ' on' : ''))); return p; };
+      const bw = mk('div', 'brand');
+      if (brand) { const im = mk('img'); im.src = brand; im.alt = ''; bw.appendChild(im); }
+      else bw.appendChild(mk('span', '', 'VS'));
+      // the B side's pips read outward from the brand logo, like the A side's
+      const pb = pips('b', Number(ser.orange) || 0); pb.style.flexDirection = 'row-reverse';
+      mid.replaceChildren(logo(A), pips('a', Number(ser.blue) || 0), bw, pb, logo(B));
+    }
+
+    function renderEvent(data) {
+      const t = SHOW_EV ? [data.eventName, data.roundLabel].map((x) => String(x || '').trim()).filter(Boolean).join(' | ') : '';
+      if (evb.textContent !== t) evb.textContent = t;
+    }
+
+    let mapsSig = '';
+    function renderMaps(data, A, B) {
+      const played = playedMaps(data), bo = Math.max(1, Number(data.bestOf) || 1);
+      const gameNo = Math.max(1, (data.game && data.game.number) || 1);
+      const sig = JSON.stringify([SHOW_MAPS, played.map((m) => [m.name, m.image, m.winner, m.score, m.action]), A.name, A.abbr, B.name, B.abbr, bo, gameNo]);
+      if (sig === mapsSig) return; mapsSig = sig;
+      right.replaceChildren();
+      if (!SHOW_MAPS) return;
+      const tile = (cls, img, k, m) => { const t = mk('div', 'tile ' + cls); const i = mk('div', 'img'); if (img) i.style.backgroundImage = "url('" + img + "')"; const tx = mk('div', 'tx'); tx.append(k, mk('div', 'm', m)); t.append(i, tx); return t; };
+      if (!played.length) { right.appendChild(tile('now', '', mk('div', 'k', 'Game ' + gameNo + (bo > 1 ? ' of ' + bo : '')), bo > 1 ? 'Best of ' + bo : '')); return; }
+      const nowIdx = played.findIndex((m) => !isDone(m));
+      played.forEach((m, i) => {
+        const done = isDone(m), k = mk('div', 'k');
+        let cls = done ? 'done' : i === nowIdx ? 'now' : 'next';
+        if (done) {
+          const a = (m.score && m.score.a) || 0, b = (m.score && m.score.b) || 0;
+          if (m.winner === 'draw') k.textContent = 'Draw ' + a + '-' + b;
+          else { const w = m.winner === 'a' ? A : B; k.append(mk('span', 'w', tagOf(w)), document.createTextNode(' ' + Math.max(a, b) + '-' + Math.min(a, b))); }
+        } else k.textContent = i === nowIdx ? 'Playing' : (m.action === 'decider' ? 'Decider' : 'Upcoming');
+        const t = tile(cls, mapArt(m), k, m.name);
+        if (m.winner === 'a') t.style.setProperty('--wc', 'var(--ta)');
+        if (m.winner === 'b') t.style.setProperty('--wc', 'var(--tb)');
+        right.appendChild(t);
+      });
+    }
+
+    // ── sponsor cube ──
+    let spSig = '', spList = [], spIdx = 0, spTimer = null, spRolling = false;
+    function fill(face, s) {
+      const lg = face.querySelector('.sp-logo'); lg.replaceChildren();
+      if (!s) return;
+      if (s.logo) { const im = mk('img'); im.src = s.logo; im.alt = s.name || ''; lg.appendChild(im); } else lg.appendChild(mk('span', '', s.name));
+    }
+    function renderSponsors(b) {
+      const list = (b && Array.isArray(b.railSponsors) && b.railSponsors.length ? b.railSponsors : (b && b.sponsors) || []).filter((s) => s && (s.logo || s.name));
+      const sig = JSON.stringify([SHOW_SP, list.map((s) => [s.logo, s.name])]);
+      if (sig === spSig) return;
+      spSig = sig; spList = list; spIdx = 0; clearInterval(spTimer); spTimer = null; spRolling = false;
+      spon.replaceChildren();
+      if (!SHOW_SP || !list.length) return;
+      const sp = mk('div', 'sp'), cube = mk('div', 'sp-cube');
+      const face = (cls) => { const f = mk('div', 'sp-face ' + cls); f.appendChild(mk('div', 'sp-logo')); return f; };
+      const front = face('sf-front'), topF = face('sf-top');
+      cube.append(front, topF); sp.appendChild(cube); spon.appendChild(sp);
+      fill(front, list[0]); fill(topF, list[1 % list.length]);
+      const half = () => 'calc(var(--h) / -2)';
+      if (list.length > 1) spTimer = setInterval(() => {
+        if (spRolling) return; spRolling = true;
+        cube.style.transition = 'transform .8s cubic-bezier(.34,.02,.2,1)';
+        cube.style.transform = 'translateZ(' + half() + ') rotateX(-90deg)';
+        setTimeout(() => {
+          spIdx = (spIdx + 1) % spList.length;
+          fill(front, spList[spIdx]);
+          cube.style.transition = 'none'; cube.style.transform = 'translateZ(' + half() + ') rotateX(0deg)'; void cube.offsetWidth;
+          fill(topF, spList[(spIdx + 1) % spList.length]);
+          spRolling = false;
+        }, 800);
+      }, EVERY);
+    }
+
+    function render(data) {
+      const A = SceneBase.teamSide(data, 'blue'), B = SceneBase.teamSide(data, 'orange');
+      root.style.setProperty('--ta', A.color || '#2e7dd1');
+      root.style.setProperty('--tb', B.color || '#e08a2a');
+      renderMid(data, A, B);
+      renderEvent(data);
+      renderMaps(data, A, B);
+      renderSponsors(data.brand);
+      if (GUIDE && !GUIDE[0].parentNode) root.append(...GUIDE);
+    }
+
+    // ── ?guide=1: the Siege spectator HUD, measured on an EWC 2025 capture scaled to 1920x1080 ──
+    const GUIDE = SceneBase.qp('guide') === '1' ? [
+      ['Top bar: names / score / clock', 652, 64, 616, 54],
+      ['Round / bans', 840, 120, 240, 70],
+      ['Team status A', 205, 64, 440, 36],
+      ['Team status B', 1290, 64, 120, 36],
+      ['Player cards A', 54, 850, 800, 218],
+      ['Player cards B', 1118, 905, 748, 163],
+    ].map(([label, x, y, w, h]) => { const g = mk('div', 'guide'); g.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;`; g.appendChild(mk('b', '', label)); return g; }) : null;
+
+    SceneBase.connect((data) => render(data));
+  })();
+  </script>
+</body>
+</html>

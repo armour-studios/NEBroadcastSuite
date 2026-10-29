@@ -1532,6 +1532,7 @@ const SCENE_SOURCES = [
     { name: 'CS2 Pro HUD', path: '/cs2-pro.html', live: 'always', desc: 'Second CS2 layout: player photo cards, team utility bars, auto K/D/A scoreboard in freezetime + timeouts, timeout banner, radar.' },
     { name: 'Valorant HUD', path: '/valorant.html', live: 'always', desc: 'Round scorebar, agents, spike + economy. Needs the Overwolf relay.' },
     { name: 'Valorant frame', path: '/valorant-frame.html', live: 'always', desc: 'For the default Valorant HUD, no relay needed: team plates under the in-game top bar, event strip, sponsors. ?guide=1 outlines the game interface.' },
+    { name: 'Rainbow Six frame', path: '/r6-frame.html', live: 'always', desc: 'Pro-league strip across the top, above the Siege spectator HUD: sponsor cube, event line, both logos with maps won, the series maps (playing / upcoming / decider). No game data needed. ?guide=1 outlines the game interface.' },
     { name: 'Call of Duty frame', path: '/cod-frame.html', live: 'always', desc: 'CDL-style package over the game: scorebug with records / seeds and the map + mode being played, the series maps card, sponsor cube. No game data needed.' },
     { name: 'Overwatch 2 HUD', path: '/overwatch.html', live: 'always', desc: 'Hero line-up, objective + score HUD.' },
     { name: 'Marvel Rivals HUD', path: '/marvel-rivals.html', live: 'always', desc: 'Hero roster + objective scorebar.' },
@@ -1615,6 +1616,7 @@ const SCENE_SOURCES = [
     { name: 'Pulse (auto-switching)', path: '/pulse.html', live: null, desc: 'Whip-around single-feed multiview — cuts to whichever published match just scored, with a live scores rail and ticker alongside.' },
   ]},
   { group: 'Bracket & Veto', icon: 'trophy', items: [
+    { name: 'Lobby with cams (bans / draft)', path: '/lobby-cams.html', live: null, desc: 'Any game: the in-game lobby, bans or draft in a window, the scoreboard on top, every player cam down each side, sponsors under it. Put a Game Capture UNDER it at x 360 y 186, 1200 x 675. ?title=Bans sets the line under the score.' },
     { name: 'Bracket', path: '/bracket.html', live: 'bracket.visible', desc: 'Live bracket — elim columns or standings table.' },
     { name: 'Standings', path: '/standings.html', live: 'standings.visible', desc: 'Dedicated standings board (auto from bracket, league or manual) — podium leaderboard, or top-8 placement cards with character art for Smash.' },
     { name: 'Schedule', path: '/schedule.html', live: 'upcoming.visible', desc: 'Next matches from start.gg stream queue or manual entry.' },
