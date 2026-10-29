@@ -30,49 +30,40 @@
       --ta: #36c9d1; --tb: #f25a2c; --accent: #36c9d1; --cardy: 24px; --black: rgba(0,0,0,.88); --black2: rgba(14,14,16,.92); --line: rgba(255,255,255,.08);
       --hud: 'Rajdhani', var(--main-font), sans-serif; }
 
-    /* ═══ Team scorebug: black, in the CoD HUD's own idiom ═══════════════════════════════════
-       [logo  NAME  ▮▮▯▯]  score | GAME 1 / BEST OF 7 | score  [▯▯▮▮  NAME  logo]
-       Black panels, white condensed caps, and under each team a segmented bar in the team colour
-       that fills one segment per map won, like the game's own score bars. CoD's default team
-       colours are the HUD's cyan and red-orange. Slides down once; a won map lights its segment. */
-    .bug { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); display: flex; align-items: stretch; height: 62px;
-      animation: bugIn .5s cubic-bezier(.2,.85,.25,1) both; font-family: var(--hud); }
-    #cf.pos-bottom .bug { top: auto; bottom: 20px; animation-name: bugUp; }
-    @keyframes bugIn { from { opacity: 0; transform: translate(-50%, -14px); } to { opacity: 1; transform: translate(-50%, 0); } }
-    @keyframes bugUp { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
-    .half { position: relative; display: flex; align-items: center; gap: 14px; padding: 0 18px; background: var(--black); border-top: 1px solid var(--line); }
-    .half.a { padding-right: 14px; } .half.b { flex-direction: row-reverse; padding-left: 14px; }
+    /* ═══ Team scorebug: compact and clean ═════════════════════════════════════════════════
+       [ logo  TAG   2 ]  GAME 1 · BO7  [ 0   TAG  logo ]
+       Short team tags (abbreviation, else initials), one team-colour line on top of each side,
+       black, white type, nothing else. The map dots sit under the centre. ?rec=1 adds the
+       record / seed line under each tag. Slides down once; a won map flips its score. */
+    .bug { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); display: flex; align-items: stretch; height: 50px;
+      font-family: var(--hud); animation: bugIn .45s cubic-bezier(.2,.85,.25,1) both; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+    #cf.pos-bottom .bug { top: auto; bottom: 18px; animation-name: bugUp; }
+    @keyframes bugIn { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    @keyframes bugUp { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    .half { position: relative; display: flex; align-items: center; gap: 12px; width: 218px; padding: 0 16px; box-sizing: border-box; background: rgba(0,0,0,.86); }
+    .half.b { flex-direction: row-reverse; }
+    .half::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; }
+    .half.a::before { background: var(--ta); } .half.b::before { background: var(--tb); }
     .blk { position: relative; display: flex; align-items: center; justify-content: center; }
-    .logoblk { width: 46px; height: 46px; flex-shrink: 0; }
-    .logoblk img { width: 46px; height: 46px; object-fit: contain; }
-    .logoblk b { font-size: 20px; font-weight: 700; color: #fff; letter-spacing: .04em; }
-    .namblk { width: 270px; justify-content: flex-start; align-self: stretch; }
+    .logoblk { width: 32px; height: 32px; flex-shrink: 0; }
+    .logoblk img { width: 32px; height: 32px; object-fit: contain; }
+    .logoblk b { font-size: 14px; font-weight: 700; color: rgba(255,255,255,.8); }
+    .namblk { flex: 1; min-width: 0; justify-content: flex-start; }
     .b .namblk { justify-content: flex-end; }
-    .nm { display: flex; flex-direction: column; justify-content: center; gap: 7px; min-width: 0; max-width: 100%; }
+    .nm { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .b .nm { align-items: flex-end; }
-    .name { font-size: 27px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #fff; line-height: .9;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-    .rec { font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; line-height: 1; white-space: nowrap; color: rgba(255,255,255,.5); }
-    .rec:empty { display: none; }
-    /* series bar: one segment per map needed to win, filled in the team colour per map won */
-    .segs { display: flex; gap: 3px; height: 5px; }
-    .b .segs { flex-direction: row-reverse; }
-    .segs i { width: 22px; background: rgba(255,255,255,.14); transition: background .4s; }
-    .a .segs i.on { background: var(--ta); box-shadow: 0 0 8px color-mix(in srgb, var(--ta) 60%, transparent); }
-    .b .segs i.on { background: var(--tb); box-shadow: 0 0 8px color-mix(in srgb, var(--tb) 60%, transparent); }
-    .segs i.pop { animation: segPop .7s ease-out; }
-    @keyframes segPop { 0% { filter: brightness(2.2); transform: scaleY(2); } 100% { filter: none; transform: none; } }
-    .scblk { width: 62px; background: var(--black2); border-top: 1px solid var(--line); perspective: 300px; }
-    .scblk::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
-    .scblk.a::after { background: var(--ta); } .scblk.b::after { background: var(--tb); }
-    .scblk span { display: block; font-size: 40px; font-weight: 700; color: #fff; line-height: 1; font-variant-numeric: tabular-nums; }
-    .scblk.win span { animation: flip .6s cubic-bezier(.2,.85,.25,1); }
+    .name { font-size: 26px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #fff; line-height: 1; white-space: nowrap; }
+    .rec { font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; line-height: 1; white-space: nowrap; color: rgba(255,255,255,.5); }
+    .rec:empty, #cf:not(.show-rec) .rec { display: none; }
+    .scblk { flex-shrink: 0; width: 30px; perspective: 300px; }
+    .scblk span { display: block; font-size: 32px; font-weight: 700; color: #fff; line-height: 1; font-variant-numeric: tabular-nums; }
+    .scblk.win span { animation: flip .55s cubic-bezier(.2,.85,.25,1); }
     @keyframes flip { from { transform: rotateX(90deg); } to { transform: none; } }
-    /* centre: GAME 1 / BEST OF 7 (the mode on top when the map pick has one) */
-    .chip { width: 128px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: var(--black); border-top: 1px solid var(--line);
-      border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
-    .chip-mode { font-size: 20px; font-weight: 700; letter-spacing: .12em; color: #fff; line-height: 1; text-transform: uppercase; }
-    .chip-map { font-size: 11px; font-weight: 700; letter-spacing: .16em; color: rgba(255,255,255,.5); line-height: 1; text-transform: uppercase; white-space: nowrap; }
+    .chip { width: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; background: rgba(12,12,14,.9); }
+    .chip-mode { font-size: 13px; font-weight: 700; letter-spacing: .16em; color: #fff; line-height: 1; text-transform: uppercase; white-space: nowrap; }
+    .chip-map { display: flex; gap: 4px; }
+    .chip-map i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.2); }
+    .chip-map i.a { background: var(--ta); } .chip-map i.b { background: var(--tb); }
 
     /* ═══ Series list: top right, one line per map ═════════════════════════════════════════ */
     .ser { position: absolute; right: 24px; top: var(--cardy); width: 230px; background: var(--black); font-family: var(--hud); box-shadow: 0 8px 20px rgba(0,0,0,.4);
@@ -137,6 +128,7 @@
 
     function mk(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
     function put(id, node) { const old = root.querySelector('[data-slot="' + id + '"]'); if (node) node.setAttribute('data-slot', id); if (old && node) old.replaceWith(node); else if (old) old.remove(); else if (node) root.appendChild(node); }
+    if (SceneBase.qp('rec') === '1') root.classList.add('show-rec');
     const tagOf = (t) => { const n = String((t && t.name) || ''); const w = n.split(/\s+/).filter(Boolean); return String((t && t.abbr) || (w.length > 1 ? w.map((x) => x[0]).join('') : n)).toUpperCase().slice(0, 6); };
     // CDL short mode names (HP / SND / OVL / CTRL).
     const SHORT = { 'hardpoint': 'HP', 'search & destroy': 'SND', 'search and destroy': 'SND', 'overload': 'OVL', 'control': 'CTRL' };
@@ -159,19 +151,16 @@
       const half = (t, s) => {
         const h = mk('div', 'half ' + s);
         const lb = mk('div', 'blk logoblk');
-        if (t.logo) { const im = mk('img'); im.src = t.logo; im.alt = ''; im.onerror = () => { im.remove(); lb.appendChild(mk('b', '', tagOf(t))); }; lb.appendChild(im); }
-        else lb.appendChild(mk('b', '', tagOf(t)));
+        if (t.logo) { const im = mk('img'); im.src = t.logo; im.alt = ''; im.onerror = () => { im.remove(); lb.appendChild(mk('b', '', tagOf(t).slice(0, 2))); }; lb.appendChild(im); }
         const nb = mk('div', 'blk namblk');
-        const nm = mk('div', 'nm'); nm.append(mk('div', 'name', t.name || (s === 'a' ? 'Team A' : 'Team B')), mk('div', 'segs'), mk('div', 'rec'));
+        const nm = mk('div', 'nm'); nm.append(mk('div', 'name', tagOf(t) || (s === 'a' ? 'A' : 'B')), mk('div', 'rec'));
         nb.appendChild(nm);
-        h.append(lb, nb);
-        h._score = mk('div', 'blk scblk'); h._score.appendChild(mk('span', '', '0'));
+        const sc = mk('div', 'blk scblk ' + s); sc.appendChild(mk('span', '', '0'));
+        h.append(lb, nb, sc);
         return h;
       };
       const chip = mk('div', 'chip'); chip.append(mk('div', 'chip-mode'), mk('div', 'chip-map'));
-      const ha = half(A, 'a'), hb = half(B, 'b');
-      ha._score.classList.add('a'); hb._score.classList.add('b');
-      b.append(ha, ha._score, chip, hb._score, hb);
+      b.append(half(A, 'a'), chip, half(B, 'b'));
       return b;
     }
     function updateBug(data) {
@@ -187,21 +176,17 @@
         if (v > prev) { box.classList.remove('win'); void box.offsetWidth; box.classList.add('win'); }
       });
       lastSer = [sa, sb];
-      // series bar: one segment per map needed, lit per map won (a new one pops)
-      const need = bo > 1 ? Math.ceil(bo / 2) : 0;
-      bug.querySelectorAll('.segs').forEach((sg, i) => {
-        const won = i ? sb : sa;
-        if (sg.children.length !== need) { sg.replaceChildren(); for (let k = 0; k < need; k++) sg.appendChild(mk('i')); }
-        [].forEach.call(sg.children, (seg, k) => {
-          const on = k < won;
-          if (on && !seg.classList.contains('on') && bug._ready) { seg.classList.remove('pop'); void seg.offsetWidth; seg.classList.add('pop'); }
-          seg.classList.toggle('on', on);
-        });
-      });
       const { gameNo, cur } = currentMap(data);
       const mode = cur && cur.mode ? shortMode(cur.mode) : '';
-      bug.querySelector('.chip-mode').textContent = mode || 'Game ' + gameNo;
-      bug.querySelector('.chip-map').textContent = mode ? 'Game ' + gameNo + (bo > 1 ? ' · Bo' + bo : '') : (bo > 1 ? 'Best of ' + bo : '');
+      bug.querySelector('.chip-mode').textContent = (mode ? mode + ' · ' : 'Game ' + gameNo + ' · ') + 'Bo' + bo;
+      // one dot per game of the series: filled in the winner's colour, the rest empty
+      const dots = bug.querySelector('.chip-map');
+      const maps = playedMaps(data), n = bo > 1 ? bo : 0;
+      if (dots.children.length !== n) { dots.replaceChildren(); for (let k = 0; k < n; k++) dots.appendChild(mk('i')); }
+      const winners = maps.filter(isDone).map((m) => m.winner);
+      // without a map pick, light the series score in order (blue's maps then orange's)
+      const seq = winners.length ? winners : [...Array(sa).fill('a'), ...Array(sb).fill('b')];
+      [].forEach.call(dots.children, (d, k) => { d.className = seq[k] === 'a' ? 'a' : seq[k] === 'b' ? 'b' : ''; });
     }
 
     // ── Info bar: event | Game N · BoN | sponsor cube ──
@@ -297,9 +282,6 @@
       if (tsig !== teamSig || !bug) {
         teamSig = tsig; lastSer = null; const nb = buildBug(A, B); put('bug', nb); bug = nb;
         setTimeout(() => { nb._ready = true; }, 800);
-        // A long name steps its type down until it fits its panel (never below 18px), rather than "…".
-        const fit = () => nb.querySelectorAll('.name').forEach((n) => { const room = n.closest('.namblk').clientWidth - 4; let px = 27; n.style.fontSize = px + 'px'; while (n.scrollWidth > room && px > 18) { px -= 1; n.style.fontSize = px + 'px'; } });
-        fit(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
       }
       updateBug(data);
       renderMaps(data);
