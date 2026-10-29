@@ -13,7 +13,7 @@
       cube (the bottom centre is free in the CoD HUD: the weapons sit bottom right)
   Team names, logos, colours, records / seeds, series, maps and event come from the app.
     ?pos=bottom   the scorebug at the bottom centre instead of the top (the info bar moves up top)
-    ?y=8          the gap above the scorebug (px)        ?scale=0.8   its size (0.5 - 1.2)
+    ?y=8          the gap above the scorebug (px)        ?scale=1.2   bigger / smaller (0.5 - 1.5; default size is drawn in whole pixels)
     ?maps=0       no series list        ?sponsors=0   no sponsor cube        ?event=0   no event name
     ?cardy=24     how far down the series list sits      ?every=12   seconds per sponsor on the cube
     ?guide=1      outlines where the CoD HUD sits. Measured on a Black Ops 7 CDL capture (2026-10-29):
@@ -34,18 +34,21 @@
     /* ═══ Team scorebug: built like the RL HUD's top bar (rl-hud.html .scorebar), in black ═════
        [logo  FULL NAME / seed · pips · record  score]  [mode or brand logo]  [score  NAME / ...  logo]
        Each team's colour washes in from its outer edge over a 4px team-colour base line; the scores
-       are team-coloured with a thin white outline; square corners, floating 8px from the top at 80% size (?y= / ?scale=); the centre says
+       are team-coloured with a thin white outline; square corners, floating 8px from the top (?y= / ?scale=); the centre says
        "GAME 1 OF 7" (the mode above it when the map pick has one). The brand font, like the RL HUD. */
-    .bug { position: absolute; left: 50%; top: calc(var(--bugy, 8px) / var(--bugs, .8)); transform: translateX(-50%); zoom: var(--bugs, .8); font-family: var(--main-font, 'Rajdhani'), 'Rajdhani', sans-serif;
+    /* Every size here is a whole pixel and the bar is centred without a transform: a translateX(-50%)
+       or a fractional zoom puts text between pixels, which OBS's browser renders blurry. */
+    .bug { position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; top: var(--bugy, 8px); font-family: var(--main-font, 'Rajdhani'), 'Rajdhani', sans-serif;
       display: flex; flex-direction: column; align-items: center; animation: headIn .5s cubic-bezier(.2,.7,.3,1) backwards; }
-    #cf.pos-bottom .bug { top: auto; bottom: calc(var(--bugy, 8px) / var(--bugs, .8)); }
-    @keyframes headIn { from { opacity: 0; transform: translateX(-50%) translateY(-18px); } }
-    .bar { display: flex; align-items: stretch; height: 74px; background: linear-gradient(180deg, #141414, #050505);
+    #cf.scaled .bug { zoom: var(--bugs, 1); top: calc(var(--bugy, 8px) / var(--bugs, 1)); }
+    #cf.pos-bottom .bug { top: auto; bottom: var(--bugy, 8px); }
+    @keyframes headIn { from { opacity: 0; transform: translateY(-14px); } }
+    .bar { display: flex; align-items: stretch; height: 60px; background: linear-gradient(180deg, #141414, #050505);
       border: 1px solid rgba(255,255,255,.14); border-radius: 0; overflow: hidden; box-shadow: 0 12px 34px rgba(0,0,0,.55); }
-    .half { position: relative; display: flex; align-items: center; gap: 13px; padding: 0 20px; width: 380px; box-sizing: border-box; overflow: hidden; }
+    .half { position: relative; display: flex; align-items: center; gap: 10px; padding: 0 16px; width: 304px; box-sizing: border-box; overflow: hidden; }
     .half.a { background: linear-gradient(90deg, color-mix(in srgb, var(--ta) 38%, transparent) 0%, color-mix(in srgb, var(--ta) 11%, transparent) 46%, transparent 84%); }
     .half.b { flex-direction: row-reverse; background: linear-gradient(270deg, color-mix(in srgb, var(--tb) 30%, transparent) 0%, color-mix(in srgb, var(--tb) 8%, transparent) 46%, transparent 84%); }
-    .half::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; }
+    .half::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
     .half.a::after { background: var(--ta); } .half.b::after { background: var(--tb); }
     .blk { position: relative; display: flex; align-items: center; justify-content: center; }
     /* Text boxes trimmed to the capitals: brand fonts (Industry) carry tall ascent / descent space, so a
@@ -54,39 +57,39 @@
     .bar .name, .bar .rec, .bar .seed, .bar .scblk span, .bar .chip-mode, .bar .chip-tag { text-box: trim-both cap alphabetic; line-height: 1; }
     /* without text-box (older Chromium, e.g. OBS): capAlign() shifts each text instead; the trimmed
        boxes' height is lost, so the name block keeps its spacing with a larger gap */
-    #cf.no-trim .nm { gap: 8px; }
-    .logoblk { width: 46px; height: 46px; flex-shrink: 0; }
-    .logoblk img { width: 46px; height: 46px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.5)); }
-    .logoblk b { font-size: 16px; font-weight: 700; color: #fff; }
+    #cf.no-trim .nm { gap: 6px; }
+    .logoblk { width: 38px; height: 38px; flex-shrink: 0; }
+    .logoblk img { width: 38px; height: 38px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.5)); }
+    .logoblk b { font-size: 13px; font-weight: 700; color: #fff; }
     .namblk { flex: 1; min-width: 0; justify-content: flex-start; }
     .b .namblk { justify-content: flex-end; }
-    .nm { display: flex; flex-direction: column; justify-content: center; gap: 9px; min-width: 0; max-width: 100%; }
+    .nm { display: flex; flex-direction: column; justify-content: center; gap: 7px; min-width: 0; max-width: 100%; }
     .b .nm { align-items: flex-end; }
-    .name { font-size: 22px; font-weight: 700; line-height: 1.04; text-transform: uppercase; color: #fff; white-space: nowrap; }
+    .name { font-size: 18px; font-weight: 700; line-height: 1; text-transform: uppercase; color: #fff; white-space: nowrap; }
     /* seed · series pips · record on one row under the name */
     /* (not .meta: scene.css uses that class for the Meta social icon) */
-    .tmeta { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .tmeta { display: flex; align-items: center; gap: 6px; min-width: 0; }
     .b .tmeta { flex-direction: row-reverse; }
-    .seed { font-size: 13px; font-weight: 700; line-height: 1; color: #fff; white-space: nowrap; }
+    .seed { font-size: 11px; font-weight: 700; line-height: 1; color: #fff; white-space: nowrap; }
     .seed i { font-style: normal; color: rgba(255,255,255,.6); margin-right: 4px; }
     .seed:empty { display: none; }
-    .pips { display: flex; gap: 6px; }
+    .pips { display: flex; gap: 5px; }
     .b .pips { flex-direction: row-reverse; }
-    .pip { width: 20px; height: 7px; border-radius: 4px; background: rgba(255,255,255,.30);
+    .pip { width: 16px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.30);
       box-shadow: inset 0 0 0 1px rgba(255,255,255,.28), 0 1px 2px rgba(0,0,0,.5); transition: background .35s, box-shadow .35s; }
     .a .pip.on { background: var(--ta); box-shadow: inset 0 0 0 1px rgba(0,0,0,.35), 0 0 11px color-mix(in srgb, var(--ta) 85%, transparent); }
     .b .pip.on { background: var(--tb); box-shadow: inset 0 0 0 1px rgba(0,0,0,.35), 0 0 11px color-mix(in srgb, var(--tb) 85%, transparent); }
-    .rec { font-size: 12px; font-weight: 600; letter-spacing: .04em; line-height: 1; text-transform: uppercase; color: rgba(255,255,255,.95); white-space: nowrap; }
+    .rec { font-size: 10px; font-weight: 600; letter-spacing: .04em; line-height: 1; text-transform: uppercase; color: rgba(255,255,255,.95); white-space: nowrap; }
     .rec:empty { display: none; }
-    .scblk { flex-shrink: 0; min-width: 46px; }
-    .scblk span { display: block; font-size: 40px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; -webkit-text-stroke: 1.25px #fff; paint-order: stroke; }
+    .scblk { flex-shrink: 0; min-width: 36px; }
+    .scblk span { display: block; font-size: 32px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; -webkit-text-stroke: 1px #fff; paint-order: stroke; }
     .a .scblk span { color: var(--ta); } .b .scblk span { color: var(--tb); }
     .scblk.bump span { animation: pop .42s ease; }
     @keyframes pop { 0% { transform: scale(1); } 42% { transform: scale(1.3); } 100% { transform: scale(1); } }
     /* centre: the mode (from the map pick), else the brand logo */
-    .chip { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 150px; padding: 0 18px; background: rgba(0,0,0,.35); }
-    .chip-mode { font-size: 19px; font-weight: 800; line-height: 1; letter-spacing: .08em; color: #fff; text-transform: uppercase; white-space: nowrap; }
-    .chip-tag { font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: .16em; color: rgba(255,255,255,.55); text-transform: uppercase; white-space: nowrap; }
+    .chip { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 120px; padding: 0 14px; background: rgba(0,0,0,.35); }
+    .chip-mode { font-size: 15px; font-weight: 800; line-height: 1; letter-spacing: .08em; color: #fff; text-transform: uppercase; white-space: nowrap; }
+    .chip-tag { font-size: 9px; font-weight: 700; line-height: 1; letter-spacing: .16em; color: rgba(255,255,255,.55); text-transform: uppercase; white-space: nowrap; }
     .chip-tag:empty { display: none; }
     /* ═══ Series list: top right, one line per map ═════════════════════════════════════════ */
     .ser { position: absolute; right: 24px; top: var(--cardy); width: 230px; background: var(--black); font-family: var(--hud); box-shadow: 0 8px 20px rgba(0,0,0,.4);
@@ -148,7 +151,7 @@
     root.style.setProperty('--cardy', num('cardy', 24, 0, 900) + 'px');
     // the scorebug floats at the top: ?y= the gap above it (px), ?scale= its size (0.5-1.2)
     root.style.setProperty('--bugy', num('y', 8, 0, 400) + 'px');
-    root.style.setProperty('--bugs', String(num('scale', .8, .5, 1.2)));
+    if (SceneBase.qp('scale')) { root.classList.add('scaled'); root.style.setProperty('--bugs', String(num('scale', 1, .5, 1.5))); }
     const SHOW_EV = SceneBase.qp('event') !== '0', SHOW_MAPS = SceneBase.qp('maps') !== '0', SHOW_SP = SceneBase.qp('sponsors') !== '0';
     const EVERY = num('every', 12, 4, 120) * 1000;
 
@@ -211,7 +214,7 @@
         const lh = parseFloat(cs.lineHeight) || fs;
         const baseline = (lh - (asc + desc)) / 2 + asc;          // where the baseline sits in the line box
         const shift = lh / 2 - (baseline - cap / 2);            // move the capitals' centre to the box centre
-        n.style.position = 'relative'; n.style.top = shift.toFixed(2) + 'px';
+        n.style.position = 'relative'; n.style.top = Math.round(shift) + 'px';
       });
     }
 
@@ -338,8 +341,8 @@
         setTimeout(() => { nb._ready = true; }, 800);
         // A long name steps its type down until it fits (never cut off with "…"), down to 14px.
         const fit = () => nb.querySelectorAll('.name').forEach((n) => {
-          const room = n.closest('.namblk').clientWidth - 2; let px = 22; n.style.fontSize = px + 'px';
-          while (n.scrollWidth > room && px > 14) { px -= 1; n.style.fontSize = px + 'px'; }
+          const room = n.closest('.namblk').clientWidth - 2; let px = 18; n.style.fontSize = px + 'px';
+          while (n.scrollWidth > room && px > 12) { px -= 1; n.style.fontSize = px + 'px'; }
         });
         fit(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
       }
