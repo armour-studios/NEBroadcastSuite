@@ -73,6 +73,13 @@
     .name { flex: 1; min-width: 0; font-size: 24px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #fff; line-height: 1;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .plate.a .name { text-align: right; }
+    /* name with the record / seed line stacked under it ("SEED 3 · 5-1"); the name steps down a size when it has one */
+    .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+    .plate.a .nm { align-items: flex-end; }
+    .nm .name { flex: none; max-width: 100%; }
+    .nm.has-rec .name { font-size: 20px; }
+    .rec { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.62); white-space: nowrap; line-height: 1; }
+    .rec:empty { display: none; }
     .plate.b .name { text-align: left; }
     .pips { display: flex; gap: 5px; flex-shrink: 0; }
     .pip { width: 8px; height: 8px; transform: rotate(45deg); background: rgba(255,255,255,.18); transition: background .3s, box-shadow .3s; }
@@ -171,7 +178,9 @@
     function plate(t, s) {
       const box = mk('div', 'plate ' + s);
       if (t.logo) { const im = mk('img', 'logo'); im.src = t.logo; im.alt = ''; im.onerror = () => im.remove(); box.appendChild(im); }
-      box.appendChild(mk('div', 'name', t.name || (s === 'a' ? 'Team A' : 'Team B')));
+      const nm = mk('div', 'nm');
+      nm.append(mk('div', 'name', t.name || (s === 'a' ? 'Team A' : 'Team B')), mk('div', 'rec'));
+      box.appendChild(nm);
       return box;
     }
 
@@ -297,6 +306,11 @@
         root.prepend(plates.a, plates.b);
         setTimeout(() => { if (plates.a) plates.a._ready = true; if (plates.b) plates.b._ready = true; }, 900);
       }
+      // Record / seed line beside each name ("SEED 3 · 5-1"), from teamRecords.blueLine / orangeLine.
+      const tr = data.teamRecords || {};
+      const recA = tr.lineOn ? (tr.blueLine || '') : (tr.enabled ? (tr.blue || '') : '');
+      const recB = tr.lineOn ? (tr.orangeLine || '') : (tr.enabled ? (tr.orange || '') : '');
+      [[plates.a, recA], [plates.b, recB]].forEach(([p, r]) => { const n = p && p.querySelector('.rec'); if (n && n.textContent !== r) { n.textContent = r; n.parentNode.classList.toggle('has-rec', !!r); } });
       const need = bo > 1 ? Math.ceil(bo / 2) : 0;
       pipsFor(plates.a, Number(ser.blue) || 0, need);
       pipsFor(plates.b, Number(ser.orange) || 0, need);

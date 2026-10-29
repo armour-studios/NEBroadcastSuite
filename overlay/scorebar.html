@@ -33,6 +33,11 @@
     .name { flex:1; min-width:0; font-size:27px; font-weight:700; color:var(--tink, #fff); text-transform:uppercase; letter-spacing:.02em;
       white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1; }
     .side.b .name { text-align:right; }
+    /* name with the record / seed line under it ("SEED 3 · 5-1"), from teamRecords.blueLine */
+    .nm { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+    .side.b .nm, .plate.b .nm { align-items:flex-end; }
+    .nm .name { flex:none; max-width:100%; }
+    .rec { font-size:12px; font-weight:700; letter-spacing:.14em; color:rgba(255,255,255,.62); text-transform:uppercase; white-space:nowrap; line-height:1; }
     .score { font-size:38px; font-weight:700; color:#fff; min-width:34px; text-align:center; font-variant-numeric:tabular-nums; line-height:1; }
     .mid { display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:150px; padding:0 14px;
       background:rgba(255,255,255,.05); }
@@ -81,7 +86,10 @@
       const gameNo = Math.max(1, (data.game && data.game.number) || ((Number(ser.blue) || 0) + (Number(ser.orange) || 0) + 1));
       // Hidden only by the producer's own "hide HUD" switch; otherwise always on (it is the HUD).
       const visible = !(data.rlHudHidden && data.activeGame === 'rocket-league');
-      const sig = JSON.stringify([A.name, A.logo, A.color, B.name, B.logo, B.color, ser.blue, ser.orange, bo, gameNo, data.eventName, visible, SceneBase.brandAccent(data)]);
+      const tr = data.teamRecords || {};
+      const recA = tr.lineOn ? (tr.blueLine || '') : (tr.enabled ? (tr.blue || '') : '');
+      const recB = tr.lineOn ? (tr.orangeLine || '') : (tr.enabled ? (tr.orange || '') : '');
+      const sig = JSON.stringify([A.name, A.logo, A.color, B.name, B.logo, B.color, ser.blue, ser.orange, bo, gameNo, data.eventName, visible, SceneBase.brandAccent(data), recA, recB]);
       if (sig === _sig) return;
       _sig = sig;
       root.className = 'pos-' + POS + (visible ? ' show' : '');
@@ -95,7 +103,9 @@
         const lg = logo(t); if (lg) box.appendChild(lg);
         const nm = mk('div', 'name', t.name || (s === 'a' ? 'Blue' : 'Red'));
         nm.style.color = 'var(--tink)';
-        box.appendChild(nm);
+        const rec = s === 'a' ? recA : recB;
+        if (rec) { const wrap = mk('div', 'nm'); wrap.appendChild(nm); wrap.appendChild(mk('div', 'rec', rec)); box.appendChild(wrap); }
+        else box.appendChild(nm);
         if (POS === 'split') box.appendChild(pips(data, s));
         box.appendChild(mk('div', 'score', String(Number(ser[s === 'a' ? 'blue' : 'orange']) || 0)));
         return box;
