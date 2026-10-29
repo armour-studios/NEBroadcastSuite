@@ -18464,6 +18464,7 @@ const SCENE_SOURCES = [
     { name: 'CS2 Pro HUD', path: '/cs2-pro.html', live: 'always', desc: 'Second CS2 layout: player photo cards, team utility bars, auto K/D/A scoreboard in freezetime + timeouts, timeout banner, radar.' },
     { name: 'Valorant HUD', path: '/valorant.html', live: 'always', desc: 'Round scorebar, agents, spike + economy. Needs the Overwolf relay.' },
     { name: 'Valorant frame', path: '/valorant-frame.html', live: 'always', desc: 'For the default Valorant HUD, no relay needed: team plates under the in-game top bar, event strip, sponsors. ?guide=1 outlines the game interface.' },
+    { name: 'Call of Duty frame', path: '/cod-frame.html', live: 'always', desc: 'CDL-style package over the game: scorebug with records / seeds and the map + mode being played, the series maps card, sponsor cube. No game data needed.' },
     { name: 'Overwatch 2 HUD', path: '/overwatch.html', live: 'always', desc: 'Hero line-up, objective + score HUD.' },
     { name: 'Marvel Rivals HUD', path: '/marvel-rivals.html', live: 'always', desc: 'Hero roster + objective scorebar.' },
     { name: 'THE FINALS Broadcast Bar', path: '/the-finals.html', live: 'always', desc: 'Bottom bar under the in-game spectator HUD — event, series score, round, observed player + scores ticker. ?ticker=0 hides the ticker.' },
@@ -18586,7 +18587,7 @@ const SCENE_SOURCES = [
 const SCENE_GAME_TAGS = {
   '/smash.html': ['smash'], '/smash-team.html': ['smash'], '/brawlhalla.html': ['brawlhalla'],
   '/rl-hud.html': ['rocket-league'], '/rl-player.html': ['rocket-league'], '/rl-worlds.html': ['rocket-league'], '/rl-series-stats.html': ['rocket-league'],
-  '/csgo.html': ['csgo'], '/cs2-pro.html': ['csgo'], '/valorant.html': ['valorant'], '/valorant-frame.html': ['valorant'],
+  '/csgo.html': ['csgo'], '/cs2-pro.html': ['csgo'], '/valorant.html': ['valorant'], '/valorant-frame.html': ['valorant'], '/cod-frame.html': ['cod'],
   '/overwatch.html': ['overwatch'], '/ow-hud.html': ['overwatch'], '/marvel-rivals.html': ['marvel-rivals'],
   '/the-finals.html': ['the-finals'], '/lol-hud.html': ['league'],
   '/apex-observer.html': ['apex'], '/apex.html': ['apex'], '/tokon.html': ['marvel-tokon'],

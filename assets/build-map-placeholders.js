@@ -11,7 +11,7 @@ const { MAP_POOLS } = require('../backend/veto');
 const ASSETS = __dirname;
 const TINT = {
   valorant: '#ff4655', rainbow6: '#1b6ec2', overwatch: '#f99e1a',
-  'marvel-rivals': '#e23636', 'rocket-league': '#1f8fff', smash: '#e60012'
+  'marvel-rivals': '#e23636', 'rocket-league': '#1f8fff', smash: '#e60012', cod: '#f2c230'
 };
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 

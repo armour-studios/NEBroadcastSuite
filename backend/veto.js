@@ -131,6 +131,15 @@ const MAP_POOLS = {
     { id: 'paris', name: "Paris", type: 'Assault', image: '/assets/overwatch/maps/paris.jpg' },
     { id: 'volskaya', name: "Volskaya Industries", type: 'Assault', image: '/assets/overwatch/maps/volskaya.jpg' }
   ],
+  // Call of Duty — the Black Ops 7 CDL 2026 maps (launch pool plus the Stage III additions). A CoD map
+  // is played in a MODE picked per series slot (MODE_OPTIONS.cod), so no map carries a fixed type.
+  // Update the list when the League changes its pool; producers can also type any map in the editor.
+  cod: [
+    { id: 'blackheart', name: 'Blackheart' }, { id: 'cliff-town', name: 'Cliff Town' }, { id: 'colossus', name: 'Colossus' },
+    { id: 'den', name: 'Den' }, { id: 'exposure', name: 'Exposure' }, { id: 'fringe', name: 'Fringe' },
+    { id: 'gridlock', name: 'Gridlock' }, { id: 'plaza', name: 'Plaza' }, { id: 'raid', name: 'Raid' },
+    { id: 'sake', name: 'Sake' }, { id: 'scar', name: 'Scar' }
+  ],
   // Marvel Rivals — verified Ignite 2026 / MRC S7 competitive pool (14 maps, syncs with the
   // in-game Competitive pool each season — see docs/marvel-rivals-production.md). Map 1 of a
   // series is always Domination. Images best-effort from assets/maps/marvel-rivals/.
@@ -188,7 +197,9 @@ const MAP_POOLS = {
 const MODE_OPTIONS = {
   overwatch:       ['Control', 'Hybrid', 'Escort', 'Push', 'Flashpoint', 'Clash', 'Assault'],
   'marvel-rivals': ['Domination', 'Convoy', 'Convergence'],
-  'rocket-league': ['Standard', 'Hoops', 'Dropshot', 'Snow Day', 'Rumble', 'Heatseeker', 'Spike Rush']
+  'rocket-league': ['Standard', 'Hoops', 'Dropshot', 'Snow Day', 'Rumble', 'Heatseeker', 'Spike Rush'],
+  // CDL modes: Hardpoint / Search & Destroy / Overload (Black Ops 7); Control for the older titles.
+  cod:             ['Hardpoint', 'Search & Destroy', 'Overload', 'Control']
 };
 
 // Per-game terminology so the UI/board read correctly per selection type.
@@ -196,6 +207,7 @@ const VETO_META = {
   csgo:            { kind: 'map',   banWord: 'Ban',    unit: 'map', strikeFrom: 'Active Duty' },
   valorant:        { kind: 'map',   banWord: 'Ban',    unit: 'map', strikeFrom: 'Active Pool' },
   rainbow6:        { kind: 'map',   banWord: 'Ban',    unit: 'map' },
+  cod:             { kind: 'map',   banWord: 'Ban',    unit: 'map', modes: MODE_OPTIONS.cod },
   overwatch:       { kind: 'map',   banWord: 'Ban',    unit: 'map', hasBans: true, modes: MODE_OPTIONS.overwatch },
   'marvel-rivals': { kind: 'map',   banWord: 'Ban',    unit: 'map', modes: MODE_OPTIONS['marvel-rivals'] },
   'rocket-league': { kind: 'arena', banWord: 'Ban',    unit: 'arena', modes: MODE_OPTIONS['rocket-league'] },
