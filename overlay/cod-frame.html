@@ -3,8 +3,8 @@
 <!--
   cod-frame.html — the Call of Duty overlay for the game's OWN interface (no live data; CoD has no
   public spectator feed). A CDL-style broadcast package:
-    - the team scorebug, top centre, in the CDL broadcast style (dark navy, big logos, team-colour
-      score boxes, clean white type): each logo, the team name (and
+    - the team scorebug, top centre: black, in the CoD HUD's own idiom (white condensed caps, a
+      segmented series bar per team in CoD's cyan / red-orange): each logo, the team name (and
       seed / record), the maps won, and a centre chip with the MODE being played and "GAME N · BEST OF N" (from the
       map pick: Map Pool / veto, where each CoD slot gets a mode). The sides slide out from behind
       slides down once on entry; a won map flips its score. Nothing loops.
@@ -27,44 +27,55 @@
   <style>
     html, body { width: 1920px; height: 1080px; margin: 0; overflow: hidden; background: transparent; }
     #cf { position: absolute; inset: 0; font-family: 'Rajdhani', var(--main-font), sans-serif;
-      --ta: #055fdb; --tb: #e97139; --accent: #f2c230; --cardy: 24px; --navy: #0c1424; --navy2: #121c31; --line: rgba(255,255,255,.08); }
+      --ta: #36c9d1; --tb: #f25a2c; --accent: #36c9d1; --cardy: 24px; --black: rgba(0,0,0,.88); --black2: rgba(14,14,16,.92); --line: rgba(255,255,255,.08);
+      --hud: 'Rajdhani', var(--main-font), sans-serif; }
 
-    /* ═══ Team scorebug: CDL broadcast style ═════════════════════════════════════════════════
-       [logo | name + record | score]  [mode · game]  [score | name + record | logo]
-       Dark navy, big logos, solid team-colour score boxes, clean white type. No decoration.
-       Slides down once on entry; a won map flips its score. */
-    .bug { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); display: flex; align-items: stretch; height: 60px;
-      box-shadow: 0 10px 26px rgba(0,0,0,.4); animation: bugIn .5s cubic-bezier(.2,.85,.25,1) both; }
+    /* ═══ Team scorebug: black, in the CoD HUD's own idiom ═══════════════════════════════════
+       [logo  NAME  ▮▮▯▯]  score | GAME 1 / BEST OF 7 | score  [▯▯▮▮  NAME  logo]
+       Black panels, white condensed caps, and under each team a segmented bar in the team colour
+       that fills one segment per map won, like the game's own score bars. CoD's default team
+       colours are the HUD's cyan and red-orange. Slides down once; a won map lights its segment. */
+    .bug { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); display: flex; align-items: stretch; height: 62px;
+      animation: bugIn .5s cubic-bezier(.2,.85,.25,1) both; font-family: var(--hud); }
     #cf.pos-bottom .bug { top: auto; bottom: 20px; animation-name: bugUp; }
-    @keyframes bugIn { from { opacity: 0; transform: translate(-50%, -16px); } to { opacity: 1; transform: translate(-50%, 0); } }
-    @keyframes bugUp { from { opacity: 0; transform: translate(-50%, 16px); } to { opacity: 1; transform: translate(-50%, 0); } }
-    .half { display: flex; align-items: stretch; background: var(--navy); }
-    .half.b { flex-direction: row-reverse; }
+    @keyframes bugIn { from { opacity: 0; transform: translate(-50%, -14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    @keyframes bugUp { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    .half { position: relative; display: flex; align-items: center; gap: 14px; padding: 0 18px; background: var(--black); border-top: 1px solid var(--line); }
+    .half.a { padding-right: 14px; } .half.b { flex-direction: row-reverse; padding-left: 14px; }
     .blk { position: relative; display: flex; align-items: center; justify-content: center; }
-    .logoblk { width: 72px; background: var(--navy2); }
-    .logoblk img { width: 48px; height: 48px; object-fit: contain; }
-    .logoblk b { font-family: 'Montserrat', 'Rajdhani', sans-serif; font-size: 18px; font-weight: 800; color: #fff; }
-    .namblk { width: 290px; justify-content: flex-start; }
+    .logoblk { width: 46px; height: 46px; flex-shrink: 0; }
+    .logoblk img { width: 46px; height: 46px; object-fit: contain; }
+    .logoblk b { font-size: 20px; font-weight: 700; color: #fff; letter-spacing: .04em; }
+    .namblk { width: 270px; justify-content: flex-start; align-self: stretch; }
     .b .namblk { justify-content: flex-end; }
-    .nm { display: flex; flex-direction: column; gap: 5px; padding: 0 18px; min-width: 0; max-width: 100%; }
+    .nm { display: flex; flex-direction: column; justify-content: center; gap: 7px; min-width: 0; max-width: 100%; }
     .b .nm { align-items: flex-end; }
-    .name { font-family: 'Montserrat', 'Rajdhani', sans-serif; font-size: 22px; font-weight: 800; letter-spacing: .01em; text-transform: uppercase; color: #fff; line-height: 1;
+    .name { font-size: 27px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #fff; line-height: .9;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-    .rec { font-family: 'Montserrat', 'Rajdhani', sans-serif; font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; line-height: 1; white-space: nowrap; color: rgba(255,255,255,.55); }
+    .rec { font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; line-height: 1; white-space: nowrap; color: rgba(255,255,255,.5); }
     .rec:empty { display: none; }
-    .scblk { width: 60px; perspective: 300px; }
-    .a .scblk { background: var(--ta); } .b .scblk { background: var(--tb); }
-    .scblk span { display: block; font-family: 'Montserrat', 'Rajdhani', sans-serif; font-size: 32px; font-weight: 800; color: #fff; line-height: 1; font-variant-numeric: tabular-nums; }
+    /* series bar: one segment per map needed to win, filled in the team colour per map won */
+    .segs { display: flex; gap: 3px; height: 5px; }
+    .b .segs { flex-direction: row-reverse; }
+    .segs i { width: 22px; background: rgba(255,255,255,.14); transition: background .4s; }
+    .a .segs i.on { background: var(--ta); box-shadow: 0 0 8px color-mix(in srgb, var(--ta) 60%, transparent); }
+    .b .segs i.on { background: var(--tb); box-shadow: 0 0 8px color-mix(in srgb, var(--tb) 60%, transparent); }
+    .segs i.pop { animation: segPop .7s ease-out; }
+    @keyframes segPop { 0% { filter: brightness(2.2); transform: scaleY(2); } 100% { filter: none; transform: none; } }
+    .scblk { width: 62px; background: var(--black2); border-top: 1px solid var(--line); perspective: 300px; }
+    .scblk::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
+    .scblk.a::after { background: var(--ta); } .scblk.b::after { background: var(--tb); }
+    .scblk span { display: block; font-size: 40px; font-weight: 700; color: #fff; line-height: 1; font-variant-numeric: tabular-nums; }
     .scblk.win span { animation: flip .6s cubic-bezier(.2,.85,.25,1); }
     @keyframes flip { from { transform: rotateX(90deg); } to { transform: none; } }
-    /* centre: the mode, and the game of the series */
-    .chip { width: 132px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: #070c17; }
-    .chip-mode { font-family: 'Montserrat', 'Rajdhani', sans-serif; font-size: 18px; font-weight: 800; letter-spacing: .08em; color: #fff; line-height: 1; text-transform: uppercase; }
-    .chip-map { font-family: 'Montserrat', 'Rajdhani', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .12em; color: rgba(255,255,255,.55); line-height: 1;
-      text-transform: uppercase; white-space: nowrap; }
+    /* centre: GAME 1 / BEST OF 7 (the mode on top when the map pick has one) */
+    .chip { width: 128px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: var(--black); border-top: 1px solid var(--line);
+      border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+    .chip-mode { font-size: 20px; font-weight: 700; letter-spacing: .12em; color: #fff; line-height: 1; text-transform: uppercase; }
+    .chip-map { font-size: 11px; font-weight: 700; letter-spacing: .16em; color: rgba(255,255,255,.5); line-height: 1; text-transform: uppercase; white-space: nowrap; }
 
     /* ═══ Series list: top right, one line per map ═════════════════════════════════════════ */
-    .ser { position: absolute; right: 24px; top: var(--cardy); width: 230px; background: var(--navy); font-family: 'Montserrat', 'Rajdhani', sans-serif; box-shadow: 0 8px 20px rgba(0,0,0,.4);
+    .ser { position: absolute; right: 24px; top: var(--cardy); width: 230px; background: var(--black); font-family: var(--hud); box-shadow: 0 8px 20px rgba(0,0,0,.4);
       animation: serIn .5s ease .3s both; }
     @keyframes serIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
     .ser-hd { display: flex; align-items: center; height: 28px; padding: 0 12px; border-bottom: 1px solid rgba(255,255,255,.08); }
@@ -73,7 +84,7 @@
     .ser-sc .a { color: var(--ta); } .ser-sc .b { color: var(--tb); } .ser-sc i { font-style: normal; color: rgba(255,255,255,.35); }
     .ser-row { position: relative; display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 12px; }
     .ser-row + .ser-row { border-top: 1px solid rgba(255,255,255,.05); }
-    .ser-tag { width: 34px; flex-shrink: 0; font-size: 10px; font-weight: 800; letter-spacing: .08em; color: rgba(255,255,255,.55); }
+    .ser-tag { width: 34px; flex-shrink: 0; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: rgba(255,255,255,.5); }
     .ser-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1; }
     .ser-res { font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; }
     .ser-res .w { color: var(--wc, #fff); }
@@ -89,7 +100,7 @@
 
     /* ═══ Info bar: bottom centre — event | Game N · BoN | sponsor cube ═══════════════════════ */
     .info { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: stretch; height: 44px;
-      background: var(--navy); font-family: 'Montserrat', 'Rajdhani', sans-serif; box-shadow: 0 8px 20px rgba(0,0,0,.4); animation: infoIn .55s cubic-bezier(.2,.85,.25,1) .4s both; }
+      background: var(--black); font-family: var(--hud); box-shadow: 0 8px 20px rgba(0,0,0,.4); animation: infoIn .55s cubic-bezier(.2,.85,.25,1) .4s both; }
     #cf.pos-bottom .info { bottom: auto; top: 16px; }
     @keyframes infoIn { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
     .info::before { content: none; }
@@ -101,7 +112,7 @@
     .info-sp:empty { display: none; }
     .sp { position: relative; width: 100%; height: 100%; perspective: 600px; }
     .sp-cube { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transform: translateZ(-22px) rotateX(0deg); }
-    .sp-face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; background: var(--navy); }
+    .sp-face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; background: #070708; }
     .sf-front { transform: rotateX(0deg) translateZ(22px); }
     .sf-top { transform: rotateX(90deg) translateZ(22px); }
     .sp-logo { position: absolute; inset: 8px 16px; display: flex; align-items: center; justify-content: center; }
@@ -151,14 +162,16 @@
         if (t.logo) { const im = mk('img'); im.src = t.logo; im.alt = ''; im.onerror = () => { im.remove(); lb.appendChild(mk('b', '', tagOf(t))); }; lb.appendChild(im); }
         else lb.appendChild(mk('b', '', tagOf(t)));
         const nb = mk('div', 'blk namblk');
-        const nm = mk('div', 'nm'); nm.append(mk('div', 'name', t.name || (s === 'a' ? 'Team A' : 'Team B')), mk('div', 'rec'));
+        const nm = mk('div', 'nm'); nm.append(mk('div', 'name', t.name || (s === 'a' ? 'Team A' : 'Team B')), mk('div', 'segs'), mk('div', 'rec'));
         nb.appendChild(nm);
-        const sb = mk('div', 'blk scblk'); sb.appendChild(mk('span', '', '0'));
-        h.append(lb, nb, sb);
+        h.append(lb, nb);
+        h._score = mk('div', 'blk scblk'); h._score.appendChild(mk('span', '', '0'));
         return h;
       };
       const chip = mk('div', 'chip'); chip.append(mk('div', 'chip-mode'), mk('div', 'chip-map'));
-      b.append(half(A, 'a'), chip, half(B, 'b'));
+      const ha = half(A, 'a'), hb = half(B, 'b');
+      ha._score.classList.add('a'); hb._score.classList.add('b');
+      b.append(ha, ha._score, chip, hb._score, hb);
       return b;
     }
     function updateBug(data) {
@@ -174,6 +187,17 @@
         if (v > prev) { box.classList.remove('win'); void box.offsetWidth; box.classList.add('win'); }
       });
       lastSer = [sa, sb];
+      // series bar: one segment per map needed, lit per map won (a new one pops)
+      const need = bo > 1 ? Math.ceil(bo / 2) : 0;
+      bug.querySelectorAll('.segs').forEach((sg, i) => {
+        const won = i ? sb : sa;
+        if (sg.children.length !== need) { sg.replaceChildren(); for (let k = 0; k < need; k++) sg.appendChild(mk('i')); }
+        [].forEach.call(sg.children, (seg, k) => {
+          const on = k < won;
+          if (on && !seg.classList.contains('on') && bug._ready) { seg.classList.remove('pop'); void seg.offsetWidth; seg.classList.add('pop'); }
+          seg.classList.toggle('on', on);
+        });
+      });
       const { gameNo, cur } = currentMap(data);
       const mode = cur && cur.mode ? shortMode(cur.mode) : '';
       bug.querySelector('.chip-mode').textContent = mode || 'Game ' + gameNo;
@@ -266,14 +290,15 @@
 
     function render(data) {
       const A = SceneBase.teamSide(data, 'blue'), B = SceneBase.teamSide(data, 'orange');
-      root.style.setProperty('--ta', A.color || '#055fdb');
-      root.style.setProperty('--tb', B.color || '#e97139');
-      root.style.setProperty('--accent', SceneBase.brandAccent(data) || '#f2c230');
+      root.style.setProperty('--ta', A.color || '#36c9d1');
+      root.style.setProperty('--tb', B.color || '#f25a2c');
+      root.style.setProperty('--accent', '#36c9d1');
       const tsig = JSON.stringify([A.name, A.logo, B.name, B.logo]);
       if (tsig !== teamSig || !bug) {
         teamSig = tsig; lastSer = null; const nb = buildBug(A, B); put('bug', nb); bug = nb;
+        setTimeout(() => { nb._ready = true; }, 800);
         // A long name steps its type down until it fits its panel (never below 18px), rather than "…".
-        const fit = () => nb.querySelectorAll('.name').forEach((n) => { const room = n.closest('.namblk').clientWidth - 38; let px = 22; n.style.fontSize = px + 'px'; while (n.scrollWidth > room && px > 15) { px -= 1; n.style.fontSize = px + 'px'; } });
+        const fit = () => nb.querySelectorAll('.name').forEach((n) => { const room = n.closest('.namblk').clientWidth - 4; let px = 27; n.style.fontSize = px + 'px'; while (n.scrollWidth > room && px > 18) { px -= 1; n.style.fontSize = px + 'px'; } });
         fit(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
       }
       updateBug(data);

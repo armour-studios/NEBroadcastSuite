@@ -3280,7 +3280,7 @@ const GAME_DEFAULT_COLORS = {
   'dota2':         { a: '#5aae4a', b: '#d34c3e' },   // Radiant / Dire
   'overwatch':     { a: '#055fdb', b: '#e0383e' },   // Defenders blue / Attackers red
   'rainbow6':      { a: '#2e7dd1', b: '#e08a2a' },
-  'cod':           { a: '#055fdb', b: '#e97139' },
+  'cod':           { a: '#36c9d1', b: '#f25a2c' },   // the CoD HUD's own cyan / red-orange
   'marvel-rivals': { a: '#055fdb', b: '#e97139' },
   'bedwars':       { a: '#e0383e', b: '#2a7fff' },   // classic Bedwars bed-team red / blue
   'smash':         { a: '#e0383e', b: '#2a7fff' },   // Smash player 1 red / player 2 blue
