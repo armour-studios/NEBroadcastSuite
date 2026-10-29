@@ -33,15 +33,15 @@
     /* ═══ Team scorebug: built like the RL HUD's top bar (rl-hud.html .scorebar), in black ═════
        [logo  FULL NAME / seed · pips · record  score]  [mode or brand logo]  [score  NAME / ...  logo]
        Each team's colour washes in from its outer edge over a 4px team-colour base line; the scores
-       are team-coloured with a thin white outline; rounded bottom corners; a slanted "GAME 1 OF 7"
-       tab hangs under the centre. The brand font (--main-font) like the RL HUD. */
+       are team-coloured with a thin white outline; rounded bottom corners; the centre says
+       "GAME 1 OF 7" (the mode above it when the map pick has one). The brand font, like the RL HUD. */
     .bug { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); font-family: var(--main-font, 'Rajdhani'), 'Rajdhani', sans-serif;
       display: flex; flex-direction: column; align-items: center; animation: headIn .5s cubic-bezier(.2,.7,.3,1) backwards; }
     #cf.pos-bottom .bug { top: auto; bottom: 30px; }
     @keyframes headIn { from { opacity: 0; transform: translateX(-50%) translateY(-18px); } }
     .bar { display: flex; align-items: stretch; height: 74px; background: linear-gradient(180deg, #141414, #050505);
       border: 1px solid rgba(255,255,255,.12); border-top: none; border-radius: 0 0 14px 14px; overflow: hidden; box-shadow: 0 12px 34px rgba(0,0,0,.55); }
-    .half { position: relative; display: flex; align-items: center; gap: 13px; padding: 0 20px; width: 360px; box-sizing: border-box; overflow: hidden; }
+    .half { position: relative; display: flex; align-items: center; gap: 13px; padding: 0 20px; width: 380px; box-sizing: border-box; overflow: hidden; }
     .half.a { background: linear-gradient(90deg, color-mix(in srgb, var(--ta) 38%, transparent) 0%, color-mix(in srgb, var(--ta) 11%, transparent) 46%, transparent 84%); }
     .half.b { flex-direction: row-reverse; background: linear-gradient(270deg, color-mix(in srgb, var(--tb) 30%, transparent) 0%, color-mix(in srgb, var(--tb) 8%, transparent) 46%, transparent 84%); }
     .half::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; }
@@ -54,7 +54,7 @@
     .b .namblk { justify-content: flex-end; }
     .nm { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-width: 0; max-width: 100%; }
     .b .nm { align-items: flex-end; }
-    .name { font-size: 22px; font-weight: 700; line-height: 1.04; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .name { font-size: 22px; font-weight: 700; line-height: 1.04; text-transform: uppercase; color: #fff; white-space: nowrap; }
     /* seed · series pips · record on one row under the name */
     /* (not .meta: scene.css uses that class for the Meta social icon) */
     .tmeta { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -76,17 +76,10 @@
     .scblk.bump span { animation: pop .42s ease; }
     @keyframes pop { 0% { transform: scale(1); } 42% { transform: scale(1.3); } 100% { transform: scale(1); } }
     /* centre: the mode (from the map pick), else the brand logo */
-    .chip { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 124px; padding: 0 22px; background: rgba(0,0,0,.35); }
-    .chip-mode { font-size: 28px; font-weight: 800; line-height: 1; letter-spacing: .04em; color: #fff; text-transform: uppercase; }
-    .chip-mode:empty { display: none; }
-    .chip-logo { max-height: 34px; max-width: 120px; object-fit: contain; filter: drop-shadow(0 2px 5px rgba(0,0,0,.55)); }
-    .chip-mode:not(:empty) ~ .chip-logo { max-height: 16px; }
-    /* GAME 1 OF 7: a slanted tab hanging under the centre */
-    .gsub { min-width: 120px; height: 24px; display: flex; align-items: center; justify-content: center; padding: 0 24px; margin-top: -1px;
-      background: linear-gradient(180deg, #141414, #050505); clip-path: polygon(0 0, 100% 0, calc(100% - 15px) 100%, 15px 100%);
-      font-size: 12px; font-weight: 700; letter-spacing: .12em; color: #cdd2da; text-transform: uppercase; white-space: nowrap; }
-    #cf.pos-bottom .gsub { order: -1; margin: 0 0 -1px; clip-path: polygon(15px 0, calc(100% - 15px) 0, 100% 100%, 0 100%); }
-
+    .chip { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 150px; padding: 0 18px; background: rgba(0,0,0,.35); }
+    .chip-mode { font-size: 19px; font-weight: 800; line-height: 1; letter-spacing: .08em; color: #fff; text-transform: uppercase; white-space: nowrap; }
+    .chip-tag { font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: .16em; color: rgba(255,255,255,.55); text-transform: uppercase; white-space: nowrap; }
+    .chip-tag:empty { display: none; }
     /* ═══ Series list: top right, one line per map ═════════════════════════════════════════ */
     .ser { position: absolute; right: 24px; top: var(--cardy); width: 230px; background: var(--black); font-family: var(--hud); box-shadow: 0 8px 20px rgba(0,0,0,.4);
       animation: serIn .5s ease .3s both; }
@@ -183,9 +176,9 @@
         h.append(lb, nb, sc);
         return h;
       };
-      const chip = mk('div', 'chip'); chip.append(mk('div', 'chip-mode'));
+      const chip = mk('div', 'chip'); chip.append(mk('div', 'chip-tag'), mk('div', 'chip-mode'));
       bar.append(half(A, 'a'), chip, half(B, 'b'));
-      b.append(bar, mk('div', 'gsub'));
+      b.append(bar);
       return b;
     }
     function updateBug(data) {
@@ -209,16 +202,11 @@
         if (p.children.length !== need) { p.replaceChildren(); for (let k = 0; k < need; k++) p.appendChild(mk('span', 'pip')); }
         [].forEach.call(p.children, (pip, k) => pip.classList.toggle('on', k < won));
       });
-      // centre: the mode being played (map pick), with the brand logo under it; no mode = the logo alone
+      // centre: GAME N OF N, with the mode being played above it when the map pick has one
       const { gameNo, cur } = currentMap(data);
-      const mode = cur && cur.mode ? shortMode(cur.mode) : '';
       const chip = bug.querySelector('.chip');
-      chip.querySelector('.chip-mode').textContent = mode || (SceneBase.brandLogo(data) ? '' : 'Game ' + gameNo);
-      const logo = SceneBase.brandLogo(data) || '';
-      let li = chip.querySelector('.chip-logo');
-      if (logo && !li) { li = mk('img', 'chip-logo'); li.alt = ''; chip.appendChild(li); }
-      if (li) { if (logo) { if (li.getAttribute('src') !== logo) li.src = logo; } else li.remove(); }
-      bug.querySelector('.gsub').textContent = 'Game ' + gameNo + (bo > 1 ? ' of ' + bo : '');
+      chip.querySelector('.chip-tag').textContent = cur && cur.mode ? cur.mode : '';
+      chip.querySelector('.chip-mode').textContent = 'Game ' + gameNo + (bo > 1 ? ' of ' + bo : '');
     }
 
     // ── Info bar: event | Game N · BoN | sponsor cube ──
@@ -314,6 +302,12 @@
       if (tsig !== teamSig || !bug) {
         teamSig = tsig; lastSer = null; const nb = buildBug(A, B); put('bug', nb); bug = nb;
         setTimeout(() => { nb._ready = true; }, 800);
+        // A long name steps its type down until it fits (never cut off with "…"), down to 14px.
+        const fit = () => nb.querySelectorAll('.name').forEach((n) => {
+          const room = n.closest('.namblk').clientWidth - 2; let px = 22; n.style.fontSize = px + 'px';
+          while (n.scrollWidth > room && px > 14) { px -= 1; n.style.fontSize = px + 'px'; }
+        });
+        fit(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
       }
       updateBug(data);
       renderMaps(data);
