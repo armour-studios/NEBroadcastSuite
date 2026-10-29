@@ -33,14 +33,14 @@
     /* ═══ Team scorebug: built like the RL HUD's top bar (rl-hud.html .scorebar), in black ═════
        [logo  FULL NAME / seed · pips · record  score]  [mode or brand logo]  [score  NAME / ...  logo]
        Each team's colour washes in from its outer edge over a 4px team-colour base line; the scores
-       are team-coloured with a thin white outline; rounded bottom corners; the centre says
+       are team-coloured with a thin white outline; square corners, flush with the top edge; the centre says
        "GAME 1 OF 7" (the mode above it when the map pick has one). The brand font, like the RL HUD. */
-    .bug { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); font-family: var(--main-font, 'Rajdhani'), 'Rajdhani', sans-serif;
+    .bug { position: absolute; left: 50%; top: 0; transform: translateX(-50%); font-family: var(--main-font, 'Rajdhani'), 'Rajdhani', sans-serif;
       display: flex; flex-direction: column; align-items: center; animation: headIn .5s cubic-bezier(.2,.7,.3,1) backwards; }
-    #cf.pos-bottom .bug { top: auto; bottom: 30px; }
+    #cf.pos-bottom .bug { top: auto; bottom: 0; }
     @keyframes headIn { from { opacity: 0; transform: translateX(-50%) translateY(-18px); } }
     .bar { display: flex; align-items: stretch; height: 74px; background: linear-gradient(180deg, #141414, #050505);
-      border: 1px solid rgba(255,255,255,.12); border-top: none; border-radius: 0 0 14px 14px; overflow: hidden; box-shadow: 0 12px 34px rgba(0,0,0,.55); }
+      border: 1px solid rgba(255,255,255,.12); border-top: none; border-radius: 0; overflow: hidden; box-shadow: 0 12px 34px rgba(0,0,0,.55); }
     .half { position: relative; display: flex; align-items: center; gap: 13px; padding: 0 20px; width: 380px; box-sizing: border-box; overflow: hidden; }
     .half.a { background: linear-gradient(90deg, color-mix(in srgb, var(--ta) 38%, transparent) 0%, color-mix(in srgb, var(--ta) 11%, transparent) 46%, transparent 84%); }
     .half.b { flex-direction: row-reverse; background: linear-gradient(270deg, color-mix(in srgb, var(--tb) 30%, transparent) 0%, color-mix(in srgb, var(--tb) 8%, transparent) 46%, transparent 84%); }
