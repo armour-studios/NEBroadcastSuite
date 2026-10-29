@@ -36,10 +36,10 @@
        Each team's colour washes in from its outer edge over a 4px team-colour base line; the scores
        are team-coloured with a thin white outline; square corners, floating 8px from the top at 80% size (?y= / ?scale=); the centre says
        "GAME 1 OF 7" (the mode above it when the map pick has one). The brand font, like the RL HUD. */
-    .bug { position: absolute; left: 50%; top: var(--bugy, 8px); transform: translateX(-50%) scale(var(--bugs, .8)); transform-origin: 50% 0; font-family: var(--main-font, 'Rajdhani'), 'Rajdhani', sans-serif;
+    .bug { position: absolute; left: 50%; top: calc(var(--bugy, 8px) / var(--bugs, .8)); transform: translateX(-50%); zoom: var(--bugs, .8); font-family: var(--main-font, 'Rajdhani'), 'Rajdhani', sans-serif;
       display: flex; flex-direction: column; align-items: center; animation: headIn .5s cubic-bezier(.2,.7,.3,1) backwards; }
-    #cf.pos-bottom .bug { top: auto; bottom: var(--bugy, 8px); transform-origin: 50% 100%; }
-    @keyframes headIn { from { opacity: 0; transform: translateX(-50%) translateY(-18px) scale(var(--bugs, .8)); } }
+    #cf.pos-bottom .bug { top: auto; bottom: calc(var(--bugy, 8px) / var(--bugs, .8)); }
+    @keyframes headIn { from { opacity: 0; transform: translateX(-50%) translateY(-18px); } }
     .bar { display: flex; align-items: stretch; height: 74px; background: linear-gradient(180deg, #141414, #050505);
       border: 1px solid rgba(255,255,255,.14); border-radius: 0; overflow: hidden; box-shadow: 0 12px 34px rgba(0,0,0,.55); }
     .half { position: relative; display: flex; align-items: center; gap: 13px; padding: 0 20px; width: 380px; box-sizing: border-box; overflow: hidden; }
@@ -48,12 +48,16 @@
     .half::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; }
     .half.a::after { background: var(--ta); } .half.b::after { background: var(--tb); }
     .blk { position: relative; display: flex; align-items: center; justify-content: center; }
+    /* Text boxes trimmed to the capitals: brand fonts (Industry) carry tall ascent / descent space, so a
+       plain line box sat the letters high. Trimmed, names, scores, the record and the centre line up on the
+       letters themselves in any font. ('zoom', not a scale transform, sizes the bar so text stays crisp.) */
+    .bar .name, .bar .rec, .bar .seed, .bar .scblk span, .bar .chip-mode, .bar .chip-tag { text-box: trim-both cap alphabetic; line-height: 1; }
     .logoblk { width: 46px; height: 46px; flex-shrink: 0; }
     .logoblk img { width: 46px; height: 46px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.5)); }
     .logoblk b { font-size: 16px; font-weight: 700; color: #fff; }
     .namblk { flex: 1; min-width: 0; justify-content: flex-start; }
     .b .namblk { justify-content: flex-end; }
-    .nm { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-width: 0; max-width: 100%; }
+    .nm { display: flex; flex-direction: column; justify-content: center; gap: 9px; min-width: 0; max-width: 100%; }
     .b .nm { align-items: flex-end; }
     .name { font-size: 22px; font-weight: 700; line-height: 1.04; text-transform: uppercase; color: #fff; white-space: nowrap; }
     /* seed · series pips · record on one row under the name */
