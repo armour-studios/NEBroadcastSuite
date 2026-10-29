@@ -418,7 +418,7 @@ const OVERLAY_LAYOUTS = {
   'rainbow6': [ { id: 'scorebar-bottom', name: 'In-game scorebar (bottom)', path: '/scorebar.html?pos=bottom' }, { id: 'scorebar', name: 'In-game scorebar (top)', path: '/scorebar.html' }, { id: 'head-to-head', name: 'Head-to-Head with cameras', path: '/duorow.html' }, { id: 'points-board', name: 'Standings / Points Board', path: '/standings.html' } ],
   // Dota 2: the live HUD (Valve's Game State Integration, backend/dota-gsi.js).
   'dota2': [ { id: 'dota2-hud', name: 'Dota 2 HUD (live)', path: '/dota2-hud.html' }, { id: 'dota2-board', name: 'Dota 2 scoreboard (all players)', path: '/dota2-hud.html?board=1' }, { id: 'scorebar-split', name: 'Corner team plates', path: '/scorebar.html?pos=split' }, { id: 'head-to-head', name: 'Head-to-Head with cameras', path: '/duorow.html' }, { id: 'points-board', name: 'Standings / Points Board', path: '/standings.html' } ],
-  'cod': [ { id: 'cod-frame', name: 'Call of Duty frame (CDL style)', path: '/cod-frame.html' }, { id: 'scorebar', name: 'In-game scorebar (top)', path: '/scorebar.html' }, { id: 'scorebar-bottom', name: 'In-game scorebar (bottom)', path: '/scorebar.html?pos=bottom' }, { id: 'head-to-head', name: 'Head-to-Head with cameras', path: '/duorow.html' }, { id: 'points-board', name: 'Standings / Points Board', path: '/standings.html' } ],
+  'cod': [ { id: 'cod-frame', name: 'CDL HUD (Call of Duty League style)', path: '/cod-frame.html' }, { id: 'scorebar', name: 'In-game scorebar (top)', path: '/scorebar.html' }, { id: 'scorebar-bottom', name: 'In-game scorebar (bottom)', path: '/scorebar.html?pos=bottom' }, { id: 'head-to-head', name: 'Head-to-Head with cameras', path: '/duorow.html' }, { id: 'points-board', name: 'Standings / Points Board', path: '/standings.html' } ],
   'eafc': [ { id: 'scorebar', name: 'In-game scorebar (top)', path: '/scorebar.html' }, { id: 'scorebar-bottom', name: 'In-game scorebar (bottom)', path: '/scorebar.html?pos=bottom' }, { id: 'head-to-head', name: 'Head-to-Head with cameras', path: '/duorow.html' }, { id: 'points-board', name: 'Standings / Points Board', path: '/standings.html' } ],
   // MOBAs: the game's own score and clock are top centre, so the default is two corner plates.
   'mobile-legends': [ { id: 'scorebar-split', name: 'Corner team plates', path: '/scorebar.html?pos=split' }, { id: 'scorebar', name: 'In-game scorebar (top)', path: '/scorebar.html' }, { id: 'head-to-head', name: 'Head-to-Head with cameras', path: '/duorow.html' }, { id: 'points-board', name: 'Standings / Points Board', path: '/standings.html' } ],
@@ -755,7 +755,9 @@ let state = {
     status: { twitchTitle: '', twitchAt: 0, twitchError: '' },
     vodLog: []
   },
-  themesByGame: { 'rocket-league': 'lexogrine', 'csgo': 'cs2-hud' },
+  // Each game's overlay style, saved per game: picking one sticks for that game across game switches and
+  // restarts. A game not listed uses the first style in OVERLAY_LAYOUTS.
+  themesByGame: { 'rocket-league': 'lexogrine', 'csgo': 'cs2-hud', 'cod': 'cod-frame' },
   eventName: '',   // fresh installs start with no preset title — the producer sets their own
   // Which event slug the current eventName was pulled from. Loading a DIFFERENT event pulls its
   // title once; anything typed afterwards is the producer's and survives re-loads of that event.

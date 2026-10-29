@@ -117,6 +117,20 @@ app.whenReady().then(async () => {
   send('reset_series', {});
   check('a new series clears results, draws and bans but keeps the maps', await until(() => state.game.number === 1 && state.veto.maps.length === 3 && state.veto.maps.every((m) => !m.winner) && !(ban(0, 'a') && ban(0, 'a')[0] && ban(0, 'a')[0].hero)), JSON.stringify([state.game, state.veto.maps.map((m) => m.winner)]));
 
+  console.log('\noverlay style per game');
+  const gameBefore = state.activeGame;
+  send('set_active_game', { game: 'cod' });
+  check('Call of Duty starts on the CDL HUD', await until(() => state.activeGame === 'cod' && state.activeOverlay === '/cod-frame.html'), state.activeOverlay);
+  send('set_theme', { game: 'cod', theme: 'scorebar-bottom' });
+  await until(() => state.themesByGame && state.themesByGame.cod === 'scorebar-bottom');
+  send('set_active_game', { game: 'rocket-league' });
+  await until(() => state.activeGame === 'rocket-league');
+  send('set_active_game', { game: 'cod' });
+  check('a picked style stays with its game across game switches', await until(() => state.activeGame === 'cod' && state.activeOverlay === '/scorebar.html?pos=bottom'), state.activeOverlay);
+  send('set_theme', { game: 'cod', theme: 'cod-frame' });
+  if (gameBefore) send('set_active_game', { game: gameBefore });
+  await until(() => state.activeGame === gameBefore);
+
   console.log('\nplayer cams');
   send('save_facecam', { name: 'Beast', platformId: 'Unknown|0|0', link: 'https://vdo.ninja/?view=beast' });
   send('save_facecam', { name: 'Zen', platformId: 'Steam|76561198000000001|0', link: 'https://vdo.ninja/?view=zen' });
