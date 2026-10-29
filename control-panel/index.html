@@ -3045,6 +3045,13 @@
     /* Vault card badges: how this record is identified, at a glance */
     .tv-badge { flex:0 0 auto; font-size:9px; font-weight:800; letter-spacing:.06em; padding:1px 5px; border-radius:4px; border:1px solid; }
     .tv-badge.sgg { background:rgba(56,151,240,.16); color:#8ec5ff; border-color:rgba(56,151,240,.4); }
+    .te-roster-tabs { display:flex; align-items:center; gap:0; margin:6px 0 10px; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+    .te-rtab { padding:7px 12px; font-size:12px; font-weight:600; background:transparent; border:0; border-bottom:2px solid transparent; margin-bottom:-1px; color:var(--muted); cursor:pointer; }
+    .te-rtab:hover { color:var(--text); }
+    .te-rtab.on { color:var(--text); border-bottom-color:var(--accent,#3b82f6); }
+    .te-rtab span { opacity:.55; font-weight:400; margin-left:3px; }
+    .te-rtab-add { margin-left:auto; font-size:12px; padding:3px 6px; background:transparent; color:var(--muted); border:1px solid var(--border); border-radius:6px; }
+    .te-rmove { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; margin-bottom:8px; font-size:12px; color:var(--muted); border:1px solid var(--border); border-radius:8px; }
     .tv-badge.pin { background:rgba(246,179,0,.15); color:#f6c85a; border-color:rgba(246,179,0,.4); }
     .tv-detail-top { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; margin-bottom:18px; }
     .tv-detail-logo-col { display:flex; flex-direction:column; align-items:center; gap:8px; flex:0 0 auto; }
@@ -3461,6 +3468,8 @@
               <span class="field-label" style="margin:0;">Players</span>
               <button class="btn btn-ghost btn-sm" id="te-add-player">+ Add player</button>
             </div>
+            <!-- one roster per game: the game on air's roster is the one a match side gets -->
+            <div id="te-roster-tabs" class="te-roster-tabs" role="tablist" aria-label="Roster for each game"></div>
             <div id="te-players-list" class="te-players-list"></div>
           </div>
           <div class="te-actions">

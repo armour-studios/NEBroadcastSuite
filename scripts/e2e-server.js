@@ -131,6 +131,37 @@ app.whenReady().then(async () => {
   if (gameBefore) send('set_active_game', { game: gameBefore });
   await until(() => state.activeGame === gameBefore);
 
+  console.log('\nper-game rosters');
+  const libT = (n) => (state.savedTeams || []).find((t) => t.name === n);
+  const sideNames = (side) => ((state.teams[side] || {}).players || []).map((p) => p.name).join(',');
+  send('set_active_game', { game: 'rocket-league' });
+  await until(() => state.activeGame === 'rocket-league');
+  const NE_ROSTER = [
+    { id: 'r1', name: 'Jonzey', game: 'rocket-league' }, { id: 'r2', name: 'Storm', game: 'rocket-league' },
+    { id: 'v1', name: 'Kure', game: 'valorant' }, { id: 'v2', name: 'Nova', game: 'valorant' },
+    { id: 'c1', name: 'Coach Dee' },
+  ];
+  send('save_team', { oldName: '', name: 'E2E Multi', color: '#112233', players: NE_ROSTER });
+  await until(() => libT('E2E Multi') && libT('E2E Multi').players.length === 5);
+  // every picker sends the whole library roster; the server keeps the game on air's
+  send('set_team', { side: 'blue', name: 'E2E Multi', logo: null, players: NE_ROSTER });
+  check('picking the team on Rocket League brings its Rocket League roster', await until(() => sideNames('blue') === 'Jonzey,Storm,Coach Dee'), sideNames('blue'));
+  send('set_active_game', { game: 'valorant' });
+  check('switching to Valorant swaps the side to its Valorant roster', await until(() => state.activeGame === 'valorant' && sideNames('blue') === 'Kure,Nova,Coach Dee'), sideNames('blue'));
+  send('add_player', { side: 'blue', player: { name: 'Ash' } });
+  await until(() => sideNames('blue').indexOf('Ash') >= 0);
+  const lib = () => (libT('E2E Multi') || {}).players || [];
+  check('a player added on the Valorant side joins the Valorant roster', await until(() => (lib().find((p) => p.name === 'Ash') || {}).game === 'valorant'), JSON.stringify(lib()));
+  check('and the Rocket League players are still in the library', lib().filter((p) => p.game === 'rocket-league').map((p) => p.name).join(',') === 'Jonzey,Storm', JSON.stringify(lib()));
+  send('apply_saved_team', { side: 'orange', name: 'E2E Multi' });
+  check('loading the saved team from the library on Valorant brings the Valorant roster', await until(() => sideNames('orange') === 'Kure,Nova,Coach Dee,Ash'), sideNames('orange'));
+  send('set_team', { side: 'blue', name: 'TBD', logo: null, players: [] });
+  send('set_team', { side: 'orange', name: 'TBD', logo: null, players: [] });
+  send('delete_team', { name: 'E2E Multi' });
+  await until(() => !libT('E2E Multi'));
+  if (gameBefore) send('set_active_game', { game: gameBefore });
+  await until(() => state.activeGame === gameBefore);
+
   console.log('\nplayer cams');
   send('save_facecam', { name: 'Beast', platformId: 'Unknown|0|0', link: 'https://vdo.ninja/?view=beast' });
   send('save_facecam', { name: 'Zen', platformId: 'Steam|76561198000000001|0', link: 'https://vdo.ninja/?view=zen' });

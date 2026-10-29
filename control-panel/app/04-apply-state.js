@@ -689,10 +689,20 @@ function syncTeamCard(side, teamData) {
 }
 
 // ── Saved teams dropdowns ─────────────────────────────────────────────────
-// Every team the Match picker can choose: saved library + seeded start.gg event teams,
-// deduped by name (saved wins). Used for the dropdown, the type-to-search datalist, and badges.
-function allMatchTeams() {
-  const saved = (currentState.savedTeams || []).map(t => ({ name: t.name, logo: t.logo, color: t.color || null, abbr: t.abbr || '', players: t.players || [], source: 'saved' }));
+// Per-game rosters (backend/team-rosters.js): a player's `game` is the game they play for the team;
+// none = every game. A team plays the game on air when it keeps no per-game rosters, or has players
+// for that game or for every game. The server brings only that game's roster onto a side.
+function teamUsesGameRosters(players) { return Array.isArray(players) && players.some((p) => p && typeof p === 'object' && p.game); }
+function teamPlaysGame(t, game) {
+  const list = t && Array.isArray(t.players) ? t.players : [];
+  return !game || !teamUsesGameRosters(list) || list.some((p) => !p || typeof p !== 'object' || !p.game || p.game === game);
+}
+// Every team the Match picker can choose: saved library (the teams that play the game on air;
+// { allGames: true } for all of them) + seeded start.gg event teams, deduped by name (saved wins).
+// Used for the dropdown, the type-to-search datalist, the dashboard / bracket pickers, and badges.
+function allMatchTeams(opts) {
+  const game = opts && opts.allGames ? '' : currentState.activeGame;
+  const saved = (currentState.savedTeams || []).filter(t => teamPlaysGame(t, game)).map(t => ({ name: t.name, logo: t.logo, color: t.color || null, abbr: t.abbr || '', players: t.players || [], source: 'saved' }));
   const seen = new Set(saved.map(t => (t.name || '').toLowerCase()));
   const event = ((currentState.startgg && currentState.startgg.eventTeams) || [])
     .filter(t => t && t.name && !seen.has(t.name.toLowerCase()))
@@ -702,7 +712,8 @@ function allMatchTeams() {
 function findTeam(name) {
   const n = (name || '').trim().toLowerCase();
   if (!n) return null;
-  return allMatchTeams().find(t => (t.name || '').toLowerCase() === n) || null;
+  // a typed name finds its saved team even when it has no roster for the game on air
+  return allMatchTeams({ allGames: true }).find(t => (t.name || '').toLowerCase() === n) || null;
 }
 // TBD / TBA is a first-class PLACEHOLDER, not a team: it never has to exist in the library, and
 // applying it wipes the side clean (no inherited logo, roster or colour from whoever was there).

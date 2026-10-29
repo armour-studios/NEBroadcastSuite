@@ -8,6 +8,7 @@ let
   persistRosterToLibrary, pickAutoFollowSet, propagateVaultCrest, rebuildCombinedPlayers,
   refreshCompetitionFeed, retuneRoundLabel, saveAppState, saveTeams, state, teamDb, vaultTouch;
 let ctx;
+const teamRosters = require('../team-rosters');   // per-game rosters inside one saved team
 
 const handlers = {
   set_team_record_settings(msg, ws) {
@@ -310,7 +311,9 @@ const handlers = {
       if (src.logo !== undefined) state.teams[side].logo = src.logo;
       state.teams[side].abbr = cleanTeamAbbr(src.abbr) || abbrForTeamName(src.name);
       if (Array.isArray(src.players)) {
-        state.teams[side].players = src.players.map((p, i) => ({
+        // only the game on air's roster (and the every-game players) of a team with per-game rosters
+        state.teams[side].players = teamRosters.rosterForGame(src.players, state.activeGame).map((p, i) => ({
+          ...(p.game ? { game: p.game } : {}),
           id: p.id || (Date.now() + i),
           name: p.name || '',
           realName: p.realName || '',

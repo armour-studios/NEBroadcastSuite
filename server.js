@@ -2110,6 +2110,7 @@ function flushBrandKitsSave() { if (_bkSaveTimer) saveBrandKits(); }
 // used to silently fail. CREATES the library entry when missing, so a team typed/imported into the
 // match (never saved before) still saves. Field-preserving: keeps saved-only per-player data (country,
 // links, etc.) and layers the live edits on top. Skips placeholder/unnamed sides.
+const teamRosters = require('./backend/team-rosters');   // per-game rosters inside one saved team
 function persistRosterToLibrary(side) {
   const t = state.teams[side];
   if (!t) return;
@@ -2119,11 +2120,15 @@ function persistRosterToLibrary(side) {
   let saved = savedTeams.find((s) => (s.name || '').trim().toLowerCase() === low);
   if (!saved) { saved = { name, logo: t.logo || null, players: [] }; savedTeams.push(saved); }
   const prev = Array.isArray(saved.players) ? saved.players : [];
-  saved.players = (t.players || []).map((p) => {
-    const old = (p.id && prev.find((o) => o.id === p.id))
-             || (p.name && prev.find((o) => (o.name || '').trim().toLowerCase() === (p.name || '').trim().toLowerCase()));
+  // The side holds only the game on air's roster: write it back as THAT game's roster, so the team's
+  // other games' players (its Valorant five while Rocket League is on) are never wiped.
+  const mine = teamRosters.rosterForGame(prev, state.activeGame);
+  const merged = (t.players || []).map((p) => {
+    const old = (p.id && mine.find((o) => o.id === p.id))
+             || (p.name && mine.find((o) => (o.name || '').trim().toLowerCase() === (p.name || '').trim().toLowerCase()));
     return old ? { ...old, ...p } : { ...p };
   });
+  saved.players = teamRosters.mergeGameRoster(prev, merged, state.activeGame);
   if (t.logo && !saved.logo) saved.logo = t.logo;
   saveTeams();
 }
@@ -3371,6 +3376,18 @@ function applyActiveGame(g) {
   if (g === 'valorant') startValorantWatchdog();
   if (g === 'league') startLolPolling();
   if (g === 'apex') startApexServer();
+  // A side holding a saved team that keeps per-game rosters switches to that team's roster for
+  // the new game (Nameless Esports' Rocket League three become its Valorant five).
+  ['blue', 'orange'].forEach((side) => {
+    const t = state.teams[side];
+    const key = String((t && t.name) || '').trim().toLowerCase();
+    const lib = key && savedTeams.find((s) => String(s.name || '').trim().toLowerCase() === key);
+    if (!lib || !teamRosters.usesGameRosters(lib.players)) return;
+    t.players = teamRosters.rosterForGame(lib.players, g).map((p) => (p && typeof p === 'object' ? { ...p } : p));
+    if (state.activePlayer) state.activePlayer[side] = '';
+    if (state.observedPlayer && state.observedPlayer.side === side) state.observedPlayer = { side: '', playerId: '' };
+  });
+  rebuildCombinedPlayers();
   if (g === 'marvel-rivals') {
     if (!state.mrMatch) state.mrMatch = { visible: true, format: 'BO5', bansByMap: [], gameMode: 'convergence', showMapLabels: true, mapWinners: [], mapModes: [], gepData: null };
     state.mrMatch.visible = true;
@@ -7234,7 +7251,9 @@ function mergeSiteTeamsIntoLibrary(lg) {
     const own = !!(saved.siteId && saved.siteId === t.extId);
     if (!saved.siteId && t.extId) { saved.siteId = t.extId; changed++; }
     if (t.logo && (own || !saved.logo) && saved.logo !== t.logo) { saved.logo = t.logo; changed++; }
-    if (players.length && (own || !(saved.players || []).length) && JSON.stringify(saved.players) !== JSON.stringify(players)) { saved.players = players; changed++; }
+      // a site roster is this game's roster: the team's other games' players stay
+    const nextPlayers = teamRosters.mergeGameRoster(saved.players, players, state.activeGame, { keepEveryGame: true });
+    if (players.length && (own || !(saved.players || []).length) && JSON.stringify(saved.players) !== JSON.stringify(nextPlayers)) { saved.players = nextPlayers; changed++; }
   }
   if (changed) saveTeams();
   return changed;

@@ -52,13 +52,13 @@ function world() {
   const make = new Function('state', 'savedTeams', 'competition', 'competitionSources', 'cloud', 'saveAppState', 'broadcastFullState',
     'refreshLeagueStandingsMirror', 'migrateLeague', 'console', 'GAMES', 'applyActiveGame', 'adoptEventGame', 'adoptEventName',
     'setActivePlatform', 'saveTeams', 'finalizeAndResetSeries', 'logoForTeamName', 'cleanTeamAbbr', 'abbrForTeamName',
-    'rebuildCombinedPlayers', 'logAuto', 'siteComp', body);
+    'rebuildCombinedPlayers', 'logAuto', 'siteComp', 'teamRosters', body);
   const quiet = { log() {}, warn() {}, error() {} };
   const api = make(state, savedTeams, competition, require('../backend/competition-sources.js'), cloud, () => {}, () => {}, () => {},
     (lg) => Object.assign({ teams: [], schedule: [], standings: [], scoring: { win: 3, loss: 0, draw: 1, otw: 2 }, type: 'team', status: 'active' }, lg),
     quiet, GAMES, (g) => { state.activeGame = g; calls.game = g; return true; }, () => ({}), (s, n) => { state.eventName = n; },
     (p) => { calls.platform = p; state.activeEvent.platform = p; }, () => {}, () => { calls.reset++; state.leagueCapture = { active: false }; },
-    () => '', (v) => (String(v || '').toUpperCase().slice(0, 6) || null), (n) => String(n).slice(0, 3).toUpperCase(), () => {}, () => {}, require('../backend/competition-site.js'));
+    () => '', (v) => (String(v || '').toUpperCase().slice(0, 6) || null), (n) => String(n).slice(0, 3).toUpperCase(), () => {}, () => {}, require('../backend/competition-site.js'), require('../backend/team-rosters'));
   return { state, savedTeams, reports, calls, cloud, api };
 }
 

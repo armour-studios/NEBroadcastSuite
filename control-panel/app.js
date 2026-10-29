@@ -9090,10 +9090,20 @@ function syncTeamCard(side, teamData) {
 }
 
 // ── Saved teams dropdowns ─────────────────────────────────────────────────
-// Every team the Match picker can choose: saved library + seeded start.gg event teams,
-// deduped by name (saved wins). Used for the dropdown, the type-to-search datalist, and badges.
-function allMatchTeams() {
-  const saved = (currentState.savedTeams || []).map(t => ({ name: t.name, logo: t.logo, color: t.color || null, abbr: t.abbr || '', players: t.players || [], source: 'saved' }));
+// Per-game rosters (backend/team-rosters.js): a player's `game` is the game they play for the team;
+// none = every game. A team plays the game on air when it keeps no per-game rosters, or has players
+// for that game or for every game. The server brings only that game's roster onto a side.
+function teamUsesGameRosters(players) { return Array.isArray(players) && players.some((p) => p && typeof p === 'object' && p.game); }
+function teamPlaysGame(t, game) {
+  const list = t && Array.isArray(t.players) ? t.players : [];
+  return !game || !teamUsesGameRosters(list) || list.some((p) => !p || typeof p !== 'object' || !p.game || p.game === game);
+}
+// Every team the Match picker can choose: saved library (the teams that play the game on air;
+// { allGames: true } for all of them) + seeded start.gg event teams, deduped by name (saved wins).
+// Used for the dropdown, the type-to-search datalist, the dashboard / bracket pickers, and badges.
+function allMatchTeams(opts) {
+  const game = opts && opts.allGames ? '' : currentState.activeGame;
+  const saved = (currentState.savedTeams || []).filter(t => teamPlaysGame(t, game)).map(t => ({ name: t.name, logo: t.logo, color: t.color || null, abbr: t.abbr || '', players: t.players || [], source: 'saved' }));
   const seen = new Set(saved.map(t => (t.name || '').toLowerCase()));
   const event = ((currentState.startgg && currentState.startgg.eventTeams) || [])
     .filter(t => t && t.name && !seen.has(t.name.toLowerCase()))
@@ -9103,7 +9113,8 @@ function allMatchTeams() {
 function findTeam(name) {
   const n = (name || '').trim().toLowerCase();
   if (!n) return null;
-  return allMatchTeams().find(t => (t.name || '').toLowerCase() === n) || null;
+  // a typed name finds its saved team even when it has no roster for the game on air
+  return allMatchTeams({ allGames: true }).find(t => (t.name || '').toLowerCase() === n) || null;
 }
 // TBD / TBA is a first-class PLACEHOLDER, not a team: it never has to exist in the library, and
 // applying it wipes the side clean (no inherited logo, roster or colour from whoever was there).
@@ -10262,7 +10273,7 @@ function renderTeamsList(teams) {
   // Only rebuild the DOM when the data actually changes — this list can hold hundreds of
   // start.gg-imported teams, and rebuilding it on every full_state was the freeze. Use a CHEAP
   // Include favorite in the signature so cards re-render when fav status changes.
-  const sig = teams.map((t) => (t.name || '') + '|' + (t.logo ? t.logo.length : 0) + '|' + (t.favorite ? '1' : '0') + '|' + (t.color || '') + '|' + (t._org ? 'o' : '') + '|' + (t.vaultId || '') + '|' + (t.players || []).length).join('~');
+  const sig = teams.map((t) => (t.name || '') + '|' + (t.logo ? t.logo.length : 0) + '|' + (t.favorite ? '1' : '0') + '|' + (t.color || '') + '|' + (t._org ? 'o' : '') + '|' + (t.vaultId || '') + '|' + (t.players || []).map((p) => (p && p.game) || '').join(',')).join('~');
   if (sig === _teamsListSig) return;
   _teamsListSig = sig;
 
@@ -10298,8 +10309,17 @@ function renderTeamsList(teams) {
       nameEl.appendChild(b);
     }
     const meta = document.createElement('div'); meta.className = 'tc-card-meta';
-    const np = (t.players || []).filter((p) => p && (p.name || '').trim()).length;
-    meta.textContent = (t._org ? 'From ' + (t._orgOwner || 'organization') + ' · ' : '') + (np ? np + (np === 1 ? ' player' : ' players') : 'No roster');
+    const named = (t.players || []).filter((p) => p && (p.name || '').trim());
+    const np = named.length;
+    // a team with per-game rosters lists each one: "Rocket League 3 · Valorant 5"
+    let roster = np ? np + (np === 1 ? ' player' : ' players') : 'No roster';
+    if (teamUsesGameRosters(named)) {
+      const by = {}; named.forEach((p) => { const k = p.game || ''; by[k] = (by[k] || 0) + 1; });
+      roster = Object.keys(by).sort((a, b) => (a === currentState.activeGame ? -1 : b === currentState.activeGame ? 1 : 0))
+        .map((k) => (k ? (((currentState.games || {})[k] || {}).name || k) : 'Every game') + ' ' + by[k]).join(' · ');
+    }
+    meta.textContent = (t._org ? 'From ' + (t._orgOwner || 'organization') + ' · ' : '') + roster;
+    meta.title = roster;
     info.append(nameEl, meta);
     body.append(logo, info);
 
@@ -11398,7 +11418,8 @@ function startEditTeam(t) {
   else if (typeof teamsShowTab === 'function') teamsShowTab('library');
   // Always use freshest data from currentState in case the card closure is stale (e.g. color changed since last render)
   const fresh = (currentState && currentState.savedTeams || []).find(s => s.name === t.name) || t;
-  teLoad({ oldName: fresh.name, name: fresh.name, logo: fresh.logo, color: fresh.color, players: fresh.players, favorite: fresh.favorite });
+  // abbr rides along: without it, saving an edited team cleared its abbreviation
+  teLoad({ oldName: fresh.name, name: fresh.name, abbr: fresh.abbr, logo: fresh.logo, color: fresh.color, players: fresh.players, favorite: fresh.favorite });
   openTeamEditor();
   el('te-name')?.focus();
 }
@@ -12911,11 +12932,55 @@ function teSocIconHtml(soc, size) {
   return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path fill="currentColor" d="${soc.svg}"/></svg>`;
 }
 
+// Rosters per game: tabs over the player list. A team keeps one roster per game it plays (its
+// Rocket League three, its Valorant five); "Every game" holds players with no game, which is every
+// roster saved before per-game rosters. The tab picks which roster is shown and where "+ Add
+// player" files new players. Opens on the game on air (or Every game for a team with only those).
+let teRosterTab = '';
+function teGameName(g) { return g ? (((currentState.games || {})[g] || {}).name || g) : 'Every game'; }
+function teRenderRosterTabs() {
+  const box = el('te-roster-tabs'); if (!box) return;
+  const games = currentState.games || {};
+  const counts = {};
+  teModel.players.forEach((p) => { const k = (p && p.game) || ''; counts[k] = (counts[k] || 0) + 1; });
+  const tabs = [];
+  const add = (g) => { if (!tabs.includes(g)) tabs.push(g); };
+  if (currentState.activeGame) add(currentState.activeGame);
+  Object.keys(counts).filter(Boolean).sort((a, b) => teGameName(a).localeCompare(teGameName(b))).forEach(add);
+  if (counts[''] || teRosterTab === '') add('');
+  add(teRosterTab);
+  const others = Object.keys(games).filter((g) => !tabs.includes(g)).sort((a, b) => teGameName(a).localeCompare(teGameName(b)));
+  box.innerHTML = tabs.map((g) => '<button type="button" class="te-rtab' + (g === teRosterTab ? ' on' : '') + '" data-rtab="' + escapeHtml(g) + '">'
+      + escapeHtml(teGameName(g)) + ' <span>' + (counts[g] || 0) + '</span></button>').join('')
+    + '<select class="te-rtab-add" title="Start a roster for another game"><option value="">+ Game</option>'
+    + others.map((g) => '<option value="' + escapeHtml(g) + '">' + escapeHtml(teGameName(g)) + '</option>').join('') + '</select>';
+}
+el('te-roster-tabs')?.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-rtab]'); if (!b) return;
+  teRosterTab = b.dataset.rtab || ''; teRenderPlayers();
+});
+el('te-roster-tabs')?.addEventListener('change', (e) => {
+  if (!e.target.classList.contains('te-rtab-add') || !e.target.value) return;
+  teRosterTab = e.target.value; teRenderPlayers();
+});
 function teRenderPlayers() {
   const wrap = el('te-players-list'); if (!wrap) return;
+  teRenderRosterTabs();
   wrap.innerHTML = '';
-  if (!teModel.players.length) { wrap.innerHTML = '<div class="tp-empty">No players yet — add your roster.</div>'; return; }
-  teModel.players.forEach((p) => {
+  const shown = teModel.players.filter((p) => ((p && p.game) || '') === teRosterTab);
+  // the Every game players of a team: one click files them all under the game on air
+  if (teRosterTab === '' && shown.length && currentState.activeGame) {
+    const mv = document.createElement('div'); mv.className = 'te-rmove';
+    mv.innerHTML = '<span>These players are on this team\'s roster in every game.</span><button type="button" class="btn btn-ghost btn-xs">Make them the ' + escapeHtml(teGameName(currentState.activeGame)) + ' roster</button>';
+    mv.querySelector('button').addEventListener('click', () => { shown.forEach((p) => { p.game = currentState.activeGame; }); teRosterTab = currentState.activeGame; teRenderPlayers(); });
+    wrap.append(mv);
+  }
+  if (!shown.length) {
+    const em = document.createElement('div'); em.className = 'tp-empty';
+    em.textContent = teRosterTab ? 'No ' + teGameName(teRosterTab) + ' roster yet: add the players this team fields in ' + teGameName(teRosterTab) + '.' : 'No players yet: add your roster.';
+    wrap.append(em); return;
+  }
+  shown.forEach((p) => {
     const row = document.createElement('div'); row.className = 'te-player-row';
 
     // Hidden file input — shared by bar avatar and popup avatar
@@ -13203,6 +13268,9 @@ function teLoad(team) {
       };
     })
   };
+  // open on the game on air's roster; a team whose players all play every game opens on those
+  const tagged = teModel.players.some((p) => p && p.game);
+  teRosterTab = (!tagged && teModel.players.length) ? '' : (currentState.activeGame || '');
   teStatus('');
   teRender();
 }
@@ -13210,7 +13278,8 @@ el('te-name')?.addEventListener('input', function () { teModel.name = this.value
 el('te-abbr')?.addEventListener('input', function () { teModel.abbr = this.value.toUpperCase().slice(0, 6); this.value = teModel.abbr; });
 el('te-color')?.addEventListener('input', function () { teModel.color = this.value; if (!teModel.logo) teRefreshLogoPreview(); });
 el('te-add-player')?.addEventListener('click', () => {
-  teModel.players.push({ id: teUid(), name: '', role: '', country: '', status: 'starter', photo: '', discord: '', twitter: '', twitch: '', instagram: '', tiktok: '', youtube: '' });
+  // filed under the roster tab being shown (Every game = no game)
+  teModel.players.push({ id: teUid(), name: '', role: '', country: '', status: 'starter', photo: '', discord: '', twitter: '', twitch: '', instagram: '', tiktok: '', youtube: '', ...(teRosterTab ? { game: teRosterTab } : {}) });
   teRenderPlayers();
   const rows = el('te-players-list')?.querySelectorAll('.te-player-row .te-edit-btn');
   if (rows && rows.length) rows[rows.length - 1].click();

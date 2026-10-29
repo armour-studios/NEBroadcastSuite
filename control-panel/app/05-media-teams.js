@@ -390,7 +390,7 @@ function renderTeamsList(teams) {
   // Only rebuild the DOM when the data actually changes — this list can hold hundreds of
   // start.gg-imported teams, and rebuilding it on every full_state was the freeze. Use a CHEAP
   // Include favorite in the signature so cards re-render when fav status changes.
-  const sig = teams.map((t) => (t.name || '') + '|' + (t.logo ? t.logo.length : 0) + '|' + (t.favorite ? '1' : '0') + '|' + (t.color || '') + '|' + (t._org ? 'o' : '') + '|' + (t.vaultId || '') + '|' + (t.players || []).length).join('~');
+  const sig = teams.map((t) => (t.name || '') + '|' + (t.logo ? t.logo.length : 0) + '|' + (t.favorite ? '1' : '0') + '|' + (t.color || '') + '|' + (t._org ? 'o' : '') + '|' + (t.vaultId || '') + '|' + (t.players || []).map((p) => (p && p.game) || '').join(',')).join('~');
   if (sig === _teamsListSig) return;
   _teamsListSig = sig;
 
@@ -426,8 +426,17 @@ function renderTeamsList(teams) {
       nameEl.appendChild(b);
     }
     const meta = document.createElement('div'); meta.className = 'tc-card-meta';
-    const np = (t.players || []).filter((p) => p && (p.name || '').trim()).length;
-    meta.textContent = (t._org ? 'From ' + (t._orgOwner || 'organization') + ' · ' : '') + (np ? np + (np === 1 ? ' player' : ' players') : 'No roster');
+    const named = (t.players || []).filter((p) => p && (p.name || '').trim());
+    const np = named.length;
+    // a team with per-game rosters lists each one: "Rocket League 3 · Valorant 5"
+    let roster = np ? np + (np === 1 ? ' player' : ' players') : 'No roster';
+    if (teamUsesGameRosters(named)) {
+      const by = {}; named.forEach((p) => { const k = p.game || ''; by[k] = (by[k] || 0) + 1; });
+      roster = Object.keys(by).sort((a, b) => (a === currentState.activeGame ? -1 : b === currentState.activeGame ? 1 : 0))
+        .map((k) => (k ? (((currentState.games || {})[k] || {}).name || k) : 'Every game') + ' ' + by[k]).join(' · ');
+    }
+    meta.textContent = (t._org ? 'From ' + (t._orgOwner || 'organization') + ' · ' : '') + roster;
+    meta.title = roster;
     info.append(nameEl, meta);
     body.append(logo, info);
 
@@ -1526,7 +1535,8 @@ function startEditTeam(t) {
   else if (typeof teamsShowTab === 'function') teamsShowTab('library');
   // Always use freshest data from currentState in case the card closure is stale (e.g. color changed since last render)
   const fresh = (currentState && currentState.savedTeams || []).find(s => s.name === t.name) || t;
-  teLoad({ oldName: fresh.name, name: fresh.name, logo: fresh.logo, color: fresh.color, players: fresh.players, favorite: fresh.favorite });
+  // abbr rides along: without it, saving an edited team cleared its abbreviation
+  teLoad({ oldName: fresh.name, name: fresh.name, abbr: fresh.abbr, logo: fresh.logo, color: fresh.color, players: fresh.players, favorite: fresh.favorite });
   openTeamEditor();
   el('te-name')?.focus();
 }

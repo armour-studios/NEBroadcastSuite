@@ -9,6 +9,7 @@ let
   rebuildCombinedPlayers, resetOvertimeTrigger, retuneRoundLabel, saveAppState, state,
   swapTeamSides, vetoDraws;
 let ctx;
+const teamRosters = require('../team-rosters');   // per-game rosters inside one saved team
 
 const handlers = {
   set_default_bo(msg, ws) {
@@ -97,6 +98,11 @@ const handlers = {
       // Live, auto-fill) re-resolves from the library for whoever is NOW on this side, so the
       // spread above can never carry the previous team's tag forward.
       state.teams[msg.data.side].abbr = cleanTeamAbbr(msg.data.abbr) || abbrForTeamName(msg.data.name);
+      // A saved team with per-game rosters (every picker sends its whole roster) brings only the
+      // game on air's players: Nameless Esports on Rocket League is its Rocket League roster.
+      if (Array.isArray(msg.data.players) && teamRosters.usesGameRosters(msg.data.players)) {
+        msg.data.players = teamRosters.rosterForGame(msg.data.players, state.activeGame);
+      }
       // Optional roster (e.g. picking a seeded start.gg team) → feeds the facecam rows.
       if (Array.isArray(msg.data.players)) {
         state.teams[msg.data.side].players = msg.data.players;

@@ -1,6 +1,7 @@
 // backend/platforms/startgg.js — moved out of server.js (refactor step 3) unchanged; server.js creates it once
 // with createStartgg(ctx). ctx carries stable references plus live getters (ctx.<name>) for values
 // server.js replaces at runtime, and set_<name>(v) for the ones this code writes.
+const teamRosters = require('../team-rosters');   // per-game rosters inside one saved team
 module.exports = function createStartgg(ctx) {
   const { https, createStartGgClient, teamDb, state, saveTeams, adoptEventGame, pollLoop, saveAppState, broadcast, upsertPlayerProfile, fetchStreamQueue, resetAutoFollowHold, setStartggQueuePolling, syncAllLinkedChallongeTournaments, setActivePlatform, _stripStartggWhitespace, parseEventSlug, parseStartggInput, indexEntrantLogos, buildPhases, syncActiveBracketPhase, fetchAllEntrants, broadcastFullState } = ctx;
 
@@ -693,7 +694,8 @@ function mergeEntrantsIntoLibrary(entrants, eventCtx) {
     }
 
     if (existing) {
-      if (players.length) existing.players = players;            // refresh roster
+      // refresh roster: the event's game's roster only (a team's other games' players stay)
+      if (players.length) existing.players = teamRosters.mergeGameRoster(existing.players, players, state.activeGame, { keepEveryGame: true });
       if (useLogo && (!existing.logo || (rec && rec.logo))) existing.logo = useLogo;   // vault wins, raw import only fills a gap
       if (startggId) existing.startggId = startggId;             // tag for exact, collision-proof matching on push
       if (seed) existing.seed = seed;
