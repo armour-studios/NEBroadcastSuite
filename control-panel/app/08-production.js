@@ -1546,6 +1546,10 @@ const SCENE_SOURCES = [
   ]},
   { group: 'Fighting Games (FGC)', icon: 'gamepad', items: [
     { name: 'Marvel Tokon Scoreboard', path: '/tokon.html', live: 'always', desc: 'Built around the Tokon HUD — players, flags, set score, round + "Best of 3 · Game 2 of 3" top middle; event title, casters and rotating sponsors under the super meters. Set in Match ▸ Teams ▸ Marvel Tokon.' },
+    { name: 'KOF XV Scoreboard', path: '/snk/kof15.html', live: 'always', desc: 'Built around the KOF XV HUD — players, flags, set score, round + best-of in the strip above the life bars; event, casters and sponsors between the POWER gauges.' },
+    { name: 'Fatal Fury: CotW Scoreboard', path: '/snk/fatal-fury.html', live: 'always', desc: 'Built around the City of the Wolves HUD — a plate either side of the timer medallion; round, event, casters and sponsors between the REV meters.' },
+    { name: 'Samurai Shodown Scoreboard', path: '/snk/samsho.html', live: 'always', desc: 'Built around the SamSho HUD — ink-stroke plates with hanko-seal scores above the life-bar frame; round, event, casters and sponsors between the rage gauges.' },
+    { name: 'Garou: MotW Scoreboard', path: '/snk/garou.html', live: 'always', desc: 'For the 4:3 Garou picture — a player card in each side bar, nothing over the game. ?side= matches your border width.' },
     { name: 'Tekken 8 Scoreboard (Blue)', path: '/fgc/tekken8-blue/template.html', live: 'always', desc: 'FGCaster lower-third — fed by Match ▸ Teams (player names, series score, casters).' },
     { name: 'Tekken 8 Scoreboard (Red)', path: '/fgc/tekken8-red/template.html', live: 'always', desc: 'Red variant of the Tekken 8 scoreboard.' },
     { name: 'Street Fighter 6 Scoreboard', path: '/fgc/sf6/template.html', live: 'always', desc: 'SF6-styled 1v1 scoreboard — names, clan tags, series score, casters.' },
@@ -1661,6 +1665,7 @@ const SCENE_GAME_TAGS = {
   '/apex-observer.html': ['apex'], '/apex.html': ['apex'], '/tokon.html': ['marvel-tokon'],
   '/fgc/tekken8-blue/template.html': ['tekken8'], '/fgc/tekken8-red/template.html': ['tekken8'],
   '/fgc/sf6/template.html': ['sf6'], '/fgc/ggstrive/template.html': ['ggstrive'], '/fgc/2xko/template.html': ['2xko'],
+  '/snk/kof15.html': ['kof15'], '/snk/fatal-fury.html': ['fatal-fury'], '/snk/samsho.html': ['samsho'], '/snk/garou.html': ['garou'],
   '/fn-dropmap.html': ['fortnite'], '/fn-compare.html': ['fortnite'], '/fn-victory.html': ['fortnite'],
 };
 const SCENE_FEATURE_TAGS = {

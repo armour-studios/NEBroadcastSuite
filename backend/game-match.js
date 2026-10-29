@@ -37,6 +37,19 @@ const GAME_PATTERNS = [
   [/\bstreet\s*fighter\b|\bsf6\b|\bsfv\b/, 'sf6'],
   [/\bguilty\s*gear\b|\bggst\b|\bstrive\b/, 'ggstrive'],
   [/\b2xko\b|\bproject\s*l\b/, '2xko'],
+  // SNK. Each series has decades of older entries on start.gg ("The King of Fighters '98",
+  // "Samurai Shodown V Special", "Real Bout Fatal Fury"); those are other games, so the numbered
+  // ones resolve to nothing rather than to the current title's overlay. Garou first: start.gg also
+  // lists it as "Fatal Fury: Mark of the Wolves", which the bare `fatal fury` line would take.
+  [/\bgarou\b|\bmark\s*of\s*the\s*wolves\b|\bmotw\b/, 'garou'],
+  [/\bcity\s*of\s*the\s*wolves\b|\bcotw\b/, 'fatal-fury'],
+  [/\breal\s*bout\b|\bfatal\s*fury\s*(special|first\s*contact|wild\s*ambition|\d)/, null],
+  [/\bfatal\s*fury\b/, 'fatal-fury'],
+  [/\b(king\s*of\s*fighters|kof)\s*(xv|15)\b|\bkofxv\b|\bkof15\b/, 'kof15'],
+  [/\b(king\s*of\s*fighters|kof)\s*(\d|r\s*\d|(x{1,3}i{0,3}v?|maximum|neowave|sky|ex|allstar|all\s*star)\b)/, null],
+  [/\bking\s*of\s*fighters\b|\bkof\b/, 'kof15'],
+  [/\bsamurai\s*shodown\s*(\d|(i{2,3}|iv|vi?|neo\s*geo|neogeo|warriors|sen|anthology)\b)/, null],
+  [/\bsamurai\s*shodown\b|\bsamsho\b/, 'samsho'],
 
   // ── shooters / MOBAs / the rest ───────────────────────────────────────────
   [/\bcounter\s*strike\b|\bcounterstrike\b|\bcs\s*:?\s*go\b|\bcsgo\b|\bcs2\b|\bcs\b/, 'csgo'],

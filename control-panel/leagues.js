@@ -1186,7 +1186,11 @@ const LG_SUB_UNIT = {
   'honor-of-kings':{ noun: 'Games', abbr: 'Gm' },
   'bedwars':       { noun: 'Games', abbr: 'Gm' },
   'the-finals':    { noun: 'Games', abbr: 'Gm' },
-  'marvel-tokon':  { noun: 'Games', abbr: 'Gm' }
+  'marvel-tokon':  { noun: 'Games', abbr: 'Gm' },
+  'kof15':         { noun: 'Games', abbr: 'Gm' },
+  'fatal-fury':    { noun: 'Games', abbr: 'Gm' },
+  'samsho':        { noun: 'Games', abbr: 'Gm' },
+  'garou':         { noun: 'Games', abbr: 'Gm' }
 };
 // Games where the numeric For/Against "unit" score is meaningful (goals/rounds). MOBAs and BR games
 // have no simple per-game score, so their For/Against/Diff columns are hidden rather than shown as 0.

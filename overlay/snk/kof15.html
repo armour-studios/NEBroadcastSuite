@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<!--
+  snk/kof15.html — THE KING OF FIGHTERS XV scoreboard. 1v1: one player runs a team of three.
+
+  Built around KOF XV's own HUD (1920x1080, measured off the game's Steam screenshots):
+    - character portraits in the top corners (x 0-165 / 1755-1920) with the red "PLAYER 1" / blue
+      "PLAYER 2" tags beside them (x 165-320 / 1600-1755, y 10-50)
+    - the mint life bars at y 58-90 (x 165-885 / 1035-1757), guard bars under them at y 98-122
+    - the infinity / round timer in the middle, x 900-1020, from y 65 down
+    - POWER stock + MAXMODE gauges in the bottom corners (x 90-480 / 1440-1830, y 955-1075)
+
+  So the strip ABOVE the life bars, between the two PLAYER tags (x 330-1590, y 0-52), is free, and
+  so is the bottom centre between the power gauges (x 500-1420).
+
+    top     [▪▪ ORG NAME flag | 1 ]  WINNERS SEMI-FINAL  [ 0 | flag NAME ▪▪]   (x 370-1550, y 4-50)
+                                    BEST OF 5 · GAME 2 OF 5
+    ... the fight ...
+    bottom            [sponsor] [ EVENT TITLE ] [ (mic) CASTER  CASTER ]       (y 1034-1068)
+
+  The look borrows the HUD's: italic slant, navy plates with a white rim, the mint life-bar colour as
+  the accent, and the pixel-square trail the PLAYER tags carry — in each side's own colour.
+
+  Query params (frame pixels): ?top=4 · ?w=1180 board width · ?mid=360 centre section width
+                               · ?bottom=12 lifts the bottom row · plus snk-board.js's common ones.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="/fonts.css">
+  <style>
+    :root {
+      --a: #e0383e; --b: #2a7fff;
+      --mint: #3fe0b4;                       /* KOF XV's life-bar green */
+      --navy: #0d1a3a; --navy-2: #060c1f;
+      --rim: rgba(255, 255, 255, .85);
+      --h: 46px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+    body { font-family: 'Rajdhani', 'Inter', system-ui, sans-serif; text-transform: uppercase; color: #fff;
+           -webkit-font-smoothing: antialiased; }
+    .is-hidden { display: none !important; }
+
+    @keyframes drop  { from { opacity: 0; transform: translate(-50%, -14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    @keyframes rise  { from { opacity: 0; transform: translate(-50%, 14px); }  to { opacity: 1; transform: translate(-50%, 0); } }
+
+    /* ── Top board ── */
+    .sb {
+      position: absolute; top: var(--top, 4px); left: 50%; transform: translateX(-50%);
+      width: var(--w, 1180px); height: var(--h);
+      display: grid; grid-template-columns: 1fr var(--mid, 360px) 1fr; gap: 10px;
+      opacity: 0; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .55));
+    }
+    .sb.show { animation: drop .45s cubic-bezier(.2, .8, .3, 1) both; }
+    body.no-anim .sb, body.no-anim .bot { animation: none !important; opacity: 1; }
+
+    /* A player plate: slanted like the HUD's italic tags. Skewed as a whole (text included) — KOF's
+       HUD type is italic, so the lean on the letters is the look, not a side effect. */
+    .p {
+      position: relative; display: flex; align-items: stretch; min-width: 0;
+      transform: skewX(-14deg);
+      background: linear-gradient(180deg, var(--navy), var(--navy-2));
+      box-shadow: inset 0 0 0 2px var(--rim);
+    }
+    .p::after {   /* mint accent line along the bottom, like the life bar under it */
+      content: ''; position: absolute; left: 2px; right: 2px; bottom: 2px; height: 3px; background: var(--mint);
+    }
+    .p--a { --pc: var(--a); --pc-ink: var(--a-ink); --pc-lite: var(--a-lite); --pc-deep: var(--a-deep); }
+    .p--b { --pc: var(--b); --pc-ink: var(--b-ink); --pc-lite: var(--b-lite); --pc-deep: var(--b-deep); flex-direction: row-reverse; }
+
+    .pbody { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 16px 3px 22px; }
+    .p--b .pbody { flex-direction: row-reverse; padding: 0 22px 3px 16px; }
+    .name {
+      flex: 1 1 auto; min-width: 0; display: block;
+      font-size: 25px; font-weight: 700; letter-spacing: .03em; line-height: var(--h);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      text-shadow: 0 2px 0 rgba(0, 0, 0, .55);
+    }
+    .p--b .name { text-align: right; }
+    .name .pre { color: var(--mint); margin-right: .35em; }
+    .flag { flex: 0 0 auto; width: 28px; height: 20px; object-fit: cover; box-shadow: 0 0 0 1px rgba(255,255,255,.6); }
+
+    /* Score: a solid tag in the side colour, like the HUD's PLAYER 1 / PLAYER 2 boxes. */
+    .score {
+      flex: 0 0 auto; width: 58px; position: relative;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      background: linear-gradient(180deg, var(--pc-lite), var(--pc) 55%, var(--pc-deep));
+      box-shadow: inset 0 0 0 2px var(--rim);
+      color: var(--pc-ink, #fff);
+      font-size: 30px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+      text-shadow: 0 2px 0 rgba(0, 0, 0, .45);
+    }
+    .pips { display: flex; gap: 3px; }
+    .p--b .pips { flex-direction: row-reverse; }
+    .pip { width: 6px; height: 6px; background: rgba(0, 0, 0, .35); box-shadow: inset 0 0 0 1px rgba(255,255,255,.55); }
+    .pip.won { background: #fff; }
+
+    /* The pixel-square trail the PLAYER tags carry, off each plate's outer end. */
+    .px { position: absolute; top: 4px; display: grid; grid-template-columns: repeat(3, 7px); gap: 3px; }
+    .px i { width: 7px; height: 7px; background: var(--pc); box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+    .p--a .px { left: -36px; }
+    .p--b .px { right: -36px; }
+    .px i:nth-child(1), .px i:nth-child(5) { opacity: .35; }
+    .px i:nth-child(2), .px i:nth-child(6) { opacity: .6; }
+    .px i:nth-child(4), .px i:nth-child(8) { opacity: .85; }
+    .px i:nth-child(7) { opacity: .2; }
+
+    /* ── Centre: round + best-of / game ── */
+    .mid {
+      position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0;
+      transform: skewX(-14deg);
+      background: linear-gradient(180deg, #1a2b55, var(--navy-2));
+      box-shadow: inset 0 0 0 2px var(--rim);
+      padding: 0 18px;
+    }
+    .mid.is-hidden { display: flex !important; visibility: hidden; }   /* keep its grid column */
+    .mid::before { content: ''; position: absolute; left: 2px; right: 2px; top: 2px; height: 3px; background: var(--glow, var(--mint)); }
+    .logo { height: 28px; max-width: 60px; object-fit: contain; flex: 0 0 auto; }
+    .mtxt { min-width: 0; display: flex; flex-direction: column; align-items: center; line-height: 1; }
+    #round, #match { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #round { font-size: 19px; font-weight: 700; letter-spacing: .06em; }
+    #match { margin-top: 3px; font-size: 13px; font-weight: 600; letter-spacing: .14em; color: var(--mint); }
+    #round:empty, #match:empty { display: none; }
+    #round:empty + #match { margin-top: 0; font-size: 19px; color: #fff; }
+
+    /* ── Bottom: between the two POWER gauges ── */
+    .bot {
+      position: absolute; left: 50%; bottom: var(--bottom, 12px); transform: translateX(-50%);
+      height: 34px; max-width: 900px;
+      display: flex; align-items: stretch; gap: 8px; opacity: 0;
+    }
+    body.live .bot { animation: rise .45s cubic-bezier(.2, .8, .3, 1) .15s both; }
+    .seg {
+      display: flex; align-items: center; gap: 10px; padding: 0 18px; min-width: 0;
+      transform: skewX(-14deg);
+      background: linear-gradient(180deg, var(--navy), var(--navy-2));
+      box-shadow: inset 0 0 0 2px var(--rim), 0 6px 14px rgba(0,0,0,.5);
+      font-size: 17px; font-weight: 700; letter-spacing: .1em; white-space: nowrap;
+    }
+    .seg--ev { border-bottom: 3px solid var(--mint); }
+    #event { display: block; max-width: 520px; overflow: hidden; text-overflow: ellipsis; }
+    .mic { width: 16px; height: 16px; fill: var(--mint); flex: 0 0 auto; }
+    .csep { width: 1px; height: 14px; background: rgba(255,255,255,.3); }
+    #spon { position: relative; width: 110px; padding: 0; }
+    .spage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .6s ease; }
+    .spage.on { opacity: 1; }
+    .spage img { height: 22px; max-width: 86px; object-fit: contain; transform: skewX(14deg); }
+  </style>
+</head>
+<body>
+  <div class="sb" id="sb">
+    <div class="p p--a">
+      <div class="px"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="pbody">
+        <div class="name" id="nameA">PLAYER 1</div>
+        <img class="flag is-hidden" id="flagA" alt="">
+      </div>
+      <div class="score"><span id="scoreA">0</span><span class="pips" id="pipsA"></span></div>
+    </div>
+
+    <div class="mid" id="mid">
+      <img class="logo is-hidden" id="logo" alt="">
+      <div class="mtxt"><span id="round"></span><span id="match"></span></div>
+    </div>
+
+    <div class="p p--b">
+      <div class="px"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="pbody">
+        <div class="name" id="nameB">PLAYER 2</div>
+        <img class="flag is-hidden" id="flagB" alt="">
+      </div>
+      <div class="score"><span id="scoreB">0</span><span class="pips" id="pipsB"></span></div>
+    </div>
+  </div>
+
+  <div class="bot">
+    <div class="seg is-hidden" id="spon"></div>
+    <div class="seg seg--ev is-hidden" id="eventBox"><span id="event" data-fit-min="12"></span></div>
+    <div class="seg is-hidden" id="castBox"><div class="seg-in" id="casters" style="display:flex;align-items:center;gap:10px"></div></div>
+  </div>
+
+  <script src="/scene-base.js"></script>
+  <script src="/caster-rail.js"></script>
+  <script src="/snk/snk-board.js"></script>
+  <script>
+    SnkBoard.start({
+      scene: 'snk-kof15',
+      colors: { a: '#e0383e', b: '#2a7fff' }, glow: '#3fe0b4',
+      layout: {
+        top: ['--top', 4, 0, 400], w: ['--w', 1180, 900, 1700], mid: ['--mid', 360, 200, 700],
+        bottom: ['--bottom', 12, 0, 400]
+      }
+    });
+  </script>
+</body>
+</html>

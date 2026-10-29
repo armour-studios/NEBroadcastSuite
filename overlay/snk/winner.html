@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  snk/winner.html: full-screen WINNER card: the winner's character, name, set score and who they beat.
+  Themed per SNK title from the active game (City of the Wolves, KOF XV, Samurai Shodown) with the
+  game's official logo. All data and params are documented in snk-scene.js.
+-->
+<head>
+  <meta charset="UTF-8">
+  <title>NE Broadcast Suite: SNK Winner</title>
+  <link rel="stylesheet" href="/snk/snk-scene.css">
+</head>
+<body>
+  <div id="s">
+    <div id="bgimg"></div><div id="bgfx"></div><div id="wash"></div>
+    <div class="wchar" id="wchar"></div>
+    <img class="wlogo" alt="">
+    <div class="wbox"><div class="wlabel" id="wlabel"></div><div class="wname" id="wname"></div><div class="score" id="score"></div><div class="wsub" id="wsub"></div></div>
+    <div class="foot" id="foot"></div>
+  </div>
+  <script src="/scene-base.js"></script>
+  <script src="/caster-rail.js"></script>
+  <script src="/snk/snk-chars.js"></script>
+  <script src="/snk/snk-scene.js"></script>
+  <script>SnkScene.start('winner', 'snk-winner');</script>
+</body>
+</html>

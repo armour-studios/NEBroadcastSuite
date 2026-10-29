@@ -442,6 +442,12 @@ const OVERLAY_LAYOUTS = {
     { id: 'fgc-2xko',     name: '2XKO Scoreboard (tag)', path: '/fgc/2xko/template.html' },
     { id: 'fgc-default',  name: 'Generic FGC Scoreboard', path: '/fgc/default/template.html' }
   ],
+  // SNK fighters — each has its own board built around that game's HUD (overlay/snk/<game>.html);
+  // the generic FGC scoreboards stay available.
+  'kof15':      [ { id: 'snk-kof15', name: 'KOF XV Scoreboard', path: '/snk/kof15.html' }, { id: 'fgc-default', name: 'Generic FGC Scoreboard', path: '/fgc/default/template.html' }, { id: 'fgc-default-img', name: 'FGC Scoreboard (image)', path: '/fgc/default-img/template.html' }, { id: 'snk-versus', name: 'SNK Versus', path: '/snk/versus.html' }, { id: 'snk-winner', name: 'SNK Winner', path: '/snk/winner.html' }, { id: 'snk-cams', name: 'SNK Player Cams', path: '/snk/player-cams.html' }, { id: 'snk-break', name: 'SNK Break', path: '/snk/break.html' } ],
+  'fatal-fury': [ { id: 'snk-fatal-fury', name: 'Fatal Fury: CotW Scoreboard', path: '/snk/fatal-fury.html' }, { id: 'fgc-default', name: 'Generic FGC Scoreboard', path: '/fgc/default/template.html' }, { id: 'fgc-default-img', name: 'FGC Scoreboard (image)', path: '/fgc/default-img/template.html' }, { id: 'snk-versus', name: 'SNK Versus', path: '/snk/versus.html' }, { id: 'snk-winner', name: 'SNK Winner', path: '/snk/winner.html' }, { id: 'snk-cams', name: 'SNK Player Cams', path: '/snk/player-cams.html' }, { id: 'snk-break', name: 'SNK Break', path: '/snk/break.html' } ],
+  'samsho':     [ { id: 'snk-samsho', name: 'Samurai Shodown Scoreboard', path: '/snk/samsho.html' }, { id: 'fgc-default', name: 'Generic FGC Scoreboard', path: '/fgc/default/template.html' }, { id: 'fgc-default-img', name: 'FGC Scoreboard (image)', path: '/fgc/default-img/template.html' }, { id: 'snk-versus', name: 'SNK Versus', path: '/snk/versus.html' }, { id: 'snk-winner', name: 'SNK Winner', path: '/snk/winner.html' }, { id: 'snk-cams', name: 'SNK Player Cams', path: '/snk/player-cams.html' }, { id: 'snk-break', name: 'SNK Break', path: '/snk/break.html' } ],
+  'garou':      [ { id: 'snk-garou', name: 'Garou: MotW Scoreboard', path: '/snk/garou.html' }, { id: 'fgc-default', name: 'Generic FGC Scoreboard', path: '/fgc/default/template.html' }, { id: 'fgc-default-img', name: 'FGC Scoreboard (image)', path: '/fgc/default-img/template.html' } ],
   // Marvel Tokon — its own board, shaped around the game's top HUD (overlay/tokon.html); the
   // generic FGC scoreboards stay available.
   'marvel-tokon': [
@@ -506,6 +512,14 @@ const GAMES = {
   '2xko':          { id: '2xko',          name: '2XKO',          overlay: '/fgc/2xko/template.html',          format: '1v1', teamLabels: { a: 'Player 1', b: 'Player 2' }, rosterSize: 2, logo: 'games/2xko.svg',     features: ['bracket', 'fgc', 'tag'], themes: [] },
   // Marvel Tokon: Fighting Souls — 4v4 tag fighter, but competitive is one player per side.
   'marvel-tokon':  { id: 'marvel-tokon',  name: 'Marvel Tokon',  overlay: '/tokon.html',                      format: '1v1', teamLabels: { a: 'Player 1', b: 'Player 2' }, rosterSize: 1, logo: 'games/marveltokon.svg', features: ['bracket', 'fgc', 'tag'], themes: [] },
+  // SNK's competitive fighters (SNK World Championship / EVO). All 1v1: KOF XV is 3v3 by
+  // character, but one player runs all three. `startggId` = start.gg's videogame id, which
+  // scripts/download-startgg-game-art.js pulls `cover` (box art) from. Covers are not logos:
+  // every logo spot forces the mark white, so `logo` stays a transparent SVG.
+  'kof15':         { id: 'kof15',         name: 'The King of Fighters XV', overlay: '/snk/kof15.html', format: '1v1', teamLabels: { a: 'Player 1', b: 'Player 2' }, rosterSize: 1, logo: 'games/kofxv.svg',     cover: 'games/covers/kof15.jpg',      startggId: 36963, features: ['bracket', 'fgc'], themes: [] },
+  'fatal-fury':    { id: 'fatal-fury',    name: 'Fatal Fury: City of the Wolves', overlay: '/snk/fatal-fury.html', format: '1v1', teamLabels: { a: 'Player 1', b: 'Player 2' }, rosterSize: 1, logo: 'games/fatalfury.svg', cover: 'games/covers/fatal-fury.jpg', startggId: 73221, features: ['bracket', 'fgc'], themes: [] },
+  'samsho':        { id: 'samsho',        name: 'Samurai Shodown', overlay: '/snk/samsho.html',     format: '1v1', teamLabels: { a: 'Player 1', b: 'Player 2' }, rosterSize: 1, logo: 'games/samsho.svg',    cover: 'games/covers/samsho.png',     startggId: 3568,  features: ['bracket', 'fgc'], themes: [] },
+  'garou':         { id: 'garou',         name: 'Garou: Mark of the Wolves', overlay: '/snk/garou.html', format: '1v1', teamLabels: { a: 'Player 1', b: 'Player 2' }, rosterSize: 1, logo: 'games/garou.svg',     cover: 'games/covers/garou.png',      startggId: 10838, features: ['bracket', 'fgc'], themes: [] },
   'the-finals':    { id: 'the-finals',    name: 'The Finals',    overlay: '/the-finals.html', format: 'team3', teamLabels: { a: 'Team A', b: 'Team B' },   rosterSize: 3, logo: 'games/thefinals.svg',     features: ['observer'],                     themes: [] },
   'eafc':          { id: 'eafc',          name: 'EA Sports FC',  overlay: '',           format: '1v1',   teamLabels: { a: 'Home', b: 'Away' },             rosterSize: 1, logo: 'games/eafc.svg',          features: [],                       themes: [] },
   'mobile-legends':{ id: 'mobile-legends',name: 'Mobile Legends', overlay: '',          format: 'team5', teamLabels: { a: 'Blue', b: 'Red' },              rosterSize: 5, logo: 'games/mobilelegends.svg', features: ['draft'],                themes: [] },
@@ -3288,6 +3302,10 @@ const GAME_DEFAULT_COLORS = {
   'honor-of-kings':{ a: '#2a7fff', b: '#e0383e' },
   'the-finals':    { a: '#e0383e', b: '#f2c230' },   // THE FINALS red / gold
   'marvel-tokon':  { a: '#e0383e', b: '#2a7fff' },
+  'kof15':         { a: '#e0383e', b: '#2a7fff' },   // SNK player-1 red / player-2 blue
+  'fatal-fury':    { a: '#e0383e', b: '#2a7fff' },
+  'samsho':        { a: '#e0383e', b: '#2a7fff' },
+  'garou':         { a: '#e0383e', b: '#2a7fff' },
   'brawlhalla':    { a: '#f24b3a', b: '#2f7de1' }    // Brawlhalla's own player-1 red / player-2 blue
 };
 const gameDefaultColors = (id) => GAME_DEFAULT_COLORS[id] || { a: '#055fdb', b: '#e97139' };

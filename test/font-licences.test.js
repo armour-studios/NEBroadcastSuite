@@ -15,6 +15,11 @@ const ALLOWED = {
   'montserrat-500.woff2': 'OFL', 'montserrat-700.woff2': 'OFL', 'montserrat-800.woff2': 'OFL',
   'black-ops-one-400.woff2': 'OFL',   // Black Ops One, James Grieshaber (Google Fonts)
   'rajdhani-400.woff2': 'OFL', 'rajdhani-500.woff2': 'OFL', 'rajdhani-600.woff2': 'OFL', 'rajdhani-700.woff2': 'OFL',
+  // SNK overlays (Google Fonts): Barlow Condensed, Chakra Petch, Cinzel, Teko
+  'barlow-condensed-600.woff2': 'OFL', 'barlow-condensed-700.woff2': 'OFL', 'barlow-condensed-700i.woff2': 'OFL',
+  'chakra-petch-600i.woff2': 'OFL', 'chakra-petch-700i.woff2': 'OFL',
+  'cinzel-700.woff2': 'OFL', 'cinzel-900.woff2': 'OFL',
+  'teko-500.woff2': 'OFL', 'teko-600.woff2': 'OFL', 'teko-700.woff2': 'OFL',
 };
 const FA = /^fa-(brands-400|regular-400|solid-900|v4compatibility)\.(woff2|ttf)$/;   // Font Awesome Free: OFL fonts
 

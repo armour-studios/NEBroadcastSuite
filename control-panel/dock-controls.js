@@ -69,7 +69,7 @@
       !!(s.ai && s.ai.shield), (s.director || {}).enabled !== false,
       flowList(s).map((f) => f.id + ':' + f.name).join('|'),
       osEditing, osChosen().join(','), osAll().map((x) => x.key + (osOn(x, s) ? '+' : '-')).join(','),
-      btCurrentTitle(b),
+      btCurrentTitle(b), btTitleOnly(b), btThen(b), btThenOptions().map((o) => o[0]).join('|'), btUntilHint(),
       ['blue', 'orange'].map((sd) => { const i = document.getElementById('preview-logo-' + sd); return i ? i.src + (i.classList.contains('game-logo-white') ? '!' : '') : ''; }).join('|'),
     ]);
   }
@@ -118,12 +118,24 @@
     const sel = document.getElementById('ptp-break-title');
     return sel ? sel.value : (b.title || '');
   }
+  // Title only, When it ends and Back at: read from the popover's own controls, so both agree.
+  function btTitleOnly(b) { const c = document.getElementById('ptp-title-only'); return c ? c.checked : !!b.titleOnly; }
+  function btThenOptions() {
+    const sel = document.getElementById('ptp-break-thenscene');
+    return sel ? Array.from(sel.options).map((o) => [o.value, o.textContent]) : [['', 'Stay on break']];
+  }
+  function btThen(b) { const sel = document.getElementById('ptp-break-thenscene'); return sel ? sel.value : (b.thenScene || ''); }
+  function btUntilHint() { const h = document.getElementById('ptp-until-hint'); return h ? [h.textContent, h.style.color] : ['', '']; }
+  let btUntil = '';   // what's typed in the dock's "Back at" box, kept across repaints
 
   function render() {
     const el = root(); if (!el) return;
     const s = S();
     const nextSig = computeSig(s);
     if (nextSig === sig) { tick(); return; }
+    // Never repaint under someone typing in the dock (the Back at box); it catches up on blur.
+    const fa = document.activeElement;
+    if (fa && fa.tagName === 'INPUT' && el.contains(fa)) { tick(); return; }
     sig = nextSig;
     const tb = (s.teams && s.teams.blue) || {}, to = (s.teams && s.teams.orange) || {};
     const ser = s.series || {};
@@ -144,6 +156,8 @@
     const osList = osAll();
     const osShown = chosen.map((k) => osList.find((x) => x.key === k)).filter(Boolean);
     const curTitle = btCurrentTitle(b);
+    const curThen = btThen(b);
+    const [untilHint, untilHintColor] = btUntilHint();
 
     el.innerHTML = `
       <section class="dkc-card dkc-match">
@@ -181,11 +195,24 @@
         <div class="dkc-row dkc-bt-nudge">
           ${BT_NUDGE.map((n, i) => (i === 3 ? '<span class="dkc-bt-mid" aria-hidden="true"></span>' : '') + `<button type="button" class="dkc-bt-adj${n < 0 ? ' is-neg' : ''}" data-act="bt-adj" data-n="${n}">${btLabel(n)}</button>`).join('')}
         </div>
-        <div class="dkc-row">
+        <div class="dkc-row dkc-bt-title">
           <select class="dkc-select" data-act="bt-title" title="Title shown above the countdown">
             ${btTitleOptions().map(([v, l]) => `<option value="${esc(v)}"${v === curTitle ? ' selected' : ''}>${esc(l)}</option>`).join('')}
           </select>
+          <label class="dkc-check" title="Draw the title on its own, with no clock next to it. The timer keeps running.">
+            <input type="checkbox" data-act="bt-titleonly"${btTitleOnly(b) ? ' checked' : ''}> Title only</label>
         </div>
+        <span class="dkc-lbl">When it ends</span>
+        <div class="dkc-row">
+          <select class="dkc-select" data-act="bt-then" title="Cut to this OBS scene when the countdown reaches 0">
+            ${btThenOptions().map(([v, l]) => `<option value="${esc(v)}"${v === curThen ? ' selected' : ''}>${esc(l)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="dkc-row dkc-bt-until">
+          <input type="text" class="dkc-input" data-act="bt-until" placeholder="Back at 23:00" value="${esc(btUntil)}" aria-label="Count down to a time">
+          <button type="button" class="dkc-btn" data-act="bt-untilgo" title="Count down to this time today (or tomorrow if it has passed)">To time</button>
+        </div>
+        ${untilHint ? `<p class="dkc-empty"${untilHintColor ? ` style="color:${esc(untilHintColor)}"` : ''}>${esc(untilHint)}</p>` : ''}
         <div class="dkc-row">
           <button type="button" class="dkc-btn dkc-bt-transport" data-act="bt-toggle" id="dkc-bt-toggle">Start</button>
           <button type="button" class="dkc-btn" data-act="bt-reset" title="Back to the last length you set">Reset</button>
@@ -291,6 +318,7 @@
       if (real) real.click();
       else { const t0 = T(); tx('set_break', { visible: true, seconds: (t0 && t0.secs) || 300, title: btCurrentTitle(s.breakScreen || {}) }); }
     }
+    else if (act === 'bt-untilgo') btUntilGo();
     else if (act === 'bt-hide') { const real = document.getElementById('ptp-hide'); if (real) real.click(); else tx('set_break', { visible: false }); }
     // On screen: the switches are whatever the producer picked from the On Air list.
     else if (act.startsWith('os:')) {
@@ -334,13 +362,36 @@
     setTimeout(render, 250);
   });
 
-  // The break title select mirrors the popover's; changing it here changes it there (which sends it).
+  // Back at: hand the time to the popover's box and press its To time (that sends it and fills the hint).
+  function btUntilGo() {
+    const real = document.getElementById('ptp-until'), go = document.getElementById('ptp-untilbtn');
+    if (real && go) { real.value = btUntil; go.click(); }
+    else if (btUntil) tx('set_break', { until: btUntil.trim() });
+    const fa = document.activeElement; if (fa && fa.blur && fa.closest && fa.closest('#dock-controls')) fa.blur();
+    sig = ''; setTimeout(render, 50);
+  }
+  document.addEventListener('input', (e) => {
+    const t = e.target.closest && e.target.closest('#dock-controls [data-act="bt-until"]');
+    if (t) btUntil = t.value;
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.closest && e.target.closest('#dock-controls [data-act="bt-until"]')) { e.preventDefault(); btUntilGo(); }
+  });
+  document.addEventListener('focusout', (e) => {
+    if (e.target.closest && e.target.closest('#dock-controls [data-act="bt-until"]')) setTimeout(render, 0);
+  });
+
+  // The break title, Title only and When it ends mirror the popover's controls; changing one here
+  // changes it there, and the popover's own listener sends it.
+  const MIRROR = { 'bt-title': ['ptp-break-title', 'title'], 'bt-then': ['ptp-break-thenscene', 'thenScene'], 'bt-titleonly': ['ptp-title-only', 'titleOnly'] };
   document.addEventListener('change', (e) => {
-    const sel = e.target.closest && e.target.closest('#dock-controls [data-act="bt-title"]');
-    if (!sel) return;
-    const real = document.getElementById('ptp-break-title');
-    if (real) { real.value = sel.value; real.dispatchEvent(new Event('change', { bubbles: true })); }
-    else tx('set_break', { title: sel.value });
+    const c = e.target.closest && e.target.closest('#dock-controls [data-act]');
+    const m = c && MIRROR[c.dataset.act];
+    if (!m) return;
+    const isBox = c.type === 'checkbox';
+    const real = document.getElementById(m[0]);
+    if (real) { if (isBox) real.checked = c.checked; else real.value = c.value; real.dispatchEvent(new Event('change', { bubbles: true })); }
+    else tx('set_break', { [m[1]]: isBox ? c.checked : c.value });
   });
 
   window._dockControlsRender = render;

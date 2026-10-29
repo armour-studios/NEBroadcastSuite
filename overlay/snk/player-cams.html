@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  snk/player-cams.html: both player cams side by side (player camUrl or ?camA= / ?camB=), clean placeholders when a feed is missing.
+  Themed per SNK title from the active game (City of the Wolves, KOF XV, Samurai Shodown) with the
+  game's official logo. All data and params are documented in snk-scene.js.
+-->
+<head>
+  <meta charset="UTF-8">
+  <title>NE Broadcast Suite: SNK Player Cams</title>
+  <link rel="stylesheet" href="/snk/snk-scene.css">
+</head>
+<body>
+  <div id="s">
+    <div id="bgimg"></div><div id="bgfx"></div><div id="wash"></div>
+    <img class="glogo" alt="" style="height:120px;top:50px">
+    <div class="cam l" id="camA"><div class="live"><i></i><span class="lbl-cam"></span></div><div class="ph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/></svg><span class="lbl-feed"></span></div></div>
+    <div class="cam r" id="camB"><div class="live"><i></i><span class="lbl-cam"></span></div><div class="ph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/></svg><span class="lbl-feed"></span></div></div>
+    <div class="minivs">VS</div>
+    <div class="cplate l"><div class="tagrow" id="ctagA"></div><div class="meta" id="cmetaA"></div></div>
+    <div class="cplate r"><div class="meta" id="cmetaB"></div><div class="tagrow" id="ctagB"></div></div>
+    <div class="round" style="bottom:130px"><div class="chip" id="chip"></div></div>
+    <div class="foot" id="foot"></div>
+  </div>
+  <script src="/scene-base.js"></script>
+  <script src="/caster-rail.js"></script>
+  <script src="/snk/snk-chars.js"></script>
+  <script src="/snk/snk-scene.js"></script>
+  <script>SnkScene.start('cams', 'snk-cams');</script>
+</body>
+</html>

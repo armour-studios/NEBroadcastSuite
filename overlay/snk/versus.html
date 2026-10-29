@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  snk/versus.html: full-screen VERSUS card: both players, character art, set info.
+  Themed per SNK title from the active game (City of the Wolves, KOF XV, Samurai Shodown) with the
+  game's official logo. All data and params are documented in snk-scene.js.
+-->
+<head>
+  <meta charset="UTF-8">
+  <title>NE Broadcast Suite: SNK Versus</title>
+  <link rel="stylesheet" href="/snk/snk-scene.css">
+</head>
+<body>
+  <div id="s">
+    <div id="bgimg"></div><div id="bgfx"></div><div id="wash"></div>
+    <div class="cbox l" id="charA"></div>
+    <div class="cbox r" id="charB"></div>
+    <img class="glogo" alt="">
+    <div class="vs">VS</div>
+    <div class="plate l"><div class="bar"></div><div class="edge"></div><div class="in"><div class="tagrow" id="tagA"></div><div class="meta" id="metaA"></div></div></div>
+    <div class="plate r"><div class="bar"></div><div class="edge"></div><div class="in"><div class="tagrow" id="tagB"></div><div class="meta" id="metaB"></div></div></div>
+    <div class="round"><div class="chip" id="chip"></div><div class="bo" id="bo"></div></div>
+    <div class="foot" id="foot"></div>
+  </div>
+  <script src="/scene-base.js"></script>
+  <script src="/caster-rail.js"></script>
+  <script src="/snk/snk-chars.js"></script>
+  <script src="/snk/snk-scene.js"></script>
+  <script>SnkScene.start('versus', 'snk-versus');</script>
+</body>
+</html>

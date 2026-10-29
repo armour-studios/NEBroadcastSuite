@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<!--
+  snk/fatal-fury.html — FATAL FURY: City of the Wolves scoreboard. 1v1.
+
+  Built around CotW's own HUD (1920x1080, measured off the HUD diagram in SNK's web manual):
+    - character portraits in the top corners, with the red "PLAYER 1" / blue "PLAYER 2" tags beside
+      them (x 230-365 / 1555-1690, y 25-55)
+    - the health bars (with the S.P.G. zone) at y 60-98, guard gauges under them at y 110-128
+    - the round-timer MEDALLION dead centre, x 905-1013, running right up to the top edge
+    - the REV meters + S.P.G. stars in the bottom corners (x 96-460 / 1557-1835, y 875-1045)
+
+  The medallion splits the top in two, so the board does too: one plate either side of it, above
+  the health bars (y 4-50). The round, the event and the casters go to the bottom centre between
+  the REV meters, which is the only other clear stretch.
+
+    top      [ ORG NAME  flag (1) ]   (56)   [ (0) flag  NAME ]
+    ... the fight ...
+    bottom              WINNERS SEMI-FINAL · BEST OF 5 · GAME 2 OF 5
+                   [sponsor] [ EVENT TITLE ] [ (mic) CASTER  CASTER ]
+
+  The look borrows CotW's: charcoal slabs with a halftone-dot wash, the gold of the S.P.G. marker and
+  the timer ring as trim, cut corners, and score medallions ringed like the timer.
+
+  Query params (frame pixels): ?top=4 · ?pw=470 plate width · ?inner=82 centre line to each plate's inner end
+                               (clears the timer)
+                               · ?bottom=14 lifts the bottom stack · plus snk-board.js's common ones.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="/fonts.css">
+  <style>
+    :root {
+      --a: #e0383e; --b: #2a7fff;
+      --gold: #f5c400; --gold-2: #c98a00;
+      --coal: #17181d; --coal-2: #08090c;
+      --h: 46px;
+      /* halftone dots — CotW's comic-print texture */
+      --dots: radial-gradient(rgba(255,255,255,.09) 1.2px, transparent 1.6px) 0 0 / 7px 7px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+    body { font-family: 'Montserrat', 'Inter', system-ui, sans-serif; text-transform: uppercase; color: #fff;
+           -webkit-font-smoothing: antialiased; }
+    .is-hidden { display: none !important; }
+
+    @keyframes in-l { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+    @keyframes in-r { from { opacity: 0; transform: translateX(24px); }  to { opacity: 1; transform: none; } }
+    @keyframes rise { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    body.no-anim * { animation: none !important; }
+    body.no-anim .p, body.no-anim .bot { opacity: 1; }
+
+    /* ── Top: one plate either side of the timer medallion ── */
+    .p {
+      position: absolute; top: var(--top, 4px); width: var(--pw, 470px); height: var(--h);
+      display: flex; align-items: center; opacity: 0;
+      filter: drop-shadow(0 6px 12px rgba(0,0,0,.55));
+    }
+    /* Each plate's inner end sits --inner off the centre line, clear of the timer medallion. Plain
+       margins rather than calc() through var(), which older OBS browser sources get wrong. */
+    .p--a { right: 50%; margin-right: var(--inner, 82px); flex-direction: row;
+            --pc: var(--a); --pc-ink: var(--a-ink); --pc-lite: var(--a-lite); --pc-deep: var(--a-deep); }
+    .p--b { left: 50%; margin-left: var(--inner, 82px); flex-direction: row-reverse;
+            --pc: var(--b); --pc-ink: var(--b-ink); --pc-lite: var(--b-lite); --pc-deep: var(--b-deep); }
+    #sb.show .p--a { animation: in-l .45s cubic-bezier(.2,.8,.3,1) both; }
+    #sb.show .p--b { animation: in-r .45s cubic-bezier(.2,.8,.3,1) both; }
+
+    /* The slab: cut corners (outer-top / inner-bottom), gold rim, the side colour as a thick outer
+       edge like the HUD's PLAYER tags. */
+    .slab {
+      position: relative; flex: 1 1 auto; min-width: 0; height: 100%;
+      display: flex; align-items: center; gap: 10px;
+      background: var(--dots), linear-gradient(180deg, var(--coal), var(--coal-2));
+    }
+    .p--a .slab { clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px); padding: 0 46px 0 22px;
+                  box-shadow: inset 6px 0 0 var(--pc), inset 0 -2px 0 var(--gold); }
+    .p--b .slab { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); padding: 0 22px 0 46px;
+                  flex-direction: row-reverse;
+                  box-shadow: inset -6px 0 0 var(--pc), inset 0 -2px 0 var(--gold); }
+    .name {
+      flex: 1 1 auto; min-width: 0; display: block;
+      font-size: 22px; font-weight: 800; letter-spacing: .02em; line-height: var(--h);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      text-shadow: 0 2px 0 #000;
+    }
+    .p--b .name { text-align: right; }
+    .name .pre { color: var(--gold); margin-right: .35em; }
+    .flag { flex: 0 0 auto; width: 28px; height: 20px; object-fit: cover; box-shadow: 0 0 0 1px rgba(0,0,0,.6); }
+
+    /* Score medallion: ringed in gold like the round timer, the side colour inside. It overlaps the
+       slab's inner end so the plate reads as one piece. */
+    .med {
+      position: relative; z-index: 2; flex: 0 0 auto; width: 52px; height: 52px; border-radius: 50%;
+      margin-top: 2px;
+      background: conic-gradient(from 200deg, #fff1a8, var(--gold), var(--gold-2), #fff1a8, var(--gold), var(--gold-2), #fff1a8);
+      box-shadow: 0 4px 10px rgba(0,0,0,.6);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .p--a .med { margin-left: -34px; }
+    .p--b .med { margin-right: -34px; }
+    .med-in {
+      width: 43px; height: 43px; border-radius: 50%;
+      background: radial-gradient(circle at 50% 35%, var(--pc-lite), var(--pc) 55%, var(--pc-deep));
+      box-shadow: inset 0 0 0 2px rgba(0,0,0,.45);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+      color: var(--pc-ink, #fff); font-size: 24px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
+      text-shadow: 0 2px 0 rgba(0,0,0,.5);
+    }
+    .pips { display: flex; gap: 3px; }
+    .pip { width: 5px; height: 5px; border-radius: 50%; background: rgba(0,0,0,.4); box-shadow: inset 0 0 0 1px rgba(255,255,255,.5); }
+    .pip.won { background: var(--gold); box-shadow: 0 0 4px var(--gold); }
+
+    /* ── Bottom centre, between the REV meters ── */
+    .bot {
+      position: absolute; left: 50%; bottom: var(--bottom, 14px); transform: translateX(-50%);
+      display: flex; flex-direction: column; align-items: center; gap: 6px; opacity: 0;
+      filter: drop-shadow(0 6px 12px rgba(0,0,0,.55));
+    }
+    body.live .bot { animation: rise .45s cubic-bezier(.2,.8,.3,1) .15s both; }
+    .info {
+      display: flex; align-items: center; gap: 10px; height: 26px; padding: 0 20px;
+      background: linear-gradient(90deg, var(--gold-2), var(--gold) 20%, var(--gold) 80%, var(--gold-2));
+      clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 100%, 0 100%);
+      color: #111; font-size: 14px; font-weight: 800; letter-spacing: .12em; white-space: nowrap;
+    }
+    .logo { height: 18px; max-width: 50px; object-fit: contain; }
+    #round:empty, #match:empty { display: none; }
+    #round:not(:empty) + #match:not(:empty)::before { content: '·'; margin-right: 10px; }
+    .row { display: flex; align-items: stretch; gap: 8px; height: 36px; }
+    .seg {
+      display: flex; align-items: center; gap: 10px; padding: 0 20px; min-width: 0;
+      background: var(--dots), linear-gradient(180deg, var(--coal), var(--coal-2));
+      box-shadow: inset 0 0 0 1px rgba(245,196,0,.55);
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+      font-size: 16px; font-weight: 800; letter-spacing: .1em; white-space: nowrap;
+    }
+    .seg--ev { box-shadow: inset 0 0 0 1px rgba(245,196,0,.55), inset 0 -3px 0 var(--gold); }
+    #event { display: block; max-width: 540px; overflow: hidden; text-overflow: ellipsis; }
+    #casters { display: flex; align-items: center; gap: 10px; }
+    .mic { width: 16px; height: 16px; fill: var(--gold); flex: 0 0 auto; }
+    .csep { width: 1px; height: 14px; background: rgba(255,255,255,.3); }
+    #spon { position: relative; width: 110px; padding: 0; }
+    .spage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .6s ease; }
+    .spage.on { opacity: 1; }
+    .spage img { height: 22px; max-width: 84px; object-fit: contain; }
+  </style>
+</head>
+<body>
+  <div id="sb">
+    <div class="p p--a">
+      <div class="slab">
+        <div class="name" id="nameA">PLAYER 1</div>
+        <img class="flag is-hidden" id="flagA" alt="">
+      </div>
+      <div class="med"><div class="med-in"><span id="scoreA">0</span><span class="pips" id="pipsA"></span></div></div>
+    </div>
+    <div class="p p--b">
+      <div class="slab">
+        <div class="name" id="nameB">PLAYER 2</div>
+        <img class="flag is-hidden" id="flagB" alt="">
+      </div>
+      <div class="med"><div class="med-in"><span id="scoreB">0</span><span class="pips" id="pipsB"></span></div></div>
+    </div>
+  </div>
+
+  <div class="bot">
+    <div class="info" id="mid"><img class="logo is-hidden" id="logo" alt=""><span id="round"></span><span id="match"></span></div>
+    <div class="row">
+      <div class="seg is-hidden" id="spon"></div>
+      <div class="seg seg--ev is-hidden" id="eventBox"><span id="event" data-fit-min="12"></span></div>
+      <div class="seg is-hidden" id="castBox"><div id="casters"></div></div>
+    </div>
+  </div>
+
+  <script src="/scene-base.js"></script>
+  <script src="/caster-rail.js"></script>
+  <script src="/snk/snk-board.js"></script>
+  <script>
+    SnkBoard.start({
+      scene: 'snk-fatal-fury',
+      colors: { a: '#e0383e', b: '#2a7fff' }, glow: '#f5c400',
+      layout: {
+        top: ['--top', 4, 0, 400], pw: ['--pw', 470, 300, 800], inner: ['--inner', 82, 40, 400],
+        bottom: ['--bottom', 14, 0, 400]
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,133 @@
+/*
+  snk-scene.css — shared look for the SNK full-screen scenes (versus / winner / player cams / break).
+  Game theme values (colours, fonts, background) are set as custom properties by snk-scene.js from
+  the active game; nothing here is game-specific. No color-mix() (OBS's CEF), rgba() tints only.
+*/
+@import url('/snk/fonts/snk-fonts.css');
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+body.no-bg #bgimg, body.no-bg #bgfx, body.no-bg #wash { display: none; }
+
+#s { position: relative; width: 1920px; height: 1080px; overflow: hidden; color: #fff;
+  font-family: 'Barlow Condensed', var(--jp), sans-serif; opacity: 0; transition: opacity .5s ease; }
+body.live #s { opacity: 1; }
+body.no-anim #s { transition: none; }
+.is-hidden { display: none !important; }
+
+/* ── Background ─────────────────────────────────────────────────────────── */
+#bgimg { position: absolute; left: -40px; top: -40px; right: -40px; bottom: -40px; background-size: cover; background-position: center; }
+#bgfx, #wash { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+
+/* ── Characters ─────────────────────────────────────────────────────────── */
+.cbox { position: absolute; bottom: -40px; width: 860px; height: 1060px; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; }
+.cbox.l { left: -40px; }
+.cbox.r { right: -40px; }
+.cbox img { max-width: 100%; max-height: 100%; display: block; filter: drop-shadow(0 0 40px rgba(0,0,0,.6)); }
+.cbox img.flip { transform: scaleX(-1); }
+body.no-chars .cbox, body.no-chars .wchar { display: none; }
+
+/* ── Game logo + VS ─────────────────────────────────────────────────────── */
+.glogo { position: absolute; left: 50%; top: 44px; transform: translateX(-50%); height: var(--logoh); width: auto; filter: drop-shadow(0 6px 24px rgba(0,0,0,.7)); }
+.vs { position: absolute; left: 50%; top: var(--vsy); transform: translate(-50%, -50%); font-family: var(--vsfont); font-weight: 700; font-size: var(--vssize);
+  line-height: .8; letter-spacing: -.02em; font-style: var(--vsstyle);
+  background: var(--vsfill); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 30px var(--glow)) drop-shadow(0 8px 0 rgba(0,0,0,.55)); }
+
+/* ── Name plates ────────────────────────────────────────────────────────── */
+.plate { position: absolute; bottom: 150px; width: 760px; height: 190px; }
+.plate.l { left: 0; }
+.plate.r { right: 0; }
+.plate .bar { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: var(--plate); clip-path: polygon(0 0, 100% 0, calc(100% - 70px) 100%, 0 100%); }
+.plate.r .bar { clip-path: polygon(0 0, 100% 0, 100% 100%, 70px 100%); }
+.plate .edge { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; }
+.plate.l .edge { background: var(--p1); clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 100%, 0 100%); }
+.plate.r .edge { background: var(--p2); }
+.plate .in { position: absolute; top: 26px; display: flex; flex-direction: column; gap: 10px; max-width: 580px; }
+.plate.l .in { left: 96px; align-items: flex-start; }
+.plate.r .in { right: 96px; align-items: flex-end; }
+.tagrow { display: flex; align-items: baseline; gap: 18px; white-space: nowrap; max-width: 580px; overflow: hidden; }
+.pre { font-family: var(--namefont), var(--jp), sans-serif; font-size: 46px; color: var(--muted); font-weight: 600; font-style: var(--namestyle); }
+.tag { font-family: var(--namefont), var(--jp), sans-serif; font-size: 104px; line-height: .95; color: #fff; font-weight: 700; font-style: var(--namestyle); letter-spacing: var(--namels); }
+.meta { display: flex; align-items: center; gap: 14px; font-weight: 700; font-size: 26px; letter-spacing: .14em; color: var(--muted); white-space: nowrap; }
+.flag { width: 38px; height: 38px; border-radius: 50%; overflow: hidden; border: 2px solid rgba(255,255,255,.85); flex: none; }
+.flag img { width: 100%; height: 100%; display: block; }
+.dot { width: 6px; height: 6px; background: var(--accent); transform: rotate(45deg); flex: none; }
+.round { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.chip { background: var(--accent); color: var(--chipink); font-weight: 700; font-size: 34px; letter-spacing: .16em; padding: 8px 34px; white-space: nowrap;
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+.bo { font-weight: 700; font-size: 26px; letter-spacing: .3em; color: #fff; opacity: .9; white-space: nowrap; }
+
+/* ── Footer ─────────────────────────────────────────────────────────────── */
+.foot { position: absolute; left: 0; right: 0; bottom: 0; height: 86px; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; gap: 28px;
+  border-top: 2px solid var(--line); font-weight: 700; font-size: 28px; letter-spacing: .2em; color: #fff; white-space: nowrap; }
+.foot img { height: 60px; width: auto; }
+.foot .sep { width: 2px; height: 30px; background: var(--line); }
+.foot .mic { width: 22px; height: 22px; fill: var(--accent); vertical-align: -3px; margin: 0 10px; }
+body.no-foot .foot { display: none; }
+
+/* ── Winner ─────────────────────────────────────────────────────────────── */
+.wchar { position: absolute; left: 60px; bottom: -60px; width: 900px; height: 1120px; display: flex; align-items: flex-end; justify-content: center; }
+.wchar img { max-width: 100%; max-height: 100%; display: block; filter: drop-shadow(0 0 50px var(--glow)); }
+.wchar img.flip { transform: scaleX(-1); }
+.wlogo { position: absolute; right: 120px; top: 70px; height: 150px; width: auto; filter: drop-shadow(0 6px 24px rgba(0,0,0,.7)); }
+.wbox { position: absolute; right: 120px; top: 300px; width: 860px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; text-align: right; }
+.wlabel { font-family: var(--vsfont), var(--jp), sans-serif; font-weight: 700; font-size: 200px; line-height: .9; font-style: var(--vsstyle);
+  background: var(--vsfill); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 30px var(--glow)); white-space: nowrap; }
+.wname { display: flex; align-items: center; gap: 22px; margin-top: 22px; white-space: nowrap; max-width: 860px; }
+.wname .tag { font-size: 120px; }
+.wname .flag { width: 64px; height: 64px; }
+.score { display: flex; align-items: center; gap: 26px; margin-top: 30px; font-family: var(--namefont), sans-serif; font-weight: 700; font-size: 96px; color: #fff; font-style: var(--namestyle); white-space: nowrap; }
+.score .w { color: var(--accent); }
+.score .sx { font-size: 40px; color: var(--muted); }
+.score .opp { font-family: 'Barlow Condensed', var(--jp), sans-serif; font-style: normal; font-size: 44px; letter-spacing: .14em; color: var(--muted); }
+.wsub { font-weight: 700; font-size: 34px; letter-spacing: .18em; color: var(--muted); margin-top: 8px; white-space: nowrap; }
+
+/* ── Player cams ────────────────────────────────────────────────────────── */
+.cam { position: absolute; top: 212px; width: 860px; height: 484px; overflow: hidden;
+  background: radial-gradient(500px 300px at 50% 45%, rgba(255,255,255,.07), rgba(0,0,0,.35)), linear-gradient(180deg, rgba(8,12,24,.88), rgba(4,6,14,.94));
+  border: 2px solid rgba(255,255,255,.18); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  color: rgba(255,255,255,.55); font-weight: 700; letter-spacing: .3em; font-size: 26px; }
+.cam.l { left: 70px; border-top: 6px solid var(--p1); }
+.cam.r { right: 70px; border-top: 6px solid var(--p2); }
+.cam svg { width: 90px; height: 90px; opacity: .6; }
+.cam iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; background: #000; }
+.cam.has-feed .ph { display: none; }
+.cam .live { position: absolute; z-index: 2; top: 18px; left: 20px; display: flex; align-items: center; gap: 10px; font-size: 20px; letter-spacing: .2em; color: #fff;
+  background: rgba(0,0,0,.55); padding: 4px 10px; }
+.cam .live i { width: 12px; height: 12px; border-radius: 50%; background: #ff3b3b; display: block; }
+.ph { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.cplate { position: absolute; top: 716px; width: 860px; display: flex; align-items: center; justify-content: space-between; padding: 0 6px; }
+.cplate.l { left: 70px; }
+.cplate.r { right: 70px; }
+.cplate .tag { font-size: 88px; }
+.minivs { position: absolute; left: 50%; top: 454px; transform: translate(-50%, -50%); font-family: var(--vsfont); font-weight: 700; font-size: 96px; font-style: var(--vsstyle);
+  background: var(--vsfill); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 20px var(--glow)); }
+
+/* ── Break ──────────────────────────────────────────────────────────────── */
+.bmain { position: absolute; left: 90px; top: 80px; width: 1140px; bottom: 140px; display: flex; flex-direction: column; }
+.blogo { height: 150px; width: auto; align-self: flex-start; filter: drop-shadow(0 6px 24px rgba(0,0,0,.7)); }
+.bk { font-weight: 700; font-size: 30px; letter-spacing: .3em; color: var(--accent); margin-top: 46px; white-space: nowrap; overflow: hidden; }
+.bt { font-family: var(--namefont), var(--jp), sans-serif; font-weight: 700; font-size: 150px; line-height: .95; color: #fff; margin-top: 10px; white-space: nowrap; }
+body.ja .bt { font-weight: 900; font-size: 136px; line-height: 1.1; margin-top: 26px; }
+.clock { font-family: var(--namefont), sans-serif; font-weight: 700; font-size: 120px; line-height: 1; margin-top: 14px;
+  background: var(--vsfill); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.upnext { margin-top: auto; display: flex; align-items: center; gap: 28px; background: rgba(0,0,0,.6); border: 1px solid var(--line); border-left: 8px solid var(--accent); padding: 22px 30px; }
+.upnext .k { font-weight: 700; font-size: 26px; letter-spacing: .24em; color: var(--accent); white-space: nowrap; }
+.portrait { width: 120px; height: 120px; overflow: hidden; border: 2px solid var(--line); background: rgba(255,255,255,.04); flex: none; }
+.portrait img { width: 230%; height: auto; display: block; margin-left: -65%; margin-top: -6%; }
+.portrait img.flip { transform: scaleX(-1); }
+.upnext .tag { font-size: 76px; white-space: nowrap; }
+.upnext .v { font-weight: 700; font-size: 30px; color: var(--muted); letter-spacing: .2em; }
+.rail { position: absolute; right: 0; top: 0; bottom: 86px; width: 560px; background: linear-gradient(180deg, rgba(0,0,0,.82), rgba(0,0,0,.9)); border-left: 2px solid var(--line);
+  padding: 56px 44px; display: flex; flex-direction: column; gap: 20px; overflow: hidden; }
+.rail h3 { font-weight: 700; font-size: 34px; letter-spacing: .24em; color: #fff; display: flex; align-items: center; gap: 14px; margin-bottom: 8px; white-space: nowrap; }
+.rail h3:before { content: ''; width: 10px; height: 34px; background: var(--accent); }
+.ri { border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; }
+.ri .st { font-weight: 700; font-size: 20px; letter-spacing: .22em; color: var(--muted); display: flex; justify-content: space-between; white-space: nowrap; }
+.ri .st b { color: #ff4b4b; }
+.ri .st .nx { color: var(--accent); }
+.ri .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-family: var(--namefont), sans-serif; font-weight: 700; font-size: 38px; color: #fff; line-height: 1; font-style: var(--namestyle); }
+.ri .row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+.ri .row span.s { color: var(--accent); max-width: none; flex: none; }
+.rail .empty { color: var(--muted); font-size: 24px; letter-spacing: .16em; }

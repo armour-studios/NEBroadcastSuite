@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  snk/break.html: break screen: break clock, the next match with character portraits, and the Around the Event rail.
+  Themed per SNK title from the active game (City of the Wolves, KOF XV, Samurai Shodown) with the
+  game's official logo. All data and params are documented in snk-scene.js.
+-->
+<head>
+  <meta charset="UTF-8">
+  <title>NE Broadcast Suite: SNK Break</title>
+  <link rel="stylesheet" href="/snk/snk-scene.css">
+</head>
+<body>
+  <div id="s">
+    <div id="bgimg"></div><div id="bgfx"></div><div id="wash"></div>
+    <div class="bmain"><img class="blogo" alt="">
+      <div class="bk" id="bk"></div>
+      <div class="bt" id="bt"></div>
+      <div class="clock" id="clock">05:00</div>
+      <div class="upnext"><span class="k" id="nextLbl"></span>
+        <div class="portrait" id="portA"></div><span class="tag" id="nextA"></span>
+        <span class="v">VS</span>
+        <span class="tag" id="nextB"></span><div class="portrait" id="portB"></div></div>
+    </div>
+    <div class="rail"><h3 id="railTitle"></h3><div id="railList" style="display:flex;flex-direction:column;gap:20px"></div></div>
+    <div class="foot" id="foot"></div>
+  </div>
+  <script src="/scene-base.js"></script>
+  <script src="/caster-rail.js"></script>
+  <script src="/snk/snk-chars.js"></script>
+  <script src="/snk/snk-scene.js"></script>
+  <script>SnkScene.start('break', 'snk-break');</script>
+</body>
+</html>

@@ -27,7 +27,8 @@
     league: 'Live Client Data API', apex: 'LiveAPI', fortnite: 'Manual scoring', rainbow6: 'Overwolf relay', bedwars: 'Server plugin', dota2: 'Game State Integration' };
   const SHORT = { csgo: 'CS2', league: 'League', rainbow6: 'Rainbow Six', bedwars: 'Bedwars', 'marvel-rivals': 'Rivals',
     'mobile-legends': 'MLBB', 'honor-of-kings': 'HoK', overwatch: 'Overwatch', ggstrive: 'GG Strive', 'marvel-tokon': 'Tokon',
-    'the-finals': 'The Finals', sf6: 'SF6', eafc: 'EA FC', smash: 'Smash', brawlhalla: 'Brawlhalla' };
+    'the-finals': 'The Finals', sf6: 'SF6', eafc: 'EA FC', smash: 'Smash', brawlhalla: 'Brawlhalla',
+    kof15: 'KOF XV', 'fatal-fury': 'Fatal Fury', samsho: 'SamSho', garou: 'Garou' };
   // Browser sources = every overlay LAYOUT the server registers for the game (games[id].themes, from
   // OVERLAY_LAYOUTS in server.js) plus the sources below that aren't layouts. It used to be a second
   // hand-kept list, and the RL Worlds HUD was added to the layouts but never here, so it had no row.

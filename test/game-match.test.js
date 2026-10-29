@@ -11,7 +11,8 @@ const { resolveGameId, normalizeGameName } = require('../backend/game-match');
 // The real registry keys, so a mapping can never point at a game this build doesn't have.
 const KNOWN = ['rocket-league', 'csgo', 'valorant', 'league', 'dota2', 'overwatch', 'rainbow6',
   'cod', 'apex', 'fortnite', 'bedwars', 'marvel-rivals', 'smash', 'brawlhalla', 'tekken8', 'sf6',
-  'ggstrive', '2xko', 'marvel-tokon', 'the-finals', 'eafc', 'mobile-legends', 'honor-of-kings'];
+  'ggstrive', '2xko', 'kof15', 'fatal-fury', 'samsho', 'garou', 'marvel-tokon', 'the-finals', 'eafc',
+  'mobile-legends', 'honor-of-kings'];
 
 const cases = [
   // ── the collision cases: each of these CONTAINS another game's name ──────
@@ -35,6 +36,27 @@ const cases = [
   ['TEKKEN 8', 'tekken8'],
   ['Guilty Gear -STRIVE-', 'ggstrive'],
   ['Marvel Rivals', 'marvel-rivals'],
+  // SNK, as start.gg names them. The older entries in each series are different games.
+  ['The King of Fighters XV', 'kof15'],
+  ['KOF XV', 'kof15'],
+  ['kof15', 'kof15'],
+  ['KOF Singles', 'kof15'],
+  ['KOF Exhibition', 'kof15'],
+  ["The King of Fighters '98", ''],
+  ['The King of Fighters XIII', ''],
+  ['The King of Fighters 2002', ''],
+  ['Fatal Fury: City of the Wolves', 'fatal-fury'],
+  ['FATAL FURY CotW', 'fatal-fury'],
+  ['fatal-fury-city-of-the-wolves', 'fatal-fury'],
+  ['Fatal Fury Special', ''],
+  ['Real Bout Fatal Fury 2: The Newcomers', ''],
+  ['Garou: Mark of the Wolves', 'garou'],
+  ['Fatal Fury: Mark of the Wolves', 'garou'],
+  ['SAMURAI SHODOWN', 'samsho'],
+  ['SamSho', 'samsho'],
+  ['Samurai Shodown Invitational', 'samsho'],
+  ['Samurai Shodown V Special', ''],
+  ['Samurai Shodown II', ''],
   ['Marvel Tokon: Fighting Souls', 'marvel-tokon'],
   ['THE FINALS', 'the-finals'],
   ['Overwatch 2', 'overwatch'],

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<!--
+  snk/samsho.html — SAMURAI SHODOWN (2019) scoreboard. 1v1.
+
+  Built around SamSho's own HUD (1920x1080, measured off the game's Steam screenshots):
+    - one gold brush-stroke frame across the top holding both life bars, y 45-135, x 30-1890, with
+      the character names under the bars' outer ends
+    - the red 超 medallion dead centre (x 840-1080) running from the top edge down into the frame,
+      with the infinity / round timer under it
+    - the RAGE gauges + 超 kanji at the bottom: player 1's from the left edge to x ~670, player 2's
+      from x ~1250 to the right edge (y 940-1080)
+
+  So the band ABOVE the brush frame is free either side of the medallion (y 0-42), and the bottom
+  centre between the rage gauges (x 700-1220) is clear.
+
+    top      [ ORG NAME  flag  【1】]  (超)  [【0】 flag  NAME ]
+    ... the fight ...
+    bottom            WINNERS SEMI-FINAL · BEST OF 5 · GAME 2 OF 5
+                       [ EVENT TITLE ]
+                  [sponsor]  [ (mic) CASTER  CASTER ]
+
+  The look borrows SamSho's: sumi-ink strokes with ragged ends, the gold leaf of the life-bar frame as
+  the rim, a serif (mincho) face, and the score as a red hanko seal like the 超 medallion.
+
+  Query params (frame pixels): ?top=3 · ?pw=420 plate width · ?inner=148 centre line to each plate's
+                               inner end (clears the medallion) · ?bottom=16 lifts the bottom stack
+                               · plus snk-board.js's common ones.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="/fonts.css">
+  <style>
+    :root {
+      --a: #b5121b; --b: #1f4fa8;
+      --gold: #d9b155; --gold-2: #8a6420;
+      --ink: #0a0807; --ink-2: #231c17;
+      --seal: #b5121b;
+      --h: 38px;
+      --serif: 'Yu Mincho', 'YuMincho', 'Hiragino Mincho ProN', 'MS Mincho', 'Georgia', serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+    body { font-family: var(--serif); color: #f6efe2; -webkit-font-smoothing: antialiased; }
+    .is-hidden { display: none !important; }
+
+    @keyframes brush-l { from { opacity: 0; clip-path: inset(0 0 0 100%); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+    @keyframes brush-r { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+    @keyframes stamp  { 0% { opacity: 0; transform: rotate(-4deg) scale(1.6); } 70% { opacity: 1; transform: rotate(-4deg) scale(.94); }
+                        100% { opacity: 1; transform: rotate(-4deg) scale(1); } }
+    @keyframes rise   { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    body.no-anim * { animation: none !important; }
+    body.no-anim .p, body.no-anim .bot { opacity: 1; }
+
+    /* ── Top: a plate either side of the 超 medallion ── */
+    .p {
+      position: absolute; top: var(--top, 3px); width: var(--pw, 420px); height: var(--h);
+      display: flex; align-items: center; opacity: 0;
+    }
+    /* Plain margins, not calc() through var() (older OBS browser sources). */
+    .p--a { right: 50%; margin-right: var(--inner, 148px);
+            --pc: var(--a); --pc-ink: var(--a-ink); }
+    .p--b { left: 50%; margin-left: var(--inner, 148px); flex-direction: row-reverse;
+            --pc: var(--b); --pc-ink: var(--b-ink); }
+    #sb.show .p--a { animation: brush-l .55s cubic-bezier(.3,.7,.2,1) both; }
+    #sb.show .p--b { animation: brush-r .55s cubic-bezier(.3,.7,.2,1) both; }
+
+    /* The ink stroke: ragged at the OUTER end (where the brush lifts), square at the inner end where
+       it meets the seal. A thin gold-leaf line under it, the side colour as a wash at the outer end. */
+    .stroke {
+      position: relative; flex: 1 1 auto; min-width: 0; height: 100%;
+      display: flex; align-items: center; gap: 10px;
+      filter: drop-shadow(0 3px 6px rgba(0,0,0,.6));
+    }
+    .stroke::before {
+      content: ''; position: absolute; inset: 0; z-index: -1;
+      background: linear-gradient(180deg, var(--ink-2), var(--ink) 70%);
+    }
+    .stroke::after {
+      content: ''; position: absolute; left: 0; right: 0; bottom: -3px; height: 2px; z-index: -1;
+      background: linear-gradient(90deg, transparent, var(--gold-2) 8%, var(--gold) 40%, #f7dc8f 60%, var(--gold) 85%, var(--gold-2));
+    }
+    .p--a .stroke::before {
+      clip-path: polygon(0 18%, 3% 0, 100% 0, 100% 100%, 5% 100%, 1% 78%, 4% 62%, 0 46%, 2% 30%);
+      background: linear-gradient(90deg, var(--pc) 0%, transparent 22%), linear-gradient(180deg, var(--ink-2), var(--ink) 70%);
+    }
+    .p--b .stroke::before {
+      clip-path: polygon(0 0, 97% 0, 100% 18%, 98% 30%, 100% 46%, 96% 62%, 99% 78%, 95% 100%, 0 100%);
+      background: linear-gradient(270deg, var(--pc) 0%, transparent 22%), linear-gradient(180deg, var(--ink-2), var(--ink) 70%);
+    }
+    .p--a .stroke::after { background: linear-gradient(90deg, transparent, var(--gold-2) 10%, var(--gold) 45%, #f7dc8f 75%, var(--gold)); }
+    .p--b .stroke::after { background: linear-gradient(270deg, transparent, var(--gold-2) 10%, var(--gold) 45%, #f7dc8f 75%, var(--gold)); }
+    .p--a .stroke { padding: 0 34px 0 30px; }
+    .p--b .stroke { padding: 0 30px 0 34px; flex-direction: row-reverse; }
+
+    .name {
+      flex: 1 1 auto; min-width: 0; display: block;
+      font-size: 23px; font-weight: 700; letter-spacing: .06em; line-height: var(--h);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase;
+      text-shadow: 0 2px 3px #000;
+    }
+    .p--b .name { text-align: right; }
+    .name .pre { color: var(--gold); margin-right: .4em; }
+    .flag { flex: 0 0 auto; width: 26px; height: 18px; object-fit: cover; box-shadow: 0 0 0 1px rgba(217,177,85,.7); }
+
+    /* Score: a red hanko seal stamped on the stroke's inner end, white double border, a little askew. */
+    .seal {
+      position: relative; z-index: 2; flex: 0 0 auto; width: 40px; height: 40px; margin-top: 2px;
+      background: radial-gradient(circle at 40% 35%, #d8323a, var(--seal) 60%, #7c0b11);
+      border-radius: 6px;
+      box-shadow: inset 0 0 0 2px rgba(255,240,225,.85), inset 0 0 0 4px var(--seal), inset 0 0 0 5px rgba(255,240,225,.5),
+                  0 3px 8px rgba(0,0,0,.6);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+      color: #fff6ea; font-size: 23px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+      transform: rotate(-4deg);
+    }
+    .p--b .seal { transform: rotate(4deg); }
+    .p--a .seal { margin-left: -20px; }
+    .p--b .seal { margin-right: -20px; }
+    #sb.show .p--a .seal { animation: stamp .4s cubic-bezier(.3,.7,.2,1) .35s both; }
+    #sb.show .p--b .seal { animation: stamp .4s cubic-bezier(.3,.7,.2,1) .35s both; }
+    /* The side colour reads on the stroke's outer wash; a thin edge on the seal ties it to the side. */
+    .seal::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: -5px; height: 3px; border-radius: 2px; background: var(--pc); }
+    .pips { display: flex; gap: 3px; }
+    .pip { width: 5px; height: 5px; border-radius: 50%; background: rgba(0,0,0,.35); box-shadow: inset 0 0 0 1px rgba(255,240,225,.6); }
+    .pip.won { background: #fff6ea; }
+
+    /* ── Bottom centre, between the rage gauges ── */
+    .bot {
+      position: absolute; left: 50%; bottom: var(--bottom, 16px); transform: translateX(-50%);
+      display: flex; flex-direction: column; align-items: center; gap: 5px; opacity: 0;
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,.65));
+    }
+    body.live .bot { animation: rise .5s cubic-bezier(.3,.7,.2,1) .15s both; }
+    .info {
+      position: relative; display: flex; align-items: center; gap: 12px; height: 24px; padding: 0 30px;
+      color: var(--gold); font-size: 15px; font-weight: 700; letter-spacing: .14em; white-space: nowrap;
+      text-shadow: 0 1px 2px #000;
+    }
+    .info::before {
+      content: ''; position: absolute; inset: 0; z-index: -1; background: rgba(10,8,7,.82);
+      clip-path: polygon(3% 0, 97% 0, 100% 50%, 97% 100%, 3% 100%, 0 50%);
+    }
+    .logo { height: 18px; max-width: 50px; object-fit: contain; }
+    #round:empty, #match:empty { display: none; }
+    #round:not(:empty) + #match:not(:empty)::before { content: '·'; margin-right: 12px; }
+    .ink {
+      position: relative; display: flex; align-items: center; gap: 10px; padding: 0 34px; height: 36px; min-width: 0;
+      font-size: 19px; font-weight: 700; letter-spacing: .08em; white-space: nowrap;
+    }
+    .ink::before {
+      content: ''; position: absolute; inset: 0; z-index: -1;
+      background: linear-gradient(180deg, var(--ink-2), var(--ink) 70%);
+      clip-path: polygon(2% 0, 98% 0, 100% 22%, 98.5% 50%, 100% 80%, 97% 100%, 3% 100%, 0 78%, 1.5% 50%, 0 20%);
+    }
+    .ink::after {
+      content: ''; position: absolute; left: 8%; right: 8%; bottom: -3px; height: 2px; z-index: -1;
+      background: linear-gradient(90deg, transparent, var(--gold) 20%, #f7dc8f 50%, var(--gold) 80%, transparent);
+    }
+    #event { display: block; max-width: 520px; overflow: hidden; text-overflow: ellipsis; }
+    .row { display: flex; align-items: center; gap: 10px; }
+    .ink--sm { height: 30px; font-size: 16px; padding: 0 26px; }
+    #casters { display: flex; align-items: center; gap: 10px; }
+    .mic { width: 15px; height: 15px; fill: var(--gold); flex: 0 0 auto; }
+    .csep { width: 1px; height: 13px; background: rgba(217,177,85,.5); }
+    #spon { width: 110px; padding: 0; }
+    .spage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .6s ease; }
+    .spage.on { opacity: 1; }
+    .spage img { height: 20px; max-width: 80px; object-fit: contain; }
+  </style>
+</head>
+<body>
+  <div id="sb">
+    <div class="p p--a">
+      <div class="stroke">
+        <div class="name" id="nameA">PLAYER 1</div>
+        <img class="flag is-hidden" id="flagA" alt="">
+      </div>
+      <div class="seal"><span id="scoreA">0</span><span class="pips" id="pipsA"></span></div>
+    </div>
+    <div class="p p--b">
+      <div class="stroke">
+        <div class="name" id="nameB">PLAYER 2</div>
+        <img class="flag is-hidden" id="flagB" alt="">
+      </div>
+      <div class="seal"><span id="scoreB">0</span><span class="pips" id="pipsB"></span></div>
+    </div>
+  </div>
+
+  <div class="bot">
+    <div class="info" id="mid"><img class="logo is-hidden" id="logo" alt=""><span id="round"></span><span id="match"></span></div>
+    <div class="ink is-hidden" id="eventBox"><span id="event" data-fit-min="13"></span></div>
+    <div class="row">
+      <div class="ink ink--sm is-hidden" id="spon"></div>
+      <div class="ink ink--sm is-hidden" id="castBox"><div id="casters"></div></div>
+    </div>
+  </div>
+
+  <script src="/scene-base.js"></script>
+  <script src="/caster-rail.js"></script>
+  <script src="/snk/snk-board.js"></script>
+  <script>
+    SnkBoard.start({
+      scene: 'snk-samsho',
+      colors: { a: '#b5121b', b: '#1f4fa8' }, glow: '#d9b155',
+      layout: {
+        top: ['--top', 3, 0, 400], pw: ['--pw', 420, 280, 760], inner: ['--inner', 148, 60, 400],
+        bottom: ['--bottom', 16, 0, 400]
+      }
+    });
+  </script>
+</body>
+</html>

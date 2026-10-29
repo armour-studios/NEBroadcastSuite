@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<!--
+  snk/garou.html — GAROU: MARK OF THE WOLVES scoreboard. 1v1.
+
+  Garou is a 4:3 Neo Geo game. On a 1920x1080 stream it plays PILLARBOXED: the Steam/console release
+  centres a ~1470px-wide picture and fills the sides with wallpaper and a bezel (x 0-225 and
+  1695-1920, measured off the game's Steam screenshots); Fightcade and capture setups leave black
+  bars of about the same width. Everything Garou draws — life bars, timer, BEAT BY / CHALLENGER,
+  1P / 2P, the power gauges and CREDITS — is inside the 4:3 picture.
+
+  So this board covers NONE of the game. It lives in the two side bars, as a tall card per player:
+
+    left bar                         right bar
+    [1P]                                    [2P]
+    ORG                                      ORG
+    NAME  flag                         flag NAME
+      1                                       0        ← set score, in the timer's yellow-orange
+    ▪ ▪ ▫                                 ▪ ▫ ▫
+    ...                                       ...
+    WINNERS SEMI-FINAL                (mic) CASTER
+    BEST OF 5 · GAME 2 OF 5                 CASTER
+    EVENT TITLE                          [sponsor]
+
+  The look borrows the arcade's: a chunky orange-brown bezel frame, scanlines, the red 1P / blue 2P
+  tags, and the round timer's yellow-to-orange digits with a dark outline.
+
+  Query params (frame pixels): ?side=225 width of each side bar (a different border or capture
+                               crop) · ?edge=14 the card's inset from the bar's edges
+                               · plus snk-board.js's common ones.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="/fonts.css">
+  <style>
+    :root {
+      --a: #e60012; --b: #0050d8;
+      --bezel: #b24a00; --bezel-2: #4a1300;
+      --yel: #ffe23a; --org: #ff8a00;
+      --night: #0b0d1c; --night-2: #04050c;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+    body { font-family: 'Montserrat', 'Inter', system-ui, sans-serif; text-transform: uppercase; color: #fff;
+           -webkit-font-smoothing: antialiased; }
+    .is-hidden { display: none !important; }
+
+    @keyframes in-l { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
+    @keyframes in-r { from { opacity: 0; transform: translateX(40px); }  to { opacity: 1; transform: none; } }
+    body.no-anim * { animation: none !important; }
+    body.no-anim .bar { opacity: 1; }
+
+    /* A side bar: the full height of the frame, --side wide, the card inset --edge inside it. */
+    .bar {
+      position: absolute; top: 0; bottom: 0; width: var(--side, 225px); padding: var(--edge, 14px);
+      display: flex; opacity: 0;
+    }
+    .bar--a { left: 0;  --pc: var(--a); --pc-ink: var(--a-ink); --pc-lite: var(--a-lite); --pc-deep: var(--a-deep); }
+    .bar--b { right: 0; --pc: var(--b); --pc-ink: var(--b-ink); --pc-lite: var(--b-lite); --pc-deep: var(--b-deep); }
+    #sb.show .bar--a { animation: in-l .5s cubic-bezier(.2,.8,.3,1) both; }
+    #sb.show .bar--b { animation: in-r .5s cubic-bezier(.2,.8,.3,1) both; }
+
+    /* The card: arcade bezel — a thick orange-brown frame with a bright inner bevel — around a dark
+       panel with scanlines. */
+    .card {
+      position: relative; flex: 1 1 auto; min-width: 0;
+      display: flex; flex-direction: column; align-items: stretch;
+      padding: 18px 14px;
+      background:
+        repeating-linear-gradient(180deg, rgba(255,255,255,.035) 0 1px, transparent 1px 3px),
+        linear-gradient(180deg, var(--night), var(--night-2));
+      border: 5px solid var(--bezel);
+      box-shadow: inset 0 0 0 2px var(--bezel-2), inset 0 0 0 3px rgba(255,190,90,.55), 0 0 0 2px var(--bezel-2),
+                  0 10px 30px rgba(0,0,0,.6);
+      border-radius: 6px;
+    }
+    .bar--b .card { align-items: stretch; text-align: right; }
+
+    /* 1P / 2P tag, as the game prints them over the life bars. */
+    .tag {
+      align-self: flex-start; padding: 3px 12px 2px; border-radius: 3px;
+      background: linear-gradient(180deg, var(--pc-lite), var(--pc) 60%, var(--pc-deep));
+      color: var(--pc-ink, #fff); font-size: 18px; font-weight: 800; letter-spacing: .06em; font-style: italic;
+      box-shadow: 0 0 0 2px #fff, 0 3px 0 2px rgba(0,0,0,.5);
+    }
+    .bar--b .tag { align-self: flex-end; }
+
+    .name {
+      display: block; margin-top: 16px; min-width: 0;
+      font-size: 26px; font-weight: 800; line-height: 1.1; letter-spacing: .01em;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      text-shadow: 0 2px 0 #000;
+    }
+    /* The org sits on its own line above the name — the bar is narrow, so they don't share one. */
+    .name .pre { display: block; margin-bottom: 3px; font-size: 15px; letter-spacing: .1em; color: var(--yel); }
+    .flag { margin-top: 10px; width: 40px; height: 28px; object-fit: cover; box-shadow: 0 0 0 2px rgba(255,255,255,.75); }
+    .bar--b .flag { align-self: flex-end; }
+
+    /* The set score in the round timer's colours: yellow into orange, dark outline. */
+    .score {
+      margin-top: 18px; font-size: 132px; font-weight: 800; line-height: .9; font-style: italic;
+      font-variant-numeric: tabular-nums; text-align: center;
+      background: linear-gradient(180deg, #fff6a8 0%, var(--yel) 30%, var(--org) 78%, #d14a00 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      /* Outline from stacked shadows: -webkit-text-stroke draws the italic glyphs' inner contours. */
+      filter: drop-shadow(3px 0 0 #2a0c00) drop-shadow(-3px 0 0 #2a0c00) drop-shadow(0 3px 0 #2a0c00)
+              drop-shadow(0 -3px 0 #2a0c00) drop-shadow(0 5px 0 rgba(0,0,0,.55));
+    }
+    .pips { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+    .pip { width: 16px; height: 16px; border-radius: 2px; transform: rotate(45deg);
+           background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 2px rgba(255,255,255,.4); }
+    .pip.won { background: linear-gradient(180deg, var(--yel), var(--org)); box-shadow: 0 0 0 2px #2a0c00, 0 0 10px rgba(255,170,0,.6); }
+
+    .grow { flex: 1 1 auto; }
+    .rule { height: 3px; margin: 14px 0; background: linear-gradient(90deg, transparent, var(--bezel), transparent); }
+
+    /* Left card foot: brand logo, round, best-of / game, event title. */
+    .logo { align-self: center; max-width: 150px; max-height: 70px; object-fit: contain; margin-bottom: 12px; }
+    #round { font-size: 19px; font-weight: 800; line-height: 1.15; color: var(--yel); }
+    #match { margin-top: 6px; font-size: 13px; font-weight: 700; letter-spacing: .08em; line-height: 1.3; color: rgba(255,255,255,.75); }
+    #round:empty, #match:empty { display: none; }
+    #eventBox { margin-top: 12px; }
+    #event { display: block; font-size: 17px; font-weight: 800; line-height: 1.2; letter-spacing: .04em; overflow-wrap: anywhere; }
+
+    /* Right card foot: casters stacked, sponsor tile. */
+    .lbl { font-size: 12px; font-weight: 800; letter-spacing: .2em; color: var(--yel); margin-bottom: 8px; }
+    #casters { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+    #casters .mic { display: none; }
+    #casters .csep { display: none; }
+    .cname { font-size: 18px; font-weight: 800; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #spon { position: relative; height: 70px; margin-top: 16px;
+            background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px rgba(255,190,90,.35); border-radius: 4px; }
+    .spage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .6s ease; }
+    .spage.on { opacity: 1; }
+    .spage img { max-height: 46px; max-width: 150px; object-fit: contain; }
+  </style>
+</head>
+<body>
+  <div id="sb">
+    <div class="bar bar--a">
+      <div class="card">
+        <span class="tag">1P</span>
+        <div class="name" id="nameA" data-fit-min="14">PLAYER 1</div>
+        <img class="flag is-hidden" id="flagA" alt="">
+        <div class="score" id="scoreA">0</div>
+        <div class="pips" id="pipsA"></div>
+        <div class="grow"></div>
+        <div id="mid">
+          <img class="logo is-hidden" id="logo" alt="">
+          <div id="round"></div>
+          <div id="match"></div>
+        </div>
+        <div id="eventBox" class="is-hidden"><div class="rule"></div><span id="event"></span></div>
+      </div>
+    </div>
+
+    <div class="bar bar--b">
+      <div class="card">
+        <span class="tag">2P</span>
+        <div class="name" id="nameB" data-fit-min="14">PLAYER 2</div>
+        <img class="flag is-hidden" id="flagB" alt="">
+        <div class="score" id="scoreB">0</div>
+        <div class="pips" id="pipsB"></div>
+        <div class="grow"></div>
+        <div id="castBox" class="is-hidden"><div class="lbl">COMMENTARY</div><div id="casters"></div></div>
+        <div id="spon" class="is-hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/scene-base.js"></script>
+  <script src="/caster-rail.js"></script>
+  <script src="/snk/snk-board.js"></script>
+  <script>
+    SnkBoard.start({
+      scene: 'snk-garou',
+      colors: { a: '#e60012', b: '#0050d8' }, glow: '#ffe23a',
+      layout: { side: ['--side', 225, 160, 420], edge: ['--edge', 14, 0, 60] }
+    });
+  </script>
+</body>
+</html>
