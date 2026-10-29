@@ -50,17 +50,14 @@
       background: linear-gradient(115deg, transparent 0 45%, rgba(255,255,255,.18) 45% 52%, transparent 52%); }
     .ev b { font-size: 20px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1; }
 
-    /* ── centre: a dark plate (lighter than the strip, so it still reads as the centre piece). Each
-       half: the team logo at its outer end over a wash of the team colour, the maps-won pills between
-       it and the brand, a team-colour line along the bottom. The brand logo sits in the middle,
+    /* ── centre: a plain dark plate with square edges (a shade lighter than the strip). Each half: the
+       team logo at its outer end and the maps-won pills (the only team colour) between it and the
+       brand. The brand logo sits in the middle,
        right above the game's clock. Pills are flat, whole-pixel bars (no inset shading or blur). ── */
     .mid { flex-shrink: 0; width: 660px; position: relative; display: flex; align-items: stretch;
-      background: linear-gradient(180deg, #23262c, #111317); clip-path: polygon(24px 0, 100% 0, calc(100% - 24px) 100%, 0 100%); }
-    .mside { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; padding: 0 16px 0 40px; }
-    .mside.a { background: linear-gradient(90deg, color-mix(in srgb, var(--ta) 34%, transparent), transparent 70%); }
-    .mside.b { flex-direction: row-reverse; padding: 0 40px 0 16px; background: linear-gradient(270deg, color-mix(in srgb, var(--tb) 30%, transparent), transparent 70%); }
-    .mside::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--ta); }
-    .mside.b::after { background: var(--tb); }
+      background: linear-gradient(180deg, #1d2025, #101215); border-left: 1px solid rgba(255,255,255,.1); border-right: 1px solid rgba(255,255,255,.1); }
+    .mside { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; padding: 0 16px 0 24px; }
+    .mside.b { flex-direction: row-reverse; padding: 0 24px 0 16px; }
     .mside .lg { width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .mside .lg img { max-width: 50px; max-height: 46px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.5)); }
     .mside .lg b { font-size: 18px; font-weight: 800; color: #fff; letter-spacing: .02em; }
