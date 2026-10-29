@@ -5,19 +5,22 @@
   Valorant already shows the round score, clock and agents in its top bar, the minimap top left, the
   kill feed top right and the player / ability bar bottom centre, so this only adds what the game
   does not know, in the space it leaves free:
+    - an event tab across the very top, above the agents and the clock (event · Game N of N)
     - a team plate under each half of the game's top bar (logo, name, maps won)
-    - one slim info bar bottom left that turns between the event, "Game N of N" and the brand kit's
-      sponsors (it used to be two blocks: an event strip and a big sponsor card)
-  Team names, logos, colours, series and event come from the Match panel. With the Dashboard's
-  "Game" overlay colours, the left plate is teal and the right red, like the bars above them.
+    - the series maps bottom left, from the map pick (played scores, the map being played, next)
+    - the brand kit's sponsors bottom right, between the ammo and the credits, on a turning cube
+      (the same cube as the RL Worlds overlay)
+  Team names, logos, colours, series, maps and event come from the app. With the Dashboard's "Game"
+  overlay colours, the left plate is teal and the right red, like the bars above them.
     ?y=86         how far down the plates sit (px on the 1920x1080 canvas), to clear the game's bar
     ?gap=200      space between the two plates either side of the centre line (the clock and its V)
-  Positions measured on a real 1080p spectator capture (2026-10-28): the team bars run x 395-860 and
-  1060-1525 with their bottom edge at y ~75; the clock's V reaches y ~130 between x 860 and 1060;
-  health starts at x ~535 bottom left; credits sit in the bottom-right corner.
-    ?event=0      no event / game turns        ?sponsors=0   no sponsor turns
-    ?every=6      seconds per turn in the info bar
+    ?event=0      no event tab        ?maps=0   no series maps        ?sponsors=0   no sponsor cube
+    ?every=12     seconds per sponsor on the cube
     ?guide=1      outlines where Valorant's own interface sits, for lining the overlay up
+  Positions measured on a real 1080p spectator capture (2026-10-28): the team bars run x 395-860 and
+  1060-1525 with their bottom edge at y ~75 and the agent portraits from y ~17; the clock's V reaches
+  y ~130 between x 860 and 1060; health starts at x ~535 bottom left; the ammo ends at x ~1385 and the
+  credits start at x ~1790 bottom right.
   The live-data alternative is valorant.html (needs the Overwolf relay).
 -->
 <head>
@@ -27,7 +30,22 @@
   <style>
     html, body { width: 1920px; height: 1080px; margin: 0; overflow: hidden; background: transparent; }
     #vf { position: absolute; inset: 0; font-family: 'Rajdhani', var(--main-font), sans-serif;
-      --ta: #23c08a; --tb: #ff4655; --y: 86px; --gap: 200px; --accent: #ff4655; }
+      --ta: #23c08a; --tb: #ff4655; --y: 86px; --gap: 200px; --accent: #ff4655;
+      --glass: linear-gradient(180deg, rgba(15,22,32,.95), rgba(8,12,18,.97)); }
+
+    /* ── Event tab: hangs from the top edge, centred over the clock. Slim (22px) because the agent
+       portraits start ~17px down; it only grazes their top edge. ── */
+    .top { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 22px; display: flex; align-items: stretch;
+      background: var(--glass); box-shadow: 0 6px 16px rgba(0,0,0,.45); white-space: nowrap;
+      clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 14px 100%); padding: 0 26px;
+      animation: topIn .6s cubic-bezier(.2,.85,.25,1) both; }
+    @keyframes topIn { from { transform: translate(-50%, -100%); } to { transform: translate(-50%, 0); } }
+    .top-ev { display: flex; align-items: center; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #fff;
+      max-width: 520px; overflow: hidden; text-overflow: ellipsis; }
+    .top-sep { width: 1px; margin: 5px 12px; background: rgba(255,255,255,.22); }
+    .top-game { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+    .top-game i { font-style: normal; color: rgba(255,255,255,.6); }
+    .top::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 0; height: 2px; background: var(--accent); opacity: .9; }
 
     /* ── Team plates: under each half of the game's top bar, meeting at the centre line ── */
     .plate { position: absolute; top: var(--y); height: 44px; width: 420px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 16px;
@@ -63,24 +81,46 @@
     .pip.pop { animation: pipPop .9s cubic-bezier(.2,.9,.3,1.4); }
     @keyframes pipPop { 0% { transform: rotate(45deg) scale(.4); } 40% { transform: rotate(45deg) scale(2.1); } 100% { transform: rotate(45deg) scale(1); } }
 
-    /* ── Info bar: bottom left, left of the health readout (x ~535). One slot that turns. ── */
-    .ib { position: absolute; left: 36px; bottom: 36px; height: 46px; display: flex; align-items: stretch; max-width: 470px;
-      background: linear-gradient(180deg, rgba(15,22,32,.94), rgba(9,14,20,.96)); box-shadow: 0 8px 24px rgba(0,0,0,.45);
-      border-radius: 0 6px 6px 0; overflow: hidden; animation: ibIn .6s cubic-bezier(.2,.85,.25,1) .2s both; transition: width .45s cubic-bezier(.2,.85,.25,1); }
-    @keyframes ibIn { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
-    .ib-mark { width: 4px; background: var(--accent); flex-shrink: 0; }
-    .ib-rot { position: relative; flex: 1; min-width: 0; }
-    .ib-item { position: absolute; inset: 0; display: flex; align-items: center; gap: 10px; padding: 0 18px 0 14px; white-space: nowrap;
-      opacity: 0; transform: translateY(100%); transition: transform .5s cubic-bezier(.2,.85,.25,1), opacity .35s ease; }
-    .ib-item.on { opacity: 1; transform: none; }
-    .ib-item.out { opacity: 0; transform: translateY(-100%); }
-    .ib-ev { font-size: 18px; font-weight: 700; letter-spacing: .01em; color: #fff; overflow: hidden; text-overflow: ellipsis; }
-    .ib-game { font-size: 15px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #fff; }
-    .ib-game i { font-style: normal; color: rgba(255,255,255,.55); }
-    .ib-tag { font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.55); }
-    .ib-game::before, .ib-sp::before { content: ''; display: inline-block; width: 14px; height: 3px; border-radius: 2px; background: var(--accent); margin-right: 10px; vertical-align: middle; }
-    .ib-sp img { max-height: 28px; max-width: 170px; object-fit: contain; }
-    .ib-sp b { font-size: 17px; font-weight: 700; color: #fff; letter-spacing: .04em; }
+    /* ── Series maps: bottom left, left of the health readout (x ~535) ── */
+    .maps { position: absolute; left: 36px; bottom: 30px; display: flex; gap: 6px; animation: rise .6s cubic-bezier(.2,.85,.25,1) .2s both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+    .mp { position: relative; width: var(--mw, 140px); height: 54px; overflow: hidden; background: #0b0f15 center/cover no-repeat;
+      box-shadow: 0 6px 18px rgba(0,0,0,.45); border-bottom: 3px solid rgba(255,255,255,.18); }
+    .mp::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,12,18,.35), rgba(8,12,18,.88)); }
+    .mp > * { position: relative; }
+    .mp-name { position: absolute; left: 9px; right: 9px; bottom: 6px; font-size: 15px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #fff;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1; }
+    .mp-top { position: absolute; left: 9px; right: 9px; top: 6px; display: flex; justify-content: space-between; font-size: 11px; font-weight: 700;
+      letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.62); line-height: 1; }
+    .mp-score { color: #fff; letter-spacing: .04em; }
+    .mp.done { filter: saturate(.55); }
+    .mp.won-a { border-bottom-color: var(--ta); }
+    .mp.won-b { border-bottom-color: var(--tb); }
+    .mp.now { border-bottom-color: var(--accent); box-shadow: 0 6px 18px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.18); }
+    .mp.now .mp-top b { color: var(--accent); }
+    .mp.now .mp-top b::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 5px; vertical-align: 1px;
+      animation: blink 1.6s ease-in-out infinite; }
+    @keyframes blink { 50% { opacity: .25; } }
+    .mp.next { opacity: .75; }
+
+    /* ── Sponsor cube: bottom right, between the ammo (ends x ~1385) and the credits (x ~1790).
+       A real 3D box: the front face turns over its top edge and the top face (already carrying the
+       next sponsor) comes down into place; same build as rl-worlds.html's partner tab. ── */
+    .sp { position: absolute; right: 142px; bottom: 24px; width: 260px; height: 58px; perspective: 820px; animation: rise .6s cubic-bezier(.2,.85,.25,1) .3s both; }
+    .sp-cube { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transform: translateZ(-29px) rotateX(0deg); }
+    .sp-face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; background: var(--glass); box-shadow: 0 10px 22px rgba(0,0,0,.5); }
+    .sp-face::before, .sp-face::after { content: ''; position: absolute; top: 0; bottom: 0; width: 3px; z-index: 3; background: var(--accent); }
+    .sp-face::before { left: 0; } .sp-face::after { right: 0; }
+    .sf-front { transform: rotateX(0deg) translateZ(29px); }
+    .sf-top { transform: rotateX(90deg) translateZ(29px); }
+    .sp-hd { position: absolute; left: 0; right: 0; top: 0; z-index: 4; height: 17px; display: flex; align-items: center; padding: 0 12px;
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.015)); font-size: 9px; font-weight: 800; letter-spacing: .2em;
+      text-transform: uppercase; color: rgba(255,255,255,.6); line-height: 1; }
+    .sp-hd:empty { display: none; }
+    .sp-logo { position: absolute; left: 14px; right: 14px; top: 19px; bottom: 5px; display: flex; align-items: center; justify-content: center; }
+    .sp-hd:empty + .sp-logo { top: 6px; }
+    .sp-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .sp-logo span { font-size: 19px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #fff; white-space: nowrap; }
 
     /* ── ?guide=1: where Valorant's own interface sits on a 1920x1080 capture ── */
     .guide { position: absolute; border: 2px dashed rgba(255,214,0,.9); background: rgba(255,214,0,.08); pointer-events: none; }
@@ -97,16 +137,19 @@
     root.style.setProperty('--y', num('y', 86, 0, 900) + 'px');
     root.style.setProperty('--gap', num('gap', 200, 0, 900) + 'px');
     const SHOW_EV = SceneBase.qp('event') !== '0';
+    const SHOW_MAPS = SceneBase.qp('maps') !== '0';
     const SHOW_SP = SceneBase.qp('sponsors') !== '0';
-    const EVERY = num('every', 6, 3, 60) * 1000;
-    const IB_MAX = 470;   // clear of Valorant's health readout
+    const EVERY = num('every', 12, 4, 120) * 1000;
+    const MAPS_MAX = 470;   // clear of Valorant's health readout
 
     function mk(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+    function slot(id) { let n = root.querySelector('[data-slot="' + id + '"]'); return n; }
+    function put(id, node) { const old = slot(id); if (node) node.setAttribute('data-slot', id); if (old && node) old.replaceWith(node); else if (old) old.remove(); else if (node) root.appendChild(node); }
 
     // ── Plates ── rebuilt (and so re-animated) only when a team changes; series pips update in place.
     const plates = { a: null, b: null };
     let teamSig = '';
-    function pipsFor(box, side, won, need) {
+    function pipsFor(box, won, need) {
       let p = box.querySelector('.pips');
       if (need < 2) { if (p) p.remove(); return; }
       if (!p || p.children.length !== need) { if (p) p.remove(); p = mk('div', 'pips'); box.appendChild(p); for (let i = 0; i < need; i++) p.appendChild(mk('span', 'pip')); }
@@ -123,65 +166,94 @@
       return box;
     }
 
-    // ── Info bar: the event, "Game N of N" and each sponsor, one turn at a time ──
-    const ib = mk('div', 'ib'), ibRot = mk('div', 'ib-rot');
-    ib.append(mk('div', 'ib-mark'), ibRot);
-    let ibSig = '', ibItems = [], ibI = 0, ibTimer = null;
-    function ibBuild(items) {
-      ibRot.replaceChildren(...items);
-      ibItems = items; ibI = 0;
-      ibFit();
-      items.forEach((it, i) => it.classList.toggle('on', i === 0));
-      clearInterval(ibTimer); ibTimer = null;
-      if (items.length > 1) ibTimer = setInterval(() => {
-        const cur = ibItems[ibI]; ibI = (ibI + 1) % ibItems.length; const nxt = ibItems[ibI];
-        cur.classList.remove('on'); cur.classList.add('out');
-        nxt.classList.remove('out'); void nxt.offsetWidth; nxt.classList.add('on');
-        setTimeout(() => { cur.classList.remove('out'); }, 520);
+    // ── Event tab ──
+    let topSig = '';
+    function renderTop(data, gameNo, bo) {
+      const sig = JSON.stringify([data.eventName, gameNo, bo]);
+      if (sig === topSig) return;
+      topSig = sig;
+      if (!SHOW_EV) return;
+      const t = mk('div', 'top');
+      if (data.eventName) { t.appendChild(mk('div', 'top-ev', data.eventName)); t.appendChild(mk('div', 'top-sep')); }
+      const g = mk('div', 'top-game', 'Game ' + gameNo);
+      if (bo > 1) g.appendChild(mk('i', '', 'of ' + bo));
+      t.appendChild(g);
+      put('top', t);
+    }
+
+    // ── Series maps (from the map pick): played maps with their score, the one being played, next ──
+    let mapsSig = '';
+    function renderMaps(data) {
+      const v = data.veto || {};
+      const all = Array.isArray(v.maps) ? v.maps.filter((m) => m && m.name) : [];
+      // A guided veto marks played maps pick / decider (bans never get played); a hand-made board
+      // marks them pick / decider too, so anything else is a ban.
+      const played = all.filter((m) => m.action === 'pick' || m.action === 'decider');
+      const sig = JSON.stringify(played.map((m) => [m.name, m.image, m.winner, m.score, m.action, m.by]));
+      if (sig === mapsSig) return;
+      mapsSig = sig;
+      if (!SHOW_MAPS || !played.length) { put('maps', null); return; }
+      const nowIdx = played.findIndex((m) => !(m.winner === 'a' || m.winner === 'b' || m.winner === 'draw'));
+      const w = Math.min(140, Math.floor((MAPS_MAX - 6 * (played.length - 1)) / played.length));
+      const box = mk('div', 'maps');
+      played.forEach((m, i) => {
+        const done = m.winner === 'a' || m.winner === 'b' || m.winner === 'draw';
+        const c = mk('div', 'mp' + (done ? ' done' + (m.winner === 'a' ? ' won-a' : m.winner === 'b' ? ' won-b' : '') : i === nowIdx ? ' now' : ' next'));
+        c.style.setProperty('--mw', w + 'px');
+        if (m.image) c.style.backgroundImage = 'url("' + String(m.image).replace(/"/g, '%22') + '")';
+        const top = mk('div', 'mp-top');
+        top.appendChild(mk('b', '', done ? 'Map ' + (i + 1) : i === nowIdx ? 'Now' : m.action === 'decider' ? 'Decider' : 'Map ' + (i + 1)));
+        if (done) top.appendChild(mk('span', 'mp-score', ((m.score && m.score.a) || 0) + '-' + ((m.score && m.score.b) || 0)));
+        c.appendChild(top);
+        c.appendChild(mk('div', 'mp-name', m.name));
+        box.appendChild(c);
+      });
+      put('maps', box);
+    }
+
+    // ── Sponsor cube ──
+    let spSig = '', spList = [], spIdx = 0, spTimer = null, spRolling = false, spBox = null;
+    function fill(face, s, label) {
+      const hd = face.querySelector('.sp-hd'), lg = face.querySelector('.sp-logo');
+      hd.textContent = label || '';
+      lg.replaceChildren();
+      if (!s) return;
+      if (s.logo) { const im = mk('img'); im.src = s.logo; im.alt = s.name || ''; lg.appendChild(im); }
+      else lg.appendChild(mk('span', '', s.name));
+    }
+    function renderSponsors(b) {
+      const list = (b && Array.isArray(b.railSponsors) && b.railSponsors.length ? b.railSponsors : (b && b.sponsors) || []).filter((s) => s && (s.logo || s.name));
+      const label = (b && b.sponsorLabel != null) ? b.sponsorLabel : 'Partners';
+      const sig = JSON.stringify([list.map((s) => [s.logo, s.name]), label]);
+      if (sig === spSig) return;
+      spSig = sig; spList = list; spIdx = 0; clearInterval(spTimer); spTimer = null; spRolling = false;
+      if (!SHOW_SP || !list.length) { put('sp', null); spBox = null; return; }
+      spBox = mk('div', 'sp');
+      const cube = mk('div', 'sp-cube');
+      const face = (cls) => { const f = mk('div', 'sp-face ' + cls); f.append(mk('div', 'sp-hd'), mk('div', 'sp-logo')); return f; };
+      const front = face('sf-front'), topF = face('sf-top');
+      cube.append(front, topF); spBox.appendChild(cube);
+      fill(front, list[0], label); fill(topF, list[1 % list.length], label);
+      put('sp', spBox);
+      if (list.length > 1) spTimer = setInterval(() => {
+        if (spRolling) return; spRolling = true;
+        cube.style.transition = 'transform .8s cubic-bezier(.34,.02,.2,1)';
+        cube.style.transform = 'translateZ(-29px) rotateX(-90deg)';   // the top face tumbles down to the front
+        setTimeout(() => {
+          spIdx = (spIdx + 1) % spList.length;
+          fill(front, spList[spIdx], label);
+          cube.style.transition = 'none'; cube.style.transform = 'translateZ(-29px) rotateX(0deg)'; void cube.offsetWidth;
+          fill(topF, spList[(spIdx + 1) % spList.length], label);
+          spRolling = false;
+        }, 800);
       }, EVERY);
-    }
-    function ibItemsFor(data) {
-      const out = [];
-      const ser = data.series || {};
-      const bo = Math.max(1, Number(data.bestOf) || 1);
-      const gameNo = Math.max(1, (data.game && data.game.number) || ((Number(ser.blue) || 0) + (Number(ser.orange) || 0) + 1));
-      if (SHOW_EV && data.eventName) out.push(mk('div', 'ib-item ib-ev', data.eventName));
-      if (SHOW_EV) {
-        const g = mk('div', 'ib-item ib-game');
-        g.append(document.createTextNode('Game ' + gameNo));
-        if (bo > 1) { const i = mk('i', '', ' of ' + bo); g.append(i); }
-        out.push(g);
-      }
-      const b = data.brand || {};
-      const sps = SHOW_SP && Array.isArray(b.sponsors) ? b.sponsors.filter((s) => s && (s.logo || s.name)) : [];
-      sps.forEach((s) => {
-        const it = mk('div', 'ib-item ib-sp');
-        it.appendChild(mk('span', 'ib-tag', b.sponsorLabel || 'Partner'));
-        if (s.logo) { const im = mk('img'); im.src = s.logo; im.alt = s.name || ''; im.onload = () => ibFit(); it.appendChild(im); }
-        else it.appendChild(mk('b', '', s.name));
-        out.push(it);
-      });
-      return { out, sig: JSON.stringify([data.eventName, gameNo, bo, sps.map((s) => [s.logo, s.name]), b.sponsorLabel]) };
-    }
-    // One width for every turn (the widest, capped), so the bar doesn't jump as it turns. A long event
-    // name steps its type down to fit rather than being cut off.
-    function ibFit() {
-      if (!ibItems.length) return;
-      const natural = (it) => { it.style.right = 'auto'; const w = it.offsetWidth; it.style.right = ''; return w; };
-      const room = IB_MAX - 4;
-      ibItems.forEach((it) => {
-        if (!it.classList.contains('ib-ev')) return;
-        let px = 18; it.style.fontSize = px + 'px';
-        while (natural(it) > room && px > 13) { px -= 0.5; it.style.fontSize = px + 'px'; }
-      });
-      let w = 0; ibItems.forEach((it) => { w = Math.max(w, natural(it)); });
-      ib.style.width = Math.min(IB_MAX, w + 4) + 'px';
     }
 
     function render(data) {
       const A = SceneBase.teamSide(data, 'blue'), B = SceneBase.teamSide(data, 'orange');
       const ser = data.series || {};
       const bo = Math.max(1, Number(data.bestOf) || 1);
+      const gameNo = Math.max(1, (data.game && data.game.number) || ((Number(ser.blue) || 0) + (Number(ser.orange) || 0) + 1));
       root.style.setProperty('--ta', A.color || '#23c08a');
       root.style.setProperty('--tb', B.color || '#ff4655');
       root.style.setProperty('--accent', SceneBase.brandAccent(data) || '#ff4655');
@@ -195,26 +267,24 @@
         setTimeout(() => { if (plates.a) plates.a._ready = true; if (plates.b) plates.b._ready = true; }, 900);
       }
       const need = bo > 1 ? Math.ceil(bo / 2) : 0;
-      pipsFor(plates.a, 'a', Number(ser.blue) || 0, need);
-      pipsFor(plates.b, 'b', Number(ser.orange) || 0, need);
+      pipsFor(plates.a, Number(ser.blue) || 0, need);
+      pipsFor(plates.b, Number(ser.orange) || 0, need);
 
-      const r = ibItemsFor(data);
-      if (r.sig !== ibSig) {
-        ibSig = r.sig;
-        if (r.out.length) { if (!ib.parentNode) root.appendChild(ib); ibBuild(r.out); }
-        else if (ib.parentNode) { clearInterval(ibTimer); ib.remove(); }
-      }
+      renderTop(data, gameNo, bo);
+      renderMaps(data);
+      renderSponsors(data.brand);
       if (GUIDE && !GUIDE[0].parentNode) root.append(...GUIDE);
     }
 
     // ── ?guide=1: Valorant's own interface at 1920x1080, measured on a spectator capture ──
     const GUIDE = SceneBase.qp('guide') === '1' ? [
-      ['Top bar: score, clock, agents', 395, 0, 1130, 76],
+      ['Top bar: score, clock, agents', 395, 17, 1130, 59],
       ['Clock V', 860, 76, 200, 56],
       ['Minimap', 15, 15, 410, 425],
       ['Spectators + kill feed', 1480, 8, 425, 340],
       ['Health / abilities', 530, 860, 860, 220],
-      ['Credits', 1780, 1018, 125, 52],
+      ['Ammo', 1270, 990, 120, 70],
+      ['Credits', 1790, 1018, 115, 52],
     ].map(([label, x, y, w, h]) => {
       const g = mk('div', 'guide'); g.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;`;
       g.appendChild(mk('b', '', label)); return g;
