@@ -4,7 +4,7 @@
   r6-frame.html — the Rainbow Six Siege overlay for the game's OWN spectator HUD (no live data: Siege
   has no public spectator feed). A pro-league top strip, after the EWC / BLAST broadcasts:
     - left: the brand kit's sponsors on a turning cube, then the event line ("EVENT | ROUND")
-    - centre: a light plate with both team logos, each team's maps won as slanted pips, and the
+    - centre: a light plate with both team logos, each team's maps won as pills, and the
       brand logo between them
     - right: the series maps as picture tiles: PLAYING / UPCOMING / DECIDER, a played map shows
       the winner's tag and the score in the winner's colour
@@ -33,7 +33,8 @@
     @keyframes stripIn { from { opacity: 0; transform: translateY(-14px); } }
 
     /* ── left: sponsor cube + event line ── */
-    .left { flex: 1; min-width: 0; display: flex; align-items: stretch; }
+    /* left and right share what the centre plate leaves, so the plate sits centred over the game's clock */
+    .left { flex: 1 1 0; min-width: 0; display: flex; align-items: stretch; }
     .spon { width: 200px; flex-shrink: 0; position: relative; }
     .spon:empty { display: none; }
     .sp { position: relative; width: 100%; height: 100%; perspective: 600px; }
@@ -49,30 +50,38 @@
       background: linear-gradient(115deg, transparent 0 45%, rgba(255,255,255,.18) 45% 52%, transparent 52%); }
     .ev b { font-size: 20px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1; }
 
-    /* ── centre: the light plate ── */
-    .mid { flex-shrink: 0; width: 560px; position: relative; display: flex; align-items: center; justify-content: center; gap: 18px;
-      background: #eef0f3; clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
-    .mid .lg { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .mid .lg img { max-width: 44px; max-height: 44px; object-fit: contain; }
-    .mid .lg b { font-size: 16px; font-weight: 800; color: #15161a; letter-spacing: .02em; }
-    /* the brand logo in its own colours on a dark slanted badge (a white logo vanished on the light plate) */
-    .mid .brand { width: 132px; height: 46px; display: flex; align-items: center; justify-content: center; background: #0a0b0d;
-      clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
-    .mid .brand img { max-width: 100px; max-height: 34px; object-fit: contain; }
-    .mid .brand span { font-size: 18px; font-weight: 800; letter-spacing: .06em; color: #fff; text-transform: uppercase; white-space: nowrap; }
-    .pips { display: flex; gap: 6px; }
-    .pip { width: 30px; height: 18px; background: transparent; box-shadow: inset 0 0 0 2px rgba(20,22,26,.18); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
-    .pips.a .pip.on { background: var(--ta); box-shadow: none; }
-    .pips.b .pip.on { background: var(--tb); box-shadow: none; }
+    /* ── centre: a light plate. Each half: the team logo at its outer end and the maps-won pills
+       between it and the brand; a team-colour line along the bottom. The brand logo sits in its own
+       colours on a dark keystone in the middle (so a white logo still shows). ── */
+    .mid { flex-shrink: 0; width: 660px; position: relative; display: flex; align-items: stretch;
+      background: linear-gradient(180deg, #f8f9fb, #dde1e7); clip-path: polygon(24px 0, 100% 0, calc(100% - 24px) 100%, 0 100%); }
+    .mside { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; padding: 0 18px 0 40px; }
+    .mside.b { flex-direction: row-reverse; padding: 0 40px 0 18px; }
+    .mside::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--ta); }
+    .mside.b::after { background: var(--tb); }
+    .mside .lg { width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .mside .lg img { max-width: 50px; max-height: 46px; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
+    .mside .lg b { font-size: 18px; font-weight: 800; color: #15161a; letter-spacing: .02em; }
+    .pills { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .mside.b .pills { flex-direction: row-reverse; }
+    .pill { width: 34px; height: 12px; border-radius: 6px; background: rgba(20,22,26,.12); box-shadow: inset 0 1px 2px rgba(0,0,0,.2); transition: background .35s, box-shadow .35s; }
+    .mside.a .pill.on { background: var(--ta); box-shadow: inset 0 -2px 0 rgba(0,0,0,.18), 0 0 10px color-mix(in srgb, var(--ta) 65%, transparent); }
+    .mside.b .pill.on { background: var(--tb); box-shadow: inset 0 -2px 0 rgba(0,0,0,.18), 0 0 10px color-mix(in srgb, var(--tb) 65%, transparent); }
+    .mside .pill.won { animation: pillWin .6s ease; }
+    @keyframes pillWin { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+    .brand { width: 176px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, #16181c, #050506);
+      clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 16px 100%); }
+    .brand img { max-width: 124px; max-height: 40px; object-fit: contain; }
+    .brand span { font-size: 18px; font-weight: 800; letter-spacing: .1em; color: #fff; text-transform: uppercase; white-space: nowrap; }
 
     /* ── right: map tiles ── */
-    .right { flex: 1; min-width: 0; display: flex; align-items: stretch; justify-content: flex-end; }
-    .tile { position: relative; width: 188px; flex-shrink: 0; overflow: hidden; margin-left: -14px;
+    .right { flex: 1 1 0; min-width: 0; overflow: hidden; display: flex; align-items: stretch; justify-content: flex-end; }
+    .tile { position: relative; width: var(--tw, 188px); flex-shrink: 0; overflow: hidden; margin-left: -14px;
       clip-path: polygon(16px 0, 100% 0, 100% 100%, 0 100%); background: #1a1c22; }
     .tile:first-child { margin-left: 0; }
-    .tile .img { position: absolute; inset: 0; background-size: cover; background-position: center; filter: brightness(.55) saturate(.9); }
+    .tile .img { position: absolute; inset: 0; background-size: cover; background-position: center; filter: brightness(.68) saturate(.95); }
     .tile.done .img { filter: grayscale(1) brightness(.35); }
-    .tile.now .img { filter: brightness(.75); }
+    .tile.now .img { filter: brightness(.88); }
     .tile::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--wc, transparent); }
     .tile.now::after { background: #fff; }
     .tile .tx { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 0 12px 0 22px; }
@@ -99,29 +108,51 @@
     const tagOf = (t) => { const n = String((t && t.name) || ''); const w = n.split(/\s+/).filter(Boolean); return String((t && t.abbr) || (w.length > 1 ? w.map((x) => x[0]).join('') : n)).toUpperCase().slice(0, 5); };
     const isDone = (m) => m.winner === 'a' || m.winner === 'b' || m.winner === 'draw';
     const playedMaps = (data) => { const v = data.veto || {}; return (Array.isArray(v.maps) ? v.maps : []).filter((m) => m && m.name && (m.action === 'pick' || m.action === 'decider')); };
-    // Siege map art: the map pick's own picture only (the app's placeholder cards print the map name
-    // in big type, which fought the tile's own text); a map without one gets a plain dark tile.
-    const mapArt = (m) => m.image || '';
+    // Siege map art: the map pick's own picture (not the old .svg placeholder cards, which print the map
+    // name in big type); a map the app has no picture for gets a plain dark tile.
+    // Maps saved before the art existed carry no image: find the app's picture by the map's name.
+    const R6_ART = { bank: 1, border: 1, chalet: 1, clubhouse: 1, consulate: 1, kafe: 1, lair: 1, labs: 1, skyscraper: 1, oregon: 1, villa: 1,
+      coastline: 1, outback: 1, themepark: 1, fortress: 1, kanal: 1, favela: 1, hereford: 1, house: 1, yacht: 1 };
+    const mapArt = (m) => {
+      if (m.image && !/\.svg$/i.test(m.image)) return m.image;
+      const n = String(m.name || '').toLowerCase(), whole = n.replace(/[^a-z0-9]/g, ''), first = n.split(/\s+/)[0].replace(/[^a-z0-9]/g, ''), last = n.split(/\s+/).pop().replace(/[^a-z0-9]/g, '');
+      const id = [whole, first, last].find((k) => R6_ART[k]);
+      return id ? '/assets/rainbow6/maps/' + id + '.jpg' : '';
+    };
 
     // the strip's three parts are built once; each fills in place
     const strip = mk('div', 'strip'), left = mk('div', 'left'), spon = mk('div', 'spon'), ev = mk('div', 'ev'), evb = mk('b');
     const mid = mk('div', 'mid'), right = mk('div', 'right');
     ev.appendChild(evb); left.append(spon, ev); strip.append(left, mid, right); root.appendChild(strip);
 
-    let midSig = '';
+    // the middle is built when a team, the brand or the format changes; the pills fill in place
+    let midSig = '', lastWon = null;
     function renderMid(data, A, B) {
       const ser = data.series || {}, bo = Math.max(1, Number(data.bestOf) || 1), need = bo > 1 ? Math.ceil(bo / 2) : 0;
       const brand = SceneBase.brandLogo(data) || '';
-      const sig = JSON.stringify([A.customLogo, A.name, A.abbr, B.customLogo, B.name, B.abbr, brand, data.eventName, ser.blue, ser.orange, need]);
-      if (sig === midSig) return; midSig = sig;
-      const logo = (t) => { const d = mk('div', 'lg'); if (t.customLogo) { const im = mk('img'); im.src = t.customLogo; im.alt = ''; im.onerror = () => { im.remove(); d.appendChild(mk('b', '', tagOf(t))); }; d.appendChild(im); } else d.appendChild(mk('b', '', tagOf(t))); return d; };
-      const pips = (s, won) => { const p = mk('div', 'pips ' + s); for (let k = 0; k < need; k++) p.appendChild(mk('span', 'pip' + (k < won ? ' on' : ''))); return p; };
-      const bw = mk('div', 'brand');
-      if (brand) { const im = mk('img'); im.src = brand; im.alt = ''; bw.appendChild(im); }
-      else bw.appendChild(mk('span', '', 'VS'));
-      // the B side's pips read outward from the brand logo, like the A side's
-      const pb = pips('b', Number(ser.orange) || 0); pb.style.flexDirection = 'row-reverse';
-      mid.replaceChildren(logo(A), pips('a', Number(ser.blue) || 0), bw, pb, logo(B));
+      const sig = JSON.stringify([A.customLogo, A.name, A.abbr, B.customLogo, B.name, B.abbr, brand, need]);
+      if (sig !== midSig) {
+        midSig = sig; lastWon = null;
+        const side = (t, s) => {
+          const d = mk('div', 'mside ' + s), lg = mk('div', 'lg');
+          if (t.customLogo) { const im = mk('img'); im.src = t.customLogo; im.alt = ''; im.onerror = () => { im.remove(); lg.appendChild(mk('b', '', tagOf(t))); }; lg.appendChild(im); }
+          else lg.appendChild(mk('b', '', tagOf(t)));
+          // the pills fill from the team's own logo inward (the B side is mirrored)
+          const p = mk('div', 'pills'); for (let k = 0; k < need; k++) p.appendChild(mk('span', 'pill'));
+          d.append(lg, p);
+          return d;
+        };
+        const bw = mk('div', 'brand');
+        if (brand) { const im = mk('img'); im.src = brand; im.alt = ''; bw.appendChild(im); } else bw.appendChild(mk('span', '', 'VS'));
+        mid.replaceChildren(side(A, 'a'), bw, side(B, 'b'));
+      }
+      const won = [Number(ser.blue) || 0, Number(ser.orange) || 0];
+      mid.querySelectorAll('.pills').forEach((p, i) => [].forEach.call(p.children, (pill, k) => {
+        const on = k < won[i];
+        if (on && !pill.classList.contains('on') && lastWon) { pill.classList.remove('won'); void pill.offsetWidth; pill.classList.add('won'); }
+        pill.classList.toggle('on', on);
+      }));
+      lastWon = won;
     }
 
     function renderEvent(data) {
@@ -140,7 +171,13 @@
       const tile = (cls, img, k, m) => { const t = mk('div', 'tile ' + cls); const i = mk('div', 'img'); if (img) i.style.backgroundImage = "url('" + img + "')"; const tx = mk('div', 'tx'); tx.append(k, mk('div', 'm', m)); t.append(i, tx); return t; };
       if (!played.length) { right.appendChild(tile('now', '', mk('div', 'k', 'Game ' + gameNo + (bo > 1 ? ' of ' + bo : '')), bo > 1 ? 'Best of ' + bo : '')); return; }
       const nowIdx = played.findIndex((m) => !isDone(m));
+      // at most four tiles (the map being played, the one before it and what is left); they share the
+      // right-hand side, whole pixels, overlapping 14px at the slants
+      const MAXT = 4, n = Math.min(MAXT, played.length);
+      const from = played.length <= MAXT ? 0 : Math.max(0, Math.min((nowIdx < 0 ? played.length : nowIdx) - 1, played.length - MAXT));
+      right.style.setProperty('--tw', Math.min(188, Math.floor((right.clientWidth + 14 * (n - 1)) / n)) + 'px');
       played.forEach((m, i) => {
+        if (i < from || i >= from + MAXT) return;
         const done = isDone(m), k = mk('div', 'k');
         let cls = done ? 'done' : i === nowIdx ? 'now' : 'next';
         if (done) {

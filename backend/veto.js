@@ -51,11 +51,30 @@ const MAP_POOLS = {
     { id: 'pearl',    name: 'Pearl',    tier: 'Reserve',     image: '/assets/valorant/maps/pearl.webp' },
     { id: 'summit',   name: 'Summit',   tier: 'Reserve',     image: '/assets/valorant/maps/summit.webp' }
   ],
+  // Rainbow Six Siege — `tier` like Valorant's: the guided veto bans from the 9-map Active Pool (the
+  // pro pool, 2025-26) with the R6 9-map orders below; the producer can pick Reserve or all maps.
+  // Map art: Liquipedia Commons (scripts/download-r6-maps.js), 1000x563.
   rainbow6: [
-    { id: 'bank', name: 'Bank', image: '' },         { id: 'border', name: 'Border', image: '' },
-    { id: 'chalet', name: 'Chalet', image: '' },     { id: 'clubhouse', name: 'Clubhouse', image: '' },
-    { id: 'consulate', name: 'Consulate', image: '' },{ id: 'kafe', name: 'Kafe Dostoyevsky', image: '' },
-    { id: 'lair', name: 'Lair', image: '' }
+    { id: 'bank',       name: 'Bank',             tier: 'Active Pool', image: '/assets/rainbow6/maps/bank.jpg' },
+    { id: 'border',     name: 'Border',           tier: 'Active Pool', image: '/assets/rainbow6/maps/border.jpg' },
+    { id: 'chalet',     name: 'Chalet',           tier: 'Active Pool', image: '/assets/rainbow6/maps/chalet.jpg' },
+    { id: 'clubhouse',  name: 'Clubhouse',        tier: 'Active Pool', image: '/assets/rainbow6/maps/clubhouse.jpg' },
+    { id: 'consulate',  name: 'Consulate',        tier: 'Active Pool', image: '/assets/rainbow6/maps/consulate.jpg' },
+    { id: 'kafe',       name: 'Kafe Dostoyevsky', tier: 'Active Pool', image: '/assets/rainbow6/maps/kafe.jpg' },
+    { id: 'lair',       name: 'Lair',             tier: 'Active Pool', image: '/assets/rainbow6/maps/lair.jpg' },
+    { id: 'labs',       name: 'Nighthaven Labs',  tier: 'Active Pool', image: '/assets/rainbow6/maps/labs.jpg' },
+    { id: 'skyscraper', name: 'Skyscraper',       tier: 'Active Pool', image: '/assets/rainbow6/maps/skyscraper.jpg' },
+    { id: 'oregon',     name: 'Oregon',           tier: 'Reserve',     image: '/assets/rainbow6/maps/oregon.jpg' },
+    { id: 'villa',      name: 'Villa',            tier: 'Reserve',     image: '/assets/rainbow6/maps/villa.jpg' },
+    { id: 'coastline',  name: 'Coastline',        tier: 'Reserve',     image: '/assets/rainbow6/maps/coastline.jpg' },
+    { id: 'outback',    name: 'Outback',          tier: 'Reserve',     image: '/assets/rainbow6/maps/outback.jpg' },
+    { id: 'themepark',  name: 'Theme Park',       tier: 'Reserve',     image: '/assets/rainbow6/maps/themepark.jpg' },
+    { id: 'fortress',   name: 'Fortress',         tier: 'Reserve',     image: '/assets/rainbow6/maps/fortress.jpg' },
+    { id: 'kanal',      name: 'Kanal',            tier: 'Reserve',     image: '/assets/rainbow6/maps/kanal.jpg' },
+    { id: 'favela',     name: 'Favela',           tier: 'Reserve',     image: '/assets/rainbow6/maps/favela.jpg' },
+    { id: 'hereford',   name: 'Hereford Base',    tier: 'Reserve',     image: '/assets/rainbow6/maps/hereford.jpg' },
+    { id: 'house',      name: 'House',            tier: 'Reserve',     image: '/assets/rainbow6/maps/house.jpg' },
+    { id: 'yacht',      name: 'Yacht',            tier: 'Reserve',     image: '/assets/rainbow6/maps/yacht.jpg' }
   ],
   // Super Smash Bros. Ultimate — the legal stage list most modern rulesets run.
   //
@@ -206,7 +225,7 @@ const MODE_OPTIONS = {
 const VETO_META = {
   csgo:            { kind: 'map',   banWord: 'Ban',    unit: 'map', strikeFrom: 'Active Duty' },
   valorant:        { kind: 'map',   banWord: 'Ban',    unit: 'map', strikeFrom: 'Active Pool' },
-  rainbow6:        { kind: 'map',   banWord: 'Ban',    unit: 'map' },
+  rainbow6:        { kind: 'map',   banWord: 'Ban',    unit: 'map', strikeFrom: 'Active Pool' },
   cod:             { kind: 'map',   banWord: 'Ban',    unit: 'map', modes: MODE_OPTIONS.cod },
   overwatch:       { kind: 'map',   banWord: 'Ban',    unit: 'map', hasBans: true, modes: MODE_OPTIONS.overwatch },
   'marvel-rivals': { kind: 'map',   banWord: 'Ban',    unit: 'map', modes: MODE_OPTIONS['marvel-rivals'] },
@@ -257,7 +276,13 @@ const OWCS_VETO = {
   3: [['ban',0],['ban',1],['pick',0],['pick',1],['ban',0],['ban',1]],      // → 3 maps + 1 decider (but played as FT3 so stop at winner)
   5: [['ban',0],['ban',1],['pick',0],['pick',1],['pick',0],['pick',1]]     // → 5 maps
 };
-const VETO_FORMATS = { csgo: STD7, valorant: STD7, rainbow6: STD7, overwatch: OWCS_VETO };
+// Rainbow Six: the 9-map pro pool. Bo1 bans down to one map; Bo3 / Bo5 pick, then ban the rest down to a decider.
+const R6_9 = {
+  1: [['ban', 0], ['ban', 1], ['ban', 0], ['ban', 1], ['ban', 0], ['ban', 1], ['ban', 0], ['ban', 1]],                // → 1 decider
+  3: [['ban', 0], ['ban', 1], ['pick', 0], ['pick', 1], ['ban', 0], ['ban', 1], ['ban', 0], ['ban', 1]],              // → 3 maps
+  5: [['ban', 0], ['ban', 1], ['pick', 0], ['pick', 1], ['pick', 0], ['pick', 1], ['ban', 0], ['ban', 1]]             // → 5 maps
+};
+const VETO_FORMATS = { csgo: STD7, valorant: STD7, rainbow6: R6_9, overwatch: OWCS_VETO };
 
 // Each map carries an image; when none is set we fall back to a generated placeholder
 // at /assets/<game>/maps/<id>.svg (see assets/build-map-placeholders.js).
@@ -299,10 +324,10 @@ function buildSequence(game, bestOf, poolSize) {
   const fmt = VETO_FORMATS[game] && VETO_FORMATS[game][bo];
   if (fmt) {
     const steps = fmt.map(s => ({ action: s[0], teamIdx: s[1] }));
-    // STD7 is authored for a 7-map pool (its steps + 1 decider). A bigger pool — CS2 vetoing from
+    // STD7 is authored for a 7-map pool, R6_9 for 9 (their steps + 1 decider). A bigger pool — CS2 vetoing from
     // "All maps" — would leave every extra map standing as a decider, so open with alternating
     // bans until 7 remain, flipping the authored order when needed so turns stay alternating.
-    const extra = VETO_FORMATS[game] === STD7 ? Math.max(0, (Number(poolSize) || 0) - (fmt.length + 1)) : 0;
+    const extra = (VETO_FORMATS[game] === STD7 || VETO_FORMATS[game] === R6_9) ? Math.max(0, (Number(poolSize) || 0) - (fmt.length + 1)) : 0;
     if (!extra) return steps;
     const lead = Array.from({ length: extra }, (_, i) => ({ action: 'ban', teamIdx: i % 2 }));
     return lead.concat(steps.map(s => ({ action: s.action, teamIdx: extra % 2 ? 1 - s.teamIdx : s.teamIdx })));
