@@ -13,6 +13,7 @@ const ALLOWED = {
   'NotoSans-Bold.ttf': 'OFL', 'NotoSans-Condensed.otf': 'OFL',
   'inter-500.woff2': 'OFL', 'inter-600.woff2': 'OFL', 'inter-700.woff2': 'OFL', 'inter-800.woff2': 'OFL',
   'montserrat-500.woff2': 'OFL', 'montserrat-700.woff2': 'OFL', 'montserrat-800.woff2': 'OFL',
+  'black-ops-one-400.woff2': 'OFL',   // Black Ops One, James Grieshaber (Google Fonts)
   'rajdhani-400.woff2': 'OFL', 'rajdhani-500.woff2': 'OFL', 'rajdhani-600.woff2': 'OFL', 'rajdhani-700.woff2': 'OFL',
 };
 const FA = /^fa-(brands-400|regular-400|solid-900|v4compatibility)\.(woff2|ttf)$/;   // Font Awesome Free: OFL fonts

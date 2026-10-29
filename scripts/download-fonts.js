@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Downloads Rajdhani, Inter, and Montserrat (Latin subset, WOFF2) from Google
+ * Downloads Rajdhani, Inter, Montserrat and Black Ops One (Latin subset, WOFF2) from Google
  * Fonts and writes them to assets/fonts/.  Run once, or again to refresh.
  *
  *   node scripts/download-fonts.js
@@ -18,6 +18,8 @@ const REQUESTS = [
   { family: 'Rajdhani',   tag: 'rajdhani',   weights: '400;500;600;700' },
   { family: 'Inter',      tag: 'inter',       weights: '500;600;700;800' },
   { family: 'Montserrat', tag: 'montserrat',  weights: '500;700;800' },
+  // Military stencil display face for the Call of Duty overlay's labels (cod-frame.html).
+  { family: 'Black Ops One', tag: 'black-ops-one', weights: '400' },
 ];
 
 const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36';

@@ -3,7 +3,7 @@
 <!--
   cod-frame.html — the Call of Duty overlay for the game's OWN interface (no live data; CoD has no
   public spectator feed). A CDL-style broadcast package:
-    - the team scorebug, top centre: angled team-colour blocks with each logo, the team name (and
+    - the team scorebug, top centre, in the Black Ops / CDL tactical look: each logo, the team name (and
       seed / record), the maps won, and a centre chip with the MODE being played and "GAME N · BEST OF N" (from the
       map pick: Map Pool / veto, where each CoD slot gets a mode). The sides slide out from behind
       the centre chip once; a won map flips the score and flashes its block. Nothing loops.
@@ -28,59 +28,64 @@
     #cf { position: absolute; inset: 0; font-family: 'Rajdhani', var(--main-font), sans-serif;
       --ta: #055fdb; --tb: #e97139; --accent: #f2c230; --cardy: 24px; --ink: #0b0d12; --panel: #11141a; --sk: -14deg; }
 
-    /* ═══ Team scorebug ═══════════════════════════════════════════════════════════════════
-       [logo block | name panel | score block]  [mode chip]  [score block | name panel | logo block]
-       Every block is skewed (--sk) with its content counter-skewed, so the bar reads angled and fast
-       while the logos and text stay upright. */
-    .bug { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); display: flex; align-items: center; height: 66px; }
+    /* ═══ Team scorebug: the Black Ops / CDL tactical look ═══════════════════════════════════
+       Black panels with thin frame lines and white corner brackets, clipped corners, a team-colour
+       slab on each outer edge, condensed caps, the stencil face (Black Ops One) for scores and the
+       mode, "//" separators and tick marks. Animates once on entry; a won map flips its score. */
+    .bug { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); display: flex; align-items: stretch; height: 64px;
+      --stencil: 'Black Ops One', 'Rajdhani', sans-serif; }
     #cf.pos-bottom .bug { top: auto; bottom: 22px; }
-    .half { display: flex; align-items: stretch; height: 58px; filter: drop-shadow(0 8px 18px rgba(0,0,0,.45)); }
-    .half.a { animation: outL .75s cubic-bezier(.2,.85,.25,1) .15s both; }
-    .half.b { flex-direction: row-reverse; animation: outR .75s cubic-bezier(.2,.85,.25,1) .15s both; }
-    /* the halves slide out from behind the centre chip */
-    @keyframes outL { from { transform: translateX(46%); clip-path: inset(0 0 0 100%); } to { transform: none; clip-path: inset(0 0 0 0); } }
-    @keyframes outR { from { transform: translateX(-46%); clip-path: inset(0 100% 0 0); } to { transform: none; clip-path: inset(0 0 0 0); } }
-    .blk { position: relative; transform: skewX(var(--sk)); overflow: hidden; display: flex; align-items: center; justify-content: center; }
-    .blk > * { transform: skewX(calc(-1 * var(--sk))); }
-    /* logo block: solid team colour, logo a touch larger than the block feels */
-    .logoblk { width: 76px; margin: 0 -1px; }
-    .a .logoblk { background: var(--ta); } .b .logoblk { background: var(--tb); }
-    .logoblk::before { content: ''; position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255,255,255,.28), transparent 45%, rgba(0,0,0,.28)); }
-    .logoblk img { position: relative; width: 50px; height: 50px; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,.4)); }
-    .logoblk b { position: relative; font-size: 22px; font-weight: 800; font-style: italic; color: #fff; letter-spacing: .02em; }
-    /* name panel: dark, with a still texture of the team colour's stripes */
-    .namblk { width: 336px; justify-content: flex-start; background: var(--panel); }
+    .half { position: relative; display: flex; align-items: stretch; background: rgba(8,9,11,.93); box-shadow: 0 10px 24px rgba(0,0,0,.45);
+      outline: 1px solid rgba(255,255,255,.12); outline-offset: -1px; }
+    .half.a { clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px); animation: inL .6s cubic-bezier(.2,.85,.25,1) .1s both; }
+    .half.b { flex-direction: row-reverse; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); animation: inR .6s cubic-bezier(.2,.85,.25,1) .1s both; }
+    @keyframes inL { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+    @keyframes inR { from { transform: translateX(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
+    /* white corner brackets on the outer corners (bottom: an L; the top corner is clipped) */
+    .half::after { content: ''; position: absolute; bottom: 5px; width: 14px; height: 14px; border-bottom: 2px solid rgba(255,255,255,.85); pointer-events: none; }
+    .half.a::after { left: 13px; border-left: 2px solid rgba(255,255,255,.85); }
+    .half.b::after { right: 13px; border-right: 2px solid rgba(255,255,255,.85); }
+    .blk { position: relative; display: flex; align-items: center; justify-content: center; }
+    /* team-colour slab on the outer edge */
+    .half::before { content: ''; position: absolute; top: 0; bottom: 0; width: 6px; z-index: 2; }
+    .half.a::before { left: 0; background: var(--ta); } .half.b::before { right: 0; background: var(--tb); }
+    .logoblk { width: 74px; }
+    .logoblk img { width: 44px; height: 44px; object-fit: contain; }
+    .logoblk b { font-family: var(--stencil); font-size: 20px; color: #fff; letter-spacing: .04em; }
+    .namblk { width: 300px; justify-content: flex-start; border-left: 1px solid rgba(255,255,255,.08); border-right: 1px solid rgba(255,255,255,.08); }
     .b .namblk { justify-content: flex-end; }
-    .namblk::before { content: ''; position: absolute; inset: -20px -60px; opacity: .14;
-      background: repeating-linear-gradient(90deg, var(--tc) 0 2px, transparent 2px 14px); }
     .a .namblk { --tc: var(--ta); } .b .namblk { --tc: var(--tb); }
-    .namblk::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--tc); }
-    .nm { position: relative; display: flex; flex-direction: column; gap: 5px; padding: 0 22px; min-width: 0; max-width: 100%; }
+    .nm { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 0 18px; min-width: 0; max-width: 100%; }
     .b .nm { align-items: flex-end; }
-    .name { font-size: 27px; font-weight: 800; font-style: italic; letter-spacing: .015em; text-transform: uppercase; color: #fff; line-height: .95;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; text-shadow: 0 2px 8px rgba(0,0,0,.5); }
-    .rec { font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; line-height: 1; white-space: nowrap; color: color-mix(in srgb, var(--tc) 55%, #fff); }
+    .name { font-size: 27px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #fff; line-height: .9;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .rec { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; line-height: 1; white-space: nowrap; color: rgba(255,255,255,.55); }
+    .b .rec { flex-direction: row-reverse; }
+    .rec::before { content: ''; width: 10px; height: 2px; background: var(--tc); flex-shrink: 0; }
     .rec:empty { display: none; }
-    /* score block: team colour, big number; a won map flips the number and flashes the block */
-    .scblk { width: 64px; margin: 0 -1px; perspective: 300px; }
-    .a .scblk { background: color-mix(in srgb, var(--ta) 82%, #000); } .b .scblk { background: color-mix(in srgb, var(--tb) 82%, #000); }
-    .scblk span { display: block; font-size: 40px; font-weight: 800; font-style: italic; color: #fff; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 2px 8px rgba(0,0,0,.35); }
-    .scblk.win span { animation: flip .7s cubic-bezier(.2,.85,.25,1); }
-    .scblk.win::after { content: ''; position: absolute; inset: 0; background: #fff; animation: flash .7s ease-out both; }
-    @keyframes flip { 0% { transform: skewX(calc(-1 * var(--sk))) rotateX(90deg); } 100% { transform: skewX(calc(-1 * var(--sk))) rotateX(0); } }
-    @keyframes flash { 0% { opacity: .85; } 100% { opacity: 0; } }
+    .scblk { width: 66px; perspective: 300px; }
+    .a .scblk { background: var(--ta); } .b .scblk { background: var(--tb); }
+    .scblk::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.14), transparent 50%, rgba(0,0,0,.22)); }
+    .scblk span { position: relative; z-index: 1; display: block; font-family: var(--stencil); font-size: 40px; color: #fff; line-height: 1; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+    .scblk.win span { animation: flip .65s cubic-bezier(.2,.85,.25,1); }
+    .scblk.win::before { content: ''; position: absolute; inset: 0; z-index: 2; background: #fff; animation: flash .65s ease-out both; }
+    @keyframes flip { from { transform: rotateX(90deg); } to { transform: none; } }
+    @keyframes flash { from { opacity: .9; } to { opacity: 0; } }
 
-    /* centre chip: the mode big, the map under it */
-    .chip { position: relative; z-index: 2; width: 184px; height: 66px; margin: 0 -8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
-      background: var(--ink); clip-path: polygon(12% 0, 88% 0, 100% 50%, 88% 100%, 12% 100%, 0 50%); animation: chipIn .45s cubic-bezier(.2,.85,.25,1) both; }
-    .chip::before { content: ''; position: absolute; inset: 0; clip-path: inherit; box-shadow: inset 0 0 0 2px var(--accent); opacity: .9;
-      background: linear-gradient(180deg, rgba(255,255,255,.06), transparent); }
-    @keyframes chipIn { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
-    .chip-mode { position: relative; font-size: 22px; font-weight: 800; font-style: italic; letter-spacing: .1em; color: var(--accent); line-height: 1; text-transform: uppercase; }
-    .chip-map { position: relative; font-size: 10px; font-weight: 700; letter-spacing: .14em; color: #fff; line-height: 1; text-transform: uppercase; white-space: nowrap; max-width: 156px; overflow: hidden; text-overflow: ellipsis; }
+    /* centre plate: hazard-stripe top edge, the mode in stencil, "GAME 2 // BO5" between tick marks */
+    .chip { position: relative; z-index: 2; width: 176px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      background: #050506; border-left: 1px solid rgba(255,255,255,.12); border-right: 1px solid rgba(255,255,255,.12); animation: chipIn .4s ease both; }
+    .chip::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px;
+      background: repeating-linear-gradient(-45deg, var(--accent) 0 6px, #050506 6px 12px); }
+    @keyframes chipIn { from { opacity: 0; transform: scaleY(.4); } to { opacity: 1; transform: none; } }
+    .chip-mode { position: relative; margin-top: 4px; font-family: var(--stencil); font-size: 24px; letter-spacing: .08em; color: var(--accent); line-height: 1; text-transform: uppercase; }
+    .chip-map { position: relative; display: flex; align-items: center; gap: 8px; font-size: 10px; font-weight: 700; letter-spacing: .2em; color: rgba(255,255,255,.75); line-height: 1;
+      text-transform: uppercase; white-space: nowrap; }
+    .chip-map::before, .chip-map::after { content: ''; width: 12px; height: 7px; flex-shrink: 0;
+      background: repeating-linear-gradient(90deg, rgba(255,255,255,.45) 0 1px, transparent 1px 3px); }
 
     /* ═══ Series list: top right, one line per map ═════════════════════════════════════════ */
-    .ser { position: absolute; right: 24px; top: var(--cardy); width: 230px; background: var(--panel); box-shadow: 0 8px 20px rgba(0,0,0,.4);
+    .ser { position: absolute; right: 24px; top: var(--cardy); width: 230px; background: rgba(8,9,11,.93); outline: 1px solid rgba(255,255,255,.12); outline-offset: -1px; box-shadow: 0 8px 20px rgba(0,0,0,.4);
       animation: serIn .5s ease .3s both; }
     @keyframes serIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
     .ser-hd { display: flex; align-items: center; height: 28px; padding: 0 12px; border-bottom: 1px solid rgba(255,255,255,.08); }
@@ -89,7 +94,7 @@
     .ser-sc .a { color: var(--ta); } .ser-sc .b { color: var(--tb); } .ser-sc i { font-style: normal; color: rgba(255,255,255,.35); }
     .ser-row { position: relative; display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 12px; }
     .ser-row + .ser-row { border-top: 1px solid rgba(255,255,255,.05); }
-    .ser-tag { width: 34px; flex-shrink: 0; font-size: 10px; font-weight: 800; letter-spacing: .1em; color: var(--accent); }
+    .ser-tag { width: 38px; flex-shrink: 0; font-family: 'Black Ops One', 'Rajdhani', sans-serif; font-size: 12px; letter-spacing: .06em; color: var(--accent); }
     .ser-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1; }
     .ser-res { font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; }
     .ser-res .w { color: var(--wc, #fff); }
@@ -108,7 +113,7 @@
       background: var(--panel); box-shadow: 0 8px 20px rgba(0,0,0,.4); animation: infoIn .55s cubic-bezier(.2,.85,.25,1) .4s both; }
     #cf.pos-bottom .info { bottom: auto; top: 16px; }
     @keyframes infoIn { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
-    .info::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--accent); }
+    .info::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: repeating-linear-gradient(-45deg, var(--accent) 0 6px, var(--panel) 6px 12px); }
     .info-ev { display: flex; align-items: center; padding: 0 18px; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #fff;
       white-space: nowrap; max-width: 560px; overflow: hidden; text-overflow: ellipsis; }
     .info-ev:empty { display: none; }
@@ -181,7 +186,8 @@
       const ser = data.series || {}, bo = Math.max(1, Number(data.bestOf) || 1);
       const sa = Number(ser.blue) || 0, sb = Number(ser.orange) || 0;
       const tr = data.teamRecords || {};
-      const recs = [tr.lineOn ? (tr.blueLine || '') : (tr.enabled ? (tr.blue || '') : ''), tr.lineOn ? (tr.orangeLine || '') : (tr.enabled ? (tr.orange || '') : '')];
+      const recs = [tr.lineOn ? (tr.blueLine || '') : (tr.enabled ? (tr.blue || '') : ''), tr.lineOn ? (tr.orangeLine || '') : (tr.enabled ? (tr.orange || '') : '')]
+        .map((t) => t.replace(/ · /g, ' // '));
       bug.querySelectorAll('.rec').forEach((n, i) => { if (n.textContent !== recs[i]) n.textContent = recs[i]; });
       bug.querySelectorAll('.scblk').forEach((box, i) => {
         const v = i ? sb : sa, prev = lastSer ? lastSer[i] : v;
@@ -192,7 +198,7 @@
       const { gameNo, cur } = currentMap(data);
       const mode = cur && cur.mode ? shortMode(cur.mode) : '';
       bug.querySelector('.chip-mode').textContent = mode || 'Game ' + gameNo;
-      bug.querySelector('.chip-map').textContent = mode ? 'Game ' + gameNo + (bo > 1 ? ' · Best of ' + bo : '') : (bo > 1 ? 'Best of ' + bo : '');
+      bug.querySelector('.chip-map').textContent = mode ? 'Game ' + gameNo + (bo > 1 ? ' // Bo' + bo : '') : (bo > 1 ? 'Best of ' + bo : '');
     }
 
     // ── Info bar: event | Game N · BoN | sponsor cube ──
@@ -223,7 +229,7 @@
       if (!SHOW_MAPS || !played.length) { put('maps', null); return; }
       const nowIdx = played.findIndex((m) => !isDone(m));
       const box = mk('div', 'ser'), hd = mk('div', 'ser-hd');
-      hd.appendChild(mk('span', 'ser-t', 'Series · Bo' + bo));
+      hd.appendChild(mk('span', 'ser-t', 'Series // Bo' + bo));
       const sc = mk('span', 'ser-sc'); sc.append(mk('span', 'a', String(Number(ser.blue) || 0)), mk('i', '', '-'), mk('span', 'b', String(Number(ser.orange) || 0)));
       hd.appendChild(sc); box.appendChild(hd);
       played.forEach((m, i) => {
@@ -288,7 +294,7 @@
       if (tsig !== teamSig || !bug) {
         teamSig = tsig; lastSer = null; const nb = buildBug(A, B); put('bug', nb); bug = nb;
         // A long name steps its type down until it fits its panel (never below 18px), rather than "…".
-        const fit = () => nb.querySelectorAll('.name').forEach((n) => { const room = n.closest('.namblk').clientWidth - 52; let px = 27; n.style.fontSize = px + 'px'; while (n.scrollWidth > room && px > 18) { px -= 1; n.style.fontSize = px + 'px'; } });
+        const fit = () => nb.querySelectorAll('.name').forEach((n) => { const room = n.closest('.namblk').clientWidth - 40; let px = 27; n.style.fontSize = px + 'px'; while (n.scrollWidth > room && px > 18) { px -= 1; n.style.fontSize = px + 'px'; } });
         fit(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
       }
       updateBug(data);

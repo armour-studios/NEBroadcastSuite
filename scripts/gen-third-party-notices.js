@@ -15,6 +15,7 @@ const VENDORED = [
   ['Inter', 'SIL Open Font License 1.1', 'https://github.com/rsms/inter', 'assets/fonts/inter-*'],
   ['Montserrat', 'SIL Open Font License 1.1', 'https://github.com/JulietaUla/Montserrat', 'assets/fonts/montserrat-*'],
   ['Rajdhani', 'SIL Open Font License 1.1', 'https://fonts.google.com/specimen/Rajdhani', 'assets/fonts/rajdhani-*'],
+  ['Black Ops One', 'SIL Open Font License 1.1', 'https://fonts.google.com/specimen/Black+Ops+One', 'assets/fonts/black-ops-one-*'],
   ['Noto Sans', 'SIL Open Font License 1.1', 'https://fonts.google.com/noto', 'overlay/fgc/sf6/fonts'],
   ['three.js', 'MIT', 'https://github.com/mrdoob/three.js', 'assets/vendor/three.module.min.js'],
   ['animate.css 4.1.1', 'MIT', 'https://github.com/animate-css/animate.css', 'overlay (animations)'],
