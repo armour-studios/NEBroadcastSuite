@@ -4702,6 +4702,11 @@ function gfxShow(key) {
   el('check-matchup-realname')?.addEventListener('change', function () {
     send('set_intro', { showRealName: !!this.checked });
   });
+  // Look: Versus / Split, for every copy of the Matchup graphic (OBS, the Graphics layer, previews)
+  el('gfx-mu-look')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mulook]'); if (!b) return;
+    send('set_intro', { matchupLook: b.dataset.mulook });
+  });
 
   // ── Standings panel ──────────────────────────────────────────────────────
   // Legacy source values: 'startgg' (seeding-only, all zeros) and 'bracket' (phase/pool) were merged
@@ -23523,6 +23528,8 @@ function applyProductionState(data) {
   // they're actually setting up (Line-up, Bracket and Matchup all read intro.showRealName).
   const muRealName = el('check-matchup-realname');
   if (muRealName) muRealName.checked = !!_intr.showRealName;
+  const muLook = _intr.matchupLook === 'split' ? 'split' : 'vs';
+  document.querySelectorAll('#gfx-mu-look [data-mulook]').forEach((b) => b.classList.toggle('is-on', b.dataset.mulook === muLook));
 }
 
 // ── Game & overlay design ───────────────────────────────────────────────────

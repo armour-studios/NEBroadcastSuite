@@ -1882,6 +1882,8 @@ function applyProductionState(data) {
   // they're actually setting up (Line-up, Bracket and Matchup all read intro.showRealName).
   const muRealName = el('check-matchup-realname');
   if (muRealName) muRealName.checked = !!_intr.showRealName;
+  const muLook = _intr.matchupLook === 'split' ? 'split' : 'vs';
+  document.querySelectorAll('#gfx-mu-look [data-mulook]').forEach((b) => b.classList.toggle('is-on', b.dataset.mulook === muLook));
 }
 
 // ── Game & overlay design ───────────────────────────────────────────────────

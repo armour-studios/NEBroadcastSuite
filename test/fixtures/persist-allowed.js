@@ -10,7 +10,7 @@ module.exports = {
   'casters.nameMode': ENUM, 'ticker.source': ENUM, 'draftLook.layout': ENUM, 'draftLook.stripPos': ENUM, 'draftLook.owBanCount': ENUM,
   'dota.radiantSide': ENUM, lolHudMode: ENUM, 'br.game': ENUM, 'br.scoringPreset': ENUM,
   'replay.colorMode': ENUM, 'replay.style': ENUM, 'rlStatsScreen.design': ENUM, 'winner.style': ENUM,
-  'intro.side': ENUM, 'owMatch.format': ENUM, 'owMatch.seriesLabel': ENUM, 'observedPlayer.side': ENUM,
+  'intro.side': ENUM, 'intro.matchupLook': ENUM, 'owMatch.format': ENUM, 'owMatch.seriesLabel': ENUM, 'observedPlayer.side': ENUM,
   'smash.mode': ENUM, 'smash.railPos': ENUM, 'brawlhalla.mode': ENUM, 'brawlhalla.rankMode': ENUM,
   'brawlhalla.region': ENUM, 'brawlhalla.railPos': ENUM, 'tokon.railPos': ENUM, 'riot.region': ENUM,
   'riot.platform': ENUM, 'faceit.competitionType': ENUM, 'obs.app': ENUM, 'switcher.target': ENUM,

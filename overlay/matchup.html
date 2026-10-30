@@ -543,9 +543,18 @@
   <script>
     const el = (id) => document.getElementById(id);
     const QP = new URLSearchParams(location.search);
-    // The versus look is the default; ?look=classic is the previous card. ?bg=0 = transparent stage.
-    const LOOK_VS = QP.get('look') !== 'classic';
+    // Two layouts: Versus (the default) and Split (the earlier card: two halves, a VS column).
+    // Graphics > Matchup > Look picks it for every copy of this page (intro.matchupLook); a source's
+    // own ?look=split (or the older ?look=classic) / ?look=vs pins that one source. ?bg=0 = transparent stage.
+    const LOOK_QP = QP.get('look');
+    let LOOK_VS = LOOK_QP !== 'classic' && LOOK_QP !== 'split';
     if (LOOK_VS) document.body.classList.add('look-vs');
+    function applyLook(data) {
+      const want = LOOK_QP ? (LOOK_QP !== 'classic' && LOOK_QP !== 'split') : (((data && data.intro) || {}).matchupLook !== 'split');
+      if (want === LOOK_VS) return;
+      LOOK_VS = want;
+      document.body.classList.toggle('look-vs', want);
+    }
     if (QP.get('bg') === '0') document.body.classList.add('no-bg');
 
     // Long team names: shrink from the 88px design size until the name fits its half in at most two
@@ -722,6 +731,7 @@ function splitTeamName(name) {
 
     function render(data) {
       data = data || {};
+      applyLook(data);   // before anything is measured: the two layouts size names and rosters differently
       el('stage').classList.add('show');
 
       const blue   = SceneBase.teamSide(data, 'blue');

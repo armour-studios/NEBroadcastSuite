@@ -1846,6 +1846,11 @@ function gfxShow(key) {
   el('check-matchup-realname')?.addEventListener('change', function () {
     send('set_intro', { showRealName: !!this.checked });
   });
+  // Look: Versus / Split, for every copy of the Matchup graphic (OBS, the Graphics layer, previews)
+  el('gfx-mu-look')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mulook]'); if (!b) return;
+    send('set_intro', { matchupLook: b.dataset.mulook });
+  });
 
   // ── Standings panel ──────────────────────────────────────────────────────
   // Legacy source values: 'startgg' (seeding-only, all zeros) and 'bracket' (phase/pool) were merged
