@@ -6,6 +6,7 @@ let
   bracketNameScore, bracketNormName, broadcastFullState, fetchBracket, obsSwitch, saveAppState,
   sendWs, setExclusiveGfxVisible, state, syncActiveBracketPhase, syncStartGgSet;
 let ctx;
+const { resetBracketContent } = require('../bracket-reset');
 
 const handlers = {
   // (set_watchlist / toggle_watchlist_team / set_team_spotlight migrated to the WS_HANDLERS registry above handleControlMessage)
@@ -150,6 +151,21 @@ const handlers = {
     }
   },
 
+  // Bracket panel ▸ Clear bracket: empty it (imported or hand-built), keeping the display settings.
+  // An imported bracket comes back only when the producer imports again.
+  clear_bracket(msg, ws) {
+    const wasOn = !!state.bracket.visible;
+    resetBracketContent(state.bracket);
+    // stay cleared: don't re-follow the event still loaded on the Dashboard (the ~20s sync would
+    // re-import it). Loading / activating an event, or Import from start.gg, follows again.
+    state.bracket.followActive = false;
+    state.startgg.focusTeam = '';
+    if (wasOn) setExclusiveGfxVisible('bracket', false);
+    saveAppState();
+    broadcastFullState();
+    sendWs(ws, { type: 'bracket-result', data: { ok: true, message: 'Bracket cleared.' } });
+  },
+
   // Legacy single-bracket path — wrap the payload into a one-phase model.
   set_manual_bracket(msg, ws) {
     const p = msg.data || {};
@@ -180,6 +196,12 @@ const handlers = {
     (async () => {
       try {
         const slug = (msg.data?.eventSlug || state.bracket.eventSlug || state.startgg.eventSlug || '').trim();
+        // An explicit import is the bracket's event from now on (so the live refresh keeps it
+        // current, also after Clear bracket stopped it following the Dashboard's event).
+        if (slug) {
+          state.bracket.eventSlug = slug;
+          state.bracket.followActive = slug === (state.startgg.eventSlug || '').trim();
+        }
         // Immediate ack: a big import runs for a while — without this the panel's
         // request timed out with "No response from the server" while data was
         // actually loading fine in the background.

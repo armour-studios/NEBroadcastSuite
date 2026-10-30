@@ -16,6 +16,7 @@ let
   sheetsConnect, siteEventAct, siteEventFollow, siteEventLeague, siteEventState, state,
   syncLinkedChallongeTournament, syncSheets, touchMyEvents, wsSend;
 let ctx;
+const { resetBracketContent } = require('../bracket-reset');
 
 // Any pasted Challonge link or 'subdomain/url' -> the API id ('leaguetrolli-LTPG2' for community tournaments).
 const { normalizeChallongeId } = require('../platforms/challonge-id');
@@ -423,6 +424,12 @@ const handlers = {
     state.startgg.matchFeed = [];
     if (state.ticker.source === 'startgg') state.ticker.feed = [];
     setStartggQueuePolling(false);   // stops the poll timer + persists queueEnabled=false
+    // The event's imported teams and bracket go with it, as the confirmation says. They used to stay
+    // (saved), so an old event's bracket could never be cleared. A hand-built bracket is the
+    // producer's own and stays; Graphics ▸ Bracket ▸ Clear bracket empties that one.
+    state.startgg.eventTeams = [];
+    state.startgg.focusTeam = '';
+    if (state.bracket && state.bracket.mode !== 'manual') resetBracketContent(state.bracket);
     // Same for FACEIT: a live poll left running after "Clear" keeps rewriting the bracket and
     // the queue for an event the producer just took off air.
     if (state.faceit.competitionId || state.faceit.queue.length) {

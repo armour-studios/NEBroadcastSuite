@@ -3191,6 +3191,13 @@ function gfxShow(key) {
     el('gfx-bkt-subtitle')?.addEventListener('input', function () { send('set_bracket_settings', { subtitle: this.value }); });
     el('gfx-bkt-showrecord')?.addEventListener('change', function () { send('set_bracket_settings', { showRecord: this.checked }); });
     el('gfx-bkt-ignore-reset')?.addEventListener('change', function () { send('set_bracket_settings', { ignoreReset: this.checked }); });
+    // Clear bracket: empties it whatever filled it (an old event's import, a hand-built bracket)
+    el('gfx-bkt-clear')?.addEventListener('click', async () => {
+      const ok = await customConfirm('Clear bracket', 'Empty the bracket graphic? Its teams, sets and results are removed. An imported bracket comes back when you import it again; a hand-built one is gone.', 'Clear bracket');
+      if (!ok) return;
+      send('clear_bracket', {});
+      const st = el('gfx-bkt-clear-status'); if (st) st.textContent = 'Bracket cleared.';
+    });
     el('gfx-bkt-ignore-rounds')?.addEventListener('change', function () { send('set_bracket_settings', { ignoreRounds: Math.max(0, Math.min(12, parseInt(this.value, 10) || 0)) }); });
     el('gfx-bkt-hide-logos')?.addEventListener('change', function () { send('set_bracket_settings', { hideLogos: this.checked }); });
     el('gfx-bkt-logo-wm')?.addEventListener('change', function () { send('set_bracket_settings', { logoWatermark: this.checked }); });

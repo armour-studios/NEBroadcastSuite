@@ -131,6 +131,18 @@ app.whenReady().then(async () => {
   if (gameBefore) send('set_active_game', { game: gameBefore });
   await until(() => state.activeGame === gameBefore);
 
+  console.log('\nclearing the bracket');
+  send('set_manual_bracket', { title: 'E2E Hand Built', type: 'SINGLE_ELIMINATION', winners: [{ name: 'R1', round: 1, sets: [{ a: { name: 'A', score: 1 }, b: { name: 'B', score: 0 } }] }] });
+  await until(() => state.bracket && state.bracket.title === 'E2E Hand Built');
+  send('clear_active_event', {});
+  await wait(600);
+  check('Clear event keeps a hand-built bracket', state.bracket.title === 'E2E Hand Built' && (state.bracket.winners || []).length === 1, JSON.stringify(state.bracket.title));
+  send('set_bracket_settings', { watermarkOpacity: 13 });
+  send('clear_bracket', {});
+  check('Clear bracket empties it', await until(() => state.bracket.title === '' && !(state.bracket.winners || []).length && !(state.bracket.phases || []).length && state.bracket.mode === ''), JSON.stringify(state.bracket.title));
+  check('and keeps how it is displayed', state.bracket.watermarkOpacity === 13, String(state.bracket.watermarkOpacity));
+  check('and does not follow the loaded event back in', state.bracket.followActive === false);
+
   console.log('\nseries wording');
   send('set_series_label', { label: 'ft' });
   check('First to is saved for every overlay (and the Overwatch pill follows)', await until(() => state.seriesLabel === 'ft' && state.owMatch && state.owMatch.seriesLabel === 'ft'), state.seriesLabel);
