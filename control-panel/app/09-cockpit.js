@@ -861,6 +861,9 @@ const QK_PUT = [
   { label: 'Winner',    trig: 'winner',      toggle: 'ck-winner-toggle',    scene: 'winner',   cfg: true, sideSel: 'ck-winner-side' },
   { label: GFX_NAMES.intro, trig: 'intro',       toggle: 'ck-intro-toggle',     scene: 'intro',    cfg: true, sideSel: 'ck-intro-side' },
   { label: 'Map Pool',  trig: 'veto',        toggle: 'ck-veto-toggle',      scene: 'veto' },
+  // The Pick / Ban graphic (gfx.html 'draft' layer), one click from here (asked for from Overwatch
+  // shows). Only for games with a ban / draft format (state.draftGames); worded per game below.
+  { label: 'Bans',      gfx: 'draft',      draftOnly: true },
   { label: GFX_NAMES.watchlist, trig: 'watchlist',   toggle: 'ck-spotlight-toggle', scene: 'spotlight' },
   { label: 'Schedule',  trig: 'upcoming',    toggle: 'ck-schedule-toggle',  scene: 'schedule' },
   { label: 'Bracket',   gfx: 'bracket' },
@@ -905,8 +908,17 @@ function _qkCat(item) {
   return 'moment';
 }
 const QK_CAT_LABEL = { moment: 'Match graphics', layer: 'Boards', overlay: 'Overlays' };
+// Overwatch / Marvel Rivals ban heroes ("Bans"); the MOBAs and Valorant pick and ban ("Pick / Ban").
+const QK_BAN_ONLY_GAMES = new Set(['overwatch', 'marvel-rivals']);
 function qkAllItems() {
-  return QK_PUT.map((item) => ({ id: 'qk:' + qkItemKey(item), t: 'qk', item, label: item.label, cat: _qkCat(item) }));
+  const s = currentState || {};
+  const draftGames = Array.isArray(s.draftGames) ? s.draftGames : [];
+  return QK_PUT
+    .filter((item) => !item.draftOnly || draftGames.indexOf(s.activeGame) !== -1)
+    .map((item) => {
+      const label = item.draftOnly ? (QK_BAN_ONLY_GAMES.has(s.activeGame) ? 'Bans' : 'Pick / Ban') : item.label;
+      return { id: 'qk:' + qkItemKey(item), t: 'qk', item: label === item.label ? item : { ...item, label }, label, cat: _qkCat(item) };
+    });
 }
 // Custom chip order — reorderable via the "reorder" link, persisted the same way as the on-air
 // board and Deck grid.
@@ -919,15 +931,24 @@ function qkRenderPut() {
   const wrap = el('qk-put'); if (!wrap) return;
   const items = qkAllItems();
   const byId = {}; items.forEach((it) => { byId[it.id] = it; });
-  // Reconcile saved order against the live item set — keep known order, append anything new (an
-  // OBS scene just created) at the end. Self-healing since the OBS scene list can change anytime.
-  const known = _qkOrder.filter((id) => byId[id]);
-  const extraIds = items.map((it) => it.id).filter((id) => !known.includes(id));
-  const orderedIds = known.concat(extraIds);
-  if (extraIds.length || orderedIds.length !== _qkOrder.length) { _qkOrder = orderedIds; qkSaveOrder(); }
+  // Reconcile the saved order with the chips shown now. A chip that is only hidden (Bans while a game
+  // without bans is on) keeps its place in the saved order; a chip the saved order has never had
+  // goes in right after the chip before it in QK_PUT (Bans after Map Pool), else at the end.
+  const fullIds = QK_PUT.map((item) => 'qk:' + qkItemKey(item));
+  let changed = false;
+  items.map((it) => it.id).forEach((id) => {
+    if (_qkOrder.includes(id)) return;
+    const fi = fullIds.indexOf(id);
+    let at = -1;
+    for (let k = fi - 1; k >= 0 && at < 0; k--) at = _qkOrder.indexOf(fullIds[k]);
+    if (at >= 0) _qkOrder.splice(at + 1, 0, id); else _qkOrder.push(id);
+    changed = true;
+  });
+  if (changed) qkSaveOrder();
+  const orderedIds = _qkOrder.filter((id) => byId[id]);
   const ordered = orderedIds.map((id) => byId[id]).filter(Boolean);
   wrap.classList.toggle('qk-put-editing', _qkEdit);
-  const sig = ordered.map((it) => it.id).join(',') + '|' + _qkEdit;
+  const sig = ordered.map((it) => it.id + ':' + it.label).join(',') + '|' + _qkEdit;
   if (wrap.dataset.sig !== sig) {
     wrap.dataset.sig = sig;
     // Category headers (Match graphics / Boards / Overlays) break up the flat chip wall — inserted
