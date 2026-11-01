@@ -1201,9 +1201,17 @@ const CF_VDO_KEY = 'ne_vdo_settings';
 const CF_VDO_DEFAULTS = { base: 'https://vdo.ninja', room: '', viewParams: '', pushParams: '', cleanOutput: true, transparent: false, cover: true, volume: 100, bitrate: '', codec: '', buffer: '',
   // Audio defaults applied to every view/OBS feed (per-caster / per-player can override).
   audioMono: false, audioBitrate: '', audioParams: '' };
+// The server's saved config (state.vdo) is the source of truth for what it holds; this window's
+// localStorage only fills the rest (the room). Reading localStorage alone showed defaults in a new
+// window / after a reinstall, and the next Save wrote those defaults over every talent / OBS link.
+const CF_VDO_SERVER_KEYS = ['base', 'cleanOutput', 'transparent', 'cover', 'volume', 'bitrate', 'codec', 'buffer', 'viewParams', 'pushParams', 'audioMono', 'audioBitrate', 'audioParams'];
 function cfVdo() {
-  try { return Object.assign({}, CF_VDO_DEFAULTS, JSON.parse(localStorage.getItem(CF_VDO_KEY) || '{}')); }
-  catch { return Object.assign({}, CF_VDO_DEFAULTS); }
+  let local = {};
+  try { local = JSON.parse(localStorage.getItem(CF_VDO_KEY) || '{}') || {}; } catch { local = {}; }
+  const srv = (typeof currentState !== 'undefined' && currentState && currentState.vdo) || {};
+  const fromServer = {};
+  CF_VDO_SERVER_KEYS.forEach((k) => { if (srv[k] !== undefined && srv[k] !== null) fromServer[k] = srv[k]; });
+  return Object.assign({}, CF_VDO_DEFAULTS, local, fromServer);
 }
 // Turn a normalized audio object into a VDO.ninja URL param string (no leading '&').
 // Fields: volume 0–200, pan −100..+100 (0 = centre → &panning 0–180), mono, noaudio, ab (kbps),

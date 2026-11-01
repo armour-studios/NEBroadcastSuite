@@ -263,26 +263,31 @@ const handlers = {
   reset_all(msg, ws) {
     state.eventName = '';
     state.eventNameSlug = '';
-    state.fontFamily = 'Industry';
+    // (the overlay font is a look setting, not match data: it stays)
     state.banner = { ...state.banner, visible: false };
     // The prompt promises a reset of MATCH data. The caster library, VDO rooms, shifts, staff and
     // API key, and the banner / ticker content are set-up that outlives a match — replacing those
     // objects wholesale used to wipe all of it. Clear only what belongs to the show on the desk.
     state.casters = { ...state.casters, visible: true, list: [], lowerThird: '', lineup: [], autoFillSuppress: [] };
-    state.breakScreen = { visible: false, title: 'STARTING SOON', message: '', endsAt: null };
+    // Looks (Title only, the winner's style, the matchup look, real names, bench) stay; only the
+    // match's own content goes. Replacing these objects wholesale reset them, and real names
+    // then went off for good at the next intro edit.
+    state.breakScreen = { ...state.breakScreen, visible: false, title: 'STARTING SOON', message: '', endsAt: null, frozenSeconds: null, thenScene: '' };
     state.ticker = { ...state.ticker, visible: false };
-    state.spotlight = { visible: false, playerName: '' };
-    state.winner = { visible: false, side: '', name: '', logo: null, color: '', subtitle: '' };
-    state.intro  = { visible: false, side: 'blue', title: '', style: 1, showFooter: false };
+    state.spotlight = { ...state.spotlight, visible: false, playerName: '' };
+    state.winner = { ...state.winner, visible: false, side: '', name: '', logo: null, color: '', subtitle: '' };
+    delete state.winner.frozen;
+    state.intro  = { ...state.intro, visible: false, side: 'blue', title: '' };
     state.veto   = { visible: false, title: state.veto.title || '', maps: [] };
     state.draft  = { ...state.draft, visible: false, ops: [], turn: null, complete: false };
     state.bestOf = 5;
     // the game's own side colours (Rocket League's blue / orange were forced on every game)
     const dc = gameDefaultColors(state.activeGame) || { a: '#055fdb', b: '#e97139' };
     state.teams = {
-      blue:   { name: 'BLUE TEAM',   logo: null, color: dc.a, abbr: null },
-      orange: { name: 'ORANGE TEAM', logo: null, color: dc.b, abbr: null }
+      blue:   { ...state.teams.blue,   name: 'BLUE TEAM',   logo: null, color: dc.a, abbr: null, players: [], seed: null, entrantId: null, org: '' },
+      orange: { ...state.teams.orange, name: 'ORANGE TEAM', logo: null, color: dc.b, abbr: null, players: [], seed: null, entrantId: null, org: '' }
     };
+    if (state.activePlayer) state.activePlayer = { blue: '', orange: '' };
     // Overwatch / Marvel Rivals map results and hero bans are match data too: left behind, map 1's
     // old bans reloaded onto the board and the next map-winner click recounted the old series.
     if (state.owMatch) state.owMatch = { ...state.owMatch, mapWinners: [], bansByMap: [], currentMapIdx: 0 };

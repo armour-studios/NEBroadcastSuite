@@ -4238,6 +4238,9 @@ function loadState() {
       stateSchema.restoreTyped(state, saved);   // plain typed settings (load: 'typed' in backend/state-schema.js)
       if (saved.activeGame && GAMES[saved.activeGame]) state.activeGame = saved.activeGame;
       if (saved.themesByGame && typeof saved.themesByGame === 'object') {
+        // the custom layouts first: a game set to one of them was checked against the built-ins only
+        // and reset to the first built-in layout on every restart
+        if (saved.customOverlayLayouts && typeof saved.customOverlayLayouts === 'object') state.customOverlayLayouts = saved.customOverlayLayouts;
         Object.keys(GAMES).forEach((g) => {
           if (saved.themesByGame[g] != null) {
             state.themesByGame[g] = migrateThemeId(g, saved.themesByGame[g]);
@@ -4364,7 +4367,8 @@ function loadState() {
           obeysVisible: true,
           messages: Array.isArray(saved.ticker.messages) ? saved.ticker.messages : [],
           speed: Number(saved.ticker.speed) > 0 ? Number(saved.ticker.speed) : 10,
-          source: ['startgg', 'nxgen', 'br'].includes(saved.ticker.source) ? saved.ticker.source : 'manual',
+          // 'competition' too: a live league's ticker came back as the manual messages after a restart
+          source: ['startgg', 'nxgen', 'br', 'competition'].includes(saved.ticker.source) ? saved.ticker.source : 'manual',
           sponsor: typeof saved.ticker.sponsor === 'string' ? saved.ticker.sponsor : '',
           feed: []
         };
@@ -4434,6 +4438,7 @@ function loadState() {
           title: saved.breakScreen.title || 'STARTING SOON',
           message: saved.breakScreen.message || '',
           finalMessage: saved.breakScreen.finalMessage || "WE'RE LIVE!",
+          titleOnly: !!saved.breakScreen.titleOnly,
           // Don't restore a stale countdown (or its pending auto-switch) across restarts
           endsAt: null,
           frozenSeconds: null,
@@ -4827,7 +4832,7 @@ function loadState() {
       state.liquipedia.attribution = liquipedia.LIQUIPEDIA_ATTRIBUTION;
       lpSyncBudget();
       if (saved.ballchasing && typeof saved.ballchasing === 'object') {
-        state.ballchasing = { ...state.ballchasing, ...saved.ballchasing };
+        state.ballchasing = { ...state.ballchasing, ...saved.ballchasing, connected: false };   // "connected" is a live status, not a setting: it showed until the first test
       }
       if (saved.r6 && typeof saved.r6 === 'object') {
         state.r6 = { autoScore: !!saved.r6.autoScore, gepData: null };
@@ -5083,6 +5088,7 @@ function loadState() {
         if (typeof saved.dota.cfgPath === 'string') state.dota.cfgPath = saved.dota.cfgPath;
         state.dota.autoDraft = saved.dota.autoDraft !== false;
         state.dota.radiantSide = saved.dota.radiantSide === 'b' ? 'b' : 'a';
+        state.dota.showBoard = !!saved.dota.showBoard;
       }
       if (saved.draftAuto && typeof saved.draftAuto === 'object') {
         if (!state.draft.auto) state.draft.auto = { enabled: false, status: 'off', statusDetail: '', lockfilePath: '' };
@@ -5198,7 +5204,7 @@ function buildSaveSnapshot() {
     perfMode: (function () { const pm = state.perfMode || {}; return {
       enabled: pm.enabled !== false, always: !!pm.always,
       reduceAnimations: !!pm.reduceAnimations, pausePreviews: !!pm.pausePreviews,
-      broadcastRate: pm.broadcastRate || 'smooth' }; })(),
+      broadcastRate: pm.broadcastRate || 'smooth', resourceWarnings: pm.resourceWarnings !== false }; })(),
     orgLibrary: (function () { const o = state.orgLibrary || {}; return { autoSync: o.autoSync !== false, profileId: o.profileId || null }; })(),
     // Settings only — the vault's records live in team-db.json (see backend/team-db.js).
     teamVault: (function () { const v = state.teamVault || {}; return { enabled: v.enabled !== false, autoLink: v.autoLink !== false, autoEnrich: v.autoEnrich !== false }; })(),
@@ -5206,7 +5212,7 @@ function buildSaveSnapshot() {
     gameRelay: gameRelayLib.forSave(state.gameRelay),
     draftAuto: { enabled: !!(state.draft && state.draft.auto && state.draft.auto.enabled), lockfilePath: (state.draft && state.draft.auto && state.draft.auto.lockfilePath) || '' },
     draftLook: { ...draftLookPrefs(state.draft), owBanCount: (state.draft && state.draft.owBanCount) || 2, banCounts: (state.draft && state.draft.banCounts) || {} },
-    dota: { cfgPath: state.dota.cfgPath || '', autoDraft: state.dota.autoDraft !== false, radiantSide: state.dota.radiantSide === 'b' ? 'b' : 'a' },
+    dota: { cfgPath: state.dota.cfgPath || '', autoDraft: state.dota.autoDraft !== false, radiantSide: state.dota.radiantSide === 'b' ? 'b' : 'a', showBoard: !!state.dota.showBoard },
     lolHudMode: (state.lol && state.lol.hudMode) || 'auto',
     lolReplayUi: { enabled: !!(state.lol && state.lol.replayUi && state.lol.replayUi.enabled), hide: (state.lol && state.lol.replayUi && state.lol.replayUi.hide) || lolReplay.DEFAULT_HIDE },
     lolObjectiveRules: (state.lol && state.lol.objectiveRules) || null,
@@ -5239,7 +5245,8 @@ function buildSaveSnapshot() {
       visible: state.breakScreen.visible,
       title: state.breakScreen.title,
       message: state.breakScreen.message,
-      finalMessage: state.breakScreen.finalMessage
+      finalMessage: state.breakScreen.finalMessage,
+      titleOnly: !!state.breakScreen.titleOnly
     },
     // Persist content for the momentary production graphics; visibility is reset on restart.
     // a result frozen at a series change was the finished series': it is not saved for the next one

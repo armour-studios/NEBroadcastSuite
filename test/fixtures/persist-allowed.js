@@ -28,7 +28,7 @@ module.exports = {
   'tokon.layoutV': 'layout version: only the current version restores its layout',
   'tokon.layout': 'restored only for the current layout version',
   rlReplayLenMs: 'only a measured length between 3 and 15 seconds is kept',
-  'startgg.connected': STATUS, 'startgg.streamOffQueue': STATUS, 'siteEvent.lastReport': STATUS,
+  'startgg.connected': STATUS, 'ballchasing.connected': STATUS, 'startgg.streamOffQueue': STATUS, 'siteEvent.lastReport': STATUS,
   'brawlhalla.lastError': STATUS, 'brawlhalla.lastLookupAt': STATUS,
   'lanSeats.agent.token': 'pairing token, regenerated',
   'gameRelay.code': 'pairing code: only the XXXX-XXXX format is kept (the test writes another value)',

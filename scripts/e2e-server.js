@@ -423,6 +423,17 @@ app.whenReady().then(async () => {
   send('set_winner', { visible: true });
   check('shown again later, it no longer names the last match team', await until(() => state.winner.visible && !state.winner.name && !state.winner.frozen), JSON.stringify(state.winner));
   send('set_winner', { visible: false });
+  send('set_winner', { style: 'depth' });
+  send('set_intro', { matchupLook: 'split', showRealName: true });
+  send('set_break', { titleOnly: true });
+  await until(() => state.winner.style === 'depth' && state.intro.matchupLook === 'split' && state.breakScreen.titleOnly);
+  const fontBefore = state.fontFamily;
+  send('reset_all', {});
+  await until(() => state.teams.blue.name === 'BLUE TEAM');
+  check('Reset All keeps the looks (winner style, matchup look, real names, Title only, font)',
+    state.winner.style === 'depth' && state.intro.matchupLook === 'split' && state.intro.showRealName === true && state.breakScreen.titleOnly === true && state.fontFamily === fontBefore,
+    JSON.stringify([state.winner.style, state.intro.matchupLook, state.intro.showRealName, state.breakScreen.titleOnly, state.fontFamily, fontBefore]));
+  send('set_winner', { style: 'slam' }); send('set_intro', { matchupLook: 'vs' }); send('set_break', { titleOnly: false });
 
   console.log('\ncontrol API (/api/v1)');
   send('competition_api_key', {});
