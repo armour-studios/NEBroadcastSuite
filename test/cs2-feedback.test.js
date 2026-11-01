@@ -38,9 +38,10 @@ function makeWorld() {
   const WS_HANDLERS = { set_winner: (m) => { winnerCalls.push(m.data); if ('visible' in m.data) state.winner.visible = !!m.data.visible; } };
   const flowBus = { emit() {} };
   // eslint-disable-next-line no-new-func
-  const api = new Function('state', 'WS_HANDLERS', 'flowBus', 'savedTeams', 'abbrForTeamName', 'retuneRoundLabel', 'ctx',
+  const api = new Function('state', 'WS_HANDLERS', 'flowBus', 'savedTeams', 'abbrForTeamName', 'retuneRoundLabel', 'ctx', 'swapMapSides',
     code + '\nreturn { parseWeapons, trackShots, updateKillfeed, csApplyAutoTeams, csShowAutoWinner, csHideAutoWinner, swapTeamSides, setManualSwap: (k) => { _csManualSwapKey = k; }, csGameTeamsKey };')(
-    state, WS_HANDLERS, flowBus, [], () => null, () => {}, { state, savedTeams: [], abbrForTeamName: () => null, retuneRoundLabel: () => {} });
+    state, WS_HANDLERS, flowBus, [], () => null, () => {}, { state, savedTeams: [], abbrForTeamName: () => null, retuneRoundLabel: () => {} },
+    require('../backend/swap-map-sides').swapMapSides);
   return { state, api, winnerCalls };
 }
 

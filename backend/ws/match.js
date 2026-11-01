@@ -7,7 +7,7 @@ let
   GAMES, abbrForTeamName, applyActiveGame, broadcastFullState, cleanTeamAbbr, csCinematicApply,
   csGameTeamsKey, entrantOrgName, finalizeAndResetSeries, gameDefaultColors, persistMatchCrest,
   rebuildCombinedPlayers, resetOvertimeTrigger, retuneRoundLabel, saveAppState, state,
-  swapTeamSides, vetoDraws;
+  swapTeamSides, vetoDraws, owDraftLoadMap;
 let ctx;
 const teamRosters = require('../team-rosters');   // per-game rosters inside one saved team
 
@@ -226,6 +226,9 @@ const handlers = {
 
   swap_teams(msg, ws) {
     swapTeamSides();
+    // The Overwatch ban editor holds the current map's bans by side: reload it from the swapped
+    // per-map bans, so its next edit doesn't write them back under the old side.
+    if (state.draft && state.draft.game === 'overwatch' && typeof owDraftLoadMap === 'function') owDraftLoadMap();
     // CS2 with auto team names: the next GSI tick would put the game's names straight back and
     // leave the logos crossed. Hold the producer's swap until the game reports different names.
     if (state.activeGame === 'csgo' && state.autoTeamsFromGame) ctx._csManualSwapKey = csGameTeamsKey();
@@ -273,7 +276,7 @@ module.exports = function createMatchHandlers(c) {
     GAMES, abbrForTeamName, applyActiveGame, broadcastFullState, cleanTeamAbbr,
     csCinematicApply, csGameTeamsKey, entrantOrgName, finalizeAndResetSeries,
     gameDefaultColors, persistMatchCrest, rebuildCombinedPlayers, resetOvertimeTrigger,
-    retuneRoundLabel, saveAppState, state, swapTeamSides, vetoDraws
+    retuneRoundLabel, saveAppState, state, swapTeamSides, vetoDraws, owDraftLoadMap
   } = c);
   return handlers;
 };

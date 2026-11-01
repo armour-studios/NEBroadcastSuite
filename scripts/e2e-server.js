@@ -131,6 +131,38 @@ app.whenReady().then(async () => {
   if (gameBefore) send('set_active_game', { game: gameBefore });
   await until(() => state.activeGame === gameBefore);
 
+  console.log('\nswap sides mid-series');
+  const gameBeforeSwap = state.activeGame;
+  send('set_active_game', { game: 'overwatch' });
+  await until(() => state.activeGame === 'overwatch');
+  send('set_team', { side: 'blue', name: 'Coe College', logo: null, players: [] });
+  send('set_team', { side: 'orange', name: 'Brock University', logo: null, players: [] });
+  send('set_veto', { visible: false, title: '', maps: [
+    { name: 'Kings Row', action: 'pick', by: 'a', winner: 'a', score: { a: 3, b: 1 }, atk: 'a' },
+    { name: 'Ilios', action: 'pick', by: 'b', winner: 'b', score: { a: 0, b: 2 } },
+    { name: 'Busan', action: 'decider' },
+  ] });
+  send('ow_set_map_winner', { mapIdx: 0, winner: 'a' });
+  send('ow_set_map_winner', { mapIdx: 1, winner: 'b' });
+  send('ow_ban_hero', { mapIdx: 0, side: 'a', slot: 0, hero: 'Ana' });
+  await until(() => state.veto && state.veto.maps && state.veto.maps.length === 3 && state.owMatch && (state.owMatch.mapWinners || []).length >= 2
+    && ((state.owMatch.bansByMap || [])[0] || {}).a);
+  const vmap = (i) => (state.veto.maps || [])[i] || {};
+  const before = { m0: vmap(0).winner, coeBan: (((state.owMatch.bansByMap[0] || {}).a || [])[0] || {}).hero };
+  send('swap_teams', {});
+  check('after a swap, Coe College is on the right', await until(() => state.teams.orange.name === 'Coe College'));
+  check('the map Coe won is still Coe\'s (winner and score follow the team)', vmap(0).winner === 'b' && vmap(0).score.b === 3 && vmap(0).score.a === 1 && vmap(1).winner === 'a', JSON.stringify([vmap(0), vmap(1)]));
+  check('who picked and who starts on attack follow too', vmap(0).by === 'b' && vmap(0).atk === 'b' && vmap(1).by === 'a');
+  check('Overwatch map results follow the team', JSON.stringify(state.owMatch.mapWinners.slice(0, 2)) === '["b","a"]', JSON.stringify(state.owMatch.mapWinners));
+  check('and Coe\'s hero ban stays Coe\'s', before.coeBan === 'Ana' && ((((state.owMatch.bansByMap[0] || {}).b) || [])[0] || {}).hero === 'Ana', JSON.stringify(state.owMatch.bansByMap[0]));
+  send('swap_teams', {});
+  check('swapping back restores everything', await until(() => state.teams.blue.name === 'Coe College' && vmap(0).winner === 'a' && vmap(0).score.a === 3 && JSON.stringify(state.owMatch.mapWinners.slice(0, 2)) === '["a","b"]'));
+  send('set_veto', { visible: false, title: '', maps: ['Bank', 'Border', 'Chalet', 'Clubhouse', 'Consulate', 'Kafe', 'Lair', 'Labs', 'Skyscraper'].map((name) => ({ name, action: 'ban', by: 'a' })) });
+  check('a 9-map board (Rainbow Six) keeps all nine maps when saved', await until(() => (state.veto.maps || []).length === 9), String((state.veto.maps || []).length));
+  send('set_veto', { visible: false, title: '', maps: [] });
+  if (gameBeforeSwap) send('set_active_game', { game: gameBeforeSwap });
+  await until(() => state.activeGame === gameBeforeSwap);
+
   console.log('\nclearing the bracket');
   send('set_manual_bracket', { title: 'E2E Hand Built', type: 'SINGLE_ELIMINATION', winners: [{ name: 'R1', round: 1, sets: [{ a: { name: 'A', score: 1 }, b: { name: 'B', score: 0 } }] }] });
   await until(() => state.bracket && state.bracket.title === 'E2E Hand Built');

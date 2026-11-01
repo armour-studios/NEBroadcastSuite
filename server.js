@@ -14264,7 +14264,8 @@ registerWsHandlers({
   set_veto(msg) {
     const v = msg.data || {};
     const cur = state.veto || {};
-    const maps = Array.isArray(v.maps) ? v.maps.slice(0, 7).map((m) => ({
+    // up to 12 maps: a 9-map Rainbow Six veto or an all-maps CS2 / Valorant one (7 cut those off)
+    const maps = Array.isArray(v.maps) ? v.maps.slice(0, 12).map((m) => ({
       name: (m.name || '').toString().slice(0, 40),
       mode: (m.mode || '').toString().slice(0, 40),
       image: (m.image || '').toString().slice(0, 2000),
@@ -14324,7 +14325,7 @@ registerWsHandlers({
       const game = v.game || state.activeGame;
       const pool = vetoData.mergedMapPools(state.gameConfigs)[game] || [];
       const r = vetoStartgg.mergeIntoBoard(v.maps, games, pool, Array.isArray(v.pool));
-      v.maps = r.maps.slice(0, 7);
+      v.maps = r.maps.slice(0, 12);
       saveAppState(); broadcastFullState();
       const n = r.matched + r.added;
       reply(true, n + ' map' + (n === 1 ? '' : 's') + ' from start.gg' + (r.missing.length ? '. Not on the veto board: ' + r.missing.join(', ') : '') + '.');
@@ -16777,7 +16778,7 @@ registerWsHandlers(require('./backend/ws/match')({
   GAMES, abbrForTeamName, applyActiveGame, broadcastFullState, cleanTeamAbbr, csCinematicApply,
   csGameTeamsKey, entrantOrgName, finalizeAndResetSeries, gameDefaultColors, persistMatchCrest,
   rebuildCombinedPlayers, resetOvertimeTrigger, retuneRoundLabel, saveAppState, state,
-  swapTeamSides, vetoDraws,
+  swapTeamSides, vetoDraws, owDraftLoadMap,
   get _csManualSwapKey() { return _csManualSwapKey; }, set _csManualSwapKey(v) { _csManualSwapKey = v; },
   get _smashGameClosed() { return _smashGameClosed; }, set _smashGameClosed(v) { _smashGameClosed = v; },
   get savedTeams() { return savedTeams; }, set savedTeams(v) { savedTeams = v; }

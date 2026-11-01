@@ -1,6 +1,7 @@
 // backend/platforms/startgg-bracket.js — moved out of server.js (refactor step 3) unchanged; server.js creates it once
 // with createStartggBracket(ctx). ctx carries stable references plus live getters (ctx.<name>) for values
 // server.js replaces at runtime, and set_<name>(v) for the ones this code writes.
+const { swapMapSides } = require('../swap-map-sides');   // map winners / scores / bans follow their team
 module.exports = function createStartggBracket(ctx) {
   const { https, createStartGgClient, teamDb, state, upsertPlayerProfile } = ctx;
 
@@ -135,6 +136,10 @@ function swapTeamSides() {
   if (state.leagueCapture && state.leagueCapture.active) {
     state.leagueCapture.aSide = state.leagueCapture.aSide === 'orange' ? 'blue' : 'orange';
   }
+
+  // The maps played so far: winner, score, who picked, who starts on attack, hero bans (backend/
+  // swap-map-sides.js). They stayed put, so a swap mid-series credited those maps to the other team.
+  swapMapSides(state);
 
 }
 

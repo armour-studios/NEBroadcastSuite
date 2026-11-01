@@ -17390,7 +17390,7 @@ gfxAction('hide', 'intro', () => send('set_intro', { visible: false }), 'btn-hid
 function parseVetoMaps() {
   const lines = (el('input-veto-maps')?.value || '').split('\n').map(s => s.trim()).filter(Boolean);
   const sideToAB = { blue: 'a', orange: 'b', a: 'a', b: 'b' };
-  return lines.slice(0, 7).map((line) => {
+  return lines.slice(0, 12).map((line) => {
     const [name = '', action = '', team = '', mode = ''] = line.split('|').map(s => s.trim());
     const act = action.toLowerCase();
     return {
