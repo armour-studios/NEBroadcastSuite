@@ -37,7 +37,7 @@
   .strip{display:flex;gap:0;border-top:1px solid rgba(255,255,255,.08);}
   .pip{flex:1;text-align:center;padding:8px 10px;font-size:13px;color:#8b8198;border-left:1px solid rgba(255,255,255,.06);}
   .pip:first-child{border-left:none;}
-  .pip .mn{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#6c6379;margin-bottom:2px;}
+  .pip .mn{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#6c6379;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .pip .ms{font-weight:700;color:#d8d2e8;}
   .pip.played{background:rgba(255,255,255,.04);}
   .pip.played .ms{color:#fff;}
@@ -109,8 +109,7 @@ function _esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){retur
       const total = linkedToVeto ? (data.bestOf || maps.length || 0) : (maps.length || FORMAT_MAPS[m.format] || 0);
 
       $('division').textContent = m.division || '';
-      $('name-a').textContent = a.name || 'Team A';
-      $('name-b').textContent = b.name || 'Team B';
+      SceneBase.fitPair($('name-a'), a.name || 'Team A', $('name-b'), b.name || 'Team B');
       setLogo($('logo-a'), a.logo); setLogo($('logo-b'), b.logo);
       $('acc-a').style.background = a.color || '#055fdb';
       $('acc-b').style.background = b.color || '#e97139';
@@ -125,7 +124,7 @@ function _esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){retur
       // Per-map strip.
       const strip = $('strip');
       strip.innerHTML = maps.map((mp, i) => `<div class="pip${mp.played ? ' played' : ''}">
-        <span class="mn">${mp.name ? _esc(String(mp.name).slice(0, 12)) : 'M' + (i + 1)}</span>
+        <span class="mn" title="${mp.name ? _esc(String(mp.name)) : ''}">${mp.name ? _esc(String(mp.name)) : 'M' + (i + 1)}</span>
         <span class="ms">${mp.played ? (mp.scoreA + ' - ' + mp.scoreB) : '—'}</span></div>`).join('');
       strip.style.display = maps.length ? 'flex' : 'none';
 

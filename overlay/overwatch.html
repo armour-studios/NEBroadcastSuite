@@ -499,8 +499,8 @@ function render(state){
   board.classList.remove('hidden');
 
   const tA=teams.blue||{}, tB=teams.orange||{};
-  setText('ow-name-a',(tA.name||'TEAM A').toUpperCase());
-  setText('ow-name-b',(tB.name||'TEAM B').toUpperCase());
+  // shrink to fit before the ellipsis (the panel leaves ~200px between logo, bans and score)
+  SceneBase.fitPair(document.getElementById('ow-name-a'),(tA.name||'TEAM A').toUpperCase(),document.getElementById('ow-name-b'),(tB.name||'TEAM B').toUpperCase());
   const tr=recLine(state.teamRecords), trOn=!!tr.enabled;
   const recA=document.getElementById('ow-record-a'), recB=document.getElementById('ow-record-b');
   if(recA){ const show=trOn&&tr.blue; recA.textContent=show?tr.blue:''; recA.classList.toggle('hidden',!show); }

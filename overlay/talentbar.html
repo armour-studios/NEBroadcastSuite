@@ -34,7 +34,8 @@
       background: linear-gradient(180deg, var(--duo-accent), var(--duo-accent2)); box-shadow: 0 0 18px var(--duo-accent); flex: 0 0 auto; }
 
     .tb-talents { display: flex; align-items: center; gap: 16px; flex: 1 1 auto; min-width: 0; overflow: hidden; }
-    .tb-talent { display: flex; align-items: center; gap: 14px; flex: 0 0 auto; padding: 8px 16px 8px 8px;
+    /* cards may shrink (their names ellipsize): with 4 casters the 4th was cut off mid-card */
+    .tb-talent { display: flex; align-items: center; gap: 14px; flex: 0 1 auto; min-width: 0; padding: 8px 16px 8px 8px;
       background: linear-gradient(180deg, rgba(32,36,46,.85), rgba(20,23,30,.85)); border: 1px solid var(--duo-border); border-radius: 12px;
       opacity: 0; }
     .tb.show .tb-talent { animation: tIn .55s cubic-bezier(.16,.84,.24,1) forwards; }
@@ -49,7 +50,7 @@
     .tb-cam iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
     .tb-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-right: 6px; }
     .tb-name { font-size: 23px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .tb-handle { font-size: 15px; font-weight: 600; color: #9aa3b8; white-space: nowrap; }
+    .tb-handle { font-size: 15px; font-weight: 600; color: #9aa3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tb-handle::before { font-family: 'Font Awesome 6 Brands'; font-weight: 400; margin-right: 6px; }
     .tb-handle.twitch::before { content: "\f1e8"; color: #9146ff; } .tb-handle.youtube::before { content: "\f167"; color: #ff0033; }
     .tb-handle.x-twitter::before { content: "\e61b"; color: #e8eaf0; } .tb-handle.instagram::before { content: "\f16d"; color: #e1306c; }
@@ -102,7 +103,7 @@
       const tag = ((casters.lowerThird) || '').toString().trim();
       const evt = (data.eventName || '').toString().trim();
       const rightText = tag || evt;
-      el('tb-evt').textContent = rightText.toUpperCase();
+      SceneBase.fitText(el('tb-evt'), rightText.toUpperCase());
       el('tb-evt-label').textContent = tag ? 'Now' : 'Casting';
       el('tb-right').classList.toggle('is-empty', !rightText);
 
@@ -133,6 +134,7 @@
         }
         wrap.appendChild(item);
       });
+      wrap.querySelectorAll('.tb-name').forEach((n) => SceneBase.fitText(n));
     }
 
     if (location.protocol === 'file:') {

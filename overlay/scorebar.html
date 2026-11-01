@@ -110,7 +110,12 @@
         box.appendChild(mk('div', 'score', String(Number(ser[s === 'a' ? 'blue' : 'orange']) || 0)));
         return box;
       };
-      if (POS === 'split') { root.replaceChildren(side(A, 'a'), side(B, 'b')); return; }
+      // long names / event titles shrink to fit before they ellipsize
+      const fitAll = () => {
+        SceneBase.fitGroup(root.querySelectorAll('.name'));
+        root.querySelectorAll('.mid-ev').forEach((e) => SceneBase.fitText(e));
+      };
+      if (POS === 'split') { root.replaceChildren(side(A, 'a'), side(B, 'b')); fitAll(); return; }
       const bar = mk('div', 'bar');
       const mid = mk('div', 'mid');
       mid.appendChild(mk('div', 'mid-top', 'Game ' + gameNo + '  ·  ' + SceneBase.seriesText(data, true)));
@@ -123,6 +128,7 @@
       if (data.eventName) mid.appendChild(mk('div', 'mid-ev', data.eventName));
       bar.appendChild(side(A, 'a')); bar.appendChild(mid); bar.appendChild(side(B, 'b'));
       root.replaceChildren(bar);
+      fitAll();
     }
     SceneBase.connect((data) => render(data));
   })();

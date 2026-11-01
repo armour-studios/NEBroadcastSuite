@@ -305,6 +305,21 @@
   let _liveKeys = null;
   let _lastFull = null;
 
+  // fitText: what was fitted, to re-fit once web fonts load (a fallback font measures differently)
+  // (fonts.ready alone resolves before a page's web font has even been requested; loadingdone
+  // fires each time a face arrives, so a name that "fit" in the fallback font is measured again)
+  const _fitted = new Set(), _fitOpts = new WeakMap(), _groups = new Set();
+  function _refitAll() {
+    _fitted.forEach((el) => {
+      if (!el.isConnected) { _fitted.delete(el); return; }
+      delete el.dataset.fitKey; SceneBase.fitText(el, null, _fitOpts.get(el));
+    });
+    _groups.forEach((g) => { if (!g.every((e) => e.isConnected)) { _groups.delete(g); return; } SceneBase.fitGroup(g, null, true); });
+  }
+  if (global.document && document.fonts) {
+    if (document.fonts.ready) document.fonts.ready.then(_refitAll);
+    if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', _refitAll);
+  }
   // A platform's bare round number as words (Challonge's negative rounds are the losers side)
   function roundText(r) {
     if (typeof r !== 'number') return r == null ? '' : String(r);
@@ -569,6 +584,72 @@
     /** Fill a scoreboard name plate from a teamSide() result. On head-to-head games it prints the
         competitor's gamertag with their org underneath (see soloIdentity); everywhere else it is
         the plain team name it always was. Shared so all ten camera scenes stay identical. */
+    /** Shrink a one-line text box until it fits, 1px at a time down to a floor (60% of its CSS size,
+        never under 12px), then let its own ellipsis take the rest. Long team / event names used to
+        go straight to "UNIVERSITY OF CO..." in boxes that had room at a smaller size.
+          fitText(el)              re-fit the text it holds
+          fitText(el, 'TEXT')      set the text, then fit
+          opts.floor (0-1) / opts.min (px): the smallest size; opts.measure: the box that overflows
+          (a child that keeps its own ellipsis), while the font size is set on el.
+        Integer px steps, so font-tune.js can still even out the capitals. */
+    fitText(el, text, opts) {
+      if (!el) return;
+      opts = opts || {};
+      if (text != null) { const t = String(text); if (el.textContent !== t) el.textContent = t; }
+      const box = opts.measure || el;
+      if (!box.clientWidth) return;                     // not laid out (hidden): fit when shown
+      const key = el.textContent + '|' + box.clientWidth + '|' + (opts.floor || '') + '|' + (opts.min || '');
+      if (el.dataset.fitKey === key) return;
+      el.style.fontSize = '';
+      const base = parseFloat(getComputedStyle(el).fontSize) || 16;
+      const min = opts.min || Math.max(12, Math.round(base * (opts.floor || 0.6)));
+      // headroom for font-tune.js, which may then raise the size up to 1.5px to even the capitals
+      // (tried at that size: scrollWidth never reads below the box width, so it can't be scaled)
+      const over = (s) => { el.style.fontSize = (s + 1.5) + 'px'; const o = box.scrollWidth > box.clientWidth + 1; el.style.fontSize = s + 'px'; return o; };
+      let size = Math.round(base), guard = 0;
+      if (!over(size)) { el.style.fontSize = ''; size = 0; }   // fits as designed: keep the CSS size
+      while (size && over(size) && size > min && guard++ < 80) { size -= 1; el.style.fontSize = size + 'px'; }
+      el.dataset.fitKey = el.textContent + '|' + box.clientWidth + '|' + (opts.floor || '') + '|' + (opts.min || '');
+      _fitted.add(el); _fitOpts.set(el, opts);
+    },
+    /** fitText both team names, then give both the smaller size so the two sides match. */
+    fitPair(a, textA, b, textB, opts) {
+      if (a && textA != null && a.textContent !== String(textA)) a.textContent = String(textA);
+      if (b && textB != null && b.textContent !== String(textB)) b.textContent = String(textB);
+      SceneBase.fitGroup([a, b].filter(Boolean), opts);
+    },
+    /** fitText a set of names that sit side by side or in a list, then give them all the smallest
+        size, so one long name doesn't leave its row at a different size from the rest. */
+    fitGroup(els, opts, again) {
+      const list = Array.from(els || []).filter(Boolean);
+      if (!list.length) return;
+      const sig = list.map((e) => e.textContent + '|' + e.clientWidth).join('\u0001');
+      if (!again && list[0].dataset.groupKey === sig) return;
+      list.forEach((e) => { delete e.dataset.fitKey; SceneBase.fitText(e, null, opts); });
+      const shown = list.filter((e) => e.clientWidth);
+      if (shown.length > 1) {
+        const small = Math.min.apply(null, shown.map((e) => parseFloat(getComputedStyle(e).fontSize)));
+        shown.forEach((e) => { if (parseFloat(getComputedStyle(e).fontSize) !== small) e.style.fontSize = small + 'px'; });
+      }
+      list[0].dataset.groupKey = sig;
+      if (!again) { _groups.forEach((g) => { if (g[0] === list[0]) _groups.delete(g); }); _groups.add(list); }
+    },
+    /** Scale a row (sponsor logos) down until it fits its container's width; re-checked as images
+        load. A dozen sponsors in one centred row ran off both screen edges. */
+    fitRow(row, container, origin) {
+      if (!row) return;
+      const box = container || row.parentElement;
+      const apply = () => {
+        row.style.transform = '';
+        const cs = box ? getComputedStyle(box) : null;
+        const need = row.scrollWidth, room = box ? box.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) : 0;
+        if (!need || !room) return;
+        row.style.transformOrigin = origin || 'center center';
+        if (need > room) row.style.transform = 'scale(' + (room / need).toFixed(3) + ')';
+      };
+      apply();
+      row.querySelectorAll('img').forEach((img) => { if (!img.complete) img.addEventListener('load', apply, { once: true }); });
+    },
     applyNamePlate(node, team, fallback) {
       if (!node) return;
       const main = ((team && (team.soloName || team.name)) || fallback || '').toString().toUpperCase();
@@ -585,6 +666,8 @@
         node.appendChild(s);
       }
       node.classList.toggle('has-sub', !!sub);
+      // a long name shrinks to fit before it ellipsizes (both lines scale: the sub line is em-sized)
+      SceneBase.fitText(node, null, { measure: sub ? m : node });
     },
     teamSide(data, side) {
       const t = (data && data.teams && data.teams[side]) || {};

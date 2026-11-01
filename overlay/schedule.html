@@ -361,6 +361,17 @@ body { width: 1920px; height: 1080px; overflow: hidden; background: transparent;
     list.innerHTML = '';
     empty.style.display = all.length ? 'none' : 'block';
     all.forEach(function (m, i) { list.appendChild(buildEntry(m, i, mapsData, accentA, accentB)); });
+    // long team names shrink to fit before they ellipsize
+    // (one size for every name on the board)
+    SceneBase.fitGroup(list.querySelectorAll('.sch-name'));
+    // 8+ matches in one column ran off the top and bottom of the 1080 canvas: scale the stage down
+    // to fit (the 'board' layout has room for 12 and stays at full size)
+    var stage = document.getElementById('sch-stage');
+    if (stage) {
+      stage.style.transform = '';
+      var h = stage.scrollHeight, room = 1080 - 60;
+      stage.style.transform = h > room ? 'scale(' + (room / h).toFixed(3) + ')' : '';
+    }
   }
 
   SceneBase.connect((data) => { SceneBase.applySceneConfig('schedule', data); render(data); });

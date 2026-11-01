@@ -236,6 +236,8 @@
       });
 
       stage.appendChild(row);
+      // a long static row scales to the rail's width instead of running off both edges
+      SceneBase.fitRow(row, stage, align === 'left' ? 'left center' : 'center center');
     }
 
     let _lastSig = '';

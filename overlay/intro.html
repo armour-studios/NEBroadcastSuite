@@ -656,7 +656,7 @@ const recLine = (tr) => (tr && tr.lineOn !== undefined) ? Object.assign({}, tr, 
       const evTitle = ((data.eventName || '').trim()) || evName;
       const headEl = el('lh-head'), headLogo = el('lh-head-logo'), headSep = el('lh-head-sep');
       if (brandLogo) { headLogo.src = brandLogo; headLogo.style.display = ''; } else { headLogo.style.display = 'none'; }
-      el('lh-head-event').textContent = evTitle.toUpperCase();
+      SceneBase.fitText(el('lh-head-event'), evTitle.toUpperCase());
       headSep.style.display = (brandLogo && evTitle) ? '' : 'none';
       const hasHead = !!(brandLogo || evTitle);
       headEl.classList.toggle('is-empty', !hasHead);
@@ -819,6 +819,8 @@ const recLine = (tr) => (tr && tr.lineOn !== undefined) ? Object.assign({}, tr, 
       sp.classList.toggle('is-empty', !sponsors.length);
       el('lh-foot').classList.toggle('is-empty', !sponsors.length);
       stage.classList.toggle('has-foot', !!sponsors.length);
+      // many sponsors: the row scales down to the footer instead of running off the screen
+      if (sponsors.length) SceneBase.fitRow(sp, el('lh-foot'));
     }
 
     SceneBase.connect((data) => { SceneBase.applySceneConfig('intro', data); render(data); });

@@ -1218,9 +1218,19 @@ function renderTeamBlocks(v) {
   if (atkRecEl) { const show = recOn && atkRecTxt; atkRecEl.textContent = show ? atkRecTxt : ''; atkRecEl.classList.toggle('hidden', !show); }
   if (defRecEl) { const show = recOn && defRecTxt; defRecEl.textContent = show ? defRecTxt : ''; defRecEl.classList.toggle('hidden', !show); }
   // Scale both names to the same size based on whichever is longer
-  const maxLen = Math.max(atkName.length, defName.length);
-  const nmPx = maxLen <= 10 ? 22 : maxLen <= 13 ? 19 : maxLen <= 17 ? 16 : 14;
-  document.querySelectorAll('.team .nm').forEach(n => n.style.fontSize = nmPx + 'px');
+  // Measured, not by character count (a 33-character name ellipsized at the old 14px floor): each
+  // name shrinks until it fits, then both take the smaller size so they match.
+  const nms = [...document.querySelectorAll('.team .nm')];
+  let nmPx = 22;
+  nms.forEach((n) => {
+    if (!n.clientWidth) return;
+    let px = 22; n.style.fontSize = px + 'px';
+    // (+1.5px headroom: font-tune.js may raise it that much to even the capitals)
+    const over = (s) => { n.style.fontSize = (s + 1.5) + 'px'; const o = n.scrollWidth > n.clientWidth + 1; n.style.fontSize = s + 'px'; return o; };
+    while (over(px) && px > 13) { px -= 1; n.style.fontSize = px + 'px'; }   // 13px floor, then the ellipsis
+    nmPx = Math.min(nmPx, px);
+  });
+  nms.forEach((n) => { n.style.fontSize = nmPx + 'px'; });
 
   // Scores from valorant state
   const atkScore = v ? (atkSide === 'order' ? (v.order && v.order.score) || 0 : (v.chaos && v.chaos.score) || 0) : 0;

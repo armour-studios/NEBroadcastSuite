@@ -739,6 +739,12 @@ html, body {
     if (t.scrollWidth > t.clientWidth + 1) t.classList.add('is-wrapped');
   }
 
+  // Podium / placement names and roster lines shrink to fit before they ellipsize (measured at the
+  // natural layout size, before fit() scales the board), then the board scales.
+  function fitNamesThenScale() {
+    document.querySelectorAll('.st-ped-name, .st-pl-name, .st-pl-roster').forEach((e) => SceneBase.fitText(e, null, { floor: 0.55 }));
+    fit();
+  }
   function fit() {
     const scale = el('st-scale');
     if (!scale) return;
@@ -891,7 +897,7 @@ html, body {
       placeRestEl.style.display = 'none';
       divsEl.style.display = '';
       buildDivisions(divsEl, rows, maps, accent, showRecord);
-      requestAnimationFrame(fit);
+      requestAnimationFrame(fitNamesThenScale);
       return;
     }
     divsEl.style.display = 'none';
@@ -902,7 +908,7 @@ html, body {
       moreEl.style.display = 'none';
       placeEl.style.display = '';
       buildPlacementWall(placeEl, placeRestEl, rows, maps, accent, showRecord);
-      requestAnimationFrame(fit);
+      requestAnimationFrame(fitNamesThenScale);
       return;
     }
     placeEl.style.display = 'none';
@@ -935,7 +941,7 @@ html, body {
     moreEl.style.display = hidden > 0 ? '' : 'none';
     moreEl.textContent = hidden > 0 ? `+ ${hidden} more team${hidden === 1 ? '' : 's'}` : '';
 
-    requestAnimationFrame(fit);
+    requestAnimationFrame(fitNamesThenScale);
   }
 
   if (location.protocol === 'file:') {

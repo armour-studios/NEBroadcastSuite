@@ -827,8 +827,7 @@ function render(state){
   const tA=teams.blue||{}, tB=teams.orange||{};
   const MR_FB='/assets/games/rivals.png';
 
-  setText('mr-name-a',(tA.name||'TEAM A').toUpperCase());
-  setText('mr-name-b',(tB.name||'TEAM B').toUpperCase());
+  SceneBase.fitPair(document.getElementById('mr-name-a'),(tA.name||'TEAM A').toUpperCase(),document.getElementById('mr-name-b'),(tB.name||'TEAM B').toUpperCase());
   const la=document.getElementById('mr-logo-a'); if(la) la.src=tA.logo||MR_FB;
   const lb=document.getElementById('mr-logo-b'); if(lb) lb.src=tB.logo||MR_FB;
 
