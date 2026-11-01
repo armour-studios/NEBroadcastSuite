@@ -409,6 +409,15 @@ function applyBracketResult(slug, event, sets) {
 //   4. rate-limit responses back off and resume instead of failing request #43 of 50.
 const _bracketPhaseCache = new Map();   // slug|phaseId -> { sets, phaseState }
 let _bracketFetchInFlight = '';         // slug mid-import — never stack a second sweep
+let _activatingEvent = '';              // event slug activateStartggEvent is loading (can take minutes)
+const _normSlug = (s) => String(s || '').trim().toLowerCase();
+let _latestBracketSlug = '';            // the event the newest bracket sweep is for
+// A sweep is stale once another event is being loaded, or a sweep for another event has started.
+function _superseded(slug) {
+  if (_activatingEvent && _normSlug(_activatingEvent) !== _normSlug(slug)) return true;
+  return !!_latestBracketSlug && _normSlug(_latestBracketSlug) !== _normSlug(slug);
+}
+function startggActivating() { return _activatingEvent; }
 
 // start.gg rate limiting surfaces as a 429/error (sometimes an empty body) — back off
 // and retry the ONE page instead of failing the whole import.
@@ -558,6 +567,7 @@ async function fetchBracket(rawSlug) {
       sets: (state.bracket.matches || []).length, inProgress: true };
   }
   _bracketFetchInFlight = slug;
+  _latestBracketSlug = slug;
   _bracketTruncated.clear();   // per-import: only report caps this sweep actually hit
   try {
     const client = createStartGgClient(ctx.startggApiToken);
@@ -583,6 +593,9 @@ async function fetchBracket(rawSlug) {
       // `bracket` is a LIBRARY-tier key, so progress written into state never rode the live
       // broadcast — and nothing read it either. Push it as its own tiny message instead: on a
       // major event this loop runs for minutes and the producer needs to see it moving.
+      // The producer switched to another event while this sweep ran: the bracket is that event's now,
+      // and this (old) sweep's phases must not land on top of it.
+      if (_superseded(slug)) return { title: '', rounds: 0, sets: 0, superseded: true };
       broadcastBracketProgress(done, order.length, ph.name || '');
       applyBracketResult(slug, event, combined());
       broadcastFullState();   // the bracket fills in phase by phase
@@ -593,11 +606,14 @@ async function fetchBracket(rawSlug) {
     const truncated = [..._bracketTruncated];
     return { title: event.name || '', tournamentName: (event.tournament && event.tournament.name) || '', type: state.bracket.type, rounds, sets: combined().length, truncated };
   } finally {
-    _bracketFetchInFlight = '';
+    if (_bracketFetchInFlight === slug) _bracketFetchInFlight = '';
     // Always clear progress — a failed import used to leave a stale "importing phase X" object
-    // in state forever, because the reset only ran on the success path.
-    state.bracket.progress = null;
-    broadcastBracketProgress(0, 0, '');
+    // in state forever, because the reset only ran on the success path. A superseded sweep leaves
+    // the new import's progress alone.
+    if (!_superseded(slug)) {
+      state.bracket.progress = null;
+      broadcastBracketProgress(0, 0, '');
+    }
   }
 }
 
@@ -1394,8 +1410,11 @@ async function activateStartggEvent(tournamentSlug, eventSlug, meta) {
   if (!evSlug || !/\/event\//i.test(evSlug)) throw new Error('Missing event slug');
   const tSlug = (tournamentSlug || (evSlug.match(/tournament\/([^/]+)/i) || [])[1] || '').trim();
 
-  // Teams (→ library, with logos) + bracket (phases).
-  const loaded = await loadEvent(evSlug);
+  // Teams (→ library, with logos) + bracket (phases). While this runs (minutes on a big event) the
+  // poll must not pull the bracket back to the OLD event (syncBracketToActiveEvent checks this).
+  _activatingEvent = evSlug;
+  let loaded;
+  try { loaded = await loadEvent(evSlug); } finally { if (_activatingEvent === evSlug) _activatingEvent = ''; }
 
   // Switching events must not leave the PREVIOUS event's matches on air. The queue/feed are only
   // rewritten by a SUCCESSFUL fetchStreamQueue, so without this the ticker kept showing the old
@@ -1535,5 +1554,5 @@ async function resolveStartggUrl(input) {
 
 
 
-  return { enrichSpotlightSeeding, refreshTeamSpotlight, startTeamSpotlightAutoSync, fetchMyTournaments, fetchTournamentDetail, fetchTournamentEvents, startggPlayerFromParticipant, entrantOrgName, mapEntrantsToTeams, vaultTouch, startggRequestWithBackoff, STARTGG_PAGE_DELAY_MS, fetchBracket, _countryCode, mergeEntrantsIntoLibrary, importStartggTeams, adoptEventName, loadStartggEventTeams, pickEntrantLogo, saveEventTeamToLibrary, applyVaultToLibrary, refreshVaultTeamFromStartgg, importStartggTeamBySlug, vaultEnrichTargets, enrichVaultFromStartgg, propagateVaultCrest, persistMatchCrest, pickEventImage, fetchStartggEventImage, activateStartggEvent, resolveStartggUrl, loadEvent };
+  return { enrichSpotlightSeeding, refreshTeamSpotlight, startTeamSpotlightAutoSync, fetchMyTournaments, fetchTournamentDetail, fetchTournamentEvents, startggPlayerFromParticipant, entrantOrgName, mapEntrantsToTeams, vaultTouch, startggRequestWithBackoff, STARTGG_PAGE_DELAY_MS, fetchBracket, _countryCode, mergeEntrantsIntoLibrary, importStartggTeams, adoptEventName, loadStartggEventTeams, pickEntrantLogo, saveEventTeamToLibrary, applyVaultToLibrary, refreshVaultTeamFromStartgg, importStartggTeamBySlug, vaultEnrichTargets, enrichVaultFromStartgg, propagateVaultCrest, persistMatchCrest, pickEventImage, fetchStartggEventImage, activateStartggEvent, resolveStartggUrl, loadEvent, startggActivating };
 };

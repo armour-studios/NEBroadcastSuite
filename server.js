@@ -7325,6 +7325,38 @@ async function loadSiteEvent(compId, { goLive = true } = {}) {
 }
 // Put one of the event's matches on the scoreboard: teams, logos, rosters, round, best-of, and the
 // series armed to record into that fixture (which is what reports it back to the website).
+// Auto-follow put a new match on air (Challonge / Challengermode / NXGEN). Only the names and logos
+// used to change: the previous team's players, abbreviation and the old series score (2-1) stayed
+// on the new match. A new match now closes out the series (as start.gg / FACEIT auto-follow do) and
+// a side whose team changed takes that team whole: the platform's roster, else the saved team's
+// roster for the game on air. A side whose team is unchanged keeps the producer's edits.
+function autoFollowTeams(m, opts = {}) {
+  const lc = (x) => String(x || '').trim().toLowerCase();
+  const same = lc(state.teams.blue && state.teams.blue.name) === lc(m.teamA) && lc(state.teams.orange && state.teams.orange.name) === lc(m.teamB);
+  if (!same) finalizeAndResetSeries();
+  const logoMap = opts.logoMap || {};
+  [['blue', m.teamA, m.logoA], ['orange', m.teamB, m.logoB]].forEach(([side, rawName, logo]) => {
+    const name = String(rawName || '').trim();
+    const T = state.teams[side] || (state.teams[side] = {});
+    if (lc(T.name) === lc(name)) { if (!T.logo && (logo || logoMap[lc(name)])) T.logo = logo || logoMap[lc(name)]; return; }
+    const lib = (savedTeams || []).find((t) => t && lc(t.name) === lc(name));
+    const roster = (opts.rosterFor && opts.rosterFor(name)) || [];
+    T.name = name;
+    T.logo = logo || logoMap[lc(name)] || (lib && lib.logo) || logoForTeamName(name) || null;
+    T.abbr = cleanTeamAbbr((lib && lib.abbr) || '') || abbrForTeamName(name);
+    if (lib && lib.color) T.color = lib.color;
+    T.seed = null; T.entrantId = null; T.org = '';
+    const players = roster.length ? roster : (lib && Array.isArray(lib.players) ? teamRosters.rosterForGame(lib.players, state.activeGame) : []);
+    T.players = players.map((p, i) => (p && typeof p === 'object')
+      ? { ...p, id: p.id || (Date.now() + '-' + i), name: p.name || '' }
+      : { id: Date.now() + '-' + i, name: String(p || ''), platform: opts.platform || '', platformId: '', assignedCamera: null, country: '', countryCode: '', prefix: '', realName: '' });
+    if (state.activePlayer) state.activePlayer[side] = '';
+    // a 1v1 game's player comes from the entrant (pushEntrantToSide's own rules)
+    pushEntrantToSide(side, name, T.logo, { logoMap, platform: opts.platform, roster });
+  });
+  if (typeof rebuildCombinedPlayers === 'function') rebuildCombinedPlayers();
+}
+
 function putSiteMatchOnAir(matchId) {
   const lg = siteEventLeague();
   if (!lg) throw new Error('Load a website event first.');
@@ -9011,7 +9043,14 @@ async function startggPollTick() {
       // Prefer a set start.gg actually marks IN PROGRESS; fall back to the stream's cued-up head
       // (plenty of TOs never flip sets to in-progress). Scoped to the selected stream, and sticky
       // on the match already on air — see pickAutoFollowSet.
-      const live = pickAutoFollowSet(state.startgg.queue, state.startgg.streamName, state.startgg.lastPushedSetId);
+      // Only the loaded event's sets: the stream queue is tournament-wide, so a Doubles set was put on
+      // air while the show was producing Singles on a shared stream.
+      const evNow = (state.startgg.eventSlug || '').trim().toLowerCase();
+      const sameEv = (s) => s && s.eventSlug && String(s.eventSlug).trim().toLowerCase() === evNow;
+      // (a queue that names no set of this event at all is followed as before, not emptied)
+      const evQueue = evNow && (state.startgg.queue || []).some(sameEv)
+        ? state.startgg.queue.filter((s) => s && (!s.eventSlug || sameEv(s))) : state.startgg.queue;
+      const live = pickAutoFollowSet(evQueue, state.startgg.streamName, state.startgg.lastPushedSetId);
       const heldBefore = !!state.startgg.autoFollowHold;
       if (live && live.setId && live.setId !== state.startgg.lastPushedSetId && !autoFollowHeld(live.setId)) {
         const pushed = await syncStartGgSet(live.setId);
@@ -9046,6 +9085,9 @@ async function startggPollTick() {
     state.startgg.connected = false;
     state.startgg.lastError = e.message;
     broadcastFullState();
+    // rethrown so the poll backs off (rate limits / outages) and raises its "poll failing" warning;
+    // swallowing it kept hitting start.gg every 20 s with the bracket going stale unnoticed
+    throw e;
   }
 }
 let _standingsMirrorSig = '';
@@ -9059,6 +9101,8 @@ let _lastBracketFetchSlug = '';
 // start.gg event changes (activateStartggEvent), so switching events in the Dashboard reflects on
 // the Bracket scene right away instead of waiting up to 20s for the next tick.
 async function syncBracketToActiveEvent() {
+  // Another event is loading: following the old one now pulled the new bracket back to it.
+  if (startggActivating()) return;
   if (state.bracket.mode !== 'manual' && state.bracket.followActive !== false) {
     const activeSlug = (state.startgg.eventSlug || '').trim();
     if (activeSlug && (state.bracket.eventSlug || '').trim() !== activeSlug) {
@@ -9075,7 +9119,8 @@ async function syncBracketToActiveEvent() {
     _startggBracketTick++;
     if (!slugChanged && bigEvent && _startggBracketTick % 3 !== 0) return;
     _lastBracketFetchSlug = state.bracket.eventSlug;
-    try { await fetchBracket(state.bracket.eventSlug); } catch (e) { /* non-fatal */ }
+    try { await fetchBracket(state.bracket.eventSlug); state.bracket.lastError = ''; }
+    catch (e) { state.bracket.lastError = (e && e.message) || String(e); throw e; }   // the poll backs off and warns
     // start.gg-sourced standings mirror the live event standings each refresh, so the
     // standings overlay updates as scores come in (manual/league rows are never touched).
     if ((state.standings?.source || '') === 'startgg' && (state.bracket.standings || []).length) {
@@ -9233,6 +9278,7 @@ const { challongePlacements, pushEntrantToSide, setChallongePolling, loadChalong
   get challongeApiKey() { return challongeApiKey; },
   get savedTeams() { return savedTeams; },
   get setActivePlatform() { return setActivePlatform; },
+  autoFollowTeams,
   https, createChallongeClient, GAMES, state, saveTeams, adoptEventGame, pollLoop, saveAppState, get retuneRoundLabel() { return retuneRoundLabel; }, get syncActiveBracketPhase() { return syncActiveBracketPhase; }, get adoptEventName() { return adoptEventName; }, broadcastFullState
 });
 // ─── Challengermode integration ──────────────────────────────────────────────
@@ -9240,6 +9286,7 @@ const { challongePlacements, pushEntrantToSide, setChallongePolling, loadChalong
 const { challengermodeClient, setChallengermodePolling, loadChallengermodeTournament, refreshChallengermodeLive, fetchChallengermodeTournament } = require('./backend/platforms/challengermode')({
   get challengermodeRefreshKey() { return challengermodeRefreshKey; },
   get savedTeams() { return savedTeams; },
+  autoFollowTeams,
   get setActivePlatform() { return setActivePlatform; },
   https, createChallengermodeClient, get parseChallengermodeId() { return parseChallengermodeId; }, cmData, state, saveTeams, adoptEventGame, pollLoop, saveAppState, pushEntrantToSide, get retuneRoundLabel() { return retuneRoundLabel; }, get syncActiveBracketPhase() { return syncActiveBracketPhase; }, get adoptEventName() { return adoptEventName; }, broadcastFullState
 });
@@ -9255,6 +9302,7 @@ const { setNxgenPolling, setActivePlatform, refreshMyEvent, refreshAllMyEvents, 
   get startggApiToken() { return startggApiToken; },
   get nxgenApiKey() { return nxgenApiKey; },
   get faceitApiKey() { return faceitApiKey; },
+  autoFollowTeams,
   https, getNxgenEventLive, faceit, state, adoptEventGame, pollLoop, saveAppState, touchMyEvents, upsertPlayerProfile, finalizeAndResetSeries, formatTickerFeed, setStartggQueuePolling, setChallongePolling, setChallengermodePolling, get logoForTeamName() { return logoForTeamName; }, get retuneRoundLabel() { return retuneRoundLabel; }, get syncActiveBracketPhase() { return syncActiveBracketPhase; }, get fetchEventSeeding() { return fetchEventSeeding; }, get adoptEventName() { return adoptEventName; }, get pickEventImage() { return pickEventImage; }, broadcastFullState
 });
 // ─── Start.gg bracket ────────────────────────────────────────────────────────
@@ -9271,7 +9319,7 @@ const { _stripStartggWhitespace, parseEventSlug, parseStartggInput, indexEntrant
 });
 // ─── Single-team spotlight: deep-dive on one entrant (placement / seed / record / sets) ───
 // (moved to backend/platforms/startgg.js)
-const { enrichSpotlightSeeding, refreshTeamSpotlight, startTeamSpotlightAutoSync, fetchMyTournaments, fetchTournamentDetail, fetchTournamentEvents, startggPlayerFromParticipant, entrantOrgName, mapEntrantsToTeams, vaultTouch, startggRequestWithBackoff, STARTGG_PAGE_DELAY_MS, fetchBracket, _countryCode, mergeEntrantsIntoLibrary, importStartggTeams, adoptEventName, loadStartggEventTeams, pickEntrantLogo, saveEventTeamToLibrary, applyVaultToLibrary, refreshVaultTeamFromStartgg, importStartggTeamBySlug, vaultEnrichTargets, enrichVaultFromStartgg, propagateVaultCrest, persistMatchCrest, pickEventImage, fetchStartggEventImage, activateStartggEvent, resolveStartggUrl, loadEvent } = require('./backend/platforms/startgg')({
+const { enrichSpotlightSeeding, refreshTeamSpotlight, startTeamSpotlightAutoSync, fetchMyTournaments, fetchTournamentDetail, fetchTournamentEvents, startggPlayerFromParticipant, entrantOrgName, mapEntrantsToTeams, vaultTouch, startggRequestWithBackoff, STARTGG_PAGE_DELAY_MS, fetchBracket, _countryCode, mergeEntrantsIntoLibrary, importStartggTeams, adoptEventName, loadStartggEventTeams, pickEntrantLogo, saveEventTeamToLibrary, applyVaultToLibrary, refreshVaultTeamFromStartgg, importStartggTeamBySlug, vaultEnrichTargets, enrichVaultFromStartgg, propagateVaultCrest, persistMatchCrest, pickEventImage, fetchStartggEventImage, activateStartggEvent, resolveStartggUrl, loadEvent, startggActivating } = require('./backend/platforms/startgg')({
   get startggApiToken() { return startggApiToken; },
   get savedTeams() { return savedTeams; },
   get _gameAdoptedForEventSlug() { return _gameAdoptedForEventSlug; },

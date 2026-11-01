@@ -313,7 +313,10 @@
     var bad = function (src, why) { return { src: src, url: url, bad: why }; };
     if (h === 'docs.google.com') return /\/spreadsheets\/d\//.test(u.pathname) ? { src: 'sheet', url: url } : bad('sheet', 'That Google link is not a spreadsheet. Paste the sheet\'s own link (docs.google.com/spreadsheets/d/...).');
     if (h === 'start.gg' || h === 'smash.gg' || h.endsWith('.start.gg')) {
-      return /^(tournament|league)$/i.test(parts[0] || '') && parts[1] ? { src: 'startgg', url: url.replace(/smash\.gg/i, 'start.gg') }
+      // a league link loads nothing here (the loader reads tournaments): say so instead of a
+      // "Tournament not found (tried: tournament/league)"
+      if (/^league$/i.test(parts[0] || '')) return bad('startgg', 'That is a start.gg league link. Open the event for this show on start.gg and paste that link (start.gg/tournament/...).');
+      return /^tournament$/i.test(parts[0] || '') && parts[1] ? { src: 'startgg', url: url.replace(/smash\.gg/i, 'start.gg') }
         : bad('startgg', 'That start.gg link is not a tournament or league. Open the event on start.gg and copy the link from the address bar (start.gg/tournament/...).');
     }
     if (h === 'challonge.com' || h.endsWith('.challonge.com')) {

@@ -939,7 +939,9 @@ async function evSyncPush() {
       setLog(`Tournament created: challonge.com/${slug}`, null);
     } else {
       // Use slug from the picker (preferred) or whatever is typed in the search input
-      slug = _evSyncLinkedSlug || (el('ev-sync-chal-search')?.value || '').trim().replace(/^https?:\/\/[^/]*challonge\.com\//,'').replace(/\/$/, '');
+      // a typed link goes as typed: the server turns it into Challonge's id (an org subdomain
+      // "org.challonge.com/x" is "org-x" there; stripping the host here lost it -> "Not found")
+      slug = _evSyncLinkedSlug || (el('ev-sync-chal-search')?.value || '').trim().replace(/\/$/, '');
       if (!slug) throw new Error('Select a tournament from the list first.');
     }
 
@@ -1024,7 +1026,7 @@ async function evSyncPush() {
       send('link_event_challonge', { eventId: _evSyncEvent.id, challongeSlug: slug, enabled: true });
     }
 
-    const viewUrl = `https://challonge.com/${slug}`;
+    const viewUrl = slug.indexOf('://') > 0 ? slug : 'https://challonge.com/' + slug;
     const autoMsg = autoSync ? ' · Auto-sync enabled.' : '';
     const resMsg = resultsPushed ? ` · ${resultsPushed} result(s) filled in.` : '';
     const warnMsg = pushWarn ? ` — Heads up: ${pushWarn}` : '';

@@ -9,6 +9,8 @@ let
   resolveChallongeParticipant, saveAppState, setExclusiveGfxVisible, state, vetoImport,
   vetoLoad;
 let ctx;
+// a pasted link (org subdomain, locale, sub-page) -> the id Challonge's API takes
+const { normalizeChallongeId } = require('../platforms/challonge-id');
 
 module.exports = function registerTournamentPushRoutes(c) {
   ctx = c;
@@ -57,7 +59,7 @@ module.exports = function registerTournamentPushRoutes(c) {
     if (!Array.isArray(participants) || participants.length === 0) return res.status(400).json({ ok: false, error: 'No participants provided' });
     try {
       const client = createChallongeClient(key);
-      const slug = tournamentSlug.trim();
+      const slug = normalizeChallongeId(tournamentSlug);
 
       // Prefer start.gg's REAL bracket seed over whatever the caller supplied — locally-cached
       // roster/seeding-studio order can drift from the seed that actually produced the real
@@ -118,7 +120,7 @@ module.exports = function registerTournamentPushRoutes(c) {
     if (!tournamentSlug) return res.status(400).json({ ok: false, error: 'Tournament slug required' });
     try {
       const client = createChallongeClient(key);
-      await client.post(`/tournaments/${tournamentSlug.trim()}/start.json`, {});
+      await client.post(`/tournaments/${normalizeChallongeId(tournamentSlug)}/start.json`, {});
       res.json({ ok: true, message: 'Bracket generated successfully.' });
     } catch (e) {
       res.status(400).json({ ok: false, error: e.message });
@@ -135,7 +137,7 @@ module.exports = function registerTournamentPushRoutes(c) {
     const { tournamentSlug, eventSlug } = req.body || {};
     if (!tournamentSlug) return res.status(400).json({ ok: false, error: 'Challonge tournament slug required' });
     if (!eventSlug) return res.status(400).json({ ok: false, error: 'start.gg event slug required' });
-    const slug = tournamentSlug.trim();
+    const slug = normalizeChallongeId(tournamentSlug);
     try {
       const trueSeeds = await fetchEntrantTrueSeeds(eventSlug);
       const client = createChallongeClient(ctx.challongeApiKey);
@@ -178,7 +180,7 @@ module.exports = function registerTournamentPushRoutes(c) {
     if (!tournamentSlug) return res.status(400).json({ ok: false, error: 'Challonge tournament slug required' });
     if (!eventSlug) return res.status(400).json({ ok: false, error: 'start.gg event slug required' });
     if (!ctx.startggApiToken) return res.status(400).json({ ok: false, error: 'No start.gg API token yet. Add it under Apps > start.gg.' });
-    const slug = tournamentSlug.trim();
+    const slug = normalizeChallongeId(tournamentSlug);
     try {
       const sgClient = createStartGgClient(ctx.startggApiToken);
       const { sets } = await fetchAllSets(sgClient, eventSlug);

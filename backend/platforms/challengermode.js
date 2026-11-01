@@ -62,9 +62,14 @@ function applyChallengermodeTournament(t, { full }) {
     const keep = phases.find((p) => p.id === state.bracket.activePhaseId);
     state.bracket.activePhaseId = keep ? keep.id : phases[phases.length - 1].id;
   }
-  state.bracket.standings = cmData.buildStandings(t);
+  // The tournament-wide table: the stages carry none of their own (syncActiveBracketPhase copies the
+  // active stage's, which wiped this and left every Challengermode event with no standings board).
+  const overall = cmData.buildStandings(t);
+  (state.bracket.phases || []).forEach((p) => { if (p && String(p.id || '').startsWith('cm') && !(p.standings || []).length) p.standings = overall; });
+  state.bracket.standings = overall;
   state.bracket.lastFetchAt = Date.now();
   syncActiveBracketPhase();
+  if (!(state.bracket.standings || []).length) state.bracket.standings = overall;
 }
 
 async function loadChallengermodeTournament(rawId) {
@@ -147,9 +152,7 @@ async function refreshChallengermodeLive() {
           const hit = teams.find((x) => x.name.toLowerCase() === String(name || '').toLowerCase());
           return hit ? hit.players : [];
         };
-        const opts = { logoMap: state.challengermode.logoMap, platform: 'challengermode' };
-        pushEntrantToSide('blue', liveMatch.teamA, liveMatch.logoA, { ...opts, roster: rosterFor(liveMatch.teamA) });
-        pushEntrantToSide('orange', liveMatch.teamB, liveMatch.logoB, { ...opts, roster: rosterFor(liveMatch.teamB) });
+        ctx.autoFollowTeams(liveMatch, { logoMap: state.challengermode.logoMap, platform: 'challengermode', rosterFor });
         // The series is a best-of; following it without the format leaves the scorebar on the
         // previous match's Bo, which is wrong on screen the moment the first game ends.
         if (liveMatch.bestOf) state.bestOf = Math.max(1, Math.min(9, Number(liveMatch.bestOf)));

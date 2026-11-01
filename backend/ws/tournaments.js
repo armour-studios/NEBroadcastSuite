@@ -761,6 +761,8 @@ const handlers = {
   set_faceit_auto_follow(msg, ws) {
     state.faceit.autoFollow = !!msg.data?.enabled;
     if (state.faceit.autoFollow) setActivePlatform('faceit');   // silence the other platforms' follow
+    // following needs the live poll running
+    if (state.faceit.autoFollow && state.faceit.competitionId && ctx.faceitApiKey) { state.faceit.enabled = true; setFaceitPolling(true); }
     saveAppState();
     broadcastFullState();
   },
@@ -877,6 +879,10 @@ const handlers = {
     (async () => {
       try {
         const slug = (msg.data?.eventSlug || state.bracket.eventSlug || '').trim();
+        // a tournament link (no /event/ in it) came back as "Event not found": say what to paste
+        if (slug && !/\/event\//i.test(slug) && /tournament\//i.test(slug)) {
+          throw new Error('That is a tournament link. Pick one of its events on the Event page, or paste the link of the event itself (start.gg/tournament/.../event/...).');
+        }
         const r = await loadEvent(slug);
         sendWs(ws, {
           type: 'event-result',

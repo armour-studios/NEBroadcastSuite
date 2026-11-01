@@ -151,6 +151,10 @@ function buildChalongeBracket(tournament, participants, matches) {
     return { aScore: a, bScore: b };
   }
 
+  // start.gg's set states (1 not started, 2 underway, 3 done): the bracket overlay mutes an unplayed
+  // set by it. Challonge sets carried none, so a bracket before the event drew every match as 0 - 0.
+  const setState = (d) => (d.state === 'complete' ? 3 : d.underway_at ? 2 : 1);
+
   if (type === 'ROUND_ROBIN' || type === 'SWISS') {
     const roundMap = {};
     matches.forEach((m) => {
@@ -158,7 +162,7 @@ function buildChalongeBracket(tournament, participants, matches) {
       const r = Math.abs(d.round);
       if (!roundMap[r]) roundMap[r] = [];
       const { aScore, bScore } = parseScore(d);
-      roundMap[r].push({ a: { name: getName(d.player1_id), score: aScore, winner: d.winner_id === d.player1_id }, b: { name: getName(d.player2_id), score: bScore, winner: d.winner_id === d.player2_id } });
+      roundMap[r].push({ a: { name: getName(d.player1_id), score: aScore, winner: d.winner_id === d.player1_id }, b: { name: getName(d.player2_id), score: bScore, winner: d.winner_id === d.player2_id }, state: setState(d) });
     });
     const schedule = Object.keys(roundMap).map(Number).sort((a, b) => a - b).map((r) => ({ name: 'Round ' + r, sets: roundMap[r] }));
     const roster = Object.values(partMap).sort((a, b) => (a.seed || 99) - (b.seed || 99)).map((p) => p.name);
@@ -172,7 +176,7 @@ function buildChalongeBracket(tournament, participants, matches) {
     const d = m.match;
     const r = d.round;
     const { aScore, bScore } = parseScore(d);
-    const set = { a: { name: getName(d.player1_id), score: aScore, winner: d.winner_id === d.player1_id }, b: { name: getName(d.player2_id), score: bScore, winner: d.winner_id === d.player2_id } };
+    const set = { a: { name: getName(d.player1_id), score: aScore, winner: d.winner_id === d.player1_id }, b: { name: getName(d.player2_id), score: bScore, winner: d.winner_id === d.player2_id }, state: setState(d) };
     if (r >= 0) { if (!winnersMap[r]) winnersMap[r] = []; winnersMap[r].push(set); if (r > maxWR) maxWR = r; }
     else { if (!losersMap[r]) losersMap[r] = []; losersMap[r].push(set); }
   });
@@ -251,7 +255,9 @@ function buildChallongeQueue(partMap, matches) {
       const csv = (d.scores_csv || '').split('-').map((s) => parseInt(s) || 0);
       return {
         matchId: d.id, round: d.round, identifier: d.identifier,
-        state: d.state, live: d.state === 'open',
+        // 'open' is Challonge's "ready to play", not "being played"; underway_at is set when the TO
+        // marks it as being played
+        state: d.state, live: d.state === 'open', underway: !!d.underway_at,
         teamA: partMap[d.player1_id]?.name || 'TBD',
         teamB: partMap[d.player2_id]?.name || 'TBD',
         logoA: partMap[d.player1_id]?.logo || null,
@@ -382,13 +388,17 @@ async function refreshChallongeLive() {
     state.challonge.lastError = null;
     // Auto-follow: push teams to scoreboard when a match goes live
     if (state.challonge.autoFollow) {
-      const live = state.challonge.queue.find(m => m.live);
+      // Every ready match is 'open', so the first one (match 1 at bracket start) used to be taken
+      // whatever was on stream, and it jumped on every report. Prefer a match marked underway, and
+      // stay on the followed match while it is still to be played.
+      const q = state.challonge.queue, last = state.challonge.lastAutoFollowMatchId;
+      const underway = q.filter((m) => m.underway);
+      const live = underway.find((m) => m.matchId === last) || underway[0]
+        || q.find((m) => m.live && m.matchId === last) || q.find((m) => m.live);
       if (live && live.matchId !== state.challonge.lastAutoFollowMatchId) {
         state.challonge.lastAutoFollowMatchId = live.matchId;
         if (live.teamA && live.teamA !== 'TBD') {
-          const opts = { logoMap: state.challonge.logoMap, platform: 'challonge' };
-          pushEntrantToSide('blue', live.teamA, live.logoA, opts);
-          pushEntrantToSide('orange', live.teamB, live.logoB, opts);
+          ctx.autoFollowTeams(live, { logoMap: state.challonge.logoMap, platform: 'challonge' });
           saveAppState();
         }
       }
@@ -419,6 +429,10 @@ async function refreshChallongeLive() {
       existingPhase.winners = bd.winners;
       existingPhase.losers = bd.losers;
       existingPhase.finals = bd.finals;
+      // Swiss / round-robin pairings and every format's W-L table move too (they froze at load)
+      existingPhase.standings = bd.standings;
+      existingPhase.schedule = bd.schedule;
+      existingPhase.roster = bd.roster;
       state.bracket.lastFetchAt = Date.now();
       syncActiveBracketPhase();
     }
@@ -442,5 +456,5 @@ function setChallongePolling(enabled) {
 }
 
 
-  return { challongePlacements, pushEntrantToSide, setChallongePolling, loadChalongeTournament, refreshChallongeLive, challongePartMap };
+  return { challongePlacements, pushEntrantToSide, setChallongePolling, loadChalongeTournament, refreshChallongeLive, challongePartMap, buildChalongeBracket };
 };

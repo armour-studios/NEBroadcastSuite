@@ -42,6 +42,12 @@ function nxgenEmptyShell(m) { return !m || (!m.participant1 && !m.participant2);
 // The bracket overlay and the panel both read start.gg's numeric set state (1 = not started,
 // 2 = in progress, 3 = complete) — 1 is what mutes an unplayed match. NXGEN ships a status
 // STRING, so every imported set fell through as neither upcoming nor complete.
+function faceitSetState(status) {
+  const s = String(status || '').toUpperCase();
+  if (s === 'FINISHED') return 3;
+  if (s === 'ONGOING' || s === 'READY' || s === 'VOTING' || s === 'CONFIGURING') return 2;
+  return 1;
+}
 function nxgenSetState(status) {
   const s = String(status || '').toLowerCase();
   if (s === 'completed') return 3;
@@ -344,6 +350,8 @@ async function refreshNxgenLive() {
   if (!slug || !ctx.nxgenApiKey) return;
   try {
     const { event, participants, matches } = await getNxgenEventLive(ctx.nxgenApiKey, slug);
+    // another event was loaded (or the event cleared) while this poll was out: its reply is stale
+    if ((state.nxgen.eventSlug || '').trim() !== slug) return;
     state.nxgen.queue = buildNxgenQueue(participants, matches);
     state.nxgen.matchFeed = buildNxgenMatchFeed(participants, matches);
     if (state.ticker.source === 'nxgen') state.ticker.feed = formatTickerFeed(state.nxgen.matchFeed);
@@ -356,8 +364,7 @@ async function refreshNxgenLive() {
       if (live && live.matchId !== state.nxgen.lastAutoFollowMatchId) {
         state.nxgen.lastAutoFollowMatchId = live.matchId;
         if (live.teamA && live.teamA !== 'TBD') {
-          state.teams.blue   = { ...state.teams.blue,   name: live.teamA, logo: live.logoA || state.nxgen.logoMap[(live.teamA || '').toLowerCase()] || null };
-          state.teams.orange = { ...state.teams.orange, name: live.teamB || '', logo: live.logoB || state.nxgen.logoMap[(live.teamB || '').toLowerCase()] || null };
+          ctx.autoFollowTeams(live, { logoMap: state.nxgen.logoMap, platform: 'nxgen' });
           saveAppState();
         }
       }
@@ -652,7 +659,10 @@ function faceitLadder(rows, teams, results) {
       id: r.matchId,
       a: { name: r.teamA, score: r.scoreA ?? 0, winner: r.winner === 'faction1', logo: r.logoA },
       b: { name: r.teamB, score: r.scoreB ?? 0, winner: r.winner === 'faction2', logo: r.logoB },
-      state: r.status
+      // start.gg's numbers, which the bracket overlay reads (the raw status string muted nothing, so
+      // an unplayed match drew as a real 0 - 0)
+      state: faceitSetState(r.status),
+      status: r.status
     }))
   }));
 
@@ -835,6 +845,9 @@ async function loadFaceitCompetition(id, type) {
   state.faceit.queueFetchedAt = Date.now();
   state.faceit.connected = true;
   state.faceit.lastError = null;
+  // Loading a championship IS the decision to use FACEIT live (as with NXGEN): the poll is gated on
+  // this flag, so an event loaded from the Event page never refreshed and auto-follow never fired.
+  state.faceit.enabled = true;
 
   state.activeEvent = {
     platform: 'faceit',

@@ -2,6 +2,7 @@
 // with createSheets(ctx). ctx carries stable references plus live getters (ctx.<name>) for values
 // server.js replaces at runtime, and set_<name>(v) for the ones this code writes.
 module.exports = function createSheets(ctx) {
+  const teamRosters = require('../team-rosters');
   const { sheets, state, saveTeams, pollLoop, saveAppState, brPointsFor, brBinding, brSyncFromLeague, recomputeBrSeason, computeBrStandings, broadcastFullState } = ctx;
 
 // ─── Google Sheets integration ────────────────────────────────────────────────
@@ -36,13 +37,20 @@ function importTeamsFromRows(rows) {
     const name = sheets.pick(row, ['team', 'name', 'team name']); if (!name) return;
     const logo = sheets.pick(row, ['logo', 'logo url', 'image', 'image url']);
     const color = sheets.pick(row, ['color', 'colour', 'hex']);
-    const players = _rowPlayers(row).map((pn) => ({ id: Math.random().toString(36).slice(2, 11), name: pn, platform: '', platformId: '', assignedCamera: null }));
     let t = ctx.savedTeams.find((x) => (x.name || '').toLowerCase() === name.toLowerCase());
     if (!t) { t = { name, logo: '', players: [] }; ctx.savedTeams.push(t); }
+    // A player the team already has keeps its record (photo, country, socials, camera, and the id
+    // on-air picks point at): every sync used to rebuild the roster from bare names with new ids.
+    const had = Array.isArray(t.players) ? t.players : [];
+    const players = _rowPlayers(row).map((pn) => {
+      const old = had.find((p) => p && String(p.name || '').trim().toLowerCase() === pn.toLowerCase());
+      return old ? { ...old, name: pn } : { id: Math.random().toString(36).slice(2, 11), name: pn, platform: '', platformId: '', assignedCamera: null };
+    });
     t.name = name;
     if (logo) t.logo = logo;
     if (/^#?[0-9a-f]{6}$/i.test(color)) t.color = color[0] === '#' ? color : '#' + color;
-    if (players.length) t.players = players;
+    // a team with per-game rosters: the sheet lists the game on air's players, the other games' stay
+    if (players.length) t.players = teamRosters.mergeGameRoster(had, players, state.activeGame, { keepEveryGame: true });
     n++;
   });
   if (n) saveTeams();
@@ -271,5 +279,5 @@ function applySheetsAutoSync() {
 }
 
 
-  return { applySheetsAutoSync, brWriteSheetTemplate, sheetsConnect, syncSheets };
+  return { applySheetsAutoSync, brWriteSheetTemplate, sheetsConnect, syncSheets, importTeamsFromRows };
 };
