@@ -97,3 +97,28 @@ test('the first load in a run with nothing restored clears leftovers saved by an
   platformLoaded(s, 'challonge');
   assert.deepStrictEqual(s.bracket.phases, []);
 });
+
+test('a switch also clears the event-fed schedule, score ticker, round label and crests', () => {
+  const s = world();
+  s.startgg.logoMap = { 'paradise ghosts': 'old.png' }; s.startgg.roundLabelAuto = true;
+  s.roundLabel = 'GRAND FINALS';
+  s.upcoming = { source: 'team', matches: [{ teamA: 'Paradise Ghosts' }] };
+  s.ticker = { source: 'nxgen', feed: [{ text: '2-1' }], messages: ['keep'] };
+  switchEventPlatform(s, 'startgg', 'challonge');
+  assert.deepStrictEqual(s.startgg.logoMap, {});
+  assert.deepStrictEqual(s.upcoming.matches, []);
+  assert.deepStrictEqual(s.ticker.feed, []);
+  assert.deepStrictEqual(s.ticker.messages, ['keep']);
+  assert.strictEqual(s.roundLabel, '');
+});
+
+test('a league schedule, hand-typed round label and hand-typed ticker stay', () => {
+  const s = world();
+  s.roundLabel = 'WEEK 3'; s.startgg.roundLabelAuto = false;
+  s.upcoming = { source: 'league', matches: [{ teamA: 'A' }] };
+  s.ticker = { source: 'manual', feed: [{ text: 'x' }] };
+  clearAllEvents(s);
+  assert.strictEqual(s.roundLabel, 'WEEK 3');
+  assert.strictEqual(s.upcoming.matches.length, 1);
+  assert.strictEqual(s.ticker.feed.length, 1);
+});

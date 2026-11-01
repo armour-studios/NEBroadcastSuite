@@ -12,17 +12,20 @@ const { resetBracketContent } = require('./bracket-reset');
 
 // What one platform keeps about the event loaded from it (not its settings or keys).
 const EVENT_FIELDS = {
+  // logoMap: entrant name -> crest. start.gg's is the fallback every platform's logo lookup uses, so an
+  // old event's crest went onto a new event's same-named entrant that has none.
   startgg: { tournamentSlug: '', eventSlug: '', setId: '', queue: [], teamQueue: [], focusTeam: '', matchFeed: [], matchFeedEventSlug: '',
-    lastPushedSetId: '', selectedEvent: null, eventTeams: [] },
-  challonge: { tournamentSlug: '', selectedTournament: null, eventTeams: [], queue: [], matchFeed: [], lastAutoFollowMatchId: null },
-  nxgen: { eventSlug: '', selectedEvent: null, eventTeams: [], queue: [], matchFeed: [], lastAutoFollowMatchId: null },
-  faceit: { competitionId: '', selectedEvent: null, eventTeams: [], queue: [], lastAutoFollowMatchId: null },
-  challengermode: { tournamentId: '', selectedTournament: null, eventTeams: [], queue: [], matchFeed: [], lastAutoFollowMatchId: null },
+    lastPushedSetId: '', selectedEvent: null, eventTeams: [], logoMap: {}, streams: [], pendingEvents: [], roundLabelSetId: null },
+  challonge: { tournamentSlug: '', selectedTournament: null, eventTeams: [], queue: [], matchFeed: [], lastAutoFollowMatchId: null, logoMap: {} },
+  nxgen: { eventSlug: '', selectedEvent: null, eventTeams: [], queue: [], matchFeed: [], lastAutoFollowMatchId: null, logoMap: {} },
+  faceit: { competitionId: '', selectedEvent: null, eventTeams: [], queue: [], lastAutoFollowMatchId: null, logoMap: {} },
+  challengermode: { tournamentId: '', selectedTournament: null, eventTeams: [], queue: [], matchFeed: [], lastAutoFollowMatchId: null, logoMap: {} },
 };
 const PLACEMENTS = { startgg: 'startggPlacements', challonge: 'challongePlacements', challengermode: 'challengermodePlacements' };
 const PLATFORMS = Object.keys(EVENT_FIELDS);
 
-const fresh = (v) => (Array.isArray(v) ? [] : v);
+// a new empty array / object each time (never the shared default)
+const fresh = (v) => (Array.isArray(v) ? [] : (v && typeof v === 'object') ? {} : v);
 
 function clearPlatformEvent(state, platform) {
   const f = EVENT_FIELDS[platform];
@@ -40,6 +43,13 @@ function clearSharedEvent(state) {
   if (state.bracket && state.bracket.mode !== 'manual') resetBracketContent(state.bracket);
   const src = String((state.standings && state.standings.source) || '');
   if (state.standings && !/^(manual|league|sheet|feed)$/.test(src)) state.standings.rows = [];
+  // The Schedule board's matches from an event (its queue, or a team search in it): a league / manual
+  // schedule stays. It kept listing the last event's matches through a clear or a platform switch.
+  if (state.upcoming && /^(event|team)$/.test(String(state.upcoming.source || ''))) state.upcoming.matches = [];
+  // A ticker fed by an event's live scores (a hand-typed or league ticker stays)
+  if (state.ticker && /^(startgg|nxgen)$/.test(String(state.ticker.source || ''))) state.ticker.feed = [];
+  // A round label the event's set filled in ("GRAND FINALS"); a hand-typed one stays
+  if (state.startgg && state.startgg.roundLabelAuto) { state.roundLabel = ''; state.startgg.roundLabelAuto = false; state.startgg.roundLabelSetId = null; }
 }
 
 // A platform's event is being loaded (`next`), `prev` was active before: every OTHER platform's event

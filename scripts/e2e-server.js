@@ -412,6 +412,17 @@ app.whenReady().then(async () => {
   send('competition_set_live', { leagueId: '' });
   check('Take off air releases the standings board too', await until(() => state.standings.source !== 'league' && !(state.standings.rows || []).length), JSON.stringify([followed, state.standings.source, (state.standings.rows || []).length]));
   send('set_leagues', { leagues: (state.leagues || []).filter((l) => l.id !== 'lg_e2e') });
+  send('adjust_series', { side: 'blue', delta: 1 });
+  await until(() => state.series.blue >= 1);
+  send('set_winner', { side: 'blue', visible: true });
+  await until(() => state.winner.visible);
+  send('reset_series', {});
+  check('a Winner graphic on air at a series change keeps the finished result', await until(() => state.winner.frozen && state.winner.name), JSON.stringify(state.winner));
+  send('set_winner', { visible: false });
+  await until(() => !state.winner.visible);
+  send('set_winner', { visible: true });
+  check('shown again later, it no longer names the last match team', await until(() => state.winner.visible && !state.winner.name && !state.winner.frozen), JSON.stringify(state.winner));
+  send('set_winner', { visible: false });
 
   console.log('\ncontrol API (/api/v1)');
   send('competition_api_key', {});

@@ -5242,7 +5242,8 @@ function buildSaveSnapshot() {
       finalMessage: state.breakScreen.finalMessage
     },
     // Persist content for the momentary production graphics; visibility is reset on restart.
-    winner: { side: state.winner.side, name: state.winner.name, logo: state.winner.logo, color: state.winner.color, subtitle: state.winner.subtitle, style: state.winner.style },
+    // a result frozen at a series change was the finished series': it is not saved for the next one
+    winner: { side: state.winner.side, name: state.winner.frozen ? '' : state.winner.name, logo: state.winner.frozen ? null : state.winner.logo, color: state.winner.frozen ? '' : state.winner.color, subtitle: state.winner.subtitle, style: state.winner.style },
     veto: { title: state.veto.title, maps: state.veto.maps },
     intro: { side: state.intro.side, title: state.intro.title, style: state.intro.style, showFooter: state.intro.showFooter, showRealName: state.intro.showRealName !== false, showBench: state.intro.showBench !== false, matchupLook: state.intro.matchupLook === 'split' ? 'split' : 'vs' },
     owMatch: { visible: !!state.owMatch.visible, format: state.owMatch.format, currentMapIdx: state.owMatch.currentMapIdx, bansByMap: state.owMatch.bansByMap, attackSide: state.owMatch.attackSide || null, showAttack: !!state.owMatch.showAttack, gameMode: state.owMatch.gameMode || 'escort', showMapLabels: state.owMatch.showMapLabels !== false, mapWinners: Array.isArray(state.owMatch.mapWinners) ? state.owMatch.mapWinners : [], mapModes: Array.isArray(state.owMatch.mapModes) ? state.owMatch.mapModes : [], seriesLabel: state.owMatch.seriesLabel === 'bo' ? 'bo' : 'ft' },
@@ -14812,8 +14813,12 @@ registerWsHandlers({
     // Fired by SIDE without a name (Stream Deck / toggle / 'auto'): clear name/logo/colour so the
     // overlay resolves the champion fresh from that team — winner.html prefers an explicit name over
     // the side, so a leftover name from a previous winner would otherwise show the wrong team.
-    const sideFired = ('side' in w) && (side === 'blue' || side === 'orange') && typeof w.name !== 'string';
     const winnerVisible = ('visible' in w) ? !!w.visible : !!cur.visible;
+    // A result frozen into the graphic at a series change belongs to the FINISHED series: it stays
+    // while that graphic is on air, then goes. It used to be kept (and saved), so the next show of
+    // the winner graphic from a toggle / rundown read "<last match's team> WINS!".
+    const frozenEnds = !!cur.frozen && !(winnerVisible && cur.visible);
+    const sideFired = (('side' in w) && (side === 'blue' || side === 'orange') && typeof w.name !== 'string') || (frozenEnds && typeof w.name !== 'string');
     // Subtitle: the control panel always sends one (it auto-suggests the series score); a SIDE-only
     // fire — Stream Deck, a Flow, 'auto' — sends none, and the leftover subtitle from the LAST match
     // then went on air under the new champion ("1–0" while Match — Teams read 1–3). Refresh it from
@@ -14839,7 +14844,8 @@ registerWsHandlers({
       subtitle,
       // The look survives a side-only fire (Stream Deck / flow / 'auto') — it is a per-event design
       // choice, not part of the individual result.
-      style: WINNER_STYLES.includes(w.style) ? w.style : (WINNER_STYLES.includes(cur.style) ? cur.style : 'slam')
+      style: WINNER_STYLES.includes(w.style) ? w.style : (WINNER_STYLES.includes(cur.style) ? cur.style : 'slam'),
+      ...(cur.frozen && !frozenEnds ? { frozen: cur.frozen } : {})
     };
     // Keeps gfxActive in sync with .visible — see setExclusiveGfxVisible's own doc.
     if ('visible' in w) setExclusiveGfxVisible('winner', winnerVisible);

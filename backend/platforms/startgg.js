@@ -1412,7 +1412,10 @@ async function activateStartggEvent(tournamentSlug, eventSlug, meta) {
     resetAutoFollowHold();
     state.startgg.queueFetchedAt = null;
     if (state.ticker.source === 'startgg') state.ticker.feed = [];
-    if (state.upcoming.source === 'event') state.upcoming.matches = [];
+    if (state.upcoming.source === 'event' || state.upcoming.source === 'team') state.upcoming.matches = [];
+    // the team the bracket highlighted / followed was the old event's
+    state.startgg.focusTeam = '';
+    state.startgg.teamQueue = [];
   }
 
   state.startgg.tournamentSlug = tSlug;

@@ -61,6 +61,10 @@ const handlers = {
 
   site_event_unload(msg, ws) {
     const se = siteEventState();
+    // its result capture stops too: games played after the unload were still added to its fixture
+    if (state.leagueCapture && state.leagueCapture.active && se.leagueId && state.leagueCapture.leagueId === se.leagueId) {
+      state.leagueCapture = { ...state.leagueCapture, active: false, games: [] };
+    }
     se.id = ''; se.leagueId = ''; se.matchId = '';
     if (state.activeEvent && state.activeEvent.platform === 'nameless') state.activeEvent = { platform: null, slug: '', name: '', gameName: '', numEntrants: 0, format: '', url: '', logo: '', loadedAt: null };
     saveAppState(); broadcastFullState();
