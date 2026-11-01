@@ -32,7 +32,10 @@ function played(game, bo, poolSize) {
   [7, 9, cs.length].forEach((n) => assert.strictEqual(played('csgo', bo, n), bo, `csgo Bo${bo} on ${n} maps`));
 });
 
-// Games with other formats are untouched by the STD7 scaling.
-assert.strictEqual(veto.buildSequence('overwatch', 3, 21).length, veto.VETO_FORMATS.overwatch[3].length);
+// Every authored format scales the same way: an Overwatch pool of ~45 maps used to leave ~39 deciders.
+Object.keys(veto.VETO_FORMATS.overwatch).map(Number).forEach((bo) => {
+  assert.strictEqual(veto.buildSequence('overwatch', bo, veto.VETO_FORMATS.overwatch[bo].length + 1).length, veto.VETO_FORMATS.overwatch[bo].length);
+  [21, 45].forEach((n) => assert.strictEqual(veto.buildSequence('overwatch', bo, n).length, n - 1, `overwatch Bo${bo} on ${n}: one decider`));
+});
 
 console.log('veto-cs-pool: ok (' + cs.length + ' CS maps)');

@@ -55,6 +55,20 @@ function switchEventPlatform(state, prev, next) {
 function clearAllEvents(state) {
   PLATFORMS.forEach((p) => clearPlatformEvent(state, p));
   clearSharedEvent(state);
+  lastLoaded = null;
 }
 
-module.exports = { switchEventPlatform, clearAllEvents, clearPlatformEvent, clearSharedEvent, EVENT_FIELDS };
+// Which platform's event was loaded last. Kept HERE, not read from state.activeEvent: every loader
+// writes the new state.activeEvent before it calls setActivePlatform, so reading it there always saw
+// the new platform and a switch never cleared the old bracket / standings.
+let lastLoaded;   // undefined = nothing loaded this run yet
+function platformLoaded(state, platform, opts) {
+  if (!platform) return;
+  // On launch, the saved active platform counts as loaded: nothing to clear for it.
+  const prev = (opts && opts.restoring) ? platform : (lastLoaded === undefined ? null : lastLoaded);
+  switchEventPlatform(state, prev, platform);
+  lastLoaded = platform;
+}
+function _resetMemory() { lastLoaded = undefined; }   // tests
+
+module.exports = { switchEventPlatform, clearAllEvents, clearPlatformEvent, clearSharedEvent, platformLoaded, _resetMemory, EVENT_FIELDS };

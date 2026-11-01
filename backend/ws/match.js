@@ -151,6 +151,30 @@ const handlers = {
   },
 
   adjust_series(msg, ws) {
+    // Overwatch and Marvel Rivals count the series from their per-map winners, and every map-winner
+    // click recounts it from them: a +1 here (Match card, Stream Deck) used to vanish on the next click.
+    // There the button records / removes a map result instead, so both stay in step.
+    const mw = state.activeGame === 'overwatch' ? state.owMatch : state.activeGame === 'marvel-rivals' ? state.mrMatch : null;
+    if (mw && (msg.data.side === 'blue' || msg.data.side === 'orange') && Number(msg.data.delta)) {
+      const ab = msg.data.side === 'blue' ? 'a' : 'b';
+      const list = Array.isArray(mw.mapWinners) ? mw.mapWinners.slice() : [];
+      if (Number(msg.data.delta) > 0) {
+        const need = Math.ceil((state.bestOf || 5) / 2);
+        if (list.filter((w) => w === ab).length < need) {
+          let i = list.findIndex((w) => !w); if (i < 0) i = list.length;
+          list[i] = ab;
+        }
+      } else {
+        for (let i = list.length - 1; i >= 0; i--) { if (list[i] === ab) { list[i] = null; break; } }
+      }
+      mw.mapWinners = list;
+      const wa = list.filter((w) => w === 'a').length, wb = list.filter((w) => w === 'b').length;
+      state.series.blue = wa; state.series.orange = wb;
+      state.game.number = Math.max(1, Math.min(state.bestOf || 5, wa + wb + 1));
+      saveAppState();
+      broadcastFullState();
+      return;
+    }
     if (msg.data.side === 'blue' || msg.data.side === 'orange') {
       state.series[msg.data.side] = Math.max(0, Math.min(Math.ceil(state.bestOf / 2), state.series[msg.data.side] + (msg.data.delta || 0)));
       // Auto-advance the current game to (games played + 1) so producers don't
@@ -228,7 +252,7 @@ const handlers = {
     swapTeamSides();
     // The Overwatch ban editor holds the current map's bans by side: reload it from the swapped
     // per-map bans, so its next edit doesn't write them back under the old side.
-    if (state.draft && state.draft.game === 'overwatch' && typeof owDraftLoadMap === 'function') owDraftLoadMap();
+    if (state.draft && (state.draft.game === 'overwatch' || state.draft.game === 'marvel-rivals') && typeof owDraftLoadMap === 'function') owDraftLoadMap();
     // CS2 with auto team names: the next GSI tick would put the game's names straight back and
     // leave the logos crossed. Hold the producer's swap until the game reports different names.
     if (state.activeGame === 'csgo' && state.autoTeamsFromGame) ctx._csManualSwapKey = csGameTeamsKey();
@@ -253,10 +277,16 @@ const handlers = {
     state.veto   = { visible: false, title: state.veto.title || '', maps: [] };
     state.draft  = { ...state.draft, visible: false, ops: [], turn: null, complete: false };
     state.bestOf = 5;
+    // the game's own side colours (Rocket League's blue / orange were forced on every game)
+    const dc = gameDefaultColors(state.activeGame) || { a: '#055fdb', b: '#e97139' };
     state.teams = {
-      blue:   { name: 'BLUE TEAM',   logo: null, color: '#055fdb', abbr: null },
-      orange: { name: 'ORANGE TEAM', logo: null, color: '#e97139', abbr: null }
+      blue:   { name: 'BLUE TEAM',   logo: null, color: dc.a, abbr: null },
+      orange: { name: 'ORANGE TEAM', logo: null, color: dc.b, abbr: null }
     };
+    // Overwatch / Marvel Rivals map results and hero bans are match data too: left behind, map 1's
+    // old bans reloaded onto the board and the next map-winner click recounted the old series.
+    if (state.owMatch) state.owMatch = { ...state.owMatch, mapWinners: [], bansByMap: [], currentMapIdx: 0 };
+    if (state.mrMatch) state.mrMatch = { ...state.mrMatch, mapWinners: [], bansByMap: [] };
     state.series = { blue: 0, orange: 0 };
     state.game = { blueScore: 0, orangeScore: 0, time: 300, isOT: false, number: 1 };
     resetOvertimeTrigger();

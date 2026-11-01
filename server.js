@@ -7864,6 +7864,23 @@ async function testStartGgConnection() {
 // Close out the current series (stats match + scores + game number) — shared by the
 // reset_series WS case and the start.gg push/auto-follow paths, so advancing to the
 // next set never carries the previous match's score or game number onto the overlay.
+// The match record names its team A when it starts (the team on the LEFT then). A Swap Sides later in
+// the series puts that team on the right, and the result used to be written by side: the stats
+// database recorded the wrong winner. Results are mapped back to the record's own A / B.
+let _statsTeamA = '';
+function statsStartMatch(o) { _statsTeamA = String((o && o.teamA) || ''); return stats.startMatch(o); }
+function statsSidesSwapped() {
+  const n = (v) => String(v || '').trim().toLowerCase();
+  const a = n(_statsTeamA), blue = n(state.teams && state.teams.blue && state.teams.blue.name), orange = n(state.teams && state.teams.orange && state.teams.orange.name);
+  return !!a && a === orange && a !== blue;
+}
+// [scoreA, scoreB, winner] for the record, from the blue / orange values on screen now
+function statsResult(blueVal, orangeVal) {
+  const sw = statsSidesSwapped();
+  const A = sw ? orangeVal : blueVal, B = sw ? blueVal : orangeVal;
+  return { scoreA: A, scoreB: B, winner: A > B ? 'a' : B > A ? 'b' : null };
+}
+
 function finalizeAndResetSeries() {
   // A recording running across the change keeps the finished series' label, final score included.
   if (_recLabel && _recLabel.epoch === _seriesEpoch) _recLabel.fields = currentMatchFields();
@@ -7882,12 +7899,7 @@ function finalizeAndResetSeries() {
       frozen: { loser: ((state.teams && state.teams[other]) || {}).name || '', score: mine + theirs > 0 ? mine + ' | ' + theirs : '', round: state.roundLabel || '' } };
   }
   if (statsCurrentMatchId) {
-    stats.endMatch(statsCurrentMatchId, {
-      scoreA: state.series.blue,
-      scoreB: state.series.orange,
-      winner: state.series.blue > state.series.orange ? 'a'
-            : state.series.orange > state.series.blue ? 'b' : null
-    });
+    stats.endMatch(statsCurrentMatchId, statsResult(state.series.blue, state.series.orange));
     try { analytics.event('match_complete'); } catch (e) {}
   }
   statsCurrentMatchId = null;
@@ -7912,6 +7924,12 @@ function finalizeAndResetSeries() {
   if (state.seriesStats) { state.seriesStats.games = []; state.seriesStats.liveBanked = false; }
   // Clear OW map winners so the next match recounts from a clean slate.
   if (state.owMatch) state.owMatch.mapWinners = [];
+  // Marvel Rivals keeps the same per-map winners and bans. They were never cleared, so the HUD showed
+  // the last match's maps next to 0-0, and the first map result of the new match recounted the series
+  // from the OLD winners too (a 3-1 jumped onto the scoreboard).
+  if (state.mrMatch) { state.mrMatch.mapWinners = []; state.mrMatch.bansByMap = []; }
+  // The Series card's per-map scores belong to the match as well (its map names stay).
+  if (state.match && Array.isArray(state.match.maps)) state.match.maps = state.match.maps.map((m) => ({ ...m, scoreA: 0, scoreB: 0, played: false }));
   // Map Pool results belong to the match too (the maps themselves stay): a draw left over from the
   // last match would otherwise push this match's game number on by one.
   if (state.veto && Array.isArray(state.veto.maps)) state.veto.maps.forEach((m) => { if (m) { m.winner = ''; m.score = { a: 0, b: 0 }; } });
@@ -9604,7 +9622,7 @@ function _valorantStats(v) {
   // New game: a live game in progress with no stats game already open.
   if (live && !statsValGameId && !gameOver) {
     if (!statsCurrentMatchId) {
-      statsCurrentMatchId = stats.startMatch({
+      statsCurrentMatchId = statsStartMatch({
         gameType: 'valorant',
         teamA: state.teams?.blue?.name || 'Team A',
         teamB: state.teams?.orange?.name || 'Team B',
@@ -10493,7 +10511,7 @@ function handleGsi(payload) {
       obsSwitch('inGame');
       // Stats: start CS2 match + game
       if (!statsCurrentMatchId) {
-        statsCurrentMatchId = stats.startMatch({
+        statsCurrentMatchId = statsStartMatch({
           gameType: 'cs2',
           teamA: state.csgo.ct?.name || 'CT',
           teamB: state.csgo.t?.name  || 'T',
@@ -10773,12 +10791,17 @@ function rebuildDraftTurn() {
 // owMatch.bansByMap[mapIdx] is the store (mapIdx = game.number - 1). state.draft is the editor for
 // the CURRENT map only: when the map changes, its ops are reloaded from that map's stored bans, so
 // map 1's bans no longer stay on the HUD during map 2, and stepping back to map 1 shows them again.
+// Marvel Rivals keeps its bans per map the same way (mrMatch.bansByMap, read by its HUD); its Pick /
+// Ban board used to write nowhere, so its bans never reached the HUD and map 1's stayed on the board.
+const PER_MAP_BAN_STORE = { overwatch: 'owMatch', 'marvel-rivals': 'mrMatch' };
+const PER_MAP_BAN_SLOTS = { overwatch: 2, 'marvel-rivals': 4 };
 function owMapIdx() { return Math.max(0, ((state.game && state.game.number) || 1) - 1); }
 function owDraftLoadMap() {
   const d = state.draft;
-  if (!d || d.game !== 'overwatch' || !Array.isArray(d.sequence)) return;
+  const store = d && PER_MAP_BAN_STORE[d.game];
+  if (!d || !store || !Array.isArray(d.sequence)) return;
   const idx = owMapIdx();
-  const entry = ((state.owMatch && state.owMatch.bansByMap) || [])[idx] || {};
+  const entry = ((state[store] && state[store].bansByMap) || [])[idx] || {};
   const left = { a: [], b: [] };
   ['a', 'b'].forEach((side) => {
     const v = entry[side];
@@ -10790,8 +10813,8 @@ function owDraftLoadMap() {
   for (const step of d.sequence) {
     const ban = step.action === 'ban' ? left[step.by].shift() : null;
     if (!ban) break;
-    ops.push({ name: ban.hero, action: 'ban', by: step.by, role: ban.role || draftData.roleFor('overwatch', ban.hero, state.gameConfigs),
-      image: draftData.imageFor('overwatch', ban.hero, state.gameConfigs) });
+    ops.push({ name: ban.hero, action: 'ban', by: step.by, role: ban.role || draftData.roleFor(d.game, ban.hero, state.gameConfigs),
+      image: draftData.imageFor(d.game, ban.hero, state.gameConfigs) });
   }
   d.ops = ops;
   d.mapIdx = idx;
@@ -10800,11 +10823,12 @@ function owDraftLoadMap() {
 // Called before every full-state flush: cheap no-op unless the map changed under an OW draft.
 function syncOwDraftMap() {
   const d = state.draft;
-  if (d && d.game === 'overwatch' && Array.isArray(d.sequence) && d.sequence.length && d.mapIdx !== owMapIdx()) owDraftLoadMap();
+  if (d && PER_MAP_BAN_STORE[d.game] && Array.isArray(d.sequence) && d.sequence.length && d.mapIdx !== owMapIdx()) owDraftLoadMap();
 }
-function clearOwMapBans(idx) {
-  const bansByMap = [...((state.owMatch && state.owMatch.bansByMap) || [])];
-  if (bansByMap[idx]) { bansByMap[idx] = {}; state.owMatch = { ...state.owMatch, bansByMap }; }
+function clearOwMapBans(idx, game) {
+  const store = PER_MAP_BAN_STORE[game || 'overwatch'];
+  const bansByMap = [...((state[store] && state[store].bansByMap) || [])];
+  if (bansByMap[idx]) { bansByMap[idx] = {}; state[store] = { ...state[store], bansByMap }; }
 }
 // Wipe the hero bans on EVERY map of the series, then reload the live board (it is map-scoped,
 // so it comes back empty). The map pool and HUD read bansByMap directly, so stale entries on
@@ -10873,18 +10897,20 @@ function draftStart({ game, teamStart, title, subtitle, owBanCount, standard }) 
 // NOT from state.draft — a separate, older per-map ban tracker. Mirror every Overwatch draft ban
 // into it (keyed to the current map, side, and ban slot) so bans made from the Draft panel actually
 // show up on the broadcast HUD, matching which team banned which hero.
-function setOwBanSlot(side, slot, hero, role) {
-  if (slot > 1) return; // OW_HERO_BANS caps each side at 2 bans — nothing to mirror past that
+function setOwBanSlot(side, slot, hero, role, game) {
+  const g = game || 'overwatch', store = PER_MAP_BAN_STORE[g], max = PER_MAP_BAN_SLOTS[g] || 2;
+  if (!store || slot > max - 1) return; // nothing to mirror past the game's ban slots
+  if (!state[store]) state[store] = { bansByMap: [] };
   const mapIdx = Math.max(0, ((state.game && state.game.number) || 1) - 1);
-  const bansByMap = [...(state.owMatch.bansByMap || [])];
+  const bansByMap = [...(state[store].bansByMap || [])];
   while (bansByMap.length <= mapIdx) bansByMap.push({});
   const entry = { ...(bansByMap[mapIdx] || {}) };
   const prevArr = Array.isArray(entry[side]) ? entry[side] : [];
-  const arr = [prevArr[0] || { hero: '', role: '' }, prevArr[1] || { hero: '', role: '' }];
+  const arr = Array.from({ length: max }, (_, i) => prevArr[i] || { hero: '', role: '' });
   arr[slot] = { hero: hero || '', role: role || '' };
   entry[side] = arr;
   bansByMap[mapIdx] = entry;
-  state.owMatch = { ...state.owMatch, bansByMap };
+  state[store] = { ...state[store], bansByMap };
 }
 function draftAction(name) {
   const d = state.draft;
@@ -10901,15 +10927,15 @@ function draftAction(name) {
   const priorBans = d.ops.filter((o) => o.by === step.by && o.action === 'ban').length;
   d.ops.push({ name: champ, action: step.action, by: step.by, image: draftData.imageFor(d.game, champ, state.gameConfigs), role });
   rebuildDraftTurn();
-  if (d.game === 'overwatch' && step.action === 'ban') setOwBanSlot(step.by, priorBans, champ, role);
+  if (PER_MAP_BAN_STORE[d.game] && step.action === 'ban') setOwBanSlot(step.by, priorBans, champ, role, d.game);
 }
 function draftUndo() {
   const d = state.draft;
   if (d && d.ops && d.ops.length) {
     const removed = d.ops.pop();
-    if (d.game === 'overwatch' && removed.action === 'ban') {
+    if (PER_MAP_BAN_STORE[d.game] && removed.action === 'ban') {
       const priorBans = d.ops.filter((o) => o.by === removed.by && o.action === 'ban').length;
-      setOwBanSlot(removed.by, priorBans, '', '');
+      setOwBanSlot(removed.by, priorBans, '', '', d.game);
     }
     rebuildDraftTurn();
   }
@@ -10917,7 +10943,7 @@ function draftUndo() {
 function draftReset() {
   const d = state.draft;
   if (d) {
-    if (d.game === 'overwatch') { clearOwMapBans(owMapIdx()); d.mapIdx = owMapIdx(); }
+    if (PER_MAP_BAN_STORE[d.game]) { clearOwMapBans(owMapIdx(), d.game); d.mapIdx = owMapIdx(); }
     d.ops = [];
     // Rebuild the order from the current settings, so changing Goes first / ban count and pressing
     // Reset actually changes the board (it used to keep whatever the draft was started with).
@@ -12420,7 +12446,8 @@ function syncSeriesStatsMatchup() {
   const blue = (state.teams && state.teams.blue && state.teams.blue.name || '').trim();
   const orange = (state.teams && state.teams.orange && state.teams.orange.name || '').trim();
   if (blue || orange) {
-    const key = blue + '\u0001' + orange;
+    // order-independent: a mid-series Swap Sides is the same matchup (it used to wipe the board)
+    const key = [blue, orange].sort().join('\u0001');
     if (ss._matchup && ss._matchup !== key) reason = 'teams changed';
     ss._matchup = key;
   }
@@ -13515,10 +13542,12 @@ function handleMatchEnded(data) {
   if (statsCurrentGameId) {
     const winner = state.game.blueScore > state.game.orangeScore ? 'a'
                  : state.game.orangeScore > state.game.blueScore ? 'b' : null;
+    // mapped to the match record's own team A / B (a Swap Sides mid-series flips which side that is)
+    const _gr = statsResult(state.game.blueScore, state.game.orangeScore);
     stats.endGame(statsCurrentGameId, {
-      scoreA: state.game.blueScore,
-      scoreB: state.game.orangeScore,
-      winner,
+      scoreA: _gr.scoreA,
+      scoreB: _gr.scoreB,
+      winner: statsSidesSwapped() ? (winner === 'a' ? 'b' : winner === 'b' ? 'a' : winner) : winner,
       overtime: state.game.isOT
     });
     try { analytics.event('game_complete'); } catch (e) {}
@@ -13924,7 +13953,7 @@ function handleMatchCreated(data) {
   // player stats land on the same record as the official result — see stats.startMatch reuse.
   if (!statsCurrentMatchId) {
     const link = currentStreamedSetLink();
-    statsCurrentMatchId = stats.startMatch({
+    statsCurrentMatchId = statsStartMatch({
       gameType: 'rl',
       teamA: (link && link.teamA) || state.teams.blue.name,
       teamB: (link && link.teamB) || state.teams.orange.name,
@@ -16321,7 +16350,7 @@ module.exports.start = function(baseDir) {
   // Enforce single-active-platform on boot too: if a tournament platform was the active event last
   // session, make sure the other platforms' auto-follow didn't survive in the saved state and start
   // fighting it after restart.
-  if (state.activeEvent && state.activeEvent.platform) setActivePlatform(state.activeEvent.platform);
+  if (state.activeEvent && state.activeEvent.platform) setActivePlatform(state.activeEvent.platform, { restoring: true });
   // …and RESUME the active platform's own polling. start.gg has its resume just above; NXGEN had
   // none, so a restart left a linked NXGEN event permanently dead: queue, matchFeed and connected
   // are all transient (never saved), and nothing refetched them — the ticker stayed empty with the

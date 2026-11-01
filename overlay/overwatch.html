@@ -513,7 +513,9 @@ function render(state){
   if(pA) pA.style.setProperty('--team-color',tA.color||'#4dc4ff');
   if(pB) pB.style.setProperty('--team-color',tB.color||'#ff6b35');
 
-  const vetoMaps=Array.isArray(veto.maps)?veto.maps:[];
+  // The maps PLAYED, in order: a guided veto's board also lists the banned maps, which read as
+  // played maps in the history (map 2 = a ban). Same rule as mapscreen.html.
+  const vetoMaps=(Array.isArray(veto.maps)?veto.maps:[]).filter(function(m){return m&&m.action!=='ban';});
   const bestOf=state.bestOf||5;
   const total=Math.ceil(bestOf/2)*2-1;
   const gameNum=((state.game&&state.game.number)||1);

@@ -838,7 +838,9 @@ function render(state){
   if(pA) pA.style.setProperty('--team-color',tA.color||'#4361ee');
   if(pB) pB.style.setProperty('--team-color',tB.color||'#e03131');
 
-  const vetoMaps=Array.isArray(veto.maps)?veto.maps:[];
+  // The maps PLAYED, in order: a guided veto's board also lists the banned maps, which read as
+  // played maps in the history (map 2 = a ban). Same rule as mapscreen.html.
+  const vetoMaps=(Array.isArray(veto.maps)?veto.maps:[]).filter(function(m){return m&&m.action!=='ban';});
   const bestOf=state.bestOf||5;
   const total=Math.ceil(bestOf/2)*2-1;
   const gameNum=((state.game&&state.game.number)||1);
@@ -872,8 +874,9 @@ function render(state){
   // Bans — max 3 per team
   const bans=Array.isArray(mr.bansByMap)?mr.bansByMap:[];
   const banCount=Math.max(1,Math.min(3,mr.banCount||3));
-  mrApplyTeamBans('a',bans,0,banCount);
-  mrApplyTeamBans('b',bans,0,banCount);
+  // the CURRENT map's bans (game.number-1, as the panel stores them), not always map 1's
+  mrApplyTeamBans('a',bans,curIdx,banCount);
+  mrApplyTeamBans('b',bans,curIdx,banCount);
 
   // GEP live indicator
   const gep=mr.gepData||{};

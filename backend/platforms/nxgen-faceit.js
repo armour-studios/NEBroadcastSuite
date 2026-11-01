@@ -395,13 +395,12 @@ function setNxgenPolling(enabled) {
 // platform active turns the OTHERS' auto-follow + live polling OFF. (Result push-back via each
 // event's challongeSync link is a separate one-directional path and is deliberately left running.)
 let _faceitPollTimer = null;
-function setActivePlatform(platform) {
+function setActivePlatform(platform, opts) {
   // One loaded event at a time (backend/event-reset.js): the event data the OTHER platforms loaded
   // goes, and a switch from another platform also clears the bracket / standings that event filled,
   // so nothing of the last show's platform stays on screen. The loaders call this before they fill
   // their own bracket and standings.
-  const prevPlatform = state.activeEvent.platform || null;
-  if (platform) eventReset.switchEventPlatform(state, prevPlatform, platform);
+  if (platform) eventReset.platformLoaded(state, platform, opts);
   state.activeEvent.platform = platform || null;
   // Another platform took over: the website event stops following its live match.
   if (platform !== 'nameless' && state.siteEvent) { state.siteEvent.id = ''; state.siteEvent.leagueId = ''; state.siteEvent.matchId = ''; }

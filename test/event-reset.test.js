@@ -74,3 +74,26 @@ test('Clear event clears every platform', () => {
   assert.deepStrictEqual(s.bracket.phases, []);
   assert.deepStrictEqual(s.standings.rows, []);
 });
+
+// The loaders write the new state.activeEvent BEFORE calling setActivePlatform, so the switch has to
+// remember the previous platform itself (it used to read activeEvent and never saw a switch).
+const { platformLoaded, _resetMemory } = require('../backend/event-reset');
+test('a loader switching platforms clears the old bracket even though activeEvent was already overwritten', () => {
+  _resetMemory();
+  const s = world();
+  platformLoaded(s, 'startgg', { restoring: true });            // launch: start.gg was active last session
+  assert.strictEqual(s.bracket.phases.length, 1, 'nothing cleared on launch');
+  s.activeEvent = { platform: 'faceit' };                       // what loadFaceitCompetition does first
+  platformLoaded(s, 'faceit');
+  assert.deepStrictEqual(s.bracket.phases, [], 'the start.gg bracket goes');
+  assert.deepStrictEqual(s.standings.rows, [], 'and its standings');
+  s.bracket.phases = [{ id: 'faceit' }]; s.bracket.mode = 'imported';
+  platformLoaded(s, 'faceit');                                   // FACEIT reload / auto-follow toggle
+  assert.strictEqual(s.bracket.phases.length, 1, 'same platform: kept');
+});
+test('the first load in a run with nothing restored clears leftovers saved by an older version', () => {
+  _resetMemory();
+  const s = world(); s.activeEvent.platform = null;
+  platformLoaded(s, 'challonge');
+  assert.deepStrictEqual(s.bracket.phases, []);
+});

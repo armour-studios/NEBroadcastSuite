@@ -669,7 +669,8 @@
     // Current map (from the Map Pool, game N = maps[N-1]) for the ban board's header band.
     function currentMap(data) {
       const idx = Math.max(0, ((data && data.game && data.game.number) || 1) - 1);
-      const maps = (data && data.veto && Array.isArray(data.veto.maps)) ? data.veto.maps : [];
+      // the maps PLAYED (a guided veto's board also lists the bans, which are not game N)
+      const maps = ((data && data.veto && Array.isArray(data.veto.maps)) ? data.veto.maps : []).filter((x) => x && x.action !== 'ban');
       const m = maps[idx] || {};
       const modes = (data && data.owMatch && Array.isArray(data.owMatch.mapModes)) ? data.owMatch.mapModes : [];
       return { num: idx + 1, name: m.name || '', image: m.image || '', mode: m.mode || m.type || modes[idx] || '' };

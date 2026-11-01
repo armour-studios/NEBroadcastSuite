@@ -327,7 +327,9 @@ function buildSequence(game, bestOf, poolSize) {
     // STD7 is authored for a 7-map pool, R6_9 for 9 (their steps + 1 decider). A bigger pool — CS2 vetoing from
     // "All maps" — would leave every extra map standing as a decider, so open with alternating
     // bans until 7 remain, flipping the authored order when needed so turns stay alternating.
-    const extra = (VETO_FORMATS[game] === STD7 || VETO_FORMATS[game] === R6_9) ? Math.max(0, (Number(poolSize) || 0) - (fmt.length + 1)) : 0;
+    // Every authored format (OWCS's too: the Overwatch pool is ~45 maps, and its 6-step order left
+    // ~39 of them as deciders) is written for a pool of its steps + 1.
+    const extra = Math.max(0, (Number(poolSize) || 0) - (fmt.length + 1));
     if (!extra) return steps;
     const lead = Array.from({ length: extra }, (_, i) => ({ action: 'ban', teamIdx: i % 2 }));
     return lead.concat(steps.map(s => ({ action: s.action, teamIdx: extra % 2 ? 1 - s.teamIdx : s.teamIdx })));
