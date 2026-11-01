@@ -3405,8 +3405,8 @@ function applyActiveGame(g) {
   });
   rebuildCombinedPlayers();
   if (g === 'marvel-rivals') {
+    // (shown by default when first created; a producer's hide is kept across game switches)
     if (!state.mrMatch) state.mrMatch = { visible: true, format: 'BO5', bansByMap: [], gameMode: 'convergence', showMapLabels: true, mapWinners: [], mapModes: [], gepData: null };
-    state.mrMatch.visible = true;
   }
   return true;
 }

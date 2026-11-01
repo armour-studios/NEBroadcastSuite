@@ -1894,10 +1894,9 @@ function renderPlayerCams(data) {
   }
 
   // Team names/labels for the group headers (real team name → game side label → generic).
-  const g = (data.games && data.activeGame) ? data.games[data.activeGame] : null;
-  const sideLabels = (g && g.teamLabels) || { a: 'Blue', b: 'Orange' };
+  const sl = sideLabels(data);
   const teamNameOf = (side) => (teams[side] && (teams[side].name || '').trim())
-    || (side === 'blue' ? sideLabels.a : sideLabels.b)
+    || (side === 'blue' ? sl.a : sl.b)
     || (side === 'blue' ? 'Blue Team' : 'Orange Team');
 
   function makeCamRow(row) {

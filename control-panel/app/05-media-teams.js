@@ -1682,8 +1682,7 @@ el('tm-delete')?.addEventListener('click', async () => {
 // instead of the static "Blue Team" / "Orange Team".
 function updateFacecamTeamHeaders(teams, data) {
   teams = teams || {};
-  const g = (data && data.games && data.activeGame) ? data.games[data.activeGame] : null;
-  const labels = (g && g.teamLabels) || { a: 'Blue', b: 'Orange' };
+  const labels = sideLabels(data);
   [['blue', labels.a, '#055fdb'], ['orange', labels.b, '#e97139']].forEach(([side, label, fallbackColor]) => {
     const head = el('fc-team-head-' + side);
     if (!head) return;
@@ -2776,8 +2775,7 @@ el('chk-auto-teams-game')?.addEventListener('change', (e) => send('set_auto_team
 
 let _autoLeaguePullSlug = '';
 function syncSeriesDeskUI(data) {
-  const g = (data.games && data.games[data.activeGame]) || null;
-  const labels = (g && g.teamLabels) || { a: 'Blue', b: 'Orange' };
+  const labels = sideLabels(data);
   const teams = data.teams || {};
   const blueColor = (teams.blue && teams.blue.color) || '#055fdb';
   const orangeColor = (teams.orange && teams.orange.color) || '#e97139';

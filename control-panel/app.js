@@ -9074,11 +9074,25 @@ function teamInk(hex) {
   return (1.05 / (L + 0.05)) < 3 ? '#0b0e17' : '#fff';
 }
 
+// What the two sides are called in the active game, for headers and buttons. Attack / defence
+// swaps during a game (Overwatch per map, Valorant / CS2 / R6 at half), so a fixed "Defenders" sat
+// over the team that was attacking: Overwatch names its roles from the map's attacker when that is
+// set, the others say Team A / Team B.
+function sideLabels(data) {
+  data = data || {};
+  const g = (data.games && data.games[data.activeGame]) || null;
+  const base = (g && g.teamLabels) || { a: 'Blue', b: 'Orange' };
+  if (['overwatch', 'valorant', 'csgo', 'rainbow6'].indexOf(data.activeGame) === -1) return base;
+  const atk = data.activeGame === 'overwatch' && data.owMatch && data.owMatch.attackSide;
+  if (atk === 'a') return { a: 'Attackers', b: 'Defenders' };
+  if (atk === 'b') return { a: 'Defenders', b: 'Attackers' };
+  return { a: 'Team A', b: 'Team B' };
+}
+
 // Relabel the two team "sides" per the active game (RL Blue/Orange, CS2 CT/T, …)
 // and tint the card headers + series labels with each team's own colour.
 function relabelTeamSides(data) {
-  const g = (data.games && data.games[data.activeGame]) || null;
-  const labels = (g && g.teamLabels) || { a: 'Blue', b: 'Orange' };
+  const labels = sideLabels(data);
   const teams = data.teams || {};
   const blueColor = (teams.blue && teams.blue.color) || '#055fdb';
   const orangeColor = (teams.orange && teams.orange.color) || '#e97139';
@@ -11628,8 +11642,7 @@ el('tm-delete')?.addEventListener('click', async () => {
 // instead of the static "Blue Team" / "Orange Team".
 function updateFacecamTeamHeaders(teams, data) {
   teams = teams || {};
-  const g = (data && data.games && data.activeGame) ? data.games[data.activeGame] : null;
-  const labels = (g && g.teamLabels) || { a: 'Blue', b: 'Orange' };
+  const labels = sideLabels(data);
   [['blue', labels.a, '#055fdb'], ['orange', labels.b, '#e97139']].forEach(([side, label, fallbackColor]) => {
     const head = el('fc-team-head-' + side);
     if (!head) return;
@@ -12722,8 +12735,7 @@ el('chk-auto-teams-game')?.addEventListener('change', (e) => send('set_auto_team
 
 let _autoLeaguePullSlug = '';
 function syncSeriesDeskUI(data) {
-  const g = (data.games && data.games[data.activeGame]) || null;
-  const labels = (g && g.teamLabels) || { a: 'Blue', b: 'Orange' };
+  const labels = sideLabels(data);
   const teams = data.teams || {};
   const blueColor = (teams.blue && teams.blue.color) || '#055fdb';
   const orangeColor = (teams.orange && teams.orange.color) || '#e97139';
@@ -21653,10 +21665,9 @@ function renderPlayerCams(data) {
   }
 
   // Team names/labels for the group headers (real team name → game side label → generic).
-  const g = (data.games && data.activeGame) ? data.games[data.activeGame] : null;
-  const sideLabels = (g && g.teamLabels) || { a: 'Blue', b: 'Orange' };
+  const sl = sideLabels(data);
   const teamNameOf = (side) => (teams[side] && (teams[side].name || '').trim())
-    || (side === 'blue' ? sideLabels.a : sideLabels.b)
+    || (side === 'blue' ? sl.a : sl.b)
     || (side === 'blue' ? 'Blue Team' : 'Orange Team');
 
   function makeCamRow(row) {
