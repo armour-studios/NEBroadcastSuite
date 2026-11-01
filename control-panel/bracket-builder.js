@@ -727,7 +727,8 @@ el('bb-clear')?.addEventListener('click', async () => {
   if (!await appConfirm('Clear this phase?', 'Clear')) return;
   bbModel.winners = []; bbModel.losers = []; bbModel.finals = []; bbModel.rounds = []; bbModel.roster = []; bbModel.pools = []; bbActivePoolId = '';
   bbRenderPools();
-  bbRender(); bbSendPhases({ visible: false });
+  // Clearing a phase edits it; it no longer takes the bracket off air and cuts OBS to the game scene
+  bbRender(); bbSendPhases();
 });
 
 // One overlay phase → a builder phase (editable fields).

@@ -1889,7 +1889,11 @@ function lgRenderScheduleTab() {
       return;
     }
     if (v === 'clear') {
-      if (!(await appConfirm('Clear this match result? Standings recalculate without it.', 'Clear result'))) return;
+      // only 'schedule' standings follow results; a hand-kept or points table is left as it is
+      const stNote = lgStandingsMode(lg) === 'schedule' ? ' Standings recalculate without it.'
+        : lgStandingsMode(lg) === 'manual' ? ' Your hand-kept standings are not changed: edit them on the Standings tab.'
+        : ' Points standings come from the Tournaments tab and are not changed.';
+      if (!(await appConfirm('Clear this match result?' + stNote, 'Clear result'))) return;
       m.games = []; m.result = {};
       afterResult();
       return;

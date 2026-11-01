@@ -135,7 +135,16 @@ const handlers = {
     (async () => {
       try {
         if (!cloud.authed()) { sendImportExportResult(ws, false, cloud.configured() ? 'Sign in to the cloud first.' : 'Cloud sync not available yet.'); return; }
-        const saved = await cloud.saveProfile(buildProfileBundle(), { id: msg.data && msg.data.id, name: (msg.data && msg.data.name) || 'My Profile' });
+        const name = (msg.data && msg.data.name) || 'My Profile';
+        // "Sync to cloud" UPDATES this producer's profile of the same name; it used to create a new
+        // one on every click (the panel never sends an id), piling up stale copies org mates pull.
+        let id = msg.data && msg.data.id;
+        if (!id) {
+          const key = String(name).trim().toLowerCase();
+          const mine = ((await cloud.listProfiles().catch(() => [])) || []).find((p) => p && String(p.name || '').trim().toLowerCase() === key && p.mine !== false);
+          if (mine) id = mine.id;
+        }
+        const saved = await cloud.saveProfile(buildProfileBundle(), { id, name });
         sendImportExportResult(ws, true, 'Profile synced to cloud.');
         ws.send(JSON.stringify({ type: 'cloud_profile_saved', data: saved }));
       } catch (e) { sendImportExportResult(ws, false, 'Cloud sync failed: ' + e.message); }

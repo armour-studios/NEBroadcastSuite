@@ -385,7 +385,33 @@ app.whenReady().then(async () => {
     const copy = clips.library.find((c) => c.copiedFrom === clip.id);
     send('clip_remove', { id: copy.id });
     check('unstar removes only the copy', await until(() => !clips.library.some((c) => c.id === copy.id) && clips.library.some((c) => c.id === clip.id)));
+    send('montage_create', { name: 'E2E reel', clipIds: [clip.id], folder: 'replays' });
+    await until(() => clips.montages && clips.montages.some((m) => m.name === 'E2E reel'));
+    send('clip_remove', { id: clip.id });
+    check('deleting a clip takes it out of the playlists using it', await until(() => { const m = clips.montages.find((x) => x.name === 'E2E reel'); return m && !(m.clipIds || []).length; }), JSON.stringify((clips.montages || []).map((m) => m.clipIds)));
   }
+
+  console.log('\ncrew, cameras and the live league');
+  send('add_crew_member', { name: 'E2E Caster', handle: 'e2ecaster' });
+  send('save_caster_to_library', { name: 'E2E Caster', handle: 'e2ecaster' });
+  await until(() => (state.crew || []).some((c) => c.name === 'E2E Caster') && (state.casters.library || []).some((c) => c.name === 'E2E Caster'));
+  send('delete_all_crew', {});
+  check('Delete all crew also removes them from the Hosts library', await until(() => !(state.crew || []).length && !(state.casters.library || []).some((c) => c.name === 'E2E Caster')));
+  send('save_facecam', { name: 'E2E Cam', link: 'https://vdo.ninja/?view=e2e' });
+  await until(() => fs.existsSync(path.join(TMP, 'data', 'facecams.json')) && /E2E Cam/.test(fs.readFileSync(path.join(TMP, 'data', 'facecams.json'), 'utf8')));
+  send('delete_facecam', { name: 'E2E Cam' });
+  const dismissedF = path.join(TMP, 'data', 'facecams-dismissed.json');
+  check('a deleted camera mapping is kept off the check-in auto-map', await until(() => fs.existsSync(dismissedF) && JSON.parse(fs.readFileSync(dismissedF, 'utf8')).includes('E2E Cam')));
+  send('save_facecam', { name: 'E2E Cam', link: 'https://vdo.ninja/?view=e2e2' });
+  check('and mapping it again by hand lifts that', await until(() => !JSON.parse(fs.readFileSync(dismissedF, 'utf8')).includes('E2E Cam')));
+  send('set_leagues', { leagues: [...(state.leagues || []), { id: 'lg_e2e', name: 'E2E League', teams: [{ id: 't1', name: 'Alpha' }, { id: 't2', name: 'Beta' }], schedule: [] }] });
+  await until(() => (state.leagues || []).some((l) => l.id === 'lg_e2e'));
+  send('competition_set_live', { leagueId: 'lg_e2e' });
+  await until(() => state.competition && state.competition.leagueId === 'lg_e2e');
+  const followed = state.standings.source === 'league';
+  send('competition_set_live', { leagueId: '' });
+  check('Take off air releases the standings board too', await until(() => state.standings.source !== 'league' && !(state.standings.rows || []).length), JSON.stringify([followed, state.standings.source, (state.standings.rows || []).length]));
+  send('set_leagues', { leagues: (state.leagues || []).filter((l) => l.id !== 'lg_e2e') });
 
   console.log('\ncontrol API (/api/v1)');
   send('competition_api_key', {});

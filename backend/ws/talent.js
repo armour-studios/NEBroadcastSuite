@@ -583,6 +583,24 @@ const handlers = {
   },
 
   delete_all_crew(msg, ws) {
+    // Same as deleting each one: their Hosts-library twins go too and their desk seats are freed,
+    // or every "deleted" caster stayed in the library and on the desk overlay.
+    const names = new Set(), handles = new Set();
+    (state.crew || []).forEach((m) => {
+      if (m && m.name) names.add(String(m.name).toLowerCase());
+      if (m && m.handle) handles.add(String(m.handle).toLowerCase());
+    });
+    if (Array.isArray(state.casters.library) && (names.size || handles.size)) {
+      const deadIds = new Set(state.casters.library
+        .filter((c) => (c.handle && handles.has(String(c.handle).toLowerCase())) || (c.name && names.has(String(c.name).toLowerCase())))
+        .map((c) => c.id));
+      if (deadIds.size) {
+        state.casters.library = state.casters.library.filter((c) => !deadIds.has(c.id));
+        if (Array.isArray(state.casters.lineup)) state.casters.lineup = state.casters.lineup.filter((e) => !deadIds.has(e.libraryId));
+        if ((state.casters.lineup || []).length) resolveLineupToList();
+        else if (Array.isArray(state.casters.list)) state.casters.list = state.casters.list.filter((c) => !deadIds.has(c.id));
+      }
+    }
     state.crew = [];
     state.casters.support = [];
     saveAppState();
@@ -1178,6 +1196,7 @@ const handlers = {
     // A placeholder id ("0" from a hidden RL account or a CS2 bot) is shared by many players;
     // storing it would hand all of them this cam. Name matching covers them instead.
     const entry = { name, platform, platformId: cleanFacecamId(platformId), link, nickname: nickname || name, manuallySet: true };
+    if (ctx.setFacecamFeedDismissed) ctx.setFacecamFeedDismissed(name, false);
     if (idx >= 0) ctx.savedFacecams[idx] = entry;
     else ctx.savedFacecams.push(entry);
     saveFacecams();
@@ -1186,6 +1205,8 @@ const handlers = {
 
   delete_facecam(msg, ws) {
     ctx.savedFacecams = ctx.savedFacecams.filter(fc => fc.name !== msg.data.name);
+    // a camera check-in under this name must not re-add it ("Their cam stops showing")
+    if (ctx.setFacecamFeedDismissed) ctx.setFacecamFeedDismissed(msg.data.name, true);
     saveFacecams();
     broadcastFullState();
   },

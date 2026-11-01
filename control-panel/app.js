@@ -11522,11 +11522,12 @@ function toggleTeamFavorite(t) {
 }
 
 el('btn-delete-all-teams')?.addEventListener('click', async () => {
-  const toDelete = (currentState.savedTeams || []).filter((t) => !t.favorite);
-  if (!toDelete.length) { showToast('No non-favorited teams to delete.'); return; }
+  // org teams are other producers' (read-only here; the next org sync brings them back), so they stay
+  const toDelete = (currentState.savedTeams || []).filter((t) => !t.favorite && !t._org);
+  if (!toDelete.length) { showToast('No non-favorited teams of yours to delete.'); return; }
   const referenced = toDelete.filter((t) => teamReferenceWarning(t.name));
   const refWarning = referenced.length ? ` ${referenced.length} of these are still referenced by a league, Teams to Watch, or Team Spotlight and will leave those pointing at a stale copy.` : '';
-  const ok = await customConfirm('Delete All Teams', `Delete ${toDelete.length} non-favorited team${toDelete.length !== 1 ? 's' : ''}? Favorited teams are kept. This cannot be undone.${refWarning}`, 'Delete All');
+  const ok = await customConfirm('Delete All Teams', `Delete ${toDelete.length} non-favorited team${toDelete.length !== 1 ? 's' : ''}? Favorited teams and your organization's teams are kept. This cannot be undone.${refWarning}`, 'Delete All');
   if (!ok) return;
   toDelete.forEach((t) => send('delete_team', { name: t.name }));
 });

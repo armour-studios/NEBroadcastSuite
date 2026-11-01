@@ -2070,6 +2070,19 @@ function loadFacecams() {
   if (fixed) { try { safeWriteJson(facecamsFile, savedFacecams); } catch (e) {} console.log('[facecams] cleared ' + fixed + ' placeholder ids'); }
 }
 
+// Names whose camera mapping the producer deleted: the camera check-in auto-map below skips them,
+// or a deleted cam came back on air within 20 s. A manual save under that name lifts it.
+let dismissedFacecamFeeds = [];
+function dismissedFacecamsFile() { return path.join(path.dirname(facecamsFile), 'facecams-dismissed.json'); }
+function setFacecamFeedDismissed(name, on) {
+  const n = String(name || '').trim(); if (!n) return;
+  if (!dismissedFacecamFeeds.length) dismissedFacecamFeeds = safeReadJson(dismissedFacecamsFile(), []) || [];
+  const has = dismissedFacecamFeeds.includes(n);
+  if (on && !has) dismissedFacecamFeeds.push(n);
+  else if (!on && has) dismissedFacecamFeeds = dismissedFacecamFeeds.filter((x) => x !== n);
+  else return;
+  try { safeWriteJson(dismissedFacecamsFile(), dismissedFacecamFeeds); } catch (_) {}
+}
 function saveFacecams() {
   try { safeWriteJson(facecamsFile, savedFacecams); } catch (e) { console.error('Error saving facecams:', e); }
   if (typeof syncProfileToCloud === 'function') syncProfileToCloud();
@@ -3854,10 +3867,11 @@ async function cameraFacecamAutoSync() {
     if (!orgId || String(orgId).startsWith('user:')) return;
     _cameraSyncBusy = true;
     const feeds = await cloud.listCameraFeeds(orgId);
+    const dismissed = new Set(safeReadJson(dismissedFacecamsFile(), []) || []);
     let changed = false;
     for (const f of (feeds || [])) {
       const gn = (f && f.ingameName ? String(f.ingameName) : '').trim();
-      if (!gn || !f.obsViewUrl) continue;
+      if (!gn || !f.obsViewUrl || dismissed.has(gn)) continue;
       const idx = savedFacecams.findIndex((fc) => fc && fc.name === gn);
       if (idx >= 0) {
         // Producer's mapping wins — including an explicit clear-to-blank (manuallySet), not just
@@ -6901,6 +6915,12 @@ function refreshCompetitionFeed() {
   return JSON.stringify(state.compFeed || null) !== before;
 }
 /** Make a league the live competition and point the chosen scenes at it. leagueId '' = off air. */
+// The standings board stops following a league: its rows were that league's mirror, so they go too
+// (the board kept showing the old league's table after Take off air).
+function releaseLeagueStandings() {
+  if (!state.standings || state.standings.source !== 'league') return;
+  state.standings.source = 'auto'; state.standings.leagueId = ''; state.standings.rows = [];
+}
 function competitionGoLive(leagueId) {
   const c = state.competition = normalizeCompetitionSettings(state.competition);
   const lg = leagueId ? (state.leagues || []).find((l) => l.id === leagueId) : null;
@@ -6920,6 +6940,7 @@ function competitionGoLive(leagueId) {
     // Off air: release every board that was following a league so none keeps a stale competition.
     if (state.upcoming.source === 'league') { state.upcoming.source = 'event'; state.upcoming.leagueId = ''; state.upcoming.matches = []; }
     if (state.ticker.source === 'competition') state.ticker.source = 'manual';
+    releaseLeagueStandings();
   }
   refreshCompetitionFeed();
   return lg;
@@ -14971,6 +14992,7 @@ registerWsHandlers({
       if (f.schedule === true) { state.upcoming.source = 'league'; state.upcoming.leagueId = next.leagueId; }
       if (f.schedule === false && state.upcoming.source === 'league') { state.upcoming.source = 'event'; state.upcoming.leagueId = ''; state.upcoming.matches = []; }
       if (f.standings === true) { state.standings.source = 'league'; state.standings.leagueId = next.leagueId; }
+      if (f.standings === false) releaseLeagueStandings();
       if (f.ticker === true) state.ticker.source = 'competition';
       if (f.ticker === false && state.ticker.source === 'competition') state.ticker.source = 'manual';
     }
@@ -16695,7 +16717,7 @@ registerWsHandlers(require('./backend/ws/talent')({
   buildRoomListenInUrl, cleanFacecamId, clearDeskSlots, crewGamertagFor, dedupeSupport,
   deskLineupPeople, deskSlotNames, effectiveTeamColors, ensureCasterVdo, ensureGuestsVdo,
   ensureInterviewVdo, ensureObserversVdo, ensureRoomVdo, ensureTeamVdo, findTeamPlayer,
-  obsSwitch, playerStreamId, resolveLineupToList, sanitizeVdoAudio, saveAppState, saveFacecams,
+  obsSwitch, playerStreamId, resolveLineupToList, sanitizeVdoAudio, saveAppState, saveFacecams, setFacecamFeedDismissed,
   saveTeams, seatDeskSlots, state, stationAutoSync, suppressAutoFill, syncCrewRosterToCloud,
   unsuppressAutoFill, vdoBase, vdoRandom, vdoSlug, wsSend,
   get savedFacecams() { return savedFacecams; }, set savedFacecams(v) { savedFacecams = v; },

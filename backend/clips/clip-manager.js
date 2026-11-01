@@ -265,11 +265,30 @@ function createClipManager({ dataDir, getObsClient, onUpdate, onCapture }) {
     save().catch((e) => console.warn('[clips: library save failed]', (e && e.message) || e));
   }
 
+  // A deleted clip leaves every playlist that used it (the delete dialogs promise this). A playlist
+  // whose clips changed loses its encoded export: it was rendered from the old set and would keep
+  // playing the deleted footage.
+  function pruneMontages(removedIds) {
+    const gone = new Set(removedIds);
+    montages.forEach((m) => {
+      const ids = Array.isArray(m.clipIds) ? m.clipIds : [];
+      const next = ids.filter((id) => !gone.has(id));
+      if (next.length === ids.length) return;
+      m.clipIds = next;
+      if (m.outputPath) {
+        try { fs.unlinkSync(m.outputPath); } catch (e) { /* ignore */ }
+        delete m.outputPath;
+      }
+      m.status = 'draft';
+    });
+  }
+
   function removeClip(id) {
     const idx = library.findIndex((c) => c.id === id);
     if (idx < 0) return false;
     const clip = library[idx];
     library.splice(idx, 1);
+    pruneMontages([id]);
     // copyClip() can leave two library rows pointing at the same file (a Replays copy and a
     // Highlights copy of one capture) — only unlink the file once nothing else references it.
     if (clip.path && !library.some((c) => c.path === clip.path) && fs.existsSync(clip.path)) {
@@ -450,6 +469,7 @@ function createClipManager({ dataDir, getObsClient, onUpdate, onCapture }) {
     const keep = library.filter((c) => (c.folder || 'replays') !== f);
     const removed = library.filter((c) => (c.folder || 'replays') === f);
     library = keep;
+    pruneMontages(removed.map((c) => c.id));
     let n = 0;
     removed.forEach((clip) => {
       if (clip.path && !library.some((c) => c.path === clip.path) && fs.existsSync(clip.path)) {
