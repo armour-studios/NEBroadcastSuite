@@ -24,7 +24,7 @@ function fn(name) {
   return src.slice(start, end);
 }
 const NAMES = ['normalizeCompetitionSettings', 'competitionLeague', 'compResolveTeam', 'competitionLiveIds',
-  'competitionScheduleRows', 'refreshCompetitionFeed', 'competitionGoLive', 'applyCompetitionDoc',
+  'competitionScheduleRows', 'refreshCompetitionFeed', 'releaseLeagueStandings', 'competitionGoLive', 'applyCompetitionDoc',
   'describeSyncReport', 'lgRecalcServer', 'srvLgMatchTally', 'srvLgUid', 'compSyncStatus',
   'cloudOrgId', 'cloudCompError', 'httpUrlOnly', 'cloudGetCompetition', 'cloudListCompetitions', 'readLeagueSource', 'syncLeagueSource', 'cloudCompetitionsSig',
   'pullOrgCompetitions', 'buildLeaguePushPayload'];
