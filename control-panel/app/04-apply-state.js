@@ -688,6 +688,17 @@ function syncTeamCard(side, teamData) {
   }
 }
 
+// The LOADED event's teams, from whichever platform it came from (start.gg, Challonge, FACEIT, NXGEN,
+// Challengermode). Pickers used to read start.gg's list whatever was loaded, so a FACEIT event's teams
+// never showed and an old start.gg event's did. Nothing loaded: start.gg's list if it still has an event.
+function activeEventTeams(s) {
+  s = s || currentState || {};
+  const p = s.activeEvent && s.activeEvent.platform;
+  const of = (k) => (s[k] && Array.isArray(s[k].eventTeams)) ? s[k].eventTeams : [];
+  if (p && ['startgg', 'challonge', 'nxgen', 'faceit', 'challengermode'].indexOf(p) !== -1) return of(p);
+  return p ? [] : ((s.startgg && s.startgg.eventSlug) ? of('startgg') : []);
+}
+
 // ── Saved teams dropdowns ─────────────────────────────────────────────────
 // Per-game rosters (backend/team-rosters.js): a player's `game` is the game they play for the team;
 // none = every game. A team plays the game on air when it keeps no per-game rosters, or has players
@@ -704,7 +715,7 @@ function allMatchTeams(opts) {
   const game = opts && opts.allGames ? '' : currentState.activeGame;
   const saved = (currentState.savedTeams || []).filter(t => teamPlaysGame(t, game)).map(t => ({ name: t.name, logo: t.logo, color: t.color || null, abbr: t.abbr || '', players: t.players || [], source: 'saved' }));
   const seen = new Set(saved.map(t => (t.name || '').toLowerCase()));
-  const event = ((currentState.startgg && currentState.startgg.eventTeams) || [])
+  const event = activeEventTeams(currentState)
     .filter(t => t && t.name && !seen.has(t.name.toLowerCase()))
     .map(t => ({ name: t.name, logo: t.logo, color: t.color || null, abbr: t.abbr || '', players: t.players || [], source: 'event' }));
   return saved.concat(event).sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));

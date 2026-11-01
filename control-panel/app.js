@@ -5295,7 +5295,7 @@ function gfxShow(key) {
     const _teamLogo = (() => {
       const map = {};
       ((currentState && currentState.savedTeams) || []).forEach((t) => { if (t && t.name) map[t.name.toLowerCase()] = t.logo || ''; });
-      ((currentState && currentState.startgg && currentState.startgg.eventTeams) || []).forEach((t) => { if (t && t.name && !map[t.name.toLowerCase()]) map[t.name.toLowerCase()] = t.logo || ''; });
+      activeEventTeams(currentState).forEach((t) => { if (t && t.name && !map[t.name.toLowerCase()]) map[t.name.toLowerCase()] = t.logo || ''; });
       return (nm) => map[(nm || '').toLowerCase()] || '';
     })();
     _schMatches.forEach((m, i) => {
@@ -5416,7 +5416,7 @@ function gfxShow(key) {
     const dl = el('gfx-sch-teamlist'); if (!dl) return;
     const names = new Set();
     ((currentState && currentState.savedTeams) || []).forEach((t) => t && t.name && names.add(t.name));
-    ((currentState && currentState.startgg && currentState.startgg.eventTeams) || []).forEach((t) => t && t.name && names.add(t.name));
+    activeEventTeams(currentState).forEach((t) => t && t.name && names.add(t.name));
     const list = [...names].slice(0, 400);
     const sig = list.length + '|' + (list[0] || '') + '|' + (list[list.length - 1] || '');
     if (dl.dataset.sig === sig) return;
@@ -9138,6 +9138,17 @@ function syncTeamCard(side, teamData) {
   }
 }
 
+// The LOADED event's teams, from whichever platform it came from (start.gg, Challonge, FACEIT, NXGEN,
+// Challengermode). Pickers used to read start.gg's list whatever was loaded, so a FACEIT event's teams
+// never showed and an old start.gg event's did. Nothing loaded: start.gg's list if it still has an event.
+function activeEventTeams(s) {
+  s = s || currentState || {};
+  const p = s.activeEvent && s.activeEvent.platform;
+  const of = (k) => (s[k] && Array.isArray(s[k].eventTeams)) ? s[k].eventTeams : [];
+  if (p && ['startgg', 'challonge', 'nxgen', 'faceit', 'challengermode'].indexOf(p) !== -1) return of(p);
+  return p ? [] : ((s.startgg && s.startgg.eventSlug) ? of('startgg') : []);
+}
+
 // ── Saved teams dropdowns ─────────────────────────────────────────────────
 // Per-game rosters (backend/team-rosters.js): a player's `game` is the game they play for the team;
 // none = every game. A team plays the game on air when it keeps no per-game rosters, or has players
@@ -9154,7 +9165,7 @@ function allMatchTeams(opts) {
   const game = opts && opts.allGames ? '' : currentState.activeGame;
   const saved = (currentState.savedTeams || []).filter(t => teamPlaysGame(t, game)).map(t => ({ name: t.name, logo: t.logo, color: t.color || null, abbr: t.abbr || '', players: t.players || [], source: 'saved' }));
   const seen = new Set(saved.map(t => (t.name || '').toLowerCase()));
-  const event = ((currentState.startgg && currentState.startgg.eventTeams) || [])
+  const event = activeEventTeams(currentState)
     .filter(t => t && t.name && !seen.has(t.name.toLowerCase()))
     .map(t => ({ name: t.name, logo: t.logo, color: t.color || null, abbr: t.abbr || '', players: t.players || [], source: 'event' }));
   return saved.concat(event).sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
@@ -32261,7 +32272,7 @@ el('btn-credits-clear')?.addEventListener('click', async () => {
 // Tells us instantly whether missing flags are a DATA gap or a display issue.
 function renderCreditsCountryStat() {
   const box = el('credits-country-stat'); if (!box) return;
-  const et = (currentState.startgg && currentState.startgg.eventTeams) || [];
+  const et = activeEventTeams(currentState);
   const profs = currentState.playerProfiles || {};
   let total = 0, flag = 0, nameOnly = 0;
   const unmapped = new Set();
@@ -38209,7 +38220,7 @@ window.mountTeamTypeahead = function mountTeamTypeahead(input) {
     const seen = new Set(), out = [];
     const add = (n, logo) => { const k = (n || '').toLowerCase(); if (!n || seen.has(k)) return; seen.add(k); out.push({ name: n, logo: logo || '' }); };
     ((currentState && currentState.savedTeams) || []).forEach((t) => t && t.name && add(t.name, t.logo));
-    ((currentState && currentState.startgg && currentState.startgg.eventTeams) || []).forEach((t) => t && t.name && add(t.name, t.logo));
+    activeEventTeams(currentState).forEach((t) => t && t.name && add(t.name, t.logo));
     return out;
   };
   const render = () => {

@@ -2439,7 +2439,7 @@ function gfxShow(key) {
     const _teamLogo = (() => {
       const map = {};
       ((currentState && currentState.savedTeams) || []).forEach((t) => { if (t && t.name) map[t.name.toLowerCase()] = t.logo || ''; });
-      ((currentState && currentState.startgg && currentState.startgg.eventTeams) || []).forEach((t) => { if (t && t.name && !map[t.name.toLowerCase()]) map[t.name.toLowerCase()] = t.logo || ''; });
+      activeEventTeams(currentState).forEach((t) => { if (t && t.name && !map[t.name.toLowerCase()]) map[t.name.toLowerCase()] = t.logo || ''; });
       return (nm) => map[(nm || '').toLowerCase()] || '';
     })();
     _schMatches.forEach((m, i) => {
@@ -2560,7 +2560,7 @@ function gfxShow(key) {
     const dl = el('gfx-sch-teamlist'); if (!dl) return;
     const names = new Set();
     ((currentState && currentState.savedTeams) || []).forEach((t) => t && t.name && names.add(t.name));
-    ((currentState && currentState.startgg && currentState.startgg.eventTeams) || []).forEach((t) => t && t.name && names.add(t.name));
+    activeEventTeams(currentState).forEach((t) => t && t.name && names.add(t.name));
     const list = [...names].slice(0, 400);
     const sig = list.length + '|' + (list[0] || '') + '|' + (list[list.length - 1] || '');
     if (dl.dataset.sig === sig) return;

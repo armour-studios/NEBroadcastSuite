@@ -2632,7 +2632,7 @@ el('btn-credits-clear')?.addEventListener('click', async () => {
 // Tells us instantly whether missing flags are a DATA gap or a display issue.
 function renderCreditsCountryStat() {
   const box = el('credits-country-stat'); if (!box) return;
-  const et = (currentState.startgg && currentState.startgg.eventTeams) || [];
+  const et = activeEventTeams(currentState);
   const profs = currentState.playerProfiles || {};
   let total = 0, flag = 0, nameOnly = 0;
   const unmapped = new Set();

@@ -1516,7 +1516,7 @@ window.mountTeamTypeahead = function mountTeamTypeahead(input) {
     const seen = new Set(), out = [];
     const add = (n, logo) => { const k = (n || '').toLowerCase(); if (!n || seen.has(k)) return; seen.add(k); out.push({ name: n, logo: logo || '' }); };
     ((currentState && currentState.savedTeams) || []).forEach((t) => t && t.name && add(t.name, t.logo));
-    ((currentState && currentState.startgg && currentState.startgg.eventTeams) || []).forEach((t) => t && t.name && add(t.name, t.logo));
+    activeEventTeams(currentState).forEach((t) => t && t.name && add(t.name, t.logo));
     return out;
   };
   const render = () => {

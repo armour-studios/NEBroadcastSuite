@@ -982,7 +982,10 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: transp
   function fillRunProfiles(teamName, data, rowsEl) {
     if (!rowsEl) return;
     const norm = function (s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); };
-    const list = (data.savedTeams || []).concat((data.startgg && data.startgg.eventTeams) || []);
+    // the loaded event's teams, from whichever platform it came from (not always start.gg's)
+    const plat = data.activeEvent && data.activeEvent.platform;
+    const evKey = ['startgg', 'challonge', 'nxgen', 'faceit', 'challengermode'].indexOf(plat) !== -1 ? plat : 'startgg';
+    const list = (data.savedTeams || []).concat((data[evKey] && data[evKey].eventTeams) || []);
     const tn = teamName.toLowerCase(), tnn = norm(teamName);
     const named = list.filter(function (x) { return x && x.name; });
     const t = named.find(function (x) { return x.name.toLowerCase() === tn; })

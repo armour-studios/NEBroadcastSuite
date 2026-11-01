@@ -1,6 +1,7 @@
 // backend/platforms/nxgen-faceit.js — moved out of server.js (refactor step 3) unchanged; server.js creates it once
 // with createNxgenFaceit(ctx). ctx carries stable references plus live getters (ctx.<name>) for values
 // server.js replaces at runtime, and set_<name>(v) for the ones this code writes.
+const eventReset = require('../event-reset');   // one loaded event at a time
 module.exports = function createNxgenFaceit(ctx) {
   const { https, getNxgenEventLive, faceit, state, adoptEventGame, pollLoop, saveAppState, touchMyEvents, upsertPlayerProfile, finalizeAndResetSeries, formatTickerFeed, setStartggQueuePolling, setChallongePolling, setChallengermodePolling, broadcastFullState } = ctx;
   const logoForTeamName = (...a) => ctx.logoForTeamName(...a);   // created later in server.js: resolved on call
@@ -395,6 +396,12 @@ function setNxgenPolling(enabled) {
 // event's challongeSync link is a separate one-directional path and is deliberately left running.)
 let _faceitPollTimer = null;
 function setActivePlatform(platform) {
+  // One loaded event at a time (backend/event-reset.js): the event data the OTHER platforms loaded
+  // goes, and a switch from another platform also clears the bracket / standings that event filled,
+  // so nothing of the last show's platform stays on screen. The loaders call this before they fill
+  // their own bracket and standings.
+  const prevPlatform = state.activeEvent.platform || null;
+  if (platform) eventReset.switchEventPlatform(state, prevPlatform, platform);
   state.activeEvent.platform = platform || null;
   // Another platform took over: the website event stops following its live match.
   if (platform !== 'nameless' && state.siteEvent) { state.siteEvent.id = ''; state.siteEvent.leagueId = ''; state.siteEvent.matchId = ''; }

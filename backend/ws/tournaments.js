@@ -16,7 +16,7 @@ let
   sheetsConnect, siteEventAct, siteEventFollow, siteEventLeague, siteEventState, state,
   syncLinkedChallongeTournament, syncSheets, touchMyEvents, wsSend;
 let ctx;
-const { resetBracketContent } = require('../bracket-reset');
+const eventReset = require('../event-reset');   // one loaded event at a time
 
 // Any pasted Challonge link or 'subdomain/url' -> the API id ('leaguetrolli-LTPG2' for community tournaments).
 const { normalizeChallongeId } = require('../platforms/challonge-id');
@@ -424,18 +424,11 @@ const handlers = {
     state.startgg.matchFeed = [];
     if (state.ticker.source === 'startgg') state.ticker.feed = [];
     setStartggQueuePolling(false);   // stops the poll timer + persists queueEnabled=false
-    // The event's imported teams and bracket go with it, as the confirmation says. They used to stay
-    // (saved), so an old event's bracket could never be cleared. A hand-built bracket is the
-    // producer's own and stays; Graphics ▸ Bracket ▸ Clear bracket empties that one.
-    state.startgg.eventTeams = [];
-    state.startgg.focusTeam = '';
-    if (state.bracket && state.bracket.mode !== 'manual') resetBracketContent(state.bracket);
-    // Standings copied from the event (its bracket standings or top-8 placements) go too; they were
-    // saved, so an old cup's table stayed on the Standings graphic. The producer's own boards (manual
-    // rows, a league, a sheet / feed) stay.
-    const stdSrc = String((state.standings && state.standings.source) || '');
-    if (state.standings && !/^(manual|league|sheet|feed)$/.test(stdSrc)) state.standings.rows = [];
-    if (state.startggPlacements) state.startggPlacements = { ...state.startggPlacements, slug: '', rows: [], complete: false, error: '' };
+    // Everything any platform loaded goes with it, as the confirmation says (backend/event-reset.js):
+    // every platform's teams, queue, feed and top 8, and the bracket / standings an event filled. A
+    // hand-built bracket and the producer's own standings stay; Graphics ▸ Bracket ▸ Clear bracket
+    // empties a hand-built one.
+    eventReset.clearAllEvents(state);
     // Same for FACEIT: a live poll left running after "Clear" keeps rewriting the bracket and
     // the queue for an event the producer just took off air.
     if (state.faceit.competitionId || state.faceit.queue.length) {
