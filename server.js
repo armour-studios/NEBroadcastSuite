@@ -15421,6 +15421,12 @@ registerWsHandlers({
     if (_updateHandlers && _updateHandlers.install)  _updateHandlers.install();
   },
 
+  // Remove the older copies of the app still installed (the update status lists them): runs each
+  // one's own uninstaller, with Windows' permission prompt for an all-users copy.
+  remove_old_install(msg, ws) {
+    if (_updateHandlers && _updateHandlers.removeOldCopy) _updateHandlers.removeOldCopy();
+  },
+
   request_state(msg, ws) {
     ws.send(JSON.stringify(getFullState()));
   },

@@ -34,6 +34,16 @@
   let _sdWasUp = false;   // the Stream Deck plugin connected at some point this session
   const CHECKS = [
     {
+      // An older copy of the app is still installed (the all-users 0.8.1 an update left behind): its
+      // old shortcut opens it instead of this version, and it drops settings it does not know.
+      id: 'old-copy-installed', level: 'bad', pages: ['principal'], grace: 0,
+      test: () => {
+        const list = Array.isArray(window._neOldInstalls) ? window._neOldInstalls : [];
+        return list.length && typeof window._neOldCopiesText === 'function' ? window._neOldCopiesText(list) : '';
+      },
+      fixes: [{ label: 'Remove old copy', run: () => { if (typeof window._neRemoveOldCopies === 'function') window._neRemoveOldCopies(); } }],
+    },
+    {
       // The Stream Deck plugin was connected and dropped (Elgato app closed or crashed): the keys
       // look fine on the desk but do nothing.
       id: 'streamdeck-lost', level: 'warn', pages: ['principal'], grace: 10000,

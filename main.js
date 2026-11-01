@@ -612,14 +612,32 @@ function setupPopoutHandler() {
 // main.js owns the updater; the control panel drives it and shows status through the
 // WS bridge (server.broadcastUpdateStatus). Only functional in a packaged build.
 function setupAutoUpdate() {
+  // Older copies of the app still installed (backend/old-installs.js): an all-users 0.8.1 copy an
+  // update left behind reopens from its old shortcut and drops newer settings. Every status push
+  // carries the list so the panel can show it (Settings ▸ Software Updates + a fix bar).
+  let oldInstalls = [];
+  let lastStatus = {};
   const push = (status) => {
     if (status && status.state !== 'checking') clearTimeout(checkWatchdog);
+    if (status) lastStatus = status;
     try {
       if (server && typeof server.broadcastUpdateStatus === 'function') {
-        server.broadcastUpdateStatus({ currentVersion: app.getVersion(), packaged: app.isPackaged, ...status });
+        server.broadcastUpdateStatus({ currentVersion: app.getVersion(), packaged: app.isPackaged, ...status, oldInstalls });
       }
     } catch (e) { /* ignore */ }
   };
+  const oldCopies = require('./backend/old-installs');
+  const scanOld = () => oldCopies.findOldInstalls(path.dirname(process.execPath))
+    .then((list) => { oldInstalls = list; if (list.length) console.log('[UPDATE] older copies still installed:', list.map((x) => x.name + ' ' + x.version + ' @ ' + x.location).join('; ')); push(lastStatus); })
+    .catch((e) => console.log('[UPDATE] old-copy scan failed:', e.message));
+  const removeOld = async () => {
+    for (const inst of oldInstalls.slice()) {
+      const r = await oldCopies.removeInstall(inst);
+      console.log('[UPDATE] remove ' + inst.name + ' ' + inst.version + ': ' + (r.ok ? 'done' : r.error));
+    }
+    await scanOld();
+  };
+  if (app.isPackaged && process.platform === 'win32') setTimeout(scanOld, 6000);
   // A check that never answers (proxy, hung request) used to leave Settings on "Checking for
   // updates..." for good: give it 45s, then say so.
   let checkWatchdog = null;
@@ -665,7 +683,8 @@ function setupAutoUpdate() {
       // autoDownload already fetches an available update; a second downloadUpdate() while that one
       // runs would start it again.
       download: () => { if (downloading) return; downloading = true; autoUpdater.downloadUpdate().catch((e) => push({ state: 'error', message: e.message })).finally(() => { downloading = false; }); },
-      install: () => { try { autoUpdater.quitAndInstall(); } catch (e) { push({ state: 'error', message: e.message }); } }
+      install: () => { try { autoUpdater.quitAndInstall(); } catch (e) { push({ state: 'error', message: e.message }); } },
+      removeOldCopy: () => { removeOld(); }
     });
   }
 

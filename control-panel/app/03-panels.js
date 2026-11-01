@@ -1165,8 +1165,30 @@ el('bug-send')?.addEventListener('click', async () => {
 });
 
 // ── Software updates (electron-updater in main.js, driven over the WS bridge) ──
+// Older copies of the app still installed (backend/old-installs.js, listed on every update status):
+// an all-users 0.8.1 copy an update left behind opens from its old shortcut and drops newer settings.
+function oldCopiesText(list) {
+  const one = (x) => x.name + (x.version ? ' ' + x.version : '') + ' (' + x.location + ')';
+  return 'An older copy of this app is still installed: ' + list.map(one).join(', ') + '. An old shortcut can open it instead of this version, '
+    + 'and because both share your settings, it removes the ones it does not know (like the Streamlabs token). Remove it; your shows, teams and settings are kept.';
+}
+function renderOldCopies(s) {
+  const list = (s && Array.isArray(s.oldInstalls)) ? s.oldInstalls : [];
+  window._neOldInstalls = list;
+  const box = el('upd-old'); if (!box) return;
+  box.style.display = list.length ? '' : 'none';
+  const t = el('upd-old-text'); if (t) t.textContent = list.length ? oldCopiesText(list) : '';
+}
+function removeOldCopies() {
+  send('remove_old_install', {});
+  if (typeof showToast === 'function') showToast('Removing the old copy. Windows may ask for permission; say Yes.', '#f59e0b', 6000);
+}
+window._neRemoveOldCopies = removeOldCopies;
+window._neOldCopiesText = oldCopiesText;
+el('upd-old-remove')?.addEventListener('click', removeOldCopies);
 function renderUpdateStatus(s) {
   s = s || {};
+  renderOldCopies(s);
   syncGateUpdateStatus(s);
   const status = el("upd-status"), prog = el("upd-progress"), fill = el("upd-progress-fill"), notes = el("upd-notes");
   const bCheck = el("upd-check"), bInst = el("upd-install");

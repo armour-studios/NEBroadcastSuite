@@ -55,7 +55,8 @@ link.once('init', async (info) => {
     server.setUpdateHandlers({
       check: () => link.fire('update', 'check'),
       download: () => link.fire('update', 'download'),
-      install: () => link.fire('update', 'install')
+      install: () => link.fire('update', 'install'),
+      removeOldCopy: () => link.fire('update', 'removeOldCopy')
     });
     link.on('secrets-settled', () => { try { server.resaveSecrets(); } catch (e) { console.warn('[secrets] re-save failed:', e.message); } });
 
