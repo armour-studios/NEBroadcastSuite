@@ -107,16 +107,25 @@ function faceitUrl(u, lang = 'en') {
 //   https://www.faceit.com/en/cs2/hub/<uuid>/<name>
 const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
+//   https://www.faceit.com/en/organizers/<uuid>/<name>/...   -> type 'organizer' (its championships)
+// The id is the one right after the page kind in the link: an organizer page used to hand its
+// ORGANIZER id over as a championship id, and FACEIT answered "Not found".
 function parseFaceitCompetition(input) {
   const raw = String(input || '').trim();
   if (!raw) return null;
-  const lower = raw.toLowerCase();
+  const after = (kind) => { const m = new RegExp('/' + kind + 's?/(' + UUID_RE.source + ')', 'i').exec(raw); return m ? m[1].toLowerCase() : ''; };
+  const champ = after('championship'), hub = after('hub'), org = after('organizer');
+  if (champ) return { id: champ, type: 'championship' };
+  if (hub) return { id: hub, type: 'hub' };
+  if (org) return { id: org, type: 'organizer' };
   const id = (raw.match(UUID_RE) || [])[0] || '';
-  if (!id) return null;
-  let type = 'championship';
-  if (/\/hub\//.test(lower)) type = 'hub';
-  else if (/\/championship/.test(lower)) type = 'championship';
-  return { id: id.toLowerCase(), type };
+  return id ? { id: id.toLowerCase(), type: 'championship' } : null;
+}
+
+// Is the key good? One plain authenticated read (the games list). The old check searched
+// championships for "a", which FACEIT refuses as an invalid search query, so a good key read as broken.
+async function testFaceitKey(apiKey) {
+  return faceitGet(apiKey, '/games?offset=0&limit=1');
 }
 
 // ── Championships ────────────────────────────────────────────────────────────
@@ -200,6 +209,7 @@ async function getFaceitMatch(apiKey, matchId) {
 }
 
 module.exports = {
+  testFaceitKey,
   faceitGet,
   faceitUrl,
   parseFaceitCompetition,

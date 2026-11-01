@@ -325,7 +325,7 @@
     }
     if (h === 'faceit.com' || h.endsWith('.faceit.com')) {
       return CM_ID.test(u.pathname) ? { src: 'faceit', url: url }
-        : bad('faceit', 'That FACEIT link has no championship or hub id. Open the championship (or hub) page on FACEIT and copy its link.');
+        : bad('faceit', 'That FACEIT link has no championship, hub or organizer id. Open the championship (or hub, or organizer) page on FACEIT and copy its link.');
     }
     if (h === 'nxgen.pro' || h.endsWith('.nxgen.pro')) {
       var ni = parts.findIndex(function (x) { return /^(events?|tournaments?)$/i.test(x); });

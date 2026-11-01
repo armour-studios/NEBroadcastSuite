@@ -767,7 +767,7 @@ const handlers = {
       try {
         // A cheap authenticated read that works for every key: search returns 200 + an empty
         // list for a nonsense name, so a failure here really is the key, not the query.
-        await faceit.searchFaceitChampionships(ctx.faceitApiKey, { name: 'a', limit: 1 });
+        await faceit.testFaceitKey(ctx.faceitApiKey);
         state.faceit.connected = true;
         state.faceit.lastError = null;
         // Resolve the saved organiser name to an id so the Events tab can list their comps.
@@ -792,12 +792,36 @@ const handlers = {
   load_faceit_event(msg, ws) {
     const raw = (msg.data?.id || msg.data?.slug || state.faceit.competitionId || '').trim();
     const parsed = faceit.parseFaceitCompetition(raw);
-    const compId = parsed ? parsed.id : raw;
-    const compType = msg.data?.competitionType || (parsed ? parsed.type : state.faceit.competitionType) || 'championship';
+    let compId = parsed ? parsed.id : raw;
+    // the link's own kind wins (an organizer link arrives with the default 'championship' type)
+    let compType = (parsed && parsed.type === 'organizer') ? 'organizer'
+      : (msg.data?.competitionType || (parsed ? parsed.type : state.faceit.competitionType) || 'championship');
     if (!compId) { ws.send(JSON.stringify({ type: 'faceit-result', data: { ok: false, message: 'No FACEIT championship or hub provided.' } })); return; }
     if (!ctx.faceitApiKey) { ws.send(JSON.stringify({ type: 'faceit-result', data: { ok: false, message: 'No FACEIT API key yet. Add it under Apps > FACEIT.' } })); return; }
     (async () => {
       try {
+        // An ORGANIZER page link: remember the organizer (the Event page then lists its championships)
+        // and load its live / next championship. Several running at once = list them to pick from.
+        if (compType === 'organizer') {
+          const [org, champs] = await Promise.all([
+            faceit.getFaceitOrganizer(ctx.faceitApiKey, compId).catch(() => null),
+            faceit.getFaceitOrganizerChampionships(ctx.faceitApiKey, compId),
+          ]);
+          state.faceit.organizerId = compId;
+          if (org && org.name) state.faceit.organizerName = org.name;
+          const open = (champs || []).filter((c) => c && !/^(finished|cancelled|canceled)$/i.test(String(c.status || '')));
+          if (open.length !== 1) {
+            saveAppState(); broadcastFullState();
+            const who = (org && org.name) || 'This organizer';
+            const msg = !open.length
+              ? who + ' has no upcoming or running championship on FACEIT. Its past ones are listed on the Event page.'
+              : who + ' has ' + open.length + ' upcoming or running championships: ' + open.slice(0, 6).map((c) => c.name).join(', ') + '. Pick one on the Event page (or paste that championship\'s own link).';
+            ws.send(JSON.stringify({ type: 'faceit-result', data: { ok: !!open.length, message: msg } }));
+            return;
+          }
+          compId = open[0].championship_id;
+          compType = 'championship';
+        }
         ws.send(JSON.stringify({ type: 'faceit-result', data: { ok: true, message: 'Loading competition…', loading: true } }));
         const result = await loadFaceitCompetition(compId, compType);
         saveAppState();
