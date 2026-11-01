@@ -430,6 +430,12 @@ const handlers = {
     state.startgg.eventTeams = [];
     state.startgg.focusTeam = '';
     if (state.bracket && state.bracket.mode !== 'manual') resetBracketContent(state.bracket);
+    // Standings copied from the event (its bracket standings or top-8 placements) go too; they were
+    // saved, so an old cup's table stayed on the Standings graphic. The producer's own boards (manual
+    // rows, a league, a sheet / feed) stay.
+    const stdSrc = String((state.standings && state.standings.source) || '');
+    if (state.standings && !/^(manual|league|sheet|feed)$/.test(stdSrc)) state.standings.rows = [];
+    if (state.startggPlacements) state.startggPlacements = { ...state.startggPlacements, slug: '', rows: [], complete: false, error: '' };
     // Same for FACEIT: a live poll left running after "Clear" keeps rewriting the bracket and
     // the queue for an event the producer just took off air.
     if (state.faceit.competitionId || state.faceit.queue.length) {

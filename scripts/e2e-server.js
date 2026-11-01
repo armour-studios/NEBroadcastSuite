@@ -169,6 +169,16 @@ app.whenReady().then(async () => {
   send('clear_active_event', {});
   await wait(600);
   check('Clear event keeps a hand-built bracket', state.bracket.title === 'E2E Hand Built' && (state.bracket.winners || []).length === 1, JSON.stringify(state.bracket.title));
+  send('set_standings', { source: 'startgg', rows: [{ placement: 1, name: 'Paradise Ghosts', wins: 3, losses: 0 }] });
+  await until(() => (state.standings.rows || []).length === 1);
+  send('clear_active_event', {});
+  check('Clear event also clears standings copied from the event', await until(() => !(state.standings.rows || []).length), JSON.stringify(state.standings.rows));
+  send('set_standings', { source: 'manual', rows: [{ placement: 1, name: 'My League Leader', wins: 5, losses: 1 }] });
+  await until(() => (state.standings.rows || []).length === 1);
+  send('clear_active_event', {});
+  await wait(600);
+  check('and keeps standings the producer typed in', (state.standings.rows || []).length === 1, JSON.stringify(state.standings.rows));
+  send('set_standings', { source: 'manual', rows: [] });
   send('set_bracket_settings', { watermarkOpacity: 13 });
   send('clear_bracket', {});
   check('Clear bracket empties it', await until(() => state.bracket.title === '' && !(state.bracket.winners || []).length && !(state.bracket.phases || []).length && state.bracket.mode === ''), JSON.stringify(state.bracket.title));
