@@ -328,9 +328,15 @@ function _buildEventTeamsRaw(st) {
     }).filter(Boolean)
   });
 
-  // 1) start.gg event teams — the authoritative "every team + player that competed" list (with
-  //    countries via playerProfiles). This is the same roster data the lineup/intro overlays use.
-  const egg = (st.startgg && Array.isArray(st.startgg.eventTeams)) ? st.startgg.eventTeams : [];
+  // 1) the LOADED event's teams — the authoritative "every team + player that competed" list (with
+  //    countries via playerProfiles), from whichever platform the event came from. It used to be
+  //    start.gg's list whatever was loaded: an old start.gg event's teams (never cleared) kept rolling
+  //    in the credits of a FACEIT show, whose own teams never appeared (reported from 0.9.5, #6).
+  const plat = st.activeEvent && st.activeEvent.platform;
+  const PLATS = { startgg: 1, faceit: 1, challonge: 1, nxgen: 1, challengermode: 1 };
+  const evTeams = (k) => (st[k] && Array.isArray(st[k].eventTeams)) ? st[k].eventTeams : [];
+  const egg = plat && PLATS[plat] ? evTeams(plat)
+    : (!plat && st.startgg && st.startgg.eventSlug) ? evTeams('startgg') : [];
   if (egg.length) {
     return egg.filter((t) => t && (t.name || (t.players || []).length))
       .map((t) => toBlock(t.name, t.logo || (byName[(t.name || '').toLowerCase()] || {}).logo, t.color, t.players))
@@ -671,7 +677,7 @@ function onWsFrame(raw) {
     const d = msg.data;
     // teams/casters/crew ride every broadcast; bracket/savedTeams/brand ride the on-change library
     // payload; credits is live. Only update keys this message actually carries (backfill).
-    ['teams', 'casters', 'crew', 'bracket', 'savedTeams', 'startgg', 'playerProfiles', 'brand', 'credits', 'standings'].forEach((k) => { if (d[k] !== undefined) fullState[k] = d[k]; });
+    ['teams', 'casters', 'crew', 'bracket', 'savedTeams', 'startgg', 'faceit', 'challonge', 'nxgen', 'challengermode', 'activeEvent', 'playerProfiles', 'brand', 'credits', 'standings'].forEach((k) => { if (d[k] !== undefined) fullState[k] = d[k]; });
     // Restart the roll from the top every time the scene is (re)triggered — without
     // this it sat wherever it last ended ('Thanks for watching') on the next push.
     const nowOn = !!((d.credits && d.credits.visible) || d.gfxActive === 'credits');
