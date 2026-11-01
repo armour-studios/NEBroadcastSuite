@@ -92,8 +92,28 @@ function bbRoundRobinPairs(n) {
 function bbGenerate() {
   bbEnsurePhase();
   const size = bbModel.size;
-  if (bbModel.type === 'single' || bbModel.type === 'double') {
-    const p2 = 1 << Math.ceil(Math.log2(size));   // snap to a power of two (byes if needed)
+  if ((bbModel.type === 'single' || bbModel.type === 'double') && window.BracketElim) {
+    // The real bracket for this many teams (bracket-elim.js): top seeds get byes and the games a bye
+    // empties are gone (a 6-team double elim used to show 8 slots with a game left blank). Each set
+    // carries where its winner / loser goes (to / lto), its seeded slots, and feeder ids for the overlay.
+    const shape = window.BracketElim.structure(size, bbModel.type);
+    const p2 = shape.meta.full;
+    const mk = (rounds, section) => rounds.map((sets, ri) => ({
+      name: section === 'winners'
+        ? bbRoundName(p2 >> ((sets[0] ? sets[0].origRound : ri) + 1), 'winners', ri === rounds.length - 1, ri, rounds.length)
+        : bbRoundName(sets.length, section, ri === rounds.length - 1, ri, rounds.length),
+      sets: sets.map((s) => ({
+        id: s.id, to: s.to, lto: s.lto, prereq: s.prereq,
+        a: { name: '', score: 0, ...(s.a.seed ? { seed: s.a.seed } : {}) },
+        b: { name: '', score: 0, ...(s.b.seed ? { seed: s.b.seed } : {}) },
+      })),
+    }));
+    bbModel.winners = mk(shape.winners, 'winners');
+    bbModel.losers = bbModel.type === 'double' ? mk(shape.losers, 'losers') : [];
+    bbModel.finals = bbModel.type === 'double' ? mk(shape.finals, 'finals') : [];
+    bbModel.rounds = [];
+  } else if (bbModel.type === 'single' || bbModel.type === 'double') {
+    const p2 = 1 << Math.ceil(Math.log2(size));   // (bracket-elim.js not loaded) snap to a power of two
     const winCounts = [];
     for (let m = p2 / 2; m >= 1; m = Math.floor(m / 2)) winCounts.push(m);
     bbModel.winners = bbMakeRounds(winCounts, 'winners');
@@ -281,6 +301,22 @@ function bbAdvance(section, ri, si) {
   const w = bbWinnerOf(set); if (!w) { bbStatus('Enter scores (or click W on the winner) first.', false); return; }
   const team = set[w];
   const loser = set[w === 'a' ? 'b' : 'a'];
+  // A bracket built for its real size carries where its winner and loser go (byes make the
+  // positions irregular, so the index arithmetic below only holds for a full power-of-two bracket).
+  if (set.to !== undefined || set.lto !== undefined) {
+    const at = (t) => t && bbModel[t.sec] && bbModel[t.sec][t.r] && bbModel[t.sec][t.r].sets[t.s];
+    const dest = at(set.to);
+    let msg = 'Advanced ' + (team.name || 'winner') + '.';
+    if (dest) dest[set.to.slot] = { ...dest[set.to.slot], name: team.name, score: 0 };
+    const ldest = at(set.lto);
+    if (ldest && loser && loser.name && !bbIsBye(loser.name) && !(ldest[set.lto.slot] && ldest[set.lto.slot].name)) {
+      ldest[set.lto.slot] = { ...ldest[set.lto.slot], name: loser.name, score: 0 };
+      msg = 'Advanced ' + (team.name || 'winner') + ' — ' + loser.name + ' dropped to ' + ((bbModel[set.lto.sec][set.lto.r] || {}).name || 'losers') + '.';
+    }
+    if (!dest && !ldest) { bbStatus((team.name || 'The winner') + ' won the final.', true); return; }
+    bbRender(); bbAutosave(); bbStatus(msg, true);
+    return;
+  }
   let target, slot;
   if (section === 'winners' && ri < arr.length - 1) { target = arr[ri + 1].sets[Math.floor(si / 2)]; slot = si % 2 === 0 ? 'a' : 'b'; }
   else if (section === 'winners' && bbModel.type === 'double') { target = bbModel.finals[0] && bbModel.finals[0].sets[0]; slot = 'a'; }
@@ -325,7 +361,7 @@ function bbSectionHtml(section, label) {
         const bye = bbIsBye(set[side].name);
         return `<div class="bb-slot${w === side ? ' win' : ''}${bye ? ' bb-bye' : ''}">
           <button class="bb-win-btn${set[side].win ? ' on' : ''}" data-sec="${section}" data-r="${ri}" data-s="${si}" data-side="${side}" title="Mark this team as the winner (works for forfeits / no score)">W</button>
-          <input class="input-text bb-name" list="bb-teams-datalist" data-sec="${section}" data-r="${ri}" data-s="${si}" data-side="${side}" value="${(set[side].name || '').replace(/"/g, '&quot;')}" placeholder="TBA">
+          <input class="input-text bb-name" list="bb-teams-datalist" data-sec="${section}" data-r="${ri}" data-s="${si}" data-side="${side}" value="${(set[side].name || '').replace(/"/g, '&quot;')}" placeholder="${set[side].seed ? 'Seed ' + set[side].seed : 'TBA'}">
           <input type="number" class="input-text bb-score" min="0" data-sec="${section}" data-r="${ri}" data-s="${si}" data-side="${side}" value="${set[side].score || 0}">
         </div>`;
       };
@@ -486,6 +522,8 @@ function bbPhaseToPayload(ph) {
     sets: round.sets.map((set) => {
       const w = bbWinnerOf(set);
       return {
+        // a bracket built for its real size: ids + feeders so the overlay draws byes where they belong
+        ...(set.id ? { id: set.id, prereq: set.prereq || [] } : {}),
         a: { name: set.a.name || 'TBD', score: Number(set.a.score) || 0, winner: w === 'a' },
         b: { name: set.b.name || 'TBD', score: Number(set.b.score) || 0, winner: w === 'b' }
       };
