@@ -3850,13 +3850,22 @@ function gfxShow(key) {
       if (o && modeSel.value !== o.value) { modeSel.value = o.value; modeSel.dispatchEvent(new Event('change', { bubbles: true })); }
       paint(); close();
     });
-    window.addEventListener('scroll', () => { if (dd.classList.contains('show')) close(); }, { capture: true, passive: true });
+    // Close when the PAGE scrolls under this position:fixed list, not when the list itself is wheeled
+    // (a capture-phase window listener sees both; the wheel used to close it on the first notch).
+    window.addEventListener('scroll', (e) => { if (dd.classList.contains('show') && !(e.target && e.target.nodeType === 1 && dd.contains(e.target))) close(); }, { capture: true, passive: true });
     paint();
     return { box, paint };
   }
-  function mpMapCombo(sel, pool) {
+  // getMode: the row's chosen mode. With one picked the list shows that mode's maps only (all maps
+  // if none match, e.g. a custom mode); with none, the maps are grouped under their mode.
+  function mpMapCombo(sel, pool, getMode) {
     const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-    const sorted = pool.slice().sort((a, b) => fold(a.name).localeCompare(fold(b.name)));
+    const sorted = pool.slice().sort((a, b) => fold(a.type).localeCompare(fold(b.type)) || fold(a.name).localeCompare(fold(b.name)));
+    const forMode = () => {
+      const m = fold(getMode ? getMode() : '');
+      const only = m ? sorted.filter((p) => fold(p.type) === m) : [];
+      return only.length ? only : sorted;
+    };
     // Same base as vmAsset(), inlined — that const is declared further down the file (TDZ on early render).
     const img = (p) => (p && p.startsWith('/') && location.protocol === 'file:' ? 'http://127.0.0.1:3000' + p : p || '');
     const box = document.createElement('div'); box.className = 'team-typeahead mp-map-combo';
@@ -3871,10 +3880,14 @@ function gfxShow(key) {
     const draw = () => {
       const q = fold(inp.value.trim());
       // Opening on the current pick shows the whole list, not just that one map.
-      hits = (!q || inp.value === label()) ? sorted : sorted.filter((p) => fold(p.name).includes(q) || fold(p.type).includes(q));
+      const base = forMode();
+      hits = (!q || inp.value === label()) ? base : sorted.filter((p) => fold(p.name).includes(q) || fold(p.type).includes(q));
       active = Math.max(0, Math.min(active, hits.length - 1));
+      // a heading wherever the mode changes, when the list holds more than one mode
+      const grouped = new Set(hits.map((p) => p.type || '')).size > 1;
       dd.innerHTML = hits.length ? hits.map((p, i) =>
-        `<div class="team-dd-item${i === active ? ' active' : ''}${p.id === sel.value ? ' is-current' : ''}" data-i="${i}">`
+        (grouped && (i === 0 || (hits[i - 1].type || '') !== (p.type || '')) ? `<div class="team-dd-head">${dEsc(p.type || 'Other')}</div>` : '')
+        + `<div class="team-dd-item${i === active ? ' active' : ''}${p.id === sel.value ? ' is-current' : ''}" data-i="${i}">`
         + (p.image ? `<img class="team-dd-logo mp-map-thumb" src="${dEsc(img(p.image))}" alt="" onerror="this.style.visibility='hidden'">` : '')
         + `<span class="team-dd-name">${dEsc(p.name)}</span>`
         + (p.type ? `<span class="team-dd-tag">${dEsc(p.type)}</span>` : '') + '</div>').join('')
@@ -3890,7 +3903,7 @@ function gfxShow(key) {
       if (sel.value !== p.id) { sel.value = p.id; sel.dispatchEvent(new Event('change', { bubbles: true })); }
       inp.value = label(); dd.classList.remove('show'); inp.blur();
     };
-    inp.addEventListener('focus', () => { active = Math.max(0, sorted.findIndex((p) => p.id === sel.value)); inp.select(); draw(); });
+    inp.addEventListener('focus', () => { active = Math.max(0, forMode().findIndex((p) => p.id === sel.value)); inp.select(); draw(); });
     inp.addEventListener('input', () => { active = 0; draw(); });
     inp.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, hits.length - 1); draw(); }
@@ -3905,7 +3918,9 @@ function gfxShow(key) {
     });
     inp.addEventListener('blur', () => setTimeout(close, 0));
     // The list is position:fixed — drop it if the panel scrolls out from under it.
-    window.addEventListener('scroll', () => { if (dd.classList.contains('show')) close(); }, { capture: true, passive: true });
+    // Close when the PAGE scrolls under this position:fixed list, not when the list itself is wheeled
+    // (a capture-phase window listener sees both; the wheel used to close it on the first notch).
+    window.addEventListener('scroll', (e) => { if (dd.classList.contains('show') && !(e.target && e.target.nodeType === 1 && dd.contains(e.target))) close(); }, { capture: true, passive: true });
     return box;
   }
   // Every map game gets a "Starts on attack" pick per map (shown on the map pick overlay); CS2 calls
@@ -3997,7 +4012,7 @@ function gfxShow(key) {
       });
       paintThumb();
       const main = document.createElement('div'); main.className = 'mp-card-main';
-      main.appendChild(mpMapCombo(sel, pool)); main.appendChild(modePick.box);
+      main.appendChild(mpMapCombo(sel, pool, () => modeSel.value)); main.appendChild(modePick.box);
       const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'btn btn-ghost btn-xs mp-slot-rm';
       rm.innerHTML = MP_ICON_REMOVE; rm.title = 'Remove this map'; rm.disabled = n <= 1;
       rm.addEventListener('click', () => {
@@ -12411,7 +12426,8 @@ function setupTeamTypeahead(side) {
   });
   input.addEventListener('blur', () => setTimeout(close, 150));
   // The dropdown is position:fixed, so close it if the page scrolls/resizes under it.
-  window.addEventListener('scroll', () => { if (open) close(); }, true);
+  // (not when the list itself is wheeled: a capture-phase listener sees that scroll too)
+  window.addEventListener('scroll', (e) => { if (open && !(e.target && e.target.nodeType === 1 && dd.contains(e.target))) close(); }, true);
   window.addEventListener('resize', () => { if (open) close(); });
 }
 ['blue', 'orange'].forEach(setupTeamTypeahead);

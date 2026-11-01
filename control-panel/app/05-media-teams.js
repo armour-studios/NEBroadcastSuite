@@ -2494,7 +2494,8 @@ function setupTeamTypeahead(side) {
   });
   input.addEventListener('blur', () => setTimeout(close, 150));
   // The dropdown is position:fixed, so close it if the page scrolls/resizes under it.
-  window.addEventListener('scroll', () => { if (open) close(); }, true);
+  // (not when the list itself is wheeled: a capture-phase listener sees that scroll too)
+  window.addEventListener('scroll', (e) => { if (open && !(e.target && e.target.nodeType === 1 && dd.contains(e.target))) close(); }, true);
   window.addEventListener('resize', () => { if (open) close(); });
 }
 ['blue', 'orange'].forEach(setupTeamTypeahead);
