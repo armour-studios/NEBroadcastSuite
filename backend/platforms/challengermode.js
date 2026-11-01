@@ -38,6 +38,7 @@ function applyChallengermodeTournament(t, { full }) {
   const phases = cmData.mapStages(t);
   state.challengermode.queue = cmData.buildQueue(t);
   state.challengermode.matchFeed = cmData.buildMatchFeed(t);
+  if (state.ticker && state.ticker.source === 'challengermode') state.ticker.feed = ctx.formatTickerFeed(state.challengermode.matchFeed);
   state.challengermode.queueFetchedAt = Date.now();
   state.challengermode.connected = true;
   state.challengermode.lastError = null;

@@ -142,7 +142,7 @@ console.log('PASS  queue puts the live series first and keeps TBD fixtures');
 // ── feed ────────────────────────────────────────────────────────────────────
 const feed = cm.buildMatchFeed(TOURNAMENT);
 const done = feed.find((m) => m.matchId === 'S1');
-assert.strictEqual(done.status, 'final');
+assert.strictEqual(done.status, 'done');
 assert.strictEqual(done.winSide, 'a');
 assert.ok(!feed.some((m) => m.matchId === 'S3'), 'a series that has not started is not in the feed');
 console.log('PASS  feed marks final results and their winning side');

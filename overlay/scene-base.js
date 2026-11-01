@@ -305,6 +305,11 @@
   let _liveKeys = null;
   let _lastFull = null;
 
+  // A platform's bare round number as words (Challonge's negative rounds are the losers side)
+  function roundText(r) {
+    if (typeof r !== 'number') return r == null ? '' : String(r);
+    return r < 0 ? 'Losers Round ' + (-r) : 'Round ' + r;
+  }
   const SceneBase = {
     qp,
     standaloneCasterScene,
@@ -347,6 +352,32 @@
     },
     brandAccent(data) {
       return (data && data.brand && data.brand.accent) || cssVar('--accent-2', FALLBACK_ACCENT2);
+    },
+    /** The platform the loaded event comes from ('startgg' when none is loaded). */
+    eventPlatform(data) {
+      const p = data && data.activeEvent && data.activeEvent.platform;
+      return (p === 'challonge' || p === 'nxgen' || p === 'faceit' || p === 'challengermode') ? p : 'startgg';
+    },
+    /** The loaded event's match queue, whatever platform it comes from, in start.gg's shape
+        (setId, round text, teamA/B, logoA/B, state 1 to play / 2 live / 3 done). Boards that read
+        start.gg's queue only were empty on Challonge, FACEIT, NXGEN and Challengermode events. */
+    eventQueue(data) {
+      const p = SceneBase.eventPlatform(data);
+      if (p === 'startgg') return ((data && data.startgg) || {}).queue || [];
+      return (((data || {})[p] || {}).queue || []).map((m) => {
+        const done = m.state === 3 || m.state === 'complete' || m.status === 'done' || m.status === 'final';
+        // Challonge's 'open' (its `live`) is "ready to play"; underway_at says it is being played
+        const live = !done && (m.state === 2 || !!m.underway || (!!m.live && p !== 'challonge'));
+        return Object.assign({}, m, { setId: m.setId != null ? m.setId : m.matchId, round: roundText(m.round), state: done ? 3 : live ? 2 : 1, live });
+      });
+    },
+    /** The loaded event's live + finished match feed (start.gg's matchFeed shape: status 'live' / 'done'). */
+    eventFeed(data) {
+      const p = SceneBase.eventPlatform(data);
+      if (p === 'startgg') return ((data && data.startgg) || {}).matchFeed || [];
+      return (((data || {})[p] || {}).matchFeed || []).map((m) => Object.assign({}, m, {
+        setId: m.setId != null ? m.setId : m.matchId, round: roundText(m.round),
+        status: m.status === 'final' || m.status === 'completed' ? 'done' : m.status }));
     },
     brandLogo(data) {
       return (data && data.brand && data.brand.logo) || null;

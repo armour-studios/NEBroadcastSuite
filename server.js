@@ -2865,7 +2865,7 @@ function applyPackageSnapshot(pkg, opts) {
   if (s.ticker && typeof s.ticker === 'object') {
     if (Array.isArray(s.ticker.messages)) state.ticker.messages = s.ticker.messages.slice(0, 50);
     if (Number(s.ticker.speed) > 0) state.ticker.speed = Number(s.ticker.speed);
-    if (['startgg', 'nxgen', 'br', 'manual'].includes(s.ticker.source)) state.ticker.source = s.ticker.source;
+    if (['startgg', 'nxgen', 'challengermode', 'br', 'manual'].includes(s.ticker.source)) state.ticker.source = s.ticker.source;
     if (typeof s.ticker.sponsor === 'string') state.ticker.sponsor = s.ticker.sponsor;
   }
   if (s.eventName) state.eventName = String(s.eventName);
@@ -4368,7 +4368,7 @@ function loadState() {
           messages: Array.isArray(saved.ticker.messages) ? saved.ticker.messages : [],
           speed: Number(saved.ticker.speed) > 0 ? Number(saved.ticker.speed) : 10,
           // 'competition' too: a live league's ticker came back as the manual messages after a restart
-          source: ['startgg', 'nxgen', 'br', 'competition'].includes(saved.ticker.source) ? saved.ticker.source : 'manual',
+          source: ['startgg', 'nxgen', 'challengermode', 'br', 'competition'].includes(saved.ticker.source) ? saved.ticker.source : 'manual',
           sponsor: typeof saved.ticker.sponsor === 'string' ? saved.ticker.sponsor : '',
           feed: []
         };
@@ -9293,7 +9293,7 @@ const { challongePlacements, pushEntrantToSide, setChallongePolling, loadChalong
 const { challengermodeClient, setChallengermodePolling, loadChallengermodeTournament, refreshChallengermodeLive, fetchChallengermodeTournament } = require('./backend/platforms/challengermode')({
   get challengermodeRefreshKey() { return challengermodeRefreshKey; },
   get savedTeams() { return savedTeams; },
-  autoFollowTeams,
+  autoFollowTeams, formatTickerFeed,
   get setActivePlatform() { return setActivePlatform; },
   https, createChallengermodeClient, get parseChallengermodeId() { return parseChallengermodeId; }, cmData, state, saveTeams, adoptEventGame, pollLoop, saveAppState, pushEntrantToSide, get retuneRoundLabel() { return retuneRoundLabel; }, get syncActiveBracketPhase() { return syncActiveBracketPhase; }, get adoptEventName() { return adoptEventName; }, broadcastFullState
 });
@@ -14975,7 +14975,7 @@ registerWsHandlers({
   set_ticker(msg) {
     const p = msg.data || {};
     if (typeof p.visible === 'boolean') state.ticker.visible = p.visible;
-    if (typeof p.source === 'string') state.ticker.source = ['startgg', 'nxgen', 'br', 'competition'].includes(p.source) ? p.source : 'manual';
+    if (typeof p.source === 'string') state.ticker.source = ['startgg', 'nxgen', 'challengermode', 'br', 'competition'].includes(p.source) ? p.source : 'manual';
     if (typeof p.sponsor === 'string') state.ticker.sponsor = p.sponsor.slice(0, 400000);   // small logo (downscaled client-side)
     if (Array.isArray(p.messages)) {
       state.ticker.messages = p.messages
@@ -14986,6 +14986,7 @@ registerWsHandlers({
     if (Number(p.speed) > 0) state.ticker.speed = Math.min(600, Math.max(3, Number(p.speed)));
     if (state.ticker.source === 'startgg') state.ticker.feed = formatTickerFeed(state.startgg.matchFeed);   // build now; refreshes each poll
     if (state.ticker.source === 'nxgen') state.ticker.feed = formatTickerFeed(state.nxgen.matchFeed);
+    if (state.ticker.source === 'challengermode') state.ticker.feed = formatTickerFeed(state.challengermode.matchFeed);
     if (state.ticker.source === 'br') state.ticker.feed = brTickerFeed();
     saveAppState();
     broadcastFullState();
@@ -16880,6 +16881,7 @@ registerWsHandlers(require('./backend/ws/custom-overlays')({
   get customOverlaysVer() { return customOverlaysVer; }, set customOverlaysVer(v) { customOverlaysVer = v; }
 }));
 registerWsHandlers(require('./backend/ws/teams')({
+  autoFollowTeams,
   abbrForTeamName, broadcastFullState, cleanTeamAbbr, findTeamPlayer, logoForTeamName,
   persistRosterToLibrary, pickAutoFollowSet, propagateVaultCrest, rebuildCombinedPlayers,
   refreshCompetitionFeed, retuneRoundLabel, saveAppState, saveTeams, state, teamDb, vaultTouch,

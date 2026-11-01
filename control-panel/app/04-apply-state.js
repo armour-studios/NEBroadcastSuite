@@ -217,7 +217,8 @@ function applyState(data) {
     _autofillPending = false;
     const stEl = el('autofill-stream-status');
     if (stEl) {
-      const err = data.startgg && data.startgg.lastError;
+      const afPlat = (data.activeEvent && data.activeEvent.platform) || 'startgg';
+      const err = (data[afPlat] || data.startgg || {}).lastError;
       if (err && /stream|queue|match/i.test(err)) { stEl.textContent = err; stEl.className = 'ev-status ev-err'; }
       else {
         const rosters = (teams.blue?.players?.length || 0) + (teams.orange?.players?.length || 0);

@@ -76,7 +76,11 @@ const handlers = {
       const sideNew = String(msg.data.name || '').trim().toLowerCase();
       let seedFix = null;
       if (sideNew !== sidePrev) {
-        const ev = ((state.startgg && state.startgg.eventTeams) || []).find((t) => t && String(t.name || '').trim().toLowerCase() === sideNew);
+        // the loaded event's own entrant list, whatever platform it is from (Challonge and
+        // Challengermode seeds were dropped to 0: this read start.gg's only)
+        const plat = state.activeEvent && state.activeEvent.platform;
+        const evTeams = (plat && plat !== 'startgg' && state[plat] && Array.isArray(state[plat].eventTeams)) ? state[plat].eventTeams : ((state.startgg && state.startgg.eventTeams) || []);
+        const ev = evTeams.find((t) => t && String(t.name || '').trim().toLowerCase() === sideNew);
         seedFix = {
           seed: (ev && Number(ev.seed) > 0) ? Number(ev.seed) : 0,
           entrantId: (ev && ev.startggId) ? String(ev.startggId) : '',

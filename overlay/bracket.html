@@ -2772,7 +2772,8 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: transp
     // Index the start.gg stream queue by team pair so the pairings card can label each fixture's
     // channel + live state. Prefer a live entry when a pair appears more than once.
     pairStreamIdx = {};
-    ((d.startgg && d.startgg.queue) || []).forEach((q) => {
+    // the loaded event's queue on any platform (Challonge / NXGEN fixtures never got a LIVE label)
+    SceneBase.eventQueue(d).forEach((q) => {
       if (!q) return;
       const a = bkNorm(q.teamA), b = bkNorm(q.teamB);
       if (!a || !b || a === 'tbd' || b === 'tbd') return;

@@ -151,13 +151,14 @@
     // NXGEN publishes its ticker feed in the SAME item shape start.gg does (server:
     // buildNxgenMatchFeed), so both platforms render through this one match-card path.
     var isNxgen = t.source === 'nxgen';
+    var isCm = t.source === 'challengermode';   // same item shape (backend/challengermode.js buildMatchFeed)
     // Live competition (a league — typed in, a Google Sheet, a JSON feed…): the server derives
     // data.compFeed from it. Live first, then what's next with its start time, then finals.
     var isComp = t.source === 'competition';
-    var isMatches = isStartgg || isNxgen || isComp;
+    var isMatches = isStartgg || isNxgen || isCm || isComp;
     _dateFmt = data && data.dateFormat === 'intl' ? 'intl' : 'us';
     _clock24 = !!(data && data.clock24h);
-    var feed = (isNxgen ? (data && data.nxgen && data.nxgen.matchFeed) : (data && data.startgg && data.startgg.matchFeed)) || [];
+    var feed = (isNxgen ? (data && data.nxgen && data.nxgen.matchFeed) : isCm ? (data && data.challengermode && data.challengermode.matchFeed) : (data && data.startgg && data.startgg.matchFeed)) || [];
     var matches = isMatches ? feed.filter(function (m) { return m && (m.status === 'live' || m.status === 'done'); }) : [];
     var compTitle = '';
     if (isComp) {

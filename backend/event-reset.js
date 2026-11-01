@@ -47,7 +47,7 @@ function clearSharedEvent(state) {
   // schedule stays. It kept listing the last event's matches through a clear or a platform switch.
   if (state.upcoming && /^(event|team)$/.test(String(state.upcoming.source || ''))) state.upcoming.matches = [];
   // A ticker fed by an event's live scores (a hand-typed or league ticker stays)
-  if (state.ticker && /^(startgg|nxgen)$/.test(String(state.ticker.source || ''))) state.ticker.feed = [];
+  if (state.ticker && /^(startgg|nxgen|challengermode)$/.test(String(state.ticker.source || ''))) state.ticker.feed = [];
   // A round label the event's set filled in ("GRAND FINALS"); a hand-typed one stays
   if (state.startgg && state.startgg.roundLabelAuto) { state.roundLabel = ''; state.startgg.roundLabelAuto = false; state.startgg.roundLabelSetId = null; }
 }

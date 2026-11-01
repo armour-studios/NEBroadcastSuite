@@ -650,10 +650,13 @@
     // Draws from the SAME data the ticker uses (startgg.matchFeed = live + recent finals) and
     // fills in what the ticker can't carry: the not-yet-played sets sitting on the stream queue.
     function matchRows(data) {
-      const sg = data.startgg || {};
-      const feed = Array.isArray(sg.matchFeed) ? sg.matchFeed : [];
-      const queue = Array.isArray(sg.queue) ? sg.queue : [];
-      const onAir = sg.lastPushedSetId != null ? String(sg.lastPushedSetId) : '';
+      // the loaded event's matches on any platform (it read start.gg's only)
+      const platform = SceneBase.eventPlatform(data);
+      const sg = (platform === 'startgg' ? data.startgg : data[platform]) || {};
+      const feed = SceneBase.eventFeed(data);
+      const queue = SceneBase.eventQueue(data);
+      const onAir = platform === 'startgg' && sg.lastPushedSetId != null ? String(sg.lastPushedSetId)
+        : (sg.lastAutoFollowMatchId != null ? String(sg.lastAutoFollowMatchId) : '');
       const rows = [];
       const seen = new Set();
       const real = (r) => r.teamA && r.teamB && !/^tbd$/i.test(r.teamA) && !/^tbd$/i.test(r.teamB);

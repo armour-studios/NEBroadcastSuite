@@ -432,7 +432,7 @@ function setActivePlatform(platform, opts) {
 // thing that moves is a ticker ALREADY showing scores, and only to the platform now on air.
 // (Challonge and FACEIT publish no match feed, so becoming active drops a scores ticker back to
 // the producer's own message list rather than leaving it blank.)
-const TICKER_SCORE_PLATFORMS = ['startgg', 'nxgen'];
+const TICKER_SCORE_PLATFORMS = ['startgg', 'nxgen', 'challengermode'];
 function retuneTickerSource() {
   const src = state.ticker.source;
   if (!TICKER_SCORE_PLATFORMS.includes(src)) return;
@@ -443,6 +443,7 @@ function retuneTickerSource() {
   state.ticker.source = want;
   state.ticker.feed = want === 'startgg' ? formatTickerFeed(state.startgg.matchFeed)
                     : want === 'nxgen'   ? formatTickerFeed(state.nxgen.matchFeed)
+                    : want === 'challengermode' ? formatTickerFeed(state.challengermode.matchFeed)
                     : [];
 }
 

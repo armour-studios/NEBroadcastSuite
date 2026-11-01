@@ -54,7 +54,9 @@
   .ts-muted { font-size: 24px; color: #6b7480; font-style: italic; }
 
   /* Players */
-  .ts-players { display: flex; gap: 18px; width: 100%; margin-top: 34px; }
+  .ts-players { display: flex; flex-wrap: wrap; gap: 18px; width: 100%; margin-top: 34px; }
+  /* 6+ players: two even rows (a 6-player Marvel Rivals team lost its 6th on air at 5 max) */
+  .ts-players.two-rows .ts-player { flex: 0 0 calc((100% - (var(--per-row) - 1) * 18px) / var(--per-row)); }
   .ts-player { flex: 1; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); border-radius: 16px; padding: 18px 20px; text-align: center; }
   .ts-player.onair { border-color: rgba(239,68,68,.5); box-shadow: inset 0 0 0 1px rgba(239,68,68,.25); }
   .ts-ptag { font-size: 30px; font-weight: 900; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -172,7 +174,10 @@
     // Players — seeding rank by default; live GSI stats when this team is on-air
     var live = liveStats(data, ts.name);
     var pw = el('ts-players'); pw.innerHTML = '';
-    (ts.players || []).slice(0, 5).forEach(function (p) {
+    var shown = (ts.players || []).slice(0, 8);
+    pw.classList.toggle('two-rows', shown.length > 5);
+    pw.style.setProperty('--per-row', String(Math.ceil(shown.length / 2)));
+    shown.forEach(function (p) {
       var statLive = live ? live.stat(p.gamerTag) : null;
       var card = document.createElement('div'); card.className = 'ts-player' + (statLive ? ' onair' : '');
       var body = statLive

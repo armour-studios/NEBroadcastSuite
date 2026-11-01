@@ -325,8 +325,9 @@
     if (TICKER_OFF) { box.classList.add('hidden'); return; }
     var t = data.ticker || {};
     var isNxgen = t.source === 'nxgen';
-    var isMatches = t.source === 'startgg' || isNxgen;
-    var feed = (isNxgen ? (data.nxgen && data.nxgen.matchFeed) : (data.startgg && data.startgg.matchFeed)) || [];
+    var isCm = t.source === 'challengermode';
+    var isMatches = t.source === 'startgg' || isNxgen || isCm;
+    var feed = (isNxgen ? (data.nxgen && data.nxgen.matchFeed) : isCm ? (data.challengermode && data.challengermode.matchFeed) : (data.startgg && data.startgg.matchFeed)) || [];
     // The match on air is already on the bar — the lane is for the OTHER games.
     var onA = String((data.teams && data.teams.blue && data.teams.blue.name) || '').toLowerCase();
     var onB = String((data.teams && data.teams.orange && data.teams.orange.name) || '').toLowerCase();

@@ -1983,8 +1983,10 @@ function gfxShow(key) {
       }
       // No results yet (bracket loaded but nothing played) — fall back to the seeding list so the
       // graphic isn't empty, and SAY it's seeding rather than passing zeros off as standings.
-      const teams = ((currentState && currentState.startgg) || {}).eventTeams || [];
-      if (!teams.length) return { ok: false, err: 'No tournament event connected — load one on the Bracket scene.' };
+      // the loaded event's entrants, whatever platform (start.gg only before: a Challonge or
+      // Challengermode event before round 1 said "No tournament event connected"), in seed order
+      const teams = activeEventTeams().slice().sort((a, b) => (Number(a.seed) || 9999) - (Number(b.seed) || 9999));
+      if (!teams.length) return { ok: false, err: 'No tournament event connected — load one on the Event page.' };
       const rows = teams.map((tm, i) => ({ placement: i + 1, name: tm.name || 'Team', logo: tm.logo || null, wins: 0, losses: 0, points: 0 }));
       return { ok: true, payload: { ...common, source: 'startgg-league', rows }, msg: 'from SEEDING (no results played yet)' };
     }

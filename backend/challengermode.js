@@ -332,7 +332,8 @@ function buildMatchFeed(tournament) {
       logoB: null,
       scoreA: s.a.score,
       scoreB: s.b.score,
-      status: s.state === 'RUNNING' ? 'live' : 'final',
+      // 'done', start.gg's / NXGEN's word, so the scores ticker and the desk boards read it the same
+      status: s.state === 'RUNNING' ? 'live' : 'done',
       winSide: s.a.winner ? 'a' : (s.b.winner ? 'b' : '')
     }));
 }

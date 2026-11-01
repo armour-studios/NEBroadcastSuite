@@ -868,7 +868,7 @@ function applyTickerState(data) {
   const srcEl = el('select-ticker-source');
   if (srcEl && document.activeElement !== srcEl) srcEl.value = ticker.source || 'manual';
   // Either live-scores platform: the promo lines interleave the same way for both.
-  const isSgg = ticker.source === 'startgg' || ticker.source === 'nxgen';
+  const isSgg = ticker.source === 'startgg' || ticker.source === 'nxgen' || ticker.source === 'challengermode';
   // Promo lines are usable in BOTH modes now: the whole ticker in manual mode, and interleaved
   // between the live scores in start.gg mode (so a short match feed isn't the only thing looping).
   const msgRow = el('ticker-msg-row'); if (msgRow) msgRow.style.opacity = '';
@@ -892,8 +892,8 @@ function applyTickerState(data) {
       : `${cf.name || 'League'}: ${cf.live.length} live, ${cf.upcoming.length} upcoming, ${cf.results.length} recent final${cf.results.length === 1 ? '' : 's'}.`;
     feedEl.style.color = cf ? '' : '#f59e0b';
   } else if (feedEl) {
-    const plat = ticker.source === 'startgg' ? 'start.gg' : ticker.source === 'nxgen' ? 'NXGEN' : '';
-    const feed = !plat ? [] : ((ticker.source === 'nxgen' ? data.nxgen?.matchFeed : data.startgg?.matchFeed) || []);
+    const plat = ticker.source === 'startgg' ? 'start.gg' : ticker.source === 'nxgen' ? 'NXGEN' : ticker.source === 'challengermode' ? 'Challengermode' : '';
+    const feed = !plat ? [] : ((ticker.source === 'nxgen' ? data.nxgen?.matchFeed : ticker.source === 'challengermode' ? data.challengermode?.matchFeed : data.startgg?.matchFeed) || []);
     const live = feed.filter((m) => m && m.status === 'live').length;
     const done = feed.length - live;
     feedEl.textContent = !plat ? ''

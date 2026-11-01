@@ -4839,8 +4839,10 @@ function gfxShow(key) {
       }
       // No results yet (bracket loaded but nothing played) — fall back to the seeding list so the
       // graphic isn't empty, and SAY it's seeding rather than passing zeros off as standings.
-      const teams = ((currentState && currentState.startgg) || {}).eventTeams || [];
-      if (!teams.length) return { ok: false, err: 'No tournament event connected — load one on the Bracket scene.' };
+      // the loaded event's entrants, whatever platform (start.gg only before: a Challonge or
+      // Challengermode event before round 1 said "No tournament event connected"), in seed order
+      const teams = activeEventTeams().slice().sort((a, b) => (Number(a.seed) || 9999) - (Number(b.seed) || 9999));
+      if (!teams.length) return { ok: false, err: 'No tournament event connected — load one on the Event page.' };
       const rows = teams.map((tm, i) => ({ placement: i + 1, name: tm.name || 'Team', logo: tm.logo || null, wins: 0, losses: 0, points: 0 }));
       return { ok: true, payload: { ...common, source: 'startgg-league', rows }, msg: 'from SEEDING (no results played yet)' };
     }
@@ -8667,7 +8669,8 @@ function applyState(data) {
     _autofillPending = false;
     const stEl = el('autofill-stream-status');
     if (stEl) {
-      const err = data.startgg && data.startgg.lastError;
+      const afPlat = (data.activeEvent && data.activeEvent.platform) || 'startgg';
+      const err = (data[afPlat] || data.startgg || {}).lastError;
       if (err && /stream|queue|match/i.test(err)) { stEl.textContent = err; stEl.className = 'ev-status ev-err'; }
       else {
         const rosters = (teams.blue?.players?.length || 0) + (teams.orange?.players?.length || 0);
@@ -12447,12 +12450,14 @@ function setupTeamTypeahead(side) {
 // Auto-fill both teams from the team currently live on the start.gg stream queue (+ rosters → facecams).
 el('btn-autofill-stream')?.addEventListener('click', () => {
   const st = el('autofill-stream-status');
-  const q = (currentState.startgg && currentState.startgg.queue) || [];
+  // the loaded event's queue, whatever platform it is from (the server fills from it)
+  const plat = (currentState.activeEvent && currentState.activeEvent.platform) || 'startgg';
+  const q = ((plat !== 'startgg' && currentState[plat]) ? currentState[plat].queue : (currentState.startgg && currentState.startgg.queue)) || [];
   if (!q.length) {
-    if (st) { st.textContent = 'No stream queue loaded — turn on the start.gg queue (Dashboard / Settings) first.'; st.className = 'ev-status ev-err'; }
+    if (st) { st.textContent = plat === 'startgg' ? 'No stream queue loaded — turn on the start.gg queue (Dashboard / Settings) first.' : 'The loaded event has no matches in its queue yet.'; st.className = 'ev-status ev-err'; }
     return;
   }
-  if (st) { st.textContent = 'Pulling the live match from start.gg…'; st.className = 'ev-status'; }
+  if (st) { st.textContent = 'Pulling the live match from the event…'; st.className = 'ev-status'; }
   _autofillPending = true;
   send('autofill_stream_teams');
 });
@@ -22592,7 +22597,7 @@ function applyTickerState(data) {
   const srcEl = el('select-ticker-source');
   if (srcEl && document.activeElement !== srcEl) srcEl.value = ticker.source || 'manual';
   // Either live-scores platform: the promo lines interleave the same way for both.
-  const isSgg = ticker.source === 'startgg' || ticker.source === 'nxgen';
+  const isSgg = ticker.source === 'startgg' || ticker.source === 'nxgen' || ticker.source === 'challengermode';
   // Promo lines are usable in BOTH modes now: the whole ticker in manual mode, and interleaved
   // between the live scores in start.gg mode (so a short match feed isn't the only thing looping).
   const msgRow = el('ticker-msg-row'); if (msgRow) msgRow.style.opacity = '';
@@ -22616,8 +22621,8 @@ function applyTickerState(data) {
       : `${cf.name || 'League'}: ${cf.live.length} live, ${cf.upcoming.length} upcoming, ${cf.results.length} recent final${cf.results.length === 1 ? '' : 's'}.`;
     feedEl.style.color = cf ? '' : '#f59e0b';
   } else if (feedEl) {
-    const plat = ticker.source === 'startgg' ? 'start.gg' : ticker.source === 'nxgen' ? 'NXGEN' : '';
-    const feed = !plat ? [] : ((ticker.source === 'nxgen' ? data.nxgen?.matchFeed : data.startgg?.matchFeed) || []);
+    const plat = ticker.source === 'startgg' ? 'start.gg' : ticker.source === 'nxgen' ? 'NXGEN' : ticker.source === 'challengermode' ? 'Challengermode' : '';
+    const feed = !plat ? [] : ((ticker.source === 'nxgen' ? data.nxgen?.matchFeed : ticker.source === 'challengermode' ? data.challengermode?.matchFeed : data.startgg?.matchFeed) || []);
     const live = feed.filter((m) => m && m.status === 'live').length;
     const done = feed.length - live;
     feedEl.textContent = !plat ? ''

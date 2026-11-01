@@ -51,7 +51,12 @@
     }
     let cur = '';
     function render(data) {
-      const set = pick(data && data.startgg && data.startgg.queue);
+      // the loaded event's queue, whatever platform it comes from (it read start.gg's only)
+      const p = data && data.activeEvent && data.activeEvent.platform;
+      const src = (p === 'challonge' || p === 'nxgen' || p === 'faceit' || p === 'challengermode') ? data[p] : (data && data.startgg);
+      const set = pick(((src && src.queue) || []).map((q) => Object.assign({}, q, {
+        live: p === 'challonge' ? !!q.underway : !!q.live,
+        round: typeof q.round === 'number' ? (q.round < 0 ? 'Losers Round ' + (-q.round) : 'Round ' + q.round) : q.round })));
       const bar = $('bar');
       if (!set) { bar.classList.remove('show'); cur = ''; return; }
       const sig = JSON.stringify([set.teamA, set.teamB, set.scoreA, set.scoreB, set.round]);

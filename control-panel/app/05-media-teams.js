@@ -2504,12 +2504,14 @@ function setupTeamTypeahead(side) {
 // Auto-fill both teams from the team currently live on the start.gg stream queue (+ rosters → facecams).
 el('btn-autofill-stream')?.addEventListener('click', () => {
   const st = el('autofill-stream-status');
-  const q = (currentState.startgg && currentState.startgg.queue) || [];
+  // the loaded event's queue, whatever platform it is from (the server fills from it)
+  const plat = (currentState.activeEvent && currentState.activeEvent.platform) || 'startgg';
+  const q = ((plat !== 'startgg' && currentState[plat]) ? currentState[plat].queue : (currentState.startgg && currentState.startgg.queue)) || [];
   if (!q.length) {
-    if (st) { st.textContent = 'No stream queue loaded — turn on the start.gg queue (Dashboard / Settings) first.'; st.className = 'ev-status ev-err'; }
+    if (st) { st.textContent = plat === 'startgg' ? 'No stream queue loaded — turn on the start.gg queue (Dashboard / Settings) first.' : 'The loaded event has no matches in its queue yet.'; st.className = 'ev-status ev-err'; }
     return;
   }
-  if (st) { st.textContent = 'Pulling the live match from start.gg…'; st.className = 'ev-status'; }
+  if (st) { st.textContent = 'Pulling the live match from the event…'; st.className = 'ev-status'; }
   _autofillPending = true;
   send('autofill_stream_teams');
 });

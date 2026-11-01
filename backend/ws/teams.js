@@ -87,6 +87,21 @@ const handlers = {
   // Pull the two teams currently live on the start.gg stream into blue/orange,
   // with logos + player rosters (the rosters feed the facecam rows).
   autofill_stream_teams(msg, ws) {
+    // Another platform's event: its own queue (this read start.gg's only, so on Challonge, FACEIT,
+    // NXGEN or Challengermode it always said the queue was empty).
+    const plat = state.activeEvent && state.activeEvent.platform;
+    if (plat && plat !== 'startgg' && state[plat] && Array.isArray(state[plat].queue) && ctx.autoFollowTeams) {
+      const pq = state[plat].queue;
+      const real = (m) => m && m.teamA && m.teamA !== 'TBD' && m.teamB && m.teamB !== 'TBD';
+      const set = pq.find((m) => real(m) && m.underway) || pq.find((m) => real(m) && m.live && plat !== 'challonge') || pq.find(real);
+      if (!set) { state[plat].lastError = 'No match with both teams in the event queue yet.'; broadcastFullState(); return; }
+      const lc = (x) => String(x || '').trim().toLowerCase();
+      ctx.autoFollowTeams(set, { logoMap: state[plat].logoMap, platform: plat,
+        rosterFor: (name) => ((state[plat].eventTeams || []).find((t) => t && lc(t.name) === lc(name)) || {}).players || [] });
+      saveAppState();
+      broadcastFullState();
+      return;
+    }
     const q = state.startgg.queue || [];
     // Same stream scoping as auto-follow: never autofill from another station's match.
     const wantStream = state.startgg.streamName;
