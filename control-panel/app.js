@@ -24821,7 +24821,11 @@ function loadBrandIntoForm(k) {
   // Server sends kit.packages; fall back to wrapping legacy top-level sponsor/banner fields.
   let src = Array.isArray(k.packages) && k.packages.length ? k.packages
     : [{ id: k.activePackageId, name: 'Main', sponsorLabel: k.sponsorLabel, sponsorInterval: k.sponsorInterval, sponsorMode: k.sponsorMode, sponsors: k.sponsors, bannerImages: k.bannerImages, bannerCaptions: k.bannerCaptions, bannerSlant: k.bannerSlant, bannerHeader: k.bannerHeader, bannerInterval: k.bannerInterval, replaySkin: k.replaySkin, scoreboardBg: k.scoreboardBg }];
+  // Everything the package holds rides along (...p): the captured show setup, Desk Show topics and
+  // the "Presented by" label are package fields the editor doesn't show, and rebuilding from the
+  // listed fields only sent them back empty, so one edit of the kit wiped a "Capture setup".
   brandPackages = src.map((p) => ({
+    ...p,
     id: p.id || ('p' + Math.random().toString(36).slice(2, 9)),
     name: p.name || 'Main',
     sponsorLabel: p.sponsorLabel != null ? p.sponsorLabel : 'PARTNERS',   // preserve an explicit '' (no heading); default only when unset

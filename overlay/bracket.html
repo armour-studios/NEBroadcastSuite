@@ -2417,7 +2417,7 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: transp
     document.documentElement.style.setProperty('--accent-rgb', hexRgb(_acc) || '138,92,246');
     document.documentElement.style.setProperty('--accent-2-rgb', hexRgb(_acc2) || '138,92,246');
 
-    el('bk-title').textContent = (b.title || '').toUpperCase();
+    el('bk-title').textContent = (b.title || data.eventName || '').toUpperCase();   // blank = the event's name
     el('bk-subtitle').textContent = b.subtitle || '';
     // shrink-to-fit so a long event title isn't clipped with an ellipsis. Re-run after the display
     // font loads (it's wider than the fallback, so an early fit can under-shrink → clip).

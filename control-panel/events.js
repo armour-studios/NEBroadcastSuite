@@ -695,8 +695,8 @@ el('ed-checklist-talent')?.addEventListener('click', (e) => {
 });
 el('ed-checklist-brand')?.addEventListener('click', (e) => {
   e.preventDefault();
-  document.getElementById('tab-media')?.click();
-  setTimeout(() => { if (typeof window._assetsShow === 'function') window._assetsShow('profiles'); }, 60);
+  // brand kits live under Settings now; the old Assets "profiles" tab fell back to the media library
+  if (typeof openSettings === 'function') openSettings('brandkits');
 });
 el('me-add-btn')?.addEventListener('click', () => {
   const form = el('me-add-form'); if (!form) return;

@@ -234,7 +234,8 @@ const handlers = {
       logo: k.logo || null,
       color: k.color || null,
       accent: k.accent || null,
-      font: k.font || null,
+      // the editor has no font field yet: a save without one keeps what the kit had
+      font: typeof k.font === 'string' ? (k.font || null) : ((existing && existing.font) || null),
       themes: (k.themes && typeof k.themes === 'object') ? k.themes : {},
       linkStyles: !!k.linkStyles,   // per-game designs above apply on go-live only when linked (see applyKitStyles)
       obsSceneCollection: (typeof k.obsSceneCollection === 'string') ? k.obsSceneCollection.trim() : '',

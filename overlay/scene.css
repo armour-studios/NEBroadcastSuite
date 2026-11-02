@@ -26,7 +26,7 @@ body {
   margin: 0 auto;
   overflow: hidden;
   background-color: rgba(0, 0, 0, 0);
-  font-family: 'Rajdhani', var(--main-font);
+  font-family: var(--main-font), 'Rajdhani';
   font-weight: bold;
   text-transform: uppercase;
   -webkit-animation-timing-function: cubic-bezier(0, 0, 0, 1);

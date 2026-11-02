@@ -25,7 +25,7 @@
       --hatch:repeating-linear-gradient(135deg, rgba(255,255,255,.045) 0 2px, transparent 2px 11px); }
     body { display:flex; align-items:center; justify-content:center; }
     #draft-stage { opacity:0; transition:opacity .35s ease; width:1920px; height:1080px; position:relative;
-      font-family:'Rajdhani', var(--main-font); --hot:#f5c451; }
+      font-family:var(--main-font), 'Rajdhani'; --hot:#f5c451; }
     #draft-stage.show { opacity:1; }
     #draft-stage.strip-mode .db { display:none; }
 
@@ -219,7 +219,7 @@
        --ta / --tb = team colours, --hot = the brand accent used for whoever is on the clock. */
     .ds { display:none; position:absolute; left:0; right:0; height:368px; --ta:#2f8dff; --tb:#f0444e; --hot:#f5c451;
       background:linear-gradient(90deg, rgba(8,12,20,.94), rgba(6,8,14,.97) 50%, rgba(8,12,20,.94));
-      box-shadow:0 18px 60px rgba(0,0,0,.55); font-family:'Rajdhani', var(--main-font); overflow:hidden; }
+      box-shadow:0 18px 60px rgba(0,0,0,.55); font-family:var(--main-font), 'Rajdhani'; overflow:hidden; }
     #draft-stage.strip-mode .ds { display:block; }
     .ds.pos-top { top:0; } .ds.pos-bottom { bottom:0; }
     .ds-glow { position:absolute; top:0; bottom:0; width:46%; pointer-events:none; opacity:.30; }

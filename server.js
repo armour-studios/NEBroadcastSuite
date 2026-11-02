@@ -6234,6 +6234,9 @@ function buildLiveState() {
       return { ...pre, predictions: pre.predictions.map((p) => (p && p.logo) ? { ...p, logo: '' } : p) };
     })(),
     activeEvent: state.activeEvent,
+    // The loaded event's logo (start.gg / website event / live league), for the boards that show an
+    // event mark. A link only: an inline image is a blob and never rides the live payload.
+    eventLogo: /^https?:\/\//i.test(String((state.activeEvent && state.activeEvent.logo) || '')) ? state.activeEvent.logo : '',
     // BR registries the panel and the drop-map overlay need to render their pickers. Static
     // tables (a few hundred bytes), so they ride live rather than needing a library round-trip —
     // and the POI set is resolved server-side so producer edits in gameConfigs win everywhere at

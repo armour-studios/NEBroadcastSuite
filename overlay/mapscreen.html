@@ -53,7 +53,7 @@
     .hexbadge-in { width: 100%; height: 100%; clip-path: var(--hex); background: #0c0e13;
       display: grid; place-items: center; overflow: hidden; }
     .hexbadge-in img { width: 72%; height: 72%; object-fit: contain; }
-    .hexbadge-in .init { font-family: 'Rajdhani', var(--main-font); font-weight: 700; color: #fff; letter-spacing: 0.02em; }
+    .hexbadge-in .init { font-family: var(--main-font), 'Rajdhani'; font-weight: 700; color: #fff; letter-spacing: 0.02em; }
     /* Header badges: the bare logo, no frame. */
     .hexbadge.lg { width: 76px; height: 76px; padding: 0; clip-path: none; background: none; filter: drop-shadow(0 4px 12px rgba(0,0,0,.6)); }
     .hexbadge.lg .hexbadge-in { position: relative; display: block; width: 100%; height: 100%; clip-path: none; background: none; }
@@ -64,7 +64,7 @@
     /* Card logo: just the logo, large, no plate or ring. */
     .card-logo { position: relative; flex: 0 0 auto; width: 132px; height: 132px; margin-bottom: 24px; }
     .card-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 16px rgba(0,0,0,.65)); }
-    .card-logo .init { position: absolute; inset: 0; display: grid; place-items: center; font-family: 'Rajdhani', var(--main-font); font-weight: 700; font-size: 2.6em; color: #fff; }
+    .card-logo .init { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--main-font), 'Rajdhani'; font-weight: 700; font-size: 2.6em; color: #fff; }
     .hexbadge.xl { width: 124px; height: 124px; padding: 5px; }
     .hexbadge.xl .init { font-size: 2.4em; }
     .hexbadge.md .init { font-size: 1.05em; }
@@ -115,7 +115,7 @@
     .vh-team.vh-b { justify-content: flex-end; }
     .vh-team.vh-a { --tc: var(--team-a); }
     .vh-team.vh-b { --tc: var(--team-b); }
-    .vh-tag { position: relative; font-family: 'Rajdhani', var(--main-font); font-weight: 700; font-size: 2.4em; color: #fff;
+    .vh-tag { position: relative; font-family: var(--main-font), 'Rajdhani'; font-weight: 700; font-size: 2.4em; color: #fff;
       letter-spacing: 0.08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 6px;
       text-shadow: 0 2px 10px rgba(0,0,0,.6); }
     .vh-tag::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 2px;
@@ -124,11 +124,11 @@
 
     .vh-mid { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
     .vh-score { display: flex; align-items: center; gap: 22px; }
-    .vh-w { font-family: 'Rajdhani', var(--main-font); font-weight: 700; font-size: 4em; line-height: 1; color: #fff;
+    .vh-w { font-family: var(--main-font), 'Rajdhani'; font-weight: 700; font-size: 4em; line-height: 1; color: #fff;
       min-width: 56px; text-align: center; font-variant-numeric: tabular-nums;
       text-shadow: 0 0 20px color-mix(in srgb, currentColor 45%, transparent); }
-    .vh-dash { font-family: 'Rajdhani', var(--main-font); font-weight: 700; font-size: 2em; color: rgba(255,255,255,.32); }
-    .vh-title { font-family: 'Rajdhani', var(--main-font); font-weight: 600; font-size: 1.05em; color: #b4bbc8;
+    .vh-dash { font-family: var(--main-font), 'Rajdhani'; font-weight: 700; font-size: 2em; color: rgba(255,255,255,.32); }
+    .vh-title { font-family: var(--main-font), 'Rajdhani'; font-weight: 600; font-size: 1.05em; color: #b4bbc8;
       letter-spacing: 0.3em; text-transform: uppercase; white-space: nowrap; max-width: 460px;
       overflow: hidden; text-overflow: ellipsis; }
     .vh-sub { display: flex; align-items: center; gap: 14px; }
@@ -147,7 +147,7 @@
     .map-card .img { position: absolute; inset: 0; background-size: cover; background-position: center; }
     .map-card .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.6) 0%, rgba(0,0,0,.08) 26%, rgba(0,0,0,.12) 55%, rgba(0,0,0,.82) 100%); }
     .map-card .mode { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px;
-      background: rgba(8,10,14,.72); border: 1px solid rgba(255,255,255,.12); white-space: nowrap; text-align: center; font-family: 'Rajdhani', var(--main-font); font-weight: 600; font-size: 1.05em; color: #c6cbd4; letter-spacing: 0.16em; }
+      background: rgba(8,10,14,.72); border: 1px solid rgba(255,255,255,.12); white-space: nowrap; text-align: center; font-family: var(--main-font), 'Rajdhani'; font-weight: 600; font-size: 1.05em; color: #c6cbd4; letter-spacing: 0.16em; }
     .map-card .mode:empty { display: none; }   /* games with no map modes (CS2) get no blank pill */
     .map-card .mode.mode-icon { display: flex; align-items: center; justify-content: center; gap: 7px; }
     .map-card .mode.mode-icon img { height: 20px; width: 20px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.6)); }
@@ -157,28 +157,28 @@
     /* Footer plate: the map name is the card's headline, set big at the foot; bans stack under it. */
     .card-foot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; display: flex; flex-direction: column;
       align-items: stretch; padding-top: 70px; background: linear-gradient(180deg, rgba(8,10,14,0), rgba(8,10,14,.94) 55%); }
-    .map-card .name { text-align: center; font-family: 'Rajdhani', var(--main-font); font-weight: 700; font-size: 2.1em; line-height: 1;
+    .map-card .name { text-align: center; font-family: var(--main-font), 'Rajdhani'; font-weight: 700; font-size: 2.1em; line-height: 1;
       color: #fff; text-transform: uppercase; letter-spacing: .02em; padding: 0 14px 16px; text-shadow: 0 2px 10px rgba(0,0,0,.7); }
     .card-foot .ban-row + .name, .card-foot .name + .ban-row { margin-top: 0; }
     /* Starting sides on a map still to be played (who starts on attack / T side). */
     .card-sides { display: flex; flex-direction: column; gap: 6px; align-items: stretch; padding: 0 14px; margin-bottom: 14px; }
     .card-side { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 10px;
-      background: rgba(8,10,14,.78); border-left: 4px solid var(--tc); font-family: 'Rajdhani', var(--main-font); font-weight: 700; line-height: 1; }
+      background: rgba(8,10,14,.78); border-left: 4px solid var(--tc); font-family: var(--main-font), 'Rajdhani'; font-weight: 700; line-height: 1; }
     .card-side-team { font-size: 1.15em; letter-spacing: 0.08em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
     .card-side-word { font-size: 0.95em; letter-spacing: 0.2em; color: var(--tc); white-space: nowrap; }
 
     /* Winner / picking-team hex badge, roughly where the reference board's flag sits. */
     .card-hex { position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%); z-index: 1;
       display: flex; flex-direction: column; align-items: center; gap: 0; }
-    .card-score { flex: 0 0 auto; font-family: 'Rajdhani', var(--main-font); font-weight: 700; font-size: 2.2em; line-height: 1;
+    .card-score { flex: 0 0 auto; font-family: var(--main-font), 'Rajdhani'; font-weight: 700; font-size: 2.2em; line-height: 1;
       color: #fff; letter-spacing: .06em; padding: 8px 22px 7px; border-radius: 10px; background: rgba(8,10,14,.85);
       border-bottom: 3px solid var(--tc, #fff); font-variant-numeric: tabular-nums; }
     .card-decider { position: absolute; top: 44%; left: 50%; transform: translate(-50%, -50%); z-index: 1;
       padding: 7px 18px; border-radius: 8px; background: var(--accent); color: var(--on-accent, #fff);
-      font-family: 'Rajdhani', var(--main-font); font-weight: 700; font-size: 1.05em; letter-spacing: 0.16em; }
+      font-family: var(--main-font), 'Rajdhani'; font-weight: 700; font-size: 1.05em; letter-spacing: 0.16em; }
     /* A drawn map: no team won, so a neutral plate where the winner's logo would be, score below. */
     .card-draw { padding: 8px 22px; margin-bottom: 8px; border-radius: 8px; background: rgba(255,255,255,.92); color: #0b0d12;
-      font-family: 'Rajdhani', var(--main-font); font-weight: 700; font-size: 1.3em; letter-spacing: 0.18em; }
+      font-family: var(--main-font), 'Rajdhani'; font-weight: 700; font-size: 1.3em; letter-spacing: 0.18em; }
 
     /* Completed map: image desaturates (result now reads from the hex badge + score, not a
        separate overlay block). */
@@ -198,19 +198,19 @@
     .ban-group { display: flex; flex-direction: column; align-items: center; gap: 6px;
       padding: 12px 8px 14px; min-width: 0; }
     .ban-group + .ban-group { border-left: 1px solid rgba(255,255,255,.08); }
-    .ban-lbl { font-family: 'Rajdhani', var(--main-font); font-weight: 700; font-size: .78em; letter-spacing: 0.2em;
+    .ban-lbl { font-family: var(--main-font), 'Rajdhani'; font-weight: 700; font-size: .78em; letter-spacing: 0.2em;
       color: var(--tc, #c6cbd4); text-transform: uppercase; white-space: nowrap; }
     .ban-chips { display: flex; gap: 8px; justify-content: center; }
     .ban-chip { position: relative; width: 46px; height: 46px; border-radius: 50%; overflow: hidden; background: #111;
       border: 2px solid var(--tc, rgba(255,255,255,.4)); box-shadow: 0 3px 10px rgba(0,0,0,.6); }
     .ban-chip img { width: 100%; height: 100%; object-fit: cover; }
-    .ban-name { font-family: 'Rajdhani', var(--main-font); font-weight: 600; font-size: .95em; color: #e7eaf0;
+    .ban-name { font-family: var(--main-font), 'Rajdhani'; font-weight: 600; font-size: .95em; color: #e7eaf0;
       letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
     /* Pick caption under the hex — names the team that took the map, in its colour. */
     /* One line, centred under the logo: the hex box is absolutely placed, so without nowrap it
        shrank to half the card and broke "BVU PICK" over two left-aligned lines. The right padding
        is short by the letter-spacing, which otherwise trails after the last letter. */
-    .card-pick { font-family: 'Rajdhani', var(--main-font); font-weight: 700; font-size: 1.25em; letter-spacing: 0.2em;
+    .card-pick { font-family: var(--main-font), 'Rajdhani'; font-weight: 700; font-size: 1.25em; letter-spacing: 0.2em;
       color: #fff; text-transform: uppercase; padding: 6px calc(16px - 0.2em) 5px 16px; border-radius: 6px;
       white-space: nowrap; text-align: center;
       background: rgba(8,10,14,.82); border-bottom: 2px solid var(--tc, #fff); }
@@ -221,7 +221,7 @@
       background: linear-gradient(180deg, rgba(17,19,26,.72), rgba(10,12,16,.85)); border: 1px solid rgba(255,255,255,.08);
       box-shadow: 0 12px 32px rgba(0,0,0,.45); }
     .veto-sponsors.is-empty { display: none; }
-    .veto-sponsors-lbl { font-family: 'Rajdhani', var(--main-font); font-size: 13px; font-weight: 700; letter-spacing: 0.24em;
+    .veto-sponsors-lbl { font-family: var(--main-font), 'Rajdhani'; font-size: 13px; font-weight: 700; letter-spacing: 0.24em;
       text-transform: uppercase; color: #7a8090; }
     .veto-sponsor { height: 42px; max-width: 160px; object-fit: contain; opacity: .92; filter: drop-shadow(0 2px 8px rgba(0,0,0,.5)); }
   </style>

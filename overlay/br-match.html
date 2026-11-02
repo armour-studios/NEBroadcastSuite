@@ -155,7 +155,7 @@ body { font-family: var(--main-font); color: #eef2f8; }
     el('colhdr').style.display = 'none';
     el('list').innerHTML = '';
     el('eyebrow').textContent = m
-      ? [(br.event && br.event.title) || '', `${unit} ${m.match} Result`].filter(Boolean).join('  ·  ').toUpperCase()
+      ? [(br.event && br.event.title) || data.eventName || '', `${unit} ${m.match} Result`].filter(Boolean).join('  ·  ').toUpperCase()
       : '';
     el('stage').classList.add('show');
     el('win-lbl').textContent = `${unit} Winner`;
