@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Generic race mark for Mario Kart (not Nintendo's logo): a chequered flag on a pole. -->
+  <rect x="9" y="6" width="5" height="54" rx="2.5" fill="#e5e7eb"/>
+  <path d="M14 9c8-4 15 4 23 0s14-3 19 1v26c-5-4-11-5-19-1s-15-4-23 0z" fill="#e5242b"/>
+  <g fill="#ffffff">
+    <rect x="14" y="10" width="7" height="6.5"/>
+    <rect x="28" y="10" width="7" height="6.5"/>
+    <rect x="42" y="10" width="7" height="6.5"/>
+    <rect x="21" y="16.5" width="7" height="6.5"/>
+    <rect x="35" y="16.5" width="7" height="6.5"/>
+    <rect x="49" y="16.5" width="7" height="6.5"/>
+    <rect x="14" y="23" width="7" height="6.5"/>
+    <rect x="28" y="23" width="7" height="6.5"/>
+    <rect x="42" y="23" width="7" height="6.5"/>
+  </g>
+</svg>

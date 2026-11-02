@@ -105,7 +105,7 @@ body { font-family: var(--main-font); color: #eef2f8; }
 
   // The paging timer is deliberately NOT restarted on every state broadcast — full_state fires on
   // every score tick, and re-arming there would freeze the rail on page 1 forever.
-  let _rows = [], _data = {}, _page = 0, _timer = null, _sig = '';
+  let _rows = [], _data = {}, _page = 0, _timer = null, _sig = '', _showElims = true;
 
   function pages() { return Math.max(1, Math.ceil(_rows.length / PAGE)); }
 
@@ -122,7 +122,7 @@ body { font-family: var(--main-font); color: #eef2f8; }
       row.innerHTML = `<div class="rk">${t.rank}</div>`
         + `<div class="tm">${logo ? `<img src="${logo}" alt="" onerror="this.style.display='none'">` : ''}`
         + `<span>${(t.name || '').toUpperCase().replace(/</g, '&lt;')}</span></div>`
-        + `<div class="el">${PLAYERS ? '' : t.elims}</div>`
+        + `<div class="el">${PLAYERS || !_showElims ? '' : t.elims}</div>`
         + `<div class="pt">${PLAYERS ? t.elims : t.pts}</div>`;
       list.appendChild(row);
     });
@@ -159,6 +159,8 @@ body { font-family: var(--main-font); color: #eef2f8; }
     document.documentElement.style.setProperty('--accent-2', accent2);
     if (data.fontFamily) document.documentElement.style.setProperty('--main-font', `'${data.fontFamily}', 'Inter', sans-serif`);
 
+    // no points for eliminations (a Mario Kart race) = no elims figure next to the points
+    _showElims = !(data.brMeta && data.brMeta.mode && data.brMeta.mode.race) && !(br.scoring && Number(br.scoring.killPoints) === 0);
     const src = PLAYERS ? (br.playerBoard || []) : (br.standings || []);
     const rows = TOP ? src.slice(0, TOP) : src.slice();
     el('head-l').textContent = PLAYERS ? 'Elims' : 'Standings';
@@ -167,7 +169,7 @@ body { font-family: var(--main-font); color: #eef2f8; }
     rail.classList.toggle('off', !rows.length);
     if (!rows.length) return;
 
-    const sig = JSON.stringify(rows);
+    const sig = JSON.stringify([rows, _showElims]);
     if (sig === _sig) return;      // same data — let the running page cycle continue undisturbed
     _sig = sig;
     _rows = rows;

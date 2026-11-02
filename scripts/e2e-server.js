@@ -391,6 +391,25 @@ app.whenReady().then(async () => {
     check('deleting a clip takes it out of the playlists using it', await until(() => { const m = clips.montages.find((x) => x.name === 'E2E reel'); return m && !(m.clipIds || []).length; }), JSON.stringify((clips.montages || []).map((m) => m.clipIds)));
   }
 
+  console.log('\nMario Kart (race lobby)');
+  const gameBeforeMk = state.activeGame;
+  send('set_active_game', { game: 'mario-kart' });
+  await until(() => state.activeGame === 'mario-kart');
+  check('Mario Kart takes the lobby board: race mode, solo, 12-racer points table',
+    await until(() => state.br && state.br.game === 'mario-kart' && state.brMeta && state.brMeta.mode && state.brMeta.mode.race && state.br.teamFormat === 'solo'
+      && state.br.scoringPreset === 'mk8dx' && state.br.scoring.killPoints === 0 && state.br.scoring.placementPoints.join(',') === '15,12,10,9,8,7,6,5,4,3,2,1'),
+    JSON.stringify([state.br && state.br.game, state.brMeta && state.brMeta.mode, state.br && state.br.scoringPreset]));
+  send('clear_br_results', { scope: 'all' });
+  [['Mario', 1], ['Luigi', 2], ['Peach', 3]].forEach(([team, placement]) => send('set_br_result', { match: 1, team, placement }));
+  [['Luigi', 1], ['Mario', 2], ['Peach', 12]].forEach(([team, placement]) => send('set_br_result', { match: 2, team, placement }));
+  const mkPts = () => Object.fromEntries((state.br.standings || []).map((t) => [t.name, t.pts]));
+  check('race points add up over the races (1st 15, 2nd 12, 12th 1)', await until(() => mkPts().Mario === 27 && mkPts().Luigi === 27 && mkPts().Peach === 11), JSON.stringify(mkPts()));
+  send('clear_br_results', { scope: 'all' });
+  send('set_active_game', { game: 'fortnite' });
+  check('back on Fortnite the board takes a Fortnite table again', await until(() => state.br.game === 'fortnite' && state.br.scoringPreset === 'fncsFinals' && state.br.scoring.killPoints > 0), JSON.stringify([state.br.game, state.br.scoringPreset]));
+  if (gameBeforeMk) send('set_active_game', { game: gameBeforeMk });
+  await until(() => state.activeGame === gameBeforeMk);
+
   console.log('\ncrew, cameras and the live league');
   send('add_crew_member', { name: 'E2E Caster', handle: 'e2ecaster' });
   send('save_caster_to_library', { name: 'E2E Caster', handle: 'e2ecaster' });

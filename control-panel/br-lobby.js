@@ -191,7 +191,7 @@
         <div class="mlb-c-players"><input type="text" class="input-text" data-mlb="players" value="${esc(players)}" placeholder="Players"></div>
         <div class="mlb-c-drop"><input type="text" class="input-text" data-mlb="drop" list="mlb-poi-list" value="${esc(e.drop)}" placeholder="Drop"></div>
         <div class="mlb-c-num"><input type="number" class="input-text" data-mlb="placement" min="0" max="200" value="${r.placement || ''}"></div>
-        <div class="mlb-c-num"><input type="number" class="input-text" data-mlb="elims" min="0" max="200" value="${r.elims != null ? r.elims : ''}"></div>
+        <div class="mlb-c-num mlb-c-el"><input type="number" class="input-text" data-mlb="elims" min="0" max="200" value="${r.elims != null ? r.elims : ''}"></div>
         <div class="mlb-c-num"><span class="mlb-val ${s.wins ? '' : 'dim'}">${s.wins || 0}</span></div>
         <div class="mlb-c-num mlb-c-pts"><span class="mlb-val">${before}</span></div>
         <div class="mlb-c-num mlb-c-live">${project
@@ -576,13 +576,17 @@
   function syncMatrixChip(data) {
     const meta = metaOf(data), br = brOf(data);
     const list = meta.matrices || [];
-    const cur = list.find((m) => m.id === br.matrixId);
+    // a linked matrix, else the built-in preset the table came from (switching games sets one)
+    const cur = list.find((m) => m.id === br.matrixId)
+      || (br.scoringPreset && br.scoringPreset !== 'custom' ? list.find((m) => m.id === 'builtin-' + br.scoringPreset) : null);
     const name = el('mlb-matrix-name');
     if (name) {
       // No matrix linked = the cup is on a raw table (a preset, or hand-edited). Say the elim
-      // value either way, because that's the number producers get wrong between stages.
+      // value either way, because that's the number producers get wrong between stages
+      // (a race lobby has no eliminations to score: just the table's name).
       const perElim = (br.scoring && br.scoring.killPoints) != null ? br.scoring.killPoints : '?';
-      name.textContent = (cur ? cur.name : 'Custom table') + ' · ' + perElim + '/elim';
+      const race = !!(meta.mode && meta.mode.race);
+      name.textContent = (cur ? cur.name : 'Custom table') + (race && !Number(perElim) ? '' : ' · ' + perElim + '/elim');
     }
     const drift = el('mlb-matrix-drift');
     if (drift) drift.style.display = meta.matrixDrift ? '' : 'none';
@@ -885,6 +889,13 @@
     section.classList.toggle('lobby-mode', on);
     panel.style.display = on ? '' : 'none';
     if (!on) return;
+    // A race lobby (Mario Kart): no drop spots, no eliminations, no Fortnite-only overlays; wins
+    // are race wins. Layout stays (the cells are only hidden) so the columns don't jump.
+    const race = !!(metaOf(data).mode && metaOf(data).mode.race);
+    panel.classList.toggle('race', race);
+    const winsH = el('mlb-h-wins');
+    if (winsH) { winsH.textContent = race ? 'WINS' : 'VRS'; winsH.title = race ? 'Race wins across the cup' : 'Victory Royales across the cup'; }
+    if (race && _entryMode === 'elims') setEntryMode('grid');
 
     wire();
     wireEntryModes();

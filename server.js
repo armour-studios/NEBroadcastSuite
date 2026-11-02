@@ -390,6 +390,12 @@ const OVERLAY_LAYOUTS = {
   ],
   // Fortnite has no third-party live match feed, so its series is scored from a Google Sheet or the
   // manual grid (see state.br) — the br-* scenes render whatever the scoring engine derived.
+  // the race lobby boards (BR overlays in race mode: races / racers, no eliminations)
+  'mario-kart': [
+    { id: 'br-leaderboard', name: 'Grand Prix Standings', path: '/br-leaderboard.html' },
+    { id: 'br-rail',        name: 'Standings Rail',       path: '/br-rail.html' },
+    { id: 'br-match',       name: 'Race Result',          path: '/br-match.html' }
+  ],
   'fortnite': [
     { id: 'fncs-board',     name: 'FNCS Standings Board',  path: '/br-leaderboard.html?skin=fncs' },
     { id: 'br-leaderboard', name: 'BR Series Leaderboard', path: '/br-leaderboard.html' },
@@ -493,6 +499,10 @@ const GAMES = {
   'rainbow6':      { id: 'rainbow6',      name: 'Rainbow Six Siege', overlay: '',       format: 'team5', teamLabels: { a: 'Attack', b: 'Defense' },        rosterSize: 5, logo: 'games/rainbow6.svg',      features: ['vetoes', 'operators'],  themes: [] },
   'cod':           { id: 'cod',           name: 'Call of Duty',  overlay: '',           format: 'team4', teamLabels: { a: 'Team A', b: 'Team B' },         rosterSize: 4, logo: 'games/cod.png',           features: ['vetoes'],               themes: [] },
   'apex':          { id: 'apex',          name: 'Apex Legends',  overlay: '/apex.html',  format: 'ffa',   teamLabels: { a: 'Team A', b: 'Team B' },         rosterSize: 3, logo: 'games/apex.svg',          features: ['battle-royale', 'legends', 'liveapi'], themes: [] },
+  // Mario Kart: a race lobby scored by finishing place over a Grand Prix / set of races. No live data
+  // (Nintendo has no API): it runs on the battle-royale lobby board (BR_LOBBY_GAMES), results typed
+  // in or fed from a Sheet. No eliminations, so its points tables have killPoints 0.
+  'mario-kart':    { id: 'mario-kart',    name: 'Mario Kart',    overlay: '/br-leaderboard.html', format: 'ffa', teamLabels: { a: 'Team A', b: 'Team B' }, rosterSize: 1, logo: 'games/mariokart.svg', features: ['battle-royale', 'racing'], themes: [], statLabel: 'Points', statAbbr: 'PTS' },
   'fortnite':      { id: 'fortnite',      name: 'Fortnite',      overlay: '/br-leaderboard.html', format: 'ffa',   teamLabels: { a: 'Team A', b: 'Team B' },         rosterSize: 4, logo: 'games/fortnite.png',      features: ['battle-royale'],        themes: [] },
   // Minecraft Bedwars — multi-team lobby game run as a points series (no live data source; scored
   // manually or fed from a Sheet). rosterSize 4 = the common competitive 4s format; change here if
@@ -539,7 +549,7 @@ Object.keys(GAMES).forEach((id) => {
 // team cards exactly as before — that is the whole point of gating it on a list instead of on
 // `format: 'ffa'` (bedwars is ffa too, and its head-to-head cards still work for it).
 // To give another game the lobby panel, add its id here and nothing else.
-const BR_LOBBY_GAMES = ['fortnite'];
+const BR_LOBBY_GAMES = ['fortnite', 'mario-kart'];
 function isLobbyGame(gameId) { return BR_LOBBY_GAMES.includes(gameId); }
 BR_LOBBY_GAMES.forEach((id) => {
   if (GAMES[id] && !GAMES[id].features.includes('lobby')) GAMES[id].features.push('lobby');
@@ -564,12 +574,22 @@ const BR_GAME_MODES = {
     { id: 'creative',      name: 'Creative / UEFN',       kind: 'lobby',  players: 16,  respawn: true,  short: 'UEFN' },
     { id: 'creative-1v1',  name: 'Creative Head-to-Head', kind: 'versus', players: 2,   respawn: true,  short: '1v1' }
   ],
+  // a race lobby: every racer finishes every race (no elimination), the field is the lobby size
+  'mario-kart': [
+    { id: 'mk8dx-12', name: 'Mario Kart 8 Deluxe (12 racers)', kind: 'lobby', players: 12, respawn: true, short: 'MK8DX', race: true },
+    { id: 'mkw-24',   name: 'Mario Kart World (24 racers)',    kind: 'lobby', players: 24, respawn: true, short: 'MKW', race: true }
+  ],
   apex: [
     { id: 'br',      name: 'Battle Royale', kind: 'lobby',  players: 60, respawn: true,  short: 'BR' },
     { id: 'mixtape', name: 'Mixtape',       kind: 'versus', players: 12, respawn: true,  short: 'MIX' }
   ]
 };
-const BR_DEFAULT_MODE = { fortnite: 'br-build', apex: 'br' };
+const BR_DEFAULT_MODE = { fortnite: 'br-build', apex: 'br', 'mario-kart': 'mk8dx-12' };
+// The points table a game's lobby starts on when it becomes the active game (a Fortnite table on a
+// Mario Kart race would score eliminations it doesn't have).
+const BR_DEFAULT_PRESET = { fortnite: 'fncsFinals', 'mario-kart': 'mk8dx' };
+// Which game a built-in table belongs to, so switching games never leaves the wrong one in place.
+const BR_PRESET_GAME = { mk8dx: 'mario-kart', mkw24: 'mario-kart' };
 function brModesFor(gameId) { return BR_GAME_MODES[gameId] || BR_GAME_MODES.fortnite; }
 function brModeMeta(gameId, modeId) {
   const list = brModesFor(gameId);
@@ -3359,6 +3379,17 @@ function applyActiveGame(g) {
   const prev = state.activeGame;
   if (prev === g) return false;
   state.activeGame = g;
+  // A lobby game (Fortnite, Mario Kart) owns the lobby board while it is active: its modes, and a
+  // points table of its own unless the producer already picked one for it.
+  if (isLobbyGame(g) && state.br) {
+    if (state.br.game !== g) {
+      state.br.game = g;
+      if (!brModesFor(g).some((m) => m.id === state.br.mode)) state.br.mode = BR_DEFAULT_MODE[g] || brModesFor(g)[0].id;
+      if (g === 'mario-kart') { state.br.teamFormat = 'solo'; state.br.format = { ...(state.br.format || {}), teamSize: 1 }; }
+    }
+    const presetGame = BR_PRESET_GAME[state.br.scoringPreset] || 'fortnite';
+    if (presetGame !== g && state.br.scoringPreset !== 'custom' && BR_DEFAULT_PRESET[g]) brApplyScoringPreset(BR_DEFAULT_PRESET[g]);
+  }
   // Re-tint placeholder team colours to the new game's defaults (e.g. Overwatch → blue/red)
   // so the Match-Teams cards reflect the game. Saved teams' own brand colours are preserved
   // because those aren't part of the default palette.
@@ -5645,6 +5676,11 @@ const BR_SCORING_PRESETS = {
   algs:    { label: 'Apex (ALGS)',            placementPoints: [12, 9, 7, 5, 4, 3, 3, 2, 2, 2, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0], killPoints: 1, killCap: 0 },
   pubg:    { label: 'PUBG (Esports)',         placementPoints: [10, 6, 5, 4, 3, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0], killPoints: 1, killCap: 0 },
   warzone: { label: 'Warzone (Kill Race)',    placementPoints: [10, 8, 6, 5, 4, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0], killPoints: 1, killCap: 0 },
+  // Mario Kart 8 Deluxe online / Grand Prix points for a 12-racer race.
+  mk8dx:   { label: 'Mario Kart 8 Deluxe (12 racers)', placementPoints: [15, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1], killPoints: 0, killCap: 0 },
+  // Nintendo publishes no per-place table for 24-racer Mario Kart World races: a plain 24-to-1 to
+  // start from, which each league sets to its own rules (any edit makes it 'custom').
+  mkw24:   { label: 'Mario Kart World (24 racers): set to your rules', placementPoints: Array.from({ length: 24 }, (_, i) => 24 - i), killPoints: 0, killCap: 0 },
   custom:  { label: 'Custom',                 placementPoints: [10, 8, 6, 5, 4, 3, 2, 1, 0, 0], killPoints: 1, killCap: 0 }
 };
 function brApplyScoringPreset(id) {

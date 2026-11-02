@@ -200,7 +200,7 @@ body.fncs .more { color: rgba(255,255,255,.6); }
 
   // Grid template has to match between the header row and the data rows, and it changes with the
   // optional columns — build it once from the same flags both use.
-  function gridCols(matchCount) {
+  function gridCols(matchCount, showElims) {
     if (FNCS) {
       return ['78px', 'minmax(0,1fr)',
         SHOW_CHIPS && matchCount ? `${matchCount * 39}px` : '',
@@ -208,7 +208,7 @@ body.fncs .more { color: rgba(255,255,255,.6); }
     }
     return ['56px', '38px', 'minmax(0,1fr)',
       SHOW_CHIPS && matchCount ? `${matchCount * 39}px` : '',
-      SHOW_ELIMS ? '84px' : '',
+      showElims ? '84px' : '',
       '104px'].filter(Boolean).join(' ');
   }
 
@@ -233,6 +233,10 @@ body.fncs .more { color: rgba(255,255,255,.6); }
     if (data.fontFamily) document.documentElement.style.setProperty('--main-font', `'${data.fontFamily}', 'Inter', sans-serif`);
 
     const shown = rows.slice(0, MAX_ROWS);
+    // a race lobby (Mario Kart) counts races and racers; no points for eliminations = no elims column
+    const race = !!(data.brMeta && data.brMeta.mode && data.brMeta.mode.race);
+    const showElims = SHOW_ELIMS && !race && !(br.scoring && Number(br.scoring.killPoints) === 0);
+    const unit = race ? 'RACE' : 'MATCH';
     // How many match columns to draw: the format's match count, but never more than has been
     // played (an empty column per unplayed match is just noise on a board that's already dense).
     const played = rows.reduce((m, t) => Math.max(m, ...Object.keys(t.matches || {}).map(Number)), 0);
@@ -242,16 +246,16 @@ body.fncs .more { color: rgba(255,255,255,.6); }
     // The FNCS board leads with the word STANDINGS and demotes the event/stage to the chip under
     // it — the opposite of the default board, which leads with the cup name.
     const title = Q.get('title')
-      || (FNCS ? 'STANDINGS' : ((br.event && br.event.title) || data.eventName || 'BATTLE ROYALE'));
+      || (FNCS ? 'STANDINGS' : ((br.event && br.event.title) || data.eventName || (race ? 'STANDINGS' : 'BATTLE ROYALE')));
     const subBits = FNCS
       ? [(br.event && br.event.match) || (br.event && br.event.split) || (br.event && br.event.title) || data.eventName || ''].filter(Boolean)
       : [
           (br.event && br.event.split) || '',
-          played ? `MATCH ${played}${br.format && br.format.matches ? ' OF ' + br.format.matches : ''}` : 'PRE-MATCH',
+          played ? `${unit} ${played}${br.format && br.format.matches ? ' OF ' + br.format.matches : ''}` : (race ? 'PRE-RACE' : 'PRE-MATCH'),
           (br.event && br.event.match) || ''
         ].filter(Boolean);
 
-    const sig = JSON.stringify({ r: shown, matchCount, title, subBits, bl: brandLogo.slice(0, 40), a: accent });
+    const sig = JSON.stringify({ r: shown, matchCount, title, subBits, bl: brandLogo.slice(0, 40), a: accent, race, showElims });
     if (sig === _sig) return;
     _sig = sig;
 
@@ -266,7 +270,7 @@ body.fncs .more { color: rgba(255,255,255,.6); }
     el('empty').style.display = rows.length ? 'none' : '';
 
     if (rows.length) {
-      const cols = gridCols(matchCount);
+      const cols = gridCols(matchCount, showElims);
       const head = document.createElement('div');
       head.className = 'rowhdr';
       head.style.gridTemplateColumns = cols;
@@ -275,9 +279,9 @@ body.fncs .more { color: rgba(255,255,255,.6); }
           + (matchCount ? '<div style="text-align:right;">Matches</div>' : '')
           + '<div style="text-align:center;">VRS</div><div style="text-align:center;">Elims</div>'
           + '<div style="text-align:center;">Plcmnt Pts</div><div style="text-align:center;">Pts</div>'
-        : '<div>#</div><div></div><div>Team</div>'
-          + (matchCount ? '<div style="text-align:right;">Matches</div>' : '')
-          + (SHOW_ELIMS ? '<div style="text-align:right;">Elims</div>' : '')
+        : `<div>#</div><div></div><div>${race ? 'Racer' : 'Team'}</div>`
+          + (matchCount ? `<div style="text-align:right;">${race ? 'Races' : 'Matches'}</div>` : '')
+          + (showElims ? '<div style="text-align:right;">Elims</div>' : '')
           + '<div style="text-align:right;">Points</div>';
       wrap.appendChild(head);
 
@@ -315,7 +319,7 @@ body.fncs .more { color: rgba(255,255,255,.6); }
             + `<div class="c-num">${t.placePts != null ? t.placePts : (t.pts - t.elims)}</div>`
             + `<div class="c-num pts">${t.pts}</div>`;
         } else {
-          if (SHOW_ELIMS) html += `<div class="c-elims">${t.elims}</div>`;
+          if (showElims) html += `<div class="c-elims">${t.elims}</div>`;
           html += `<div class="c-pts">${t.pts}</div>`;
         }
 

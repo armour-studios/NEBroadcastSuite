@@ -85,13 +85,13 @@ body { font-family: var(--main-font); color: #eef2f8; }
     <div id="win" class="win" style="display:none;">
       <img id="win-logo" src="" alt="">
       <div class="win-txt">
-        <div class="win-lbl">Match Winner</div>
+        <div class="win-lbl" id="win-lbl">Match Winner</div>
         <div id="win-name" class="win-name">—</div>
         <div id="win-stat" class="win-stat"></div>
       </div>
     </div>
     <div id="colhdr" class="colhdr" style="display:none;">
-      <div>#</div><div>Team</div><div style="text-align:right;">Elims</div><div style="text-align:right;">Points</div>
+      <div>#</div><div id="hdr-team">Team</div><div id="hdr-elims" style="text-align:right;">Elims</div><div style="text-align:right;">Points</div>
     </div>
     <div id="list"></div>
     <div id="empty" class="empty" style="display:none;">No match result yet</div>
@@ -142,7 +142,11 @@ body { font-family: var(--main-font); color: #eef2f8; }
     if (data.fontFamily) document.documentElement.style.setProperty('--main-font', `'${data.fontFamily}', 'Inter', sans-serif`);
 
     const m = matchFor(br);
-    const sig = JSON.stringify({ m, e: br.event, a: accent });
+    // a race lobby (Mario Kart): races and racers; a table with no points for eliminations shows none
+    const race = !!(data.brMeta && data.brMeta.mode && data.brMeta.mode.race);
+    const showElims = !race && !(br.scoring && Number(br.scoring.killPoints) === 0);
+    const unit = race ? 'Race' : 'Match';
+    const sig = JSON.stringify({ m, e: br.event, a: accent, race, showElims });
     if (sig === _sig) return;
     _sig = sig;
 
@@ -151,9 +155,12 @@ body { font-family: var(--main-font); color: #eef2f8; }
     el('colhdr').style.display = 'none';
     el('list').innerHTML = '';
     el('eyebrow').textContent = m
-      ? [(br.event && br.event.title) || '', `Match ${m.match} Result`].filter(Boolean).join('  ·  ').toUpperCase()
+      ? [(br.event && br.event.title) || '', `${unit} ${m.match} Result`].filter(Boolean).join('  ·  ').toUpperCase()
       : '';
     el('stage').classList.add('show');
+    el('win-lbl').textContent = `${unit} Winner`;
+    el('hdr-team').textContent = race ? 'Racer' : 'Team';
+    el('hdr-elims').textContent = showElims ? 'Elims' : '';
     if (!m) return;
 
     const top = m.results[0];
@@ -162,7 +169,7 @@ body { font-family: var(--main-font); color: #eef2f8; }
       const lg = el('win-logo');
       if (logo) { lg.src = logo; lg.style.display = ''; } else { lg.style.display = 'none'; }
       el('win-name').textContent = (top.team || '').toUpperCase();
-      el('win-stat').textContent = `${top.elims} elims  ·  ${top.pts} pts`;
+      el('win-stat').textContent = showElims ? `${top.elims} elims  ·  ${top.pts} pts` : `${top.pts} pts`;
       el('win').style.display = '';
     }
 
@@ -177,7 +184,7 @@ body { font-family: var(--main-font); color: #eef2f8; }
         row.innerHTML = `<div class="rk">${r.placement || '–'}</div>`
           + `<div class="tm">${logo ? `<img src="${logo}" alt="" onerror="this.style.display='none'">` : ''}`
           + `<span>${(r.team || '').toUpperCase().replace(/</g, '&lt;')}</span></div>`
-          + `<div class="st">${r.elims}</div><div class="pt">${r.pts}</div>`;
+          + `<div class="st">${showElims ? r.elims : ''}</div><div class="pt">${r.pts}</div>`;
         el('list').appendChild(row);
       });
     }

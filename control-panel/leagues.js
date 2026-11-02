@@ -1233,7 +1233,9 @@ const LG_STAT_SETS = {
   'the-finals':    ['Eliminations', 'Deaths', 'Assists', 'Cash', 'Revives'],
   // Battle royale: scored per placement + elims rather than head-to-head, so the tracked totals are
   // the ones an organiser actually reads off a lobby result sheet.
-  'fortnite':      ['Eliminations', 'Placement Points', 'Victory Royales', 'Damage']
+  'fortnite':      ['Eliminations', 'Placement Points', 'Victory Royales', 'Damage'],
+  // a race lobby: points from finishing places, race wins, podiums
+  'mario-kart':    ['Points', 'Race Wins', 'Podiums', 'Average Finish']
 };
 function lgStatKey(label) { return String(label).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); }
 

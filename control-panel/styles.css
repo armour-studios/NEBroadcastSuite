@@ -9609,6 +9609,10 @@ body.perf-noanim *, body.perf-noanim *::before, body.perf-noanim *::after {
 .mlb-c-rank { font-weight: 700; color: var(--muted); text-align: center; }
 .mlb-c-name input, .mlb-c-players input { width: 100%; }
 .mlb-c-num { text-align: center; }
+/* race lobby (Mario Kart): no drop spots or eliminations, and no Fortnite-only overlays */
+#match-lobby.race .mlb-c-drop, #match-lobby.race .mlb-c-el { visibility: hidden; }
+#match-lobby.race [data-entry="elims"], #match-lobby.race .mlb-pack-row[data-pk="dropmap"],
+#match-lobby.race .mlb-pack-row[data-pk="compare"], #match-lobby.race .mlb-pack-row[data-pk="victory"] { display: none; }
 .mlb-c-num input { width: 100%; text-align: center; padding-left: 4px; padding-right: 4px; }
 .mlb-c-pts { font-weight: 800; color: var(--text); }
 .mlb-c-act { display: flex; gap: 4px; justify-content: flex-end; }
