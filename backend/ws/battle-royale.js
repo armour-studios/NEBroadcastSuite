@@ -58,10 +58,13 @@ const handlers = {
     const team = (p.team || '').toString().trim();
     const match = Math.max(1, parseInt(p.match, 10) || 0);
     if (!team || !match) return;
+    // team wars: every racer's place (placements); the team's own placement is its best place
+    const placements = Array.isArray(p.placements) ? p.placements.map((x) => Math.max(0, parseInt(x, 10) || 0)).filter(Boolean).slice(0, 8) : [];
     const row = {
       match, team: team.slice(0, 80),
-      placement: Math.max(0, parseInt(p.placement, 10) || 0),
-      elims: Math.max(0, parseInt(p.elims, 10) || 0)
+      placement: placements.length ? Math.min(...placements) : Math.max(0, parseInt(p.placement, 10) || 0),
+      elims: Math.max(0, parseInt(p.elims, 10) || 0),
+      ...(placements.length > 1 ? { placements } : {})
     };
     const upsert = (arr) => {
       const i = arr.findIndex((r) => (parseInt(r.match, 10) || 0) === match

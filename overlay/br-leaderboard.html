@@ -307,7 +307,9 @@ body.fncs .more { color: rgba(255,255,255,.6); }
           for (let m = 1; m <= matchCount; m++) {
             const g = (t.matches || {})[m];
             const cls = !g ? 'none' : g.placement === 1 ? 'win' : (g.placement > 0 && g.placement <= 5) ? 'top' : '';
-            chips += `<div class="chip ${cls}">${g && g.placement ? g.placement : '–'}</div>`;
+            // team wars: the chip is the team's best place; every racer's place in the tooltip
+            const all = g && Array.isArray(g.placements) && g.placements.length > 1 ? ` title="${g.placements.join(' · ')}"` : '';
+            chips += `<div class="chip ${cls}"${all}>${g && g.placement ? g.placement : '–'}</div>`;
           }
           html += `<div class="c-matches">${chips}</div>`;
         }

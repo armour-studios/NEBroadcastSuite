@@ -72,6 +72,12 @@
 
   // ── senders ───────────────────────────────────────────────────────────────
   function saveEntrant(patch) { send('br_lobby_entrant', patch); }
+  // a race lobby (Mario Kart) run as team wars: squads of 2+, each racer finishes separately
+  function raceTeams() {
+    const data = (typeof currentState !== 'undefined' && currentState) || {};
+    const meta = metaOf(data);
+    return !!(meta.mode && meta.mode.race) && (brOf(data).teamFormat || 'solo') !== 'solo';
+  }
   function saveResult(name, patch) {
     if (!name) return;
     send('set_br_result', Object.assign({ match: curMatch(), team: name }, patch));
@@ -190,7 +196,7 @@
         <div class="mlb-c-name"><input type="text" class="input-text" data-mlb="name" value="${esc(e.name)}"></div>
         <div class="mlb-c-players"><input type="text" class="input-text" data-mlb="players" value="${esc(players)}" placeholder="Players"></div>
         <div class="mlb-c-drop"><input type="text" class="input-text" data-mlb="drop" list="mlb-poi-list" value="${esc(e.drop)}" placeholder="Drop"></div>
-        <div class="mlb-c-num"><input type="number" class="input-text" data-mlb="placement" min="0" max="200" value="${r.placement || ''}"></div>
+        <div class="mlb-c-num"><input type="${raceTeams() ? 'text' : 'number'}" inputmode="numeric" class="input-text" data-mlb="placement" min="0" max="200" value="${Array.isArray(r.placements) && r.placements.length > 1 ? r.placements.join(',') : (r.placement || '')}" title="${raceTeams() ? 'Each racer\'s finishing place, comma-separated (1,4): the team scores the sum' : 'Placement in the selected match'}"></div>
         <div class="mlb-c-num mlb-c-el"><input type="number" class="input-text" data-mlb="elims" min="0" max="200" value="${r.elims != null ? r.elims : ''}"></div>
         <div class="mlb-c-num"><span class="mlb-val ${s.wins ? '' : 'dim'}">${s.wins || 0}</span></div>
         <div class="mlb-c-num mlb-c-pts"><span class="mlb-val">${before}</span></div>
@@ -794,9 +800,12 @@
         case 'drop':
           send('set_br_drops', { drops: { [id]: input.value.trim() } });
           break;
-        case 'placement':
-          saveResult(name, { placement: parseInt(input.value, 10) || 0, elims: parseInt(row.querySelector('[data-mlb="elims"]').value, 10) || 0 });
+        case 'placement': {
+          // team wars: "1,4" = each racer's place; the team scores the sum
+          const places = input.value.split(/[,\s/]+/).map((s) => parseInt(s, 10) || 0).filter(Boolean);
+          saveResult(name, { placement: places.length ? Math.min(...places) : 0, placements: places.length > 1 ? places : [], elims: parseInt(row.querySelector('[data-mlb="elims"]').value, 10) || 0 });
           break;
+        }
         case 'elims':
           saveResult(name, { elims: parseInt(input.value, 10) || 0, placement: parseInt(row.querySelector('[data-mlb="placement"]').value, 10) || 0 });
           break;

@@ -5812,12 +5812,16 @@ function matrixDiffersFromSnapshot(matrixId, scoring) {
 function brPointsSplitWith(sc, placement, elims, multiplier) {
   sc = sc || {};
   const table = Array.isArray(sc.placementPoints) ? sc.placementPoints : [];
-  const pl = Math.max(0, parseInt(placement, 10) || 0);
-  let place = (pl >= 1 && pl <= table.length) ? (Number(table[pl - 1]) || 0) : 0;
-  // Victory Royale bonus sits ON TOP of 1st-place points — several formats pay a flat bonus for
-  // the win rather than folding it into the table, and the two are not interchangeable once a
-  // tiebreak on placement points is involved.
-  if (pl === 1) place += Number(sc.vrBonus) || 0;
+  // one place, or every racer's place for a team (team wars): the team scores the sum
+  const places = (Array.isArray(placement) ? placement : [placement]).map((p) => Math.max(0, parseInt(p, 10) || 0));
+  let place = 0;
+  places.forEach((pl) => {
+    place += (pl >= 1 && pl <= table.length) ? (Number(table[pl - 1]) || 0) : 0;
+    // Victory Royale bonus sits ON TOP of 1st-place points — several formats pay a flat bonus for
+    // the win rather than folding it into the table, and the two are not interchangeable once a
+    // tiebreak on placement points is involved.
+    if (pl === 1) place += Number(sc.vrBonus) || 0;
+  });
   let k = Math.max(0, parseInt(elims, 10) || 0);
   if (sc.killCap > 0) k = Math.min(k, sc.killCap);
   let kill = k * (Number(sc.killPoints) || 0);
@@ -6096,14 +6100,15 @@ function computeBrStandings() {
     if (m > maxMatch) maxMatch = m;
     let t = byTeam.get(name.toLowerCase());
     if (!t) { t = blank(name); byTeam.set(name.toLowerCase(), t); }
-    const placement = Math.max(0, parseInt(r.placement, 10) || 0);
+    const placements = Array.isArray(r.placements) ? r.placements.map((p) => Math.max(0, parseInt(p, 10) || 0)).filter(Boolean) : [];
+    const placement = placements.length ? Math.min(...placements) : Math.max(0, parseInt(r.placement, 10) || 0);
     const elims = Math.max(0, parseInt(r.elims, 10) || 0);
-    const sp = brPointsSplit(placement, elims, m);
+    const sp = brPointsSplit(placements.length ? placements : placement, elims, m);
     t.pts += sp.total; t.placePts += sp.place; t.elimPts += sp.kill;
     t.elims += elims; t.played++;
     if (placement === 1) t.wins++;
     if (placement > 0 && (t.best === null || placement < t.best)) t.best = placement;
-    t.matches[m] = { placement, elims, pts: sp.total, placePts: sp.place };
+    t.matches[m] = { placement, elims, pts: sp.total, placePts: sp.place, ...(placements.length > 1 ? { placements } : {}) };
   }
   const order = (a, b) => (b.pts - a.pts) || (b.wins - a.wins) || (b.elims - a.elims)
     || ((a.best || 999) - (b.best || 999)) || a.name.localeCompare(b.name);
@@ -6165,7 +6170,7 @@ function computeBrStandings() {
   if (maxMatch > 0) {
     const inMatch = rows.filter((r) => (parseInt(r.match, 10) || 0) === maxMatch)
       .map((r) => {
-        const sp = brPointsSplit(r.placement, r.elims, maxMatch);
+        const sp = brPointsSplit(Array.isArray(r.placements) && r.placements.length ? r.placements : r.placement, r.elims, maxMatch);   // team wars: every racer's place scores
         const ent = lobbyByName.get((r.team || '').toString().trim().toLowerCase()) || null;
         return {
           team: (r.team || '').toString(),

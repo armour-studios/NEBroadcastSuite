@@ -122,11 +122,13 @@ body { font-family: var(--main-font); color: #eef2f8; }
     const kp = (br.scoring && br.scoring.killPoints) || 0;
     const cap = (br.scoring && br.scoring.killCap) || 0;
     const results = rows.map((r) => {
-      const pl = Math.max(0, parseInt(r.placement, 10) || 0);
+      // team wars: every racer's place scores (placements); the team's place is its best
+      const places = Array.isArray(r.placements) && r.placements.length ? r.placements.map((x) => Math.max(0, parseInt(x, 10) || 0)).filter(Boolean) : [Math.max(0, parseInt(r.placement, 10) || 0)];
+      const pl = Math.min(...places);
       let k = Math.max(0, parseInt(r.elims, 10) || 0);
       if (cap > 0) k = Math.min(k, cap);
-      return { team: r.team, placement: pl, elims: Math.max(0, parseInt(r.elims, 10) || 0),
-               pts: ((pl >= 1 && pl <= table.length) ? (Number(table[pl - 1]) || 0) : 0) + k * kp };
+      const placePts = places.reduce((s, p) => s + ((p >= 1 && p <= table.length) ? (Number(table[p - 1]) || 0) : 0), 0);
+      return { team: r.team, placement: pl, elims: Math.max(0, parseInt(r.elims, 10) || 0), pts: placePts + k * kp };
     }).sort((a, b) => (a.placement || 999) - (b.placement || 999));
     return { match: PIN, results, winner: (results[0] && results[0].placement === 1) ? results[0].team : '' };
   }
