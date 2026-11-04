@@ -41,6 +41,11 @@ Checks: 139 unit, 124 e2e, 112-overlay sweep clean, even capitals on every touch
 | 17 | The brand font renders on 32 more scenes that hardcoded Rajdhani (desks, line-up, matchup, series, winner, standings, schedule, bracket, BR boards, Smash / Tokon / Brawlhalla, Valorant, OW HUD, rail, banner, break screens, talent bar) | 26d3761 |
 | 18 | Brand kit Font field; the kit's font wins while the kit is live (blank = the app font) | 69ad0f3 |
 | 19 | Profile import puts its kit live properly; cloud sync keeps one profile per producer | d7fb0f2 |
+| 20 | Overwatch / Marvel Rivals / LoL / series card / Apex observer / winner carry the brand colour; Apex observer takes the font | 0f7b3b3, 55bc27e, 7164cce, 87f34ec |
+| 21 | Desk Show "Presented by" = the kit's Title sponsor (matrix updated) | dc91568, 864ada9 |
+| 22 | A show template is the whole look (series wording, titles, styles, matchup look, scene presets) | f2c8bbf |
+| 23 | Mario Kart team wars (result.placements) | a1dd9b8 |
+| 24 | scripts/sweep-overlays.js in the repo; patrol runs unit, e2e, overlays, caps | 9bf0d10 |
 
 Still open from the list below: A (the "Use kit X?" offer is now automatic, done), B (one Event template: partly, templates carry the kit), C (kit owns the look: font done; layouts / accent / colour mode still set in several places), D (overlays reading the declared table: the table is shown, overlays still have their own rules), G (winner, Smash/Tokon, FGC/SNK, LoL, Marvel Rivals, Overwatch, cs2-pro, apex-observer, series, rl-player still ignore the brand colour).
 

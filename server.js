@@ -2825,7 +2825,9 @@ function rememberEventKit() {
 function applyEventKit() {
   const key = eventKitKey();
   const rec = key && state.eventKits && state.eventKits[key];
-  if (!rec) return false;
+  // first time this event is loaded: the kit that is live now is the one it is broadcast with
+  // (switching kits later re-binds it), so next time it comes back without an explicit pick
+  if (!rec) { rememberEventKit(); return false; }
   const want = rec.kitId || null;
   if (want && !savedBrandKits.some((b) => b.id === want)) return false;   // kit deleted since
   if ((state.activeBrandKitId || null) === want) return false;
