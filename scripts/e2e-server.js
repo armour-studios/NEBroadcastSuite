@@ -588,6 +588,16 @@ app.whenReady().then(async () => {
     await until(() => !state.activeBrandKitId);
     send('load_preset', { id: tpl.id });
     check('loading a show template brings its brand kit', await until(() => state.activeBrandKitId === evKit.id, 4000), JSON.stringify(state.activeBrandKitId));
+    // and the rest of the look: a template saved with the split matchup and First to comes back with them
+    send('set_intro', { matchupLook: 'split' }); send('set_series_label', { label: 'ft' });
+    await until(() => state.intro.matchupLook === 'split' && state.seriesLabel === 'ft');
+    send('save_preset', { name: 'E2E Look' });
+    await until(() => (state.presets || []).some((p) => p.name === 'E2E Look'));
+    send('set_intro', { matchupLook: 'vs' }); send('set_series_label', { label: 'bo' });
+    await until(() => state.intro.matchupLook === 'vs' && state.seriesLabel === 'bo');
+    send('load_preset', { id: (state.presets || []).find((p) => p.name === 'E2E Look').id });
+    check('a show template brings the graphics look back too (matchup look, series wording)', await until(() => state.intro.matchupLook === 'split' && state.seriesLabel === 'ft', 4000), JSON.stringify([state.intro.matchupLook, state.seriesLabel]));
+    send('set_intro', { matchupLook: 'vs' }); send('set_series_label', { label: 'bo' });
     send('activate_brand_kit', { id: null });
     send('event_unload');
     check('Unload clears the active event', await until(() => state.activeEvent && !state.activeEvent.platform, 5000), JSON.stringify(state.activeEvent));

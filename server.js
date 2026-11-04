@@ -3559,7 +3559,18 @@ function capturePreset() {
     // By VALUE — a reference meant later live edits silently rewrote the saved preset.
     banner: structuredCloneSafe(state.banner),
     ticker: structuredCloneSafe(state.ticker),
-    casters: structuredCloneSafe(state.casters)
+    casters: structuredCloneSafe(state.casters),
+    // The rest of a show's look, so a template is the whole branded event, not just its teams:
+    // board titles, the graphics' styles, the series wording and which scene style preset is on.
+    look: {
+      seriesLabel: state.seriesLabel || 'bo',
+      standingsTitle: (state.standings && state.standings.title) || '', standingsSubtitle: (state.standings && state.standings.subtitle) || '',
+      upcomingTitle: (state.upcoming && state.upcoming.title) || '',
+      breakTitle: (state.breakScreen && state.breakScreen.title) || '', breakTitleOnly: !!(state.breakScreen && state.breakScreen.titleOnly),
+      introStyle: state.intro && state.intro.style, matchupLook: state.intro && state.intro.matchupLook, showRealName: !!(state.intro && state.intro.showRealName),
+      winnerStyle: state.winner && state.winner.style,
+      scenePresets: Object.fromEntries(Object.entries(state.scenePresets || {}).map(([k, v]) => [k, (v && v.active) || 'Default'])),
+    }
   };
 }
 function structuredCloneSafe(v) { try { return JSON.parse(JSON.stringify(v)); } catch (_) { return v; } }
@@ -3596,6 +3607,18 @@ function applyPreset(cfg) {
     const next = structuredCloneSafe(cfg.casters);
     PRESET_KEEP_CASTER_KEYS.forEach((k) => { if (k in cur) next[k] = cur[k]; });
     state.casters = next;
+  }
+  const L = cfg.look;
+  if (L && typeof L === 'object') {
+    if (L.seriesLabel === 'bo' || L.seriesLabel === 'ft') state.seriesLabel = L.seriesLabel;
+    if (state.standings) { if (typeof L.standingsTitle === 'string') state.standings.title = L.standingsTitle; if (typeof L.standingsSubtitle === 'string') state.standings.subtitle = L.standingsSubtitle; }
+    if (state.upcoming && typeof L.upcomingTitle === 'string') state.upcoming.title = L.upcomingTitle;
+    if (state.breakScreen) { if (typeof L.breakTitle === 'string' && L.breakTitle) state.breakScreen.title = L.breakTitle; if (typeof L.breakTitleOnly === 'boolean') state.breakScreen.titleOnly = L.breakTitleOnly; }
+    if (state.intro) { if (L.introStyle != null) state.intro.style = L.introStyle; if (L.matchupLook === 'vs' || L.matchupLook === 'split') state.intro.matchupLook = L.matchupLook; if (typeof L.showRealName === 'boolean') state.intro.showRealName = L.showRealName; }
+    if (state.winner && typeof L.winnerStyle === 'string' && WINNER_STYLES.includes(L.winnerStyle)) state.winner.style = L.winnerStyle;
+    if (L.scenePresets && typeof L.scenePresets === 'object' && state.scenePresets) {
+      Object.entries(L.scenePresets).forEach(([k, name]) => { const sp = state.scenePresets[k]; if (sp && sp.presets && typeof name === 'string' && sp.presets[name]) sp.active = name; });
+    }
   }
 }
 
