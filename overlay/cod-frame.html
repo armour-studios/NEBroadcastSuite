@@ -336,7 +336,7 @@
       const A = SceneBase.teamSide(data, 'blue'), B = SceneBase.teamSide(data, 'orange');
       root.style.setProperty('--ta', A.color || '#36c9d1');
       root.style.setProperty('--tb', B.color || '#f25a2c');
-      root.style.setProperty('--accent', '#36c9d1');
+      root.style.setProperty('--accent', SceneBase.brandColor(data) || '#36c9d1');   // the brand kit's colour (was a fixed teal)
       const tsig = JSON.stringify([A.name, A.logo, B.name, B.logo]);
       if (tsig !== teamSig || !bug) {
         teamSig = tsig; lastSer = null; const nb = buildBug(A, B); put('bug', nb); bug = nb;
