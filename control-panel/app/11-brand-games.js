@@ -406,7 +406,7 @@ function renderBrandSponsors() {
 // reads. Keep it in step when an overlay's sponsor code changes.
 const SPONSOR_SCENE_SPOTS = [
   ['Caster desk scenes (duo, single, trio, quad, analyst, interview, vertical)', ['title']],
-  ['Desk Show (pre-show)', ['scoreboard']],
+  ['Desk Show (pre-show)', ['title', 'scoreboard']],
   ['Break screen', ['title']],
   ['Countdown bar', ['title', 'desk', 'scoreboard']],
   ['Rocket League HUD', ['rail', 'drop', 'scoreboard', 'replayGoal', 'replayOutro', 'overtime']],
