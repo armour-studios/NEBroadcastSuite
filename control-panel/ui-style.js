@@ -1858,7 +1858,7 @@
         + '<button type="button" class="mx-tile mx-tile--add" data-wz="kits"><b>Create or edit kits</b><span>Opens Brand &amp; sponsors</span></button>'
         + '</div>'
         + '<h3 class="mx-wp-sub">Overlay colours</h3><div class="mx-seg mx-wz-mode">'
-        + [['team', 'Team colours'], ['brand', 'Brand colours'], ['default', 'Game colours'], ['game', 'In-game']].map(function (m) { return '<button type="button" data-wz="cmode" data-m="' + m[0] + '" class="' + (m[0] === mode ? 'is-on' : '') + '">' + m[1] + '</button>'; }).join('')
+        + [['team', 'Team colours'], ['brand', 'Brand kit on both sides'], ['default', 'Game colours'], ['game', 'In-game']].map(function (m) { return '<button type="button" data-wz="cmode" data-m="' + m[0] + '" class="' + (m[0] === mode ? 'is-on' : '') + '">' + m[1] + '</button>'; }).join('')
         + '</div>' + navRow(true);
     }
     if (id === 'event') {

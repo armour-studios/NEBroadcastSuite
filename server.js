@@ -3319,6 +3319,10 @@ function applyBrandSlots() {
   // this profile, is cleared.
   const allBrandSkins = new Set(savedBrandKits.flatMap((k) => (k.packages || []).map((p) => p.replaySkin).filter(Boolean)));
   state.replay.skin = resolve('replaySkin', state.replay.skin, b.replaySkin != null ? b.replaySkin : null, allBrandSkins);
+  // Post-game scorecard BACKGROUND: same rule as the replay skin. The kit's image and the Settings
+  // "Scorecard background" were two inputs for one slot, and the Settings one silently won.
+  const allBrandSbBgs = new Set(savedBrandKits.flatMap((k) => (k.packages || []).map((p) => p.scoreboardBg).filter(Boolean)));
+  state.scoreboardAd.background = resolve('scoreboardBg', state.scoreboardAd.background, b.scoreboardBg != null ? b.scoreboardBg : null, allBrandSbBgs);
 }
 
 // Banner images for broadcast.
