@@ -594,8 +594,10 @@
       const brandLogoEl = el('pf-brand-logo');
       if (logo) { brandLogoEl.src = logo; brandLogoEl.style.display = ''; }
       else { brandLogoEl.style.display = 'none'; brandLogoEl.removeAttribute('src'); }
-      // "Presented by" shows the title-sponsor LOGO, only once a title sponsor (scoreboardAd) is set.
-      const sponsor = data.scoreboardAd || {};
+      // "Presented by" shows the kit's Title sponsor (the same one the desk scenes and the break
+      // screen show); the scorecard sponsor only when no title sponsor is tagged.
+      const titleSp = data.brand && data.brand.spots && data.brand.spots.title;
+      const sponsor = (titleSp && (titleSp.logo || typeof titleSp === 'string')) ? { logo: titleSp.logo || titleSp, name: titleSp.name || '' } : (data.scoreboardAd || {});
       const hasTitleSponsor = !!sponsor.logo;
       const pres = el('pf-brand-presented');
       pres.classList.toggle('hidden', !hasTitleSponsor);
