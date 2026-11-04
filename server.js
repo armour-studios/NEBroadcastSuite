@@ -3534,6 +3534,10 @@ function effectiveTeamColors() {
 // Snapshot of the event-level broadcast configuration (not live match scores).
 function capturePreset() {
   return {
+    // the brand kit and colour mode are part of a show's look: a template without them loaded
+    // onto whatever kit happened to be live
+    activeBrandKitId: state.activeBrandKitId || null,
+    colorMode: state.colorMode,
     activeGame: state.activeGame,
     theme: state.themesByGame[state.activeGame] || 'default',
     eventName: state.eventName,
@@ -3558,6 +3562,13 @@ const PRESET_KEEP_CASTER_KEYS = ['library', 'vdo', 'rooms', 'apiKey', 'shifts', 
 
 function applyPreset(cfg) {
   if (!cfg || typeof cfg !== 'object') return;
+  // The kit first: activating it applies its package's captured setup, and the template's own
+  // fields below (event name, ticker, casters) are the more specific choice, so they win.
+  if ('activeBrandKitId' in cfg) {
+    const kitId = cfg.activeBrandKitId || null;
+    if ((!kitId || savedBrandKits.some((b) => b.id === kitId)) && (state.activeBrandKitId || null) !== kitId) activateBrandKitById(kitId);
+  }
+  if (['team', 'brand', 'default', 'game'].includes(cfg.colorMode)) state.colorMode = cfg.colorMode;
   if (cfg.activeGame && GAMES[cfg.activeGame]) state.activeGame = cfg.activeGame;
   if (cfg.theme && isValidTheme(state.activeGame, cfg.theme)) {
     state.themesByGame[state.activeGame] = cfg.theme;

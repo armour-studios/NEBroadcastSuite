@@ -574,6 +574,14 @@ app.whenReady().then(async () => {
     send('competition_link', { type: 'feed', url, goLive: true, asEvent: true });
     await until(() => state.activeEvent && state.activeEvent.platform === 'feed', 8000);
     check('loading an event again brings back the brand kit it was last broadcast with', await until(() => state.activeBrandKitId === evKit.id, 4000), JSON.stringify([state.activeBrandKitId, state.eventKits]));
+    // a show template carries the kit too
+    send('save_preset', { name: 'E2E Tpl' });
+    await until(() => (state.presets || []).some((p) => p.name === 'E2E Tpl'));
+    const tpl = (state.presets || []).find((p) => p.name === 'E2E Tpl');
+    send('activate_brand_kit', { id: null });
+    await until(() => !state.activeBrandKitId);
+    send('load_preset', { id: tpl.id });
+    check('loading a show template brings its brand kit', await until(() => state.activeBrandKitId === evKit.id, 4000), JSON.stringify(state.activeBrandKitId));
     send('activate_brand_kit', { id: null });
     send('event_unload');
     check('Unload clears the active event', await until(() => state.activeEvent && !state.activeEvent.platform, 5000), JSON.stringify(state.activeEvent));
