@@ -2323,7 +2323,14 @@ function applyProfileBundle(bundle, options) {
   }
   if (want('settings') && d.settings && typeof d.settings === 'object') {
     const v = d.settings;
-    ['activeBrandKitId', 'bestOf', 'banner', 'ticker', 'preshow', 'vdo']
+    // The kit goes live properly (ad slots, Desk Show topics, captured setup), first, so the
+    // profile's own ticker / banner below win over the kit's captured ones. A bare assignment of
+    // the id used to leave every slot the kit fills untouched.
+    if (v.activeBrandKitId !== undefined) {
+      const kitId = v.activeBrandKitId || null;
+      if (!kitId || savedBrandKits.some((b) => b.id === kitId)) activateBrandKitById(kitId);
+    }
+    ['bestOf', 'banner', 'ticker', 'preshow', 'vdo']
       .forEach((k) => { if (v[k] !== undefined) state[k] = v[k]; });
     parts.push('settings');
     // Overlay styles — layouts per game, font, colour mode, replay / overtime / stats-screen /

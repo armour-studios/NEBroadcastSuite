@@ -13829,7 +13829,8 @@ el('btn-import-profile')?.addEventListener('click', () => {
 
 // ── Cloud sync (Nameless backend) — UI stays hidden until the backend is configured ──
 function cloudRequestStatus() { send('cloud_status'); }
-el('btn-cloud-push')?.addEventListener('click', () => send('cloud_push_profile', { name: (currentState?.eventName || 'My Profile') }));
+// one cloud profile per producer, updated in place (naming it after the event made a new one per show)
+el('btn-cloud-push')?.addEventListener('click', () => send('cloud_push_profile', { name: 'My Profile' }));
 el('btn-cloud-refresh')?.addEventListener('click', () => send('cloud_list_profiles'));
 el('cloud-profiles-list')?.addEventListener('click', (e) => {
   const load = e.target.closest('.cloud-load'); if (!load) return;
