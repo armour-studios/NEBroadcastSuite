@@ -1639,10 +1639,11 @@
   var WIZ = [
     { id: 'template', title: 'Template', sub: 'Start from a saved show', optional: true,
       done: function (s, f) { return !!f.template; } },
-    // Rocket League is the default game, so a game being set says nothing: the step is done once
-    // the producer picks a game or brand kit this session (or starts fresh / from a template).
+    // Rocket League is the default game, so a game being set says nothing, and picking a game is
+    // not a look: the step is done once a brand kit is live, or the producer chose "No brand kit"
+    // this session (or started from a template).
     { id: 'look', title: 'Game and look', sub: 'Game, brand kit and colours',
-      done: function (s, f) { return !!s.activeGame && !!(f.look || f.template); } },
+      done: function (s, f) { return !!s.activeGame && !!(s.activeBrandKitId || f.kit || f.template); } },
     { id: 'event', title: 'Event', sub: 'Name and tournament',
       fresh: function (s, f) { return stepFresh(s, f, 'event', !!String(s.eventName || '').trim()); },
       done: function (s, f) { return this.fresh(s, f) === 'done'; } },
@@ -1987,7 +1988,7 @@
     else if (k === 'fresh') { setWizFlag('template'); nextStep(); }
     else if (k === 'preset') { S('load_preset', { id: id }); setWizFlag('template'); toast('Template loaded.'); nextStep(); }
     else if (k === 'game') { setWizFlag('look'); if (typeof onGameSelectChange === 'function') onGameSelectChange(id); else S('set_active_game', { game: id }); }
-    else if (k === 'kit') { setWizFlag('look'); S('activate_brand_kit', { id: id || null }); }
+    else if (k === 'kit') { setWizFlag('look'); setWizFlag('kit'); S('activate_brand_kit', { id: id || null }); }
     else if (k === 'kits') openDrawer('brand') || go(ITEM.sponsors.go);
     else if (k === 'cmode') { if (typeof setColorMode === 'function') setColorMode(b.getAttribute('data-m')); }
     else if (k === 'go-event') openDrawer('event') || go(ITEM.event.go);
