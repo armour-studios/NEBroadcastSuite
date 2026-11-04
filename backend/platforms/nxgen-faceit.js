@@ -408,6 +408,9 @@ function setActivePlatform(platform, opts) {
   // so nothing of the last show's platform stays on screen. The loaders call this before they fill
   // their own bracket and standings.
   if (platform) eventReset.platformLoaded(state, platform, opts);
+  // The loaders write the new activeEvent before calling this: bring back the kit that event was
+  // last broadcast with (not at startup, and not when activeEvent still names the previous event).
+  if (platform && !(opts && opts.restoring) && state.activeEvent.platform === platform && ctx.applyEventKit) ctx.applyEventKit();
   state.activeEvent.platform = platform || null;
   // Another platform took over: the website event stops following its live match.
   if (platform !== 'nameless' && state.siteEvent) { state.siteEvent.id = ''; state.siteEvent.leagueId = ''; state.siteEvent.matchId = ''; }

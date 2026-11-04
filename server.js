@@ -800,6 +800,7 @@ let state = {
   gameRelay: gameRelayLib.defaults(),   // Overwolf relay: LAN listener + pairing code; relays{} is runtime only
   lanSeats: lanSeats.normalize({}),   // LAN seat cams (backend/lan-seats.js); seats[] is derived, never saved
   activeBrandKitId: null,   // selected client brand kit (recolors overlays + drives sponsor rail)
+  eventKits: {},            // { 'platform:slug': { kitId, at } }: the kit each event was last broadcast with
   brandUndoUntil: 0,        // a brand switch replaced show text; Undo is offered until this time (ms)
   rlStatsApi: { state: 'unknown', path: '' },   // DefaultStatsAPI.ini: on / off / missing (backend/rl-statsapi-setup.js)
   useBrandColors: false,    // legacy mirror of (colorMode === 'brand') — kept for back-compat
@@ -2799,9 +2800,38 @@ function capturePackageSnapshot() {
 // Activate a profile (brand kit) — the ONE path for every activation side effect: topics,
 // show snapshot, theme snap, ad slots, OBS collection/profile switch. Used by the
 // activate_brand_kit WS case and by save_brand_kit's "Save & Activate".
+// The brand kit an event is broadcast with, remembered per event. Picking a kit while an event is
+// loaded remembers it; loading that event again (next week's cup on the same start.gg league, the
+// same Challonge community) brings the kit, its sponsors and its captured setup back with it.
+// Loading an event and branding the show were two separate systems before: every load started on
+// whatever kit happened to be live.
+function eventKitKey() {
+  const e = state.activeEvent || {};
+  return e.platform && e.slug ? e.platform + ':' + String(e.slug).trim().toLowerCase() : '';
+}
+function rememberEventKit() {
+  const key = eventKitKey();
+  if (!key) return;
+  if (!state.eventKits || typeof state.eventKits !== 'object') state.eventKits = {};
+  state.eventKits[key] = { kitId: state.activeBrandKitId || null, at: Date.now() };
+}
+function applyEventKit() {
+  const key = eventKitKey();
+  const rec = key && state.eventKits && state.eventKits[key];
+  if (!rec) return false;
+  const want = rec.kitId || null;
+  if (want && !savedBrandKits.some((b) => b.id === want)) return false;   // kit deleted since
+  if ((state.activeBrandKitId || null) === want) return false;
+  activateBrandKitById(want);
+  const kit = want && savedBrandKits.find((b) => b.id === want);
+  logAuto('brand', `Loaded ${state.activeEvent.name || 'the event'} with the brand kit it was last broadcast with: ${kit ? kit.name : 'no kit'}.`);
+  return true;
+}
+
 function activateBrandKitById(id) {
   const prevKitId = state.activeBrandKitId;
   state.activeBrandKitId = id || null;
+  rememberEventKit();
   const kit = savedBrandKits.find((b) => b.id === id);
   if (kit) ensureKitPackages(kit);
   syncActivePreshowTopics();   // Desk Show headline/topics follow the newly-active kit's active package
@@ -4279,6 +4309,7 @@ function loadState() {
         });
       }
       if (typeof saved.activeBrandKitId === 'string') state.activeBrandKitId = saved.activeBrandKitId;
+      if (saved.eventKits && typeof saved.eventKits === 'object' && !Array.isArray(saved.eventKits)) state.eventKits = saved.eventKits;
       if (typeof saved.useBrandColors === 'boolean') state.useBrandColors = saved.useBrandColors;
       // Colour mode: prefer the explicit field; migrate from the old useBrandColors flag otherwise.
       if (saved.colorMode === 'team' || saved.colorMode === 'brand' || saved.colorMode === 'default' || saved.colorMode === 'game') {
@@ -9349,7 +9380,7 @@ const { setNxgenPolling, setActivePlatform, refreshMyEvent, refreshAllMyEvents, 
   get nxgenApiKey() { return nxgenApiKey; },
   get faceitApiKey() { return faceitApiKey; },
   autoFollowTeams,
-  https, getNxgenEventLive, faceit, state, adoptEventGame, pollLoop, saveAppState, touchMyEvents, upsertPlayerProfile, finalizeAndResetSeries, formatTickerFeed, setStartggQueuePolling, setChallongePolling, setChallengermodePolling, get logoForTeamName() { return logoForTeamName; }, get retuneRoundLabel() { return retuneRoundLabel; }, get syncActiveBracketPhase() { return syncActiveBracketPhase; }, get fetchEventSeeding() { return fetchEventSeeding; }, get adoptEventName() { return adoptEventName; }, get pickEventImage() { return pickEventImage; }, broadcastFullState
+  https, getNxgenEventLive, faceit, state, adoptEventGame, pollLoop, saveAppState, touchMyEvents, upsertPlayerProfile, finalizeAndResetSeries, formatTickerFeed, setStartggQueuePolling, setChallongePolling, setChallengermodePolling, get logoForTeamName() { return logoForTeamName; }, get retuneRoundLabel() { return retuneRoundLabel; }, get syncActiveBracketPhase() { return syncActiveBracketPhase; }, get fetchEventSeeding() { return fetchEventSeeding; }, get adoptEventName() { return adoptEventName; }, get pickEventImage() { return pickEventImage; }, get applyEventKit() { return applyEventKit; }, broadcastFullState
 });
 // ─── Start.gg bracket ────────────────────────────────────────────────────────
 // (moved to backend/platforms/startgg-bracket.js)
@@ -15190,6 +15221,7 @@ registerWsHandlers({
           setActivePlatform(type);
           state.activeEvent = { platform: type, slug: url, name: lg.name, gameName: (GAMES[lg.game] && GAMES[lg.game].name) || '',
             numEntrants: (lg.teams || []).length, format: 'league', url, logo: lg.logo || '', loadedAt: Date.now() };
+          applyEventKit();   // (the event is set after setActivePlatform here, so the hook there saw the old one)
         }
         saveAppState();
         broadcastFullState();

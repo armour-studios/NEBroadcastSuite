@@ -55,6 +55,7 @@ const STATE_SCHEMA = {
   lanSeats: S('live', 'custom', 'custom'),
   gameRelay: S('live', 'custom', 'custom'),
   activeBrandKitId: S('live', 'plain', 'custom'),
+  eventKits: S('live', 'plain', 'custom'),   // the brand kit each event was last broadcast with (a small slug -> kitId map)
   brandUndoUntil: S('live', false),
   rlStatsApi: S('live', false),
   useBrandColors: S('live', 'plain', 'custom'),

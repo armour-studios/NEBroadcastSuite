@@ -561,6 +561,20 @@ app.whenReady().then(async () => {
     check('a feed loaded from the Event page becomes the active event', loaded, JSON.stringify(state.activeEvent));
     check('its name and teams are on the event card', state.activeEvent && state.activeEvent.name === 'E2E Hub League' && state.activeEvent.numEntrants === 2, JSON.stringify(state.activeEvent));
     check('and its league is on air', !!(state.competition && state.competition.leagueId));
+    // the event remembers its brand kit: pick one while it is loaded, load it again later, it is back
+    send('save_brand_kit', { name: 'E2E Event Kit' });
+    await until(() => (state.brandKits || []).some((k) => k.name === 'E2E Event Kit'));
+    const evKit = (state.brandKits || []).find((k) => k.name === 'E2E Event Kit');
+    send('activate_brand_kit', { id: evKit.id });
+    await until(() => state.activeBrandKitId === evKit.id);
+    send('event_unload');
+    await until(() => state.activeEvent && !state.activeEvent.platform, 5000);
+    send('activate_brand_kit', { id: null });
+    await until(() => !state.activeBrandKitId);
+    send('competition_link', { type: 'feed', url, goLive: true, asEvent: true });
+    await until(() => state.activeEvent && state.activeEvent.platform === 'feed', 8000);
+    check('loading an event again brings back the brand kit it was last broadcast with', await until(() => state.activeBrandKitId === evKit.id, 4000), JSON.stringify([state.activeBrandKitId, state.eventKits]));
+    send('activate_brand_kit', { id: null });
     send('event_unload');
     check('Unload clears the active event', await until(() => state.activeEvent && !state.activeEvent.platform, 5000), JSON.stringify(state.activeEvent));
     check('and takes the league it put on air off', !(state.competition && state.competition.leagueId));
