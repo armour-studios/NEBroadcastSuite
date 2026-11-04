@@ -399,6 +399,9 @@
       _sig = sig;
 
       stage.dataset.style = r.style;
+      // the champion's own colour leads; the brand kit's second colour ends the underline gradient
+      const brandAcc = SceneBase.brandAccent(data);
+      if (brandAcc) document.documentElement.style.setProperty('--accent2', brandAcc);
       if (r.color) {
         document.documentElement.style.setProperty('--accent', r.color);
         const ch = rgbChannels(r.color);
