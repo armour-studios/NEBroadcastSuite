@@ -25,6 +25,25 @@ Three read-only passes (the branding workflow, every logo input, every overlay's
 
 Checks: 139 unit, 124 e2e, 112-overlay sweep clean, even capitals on every touched overlay.
 
+## Fixed on 2026-11-03 (second pass)
+
+| # | What | Commits |
+|---|---|---|
+| 8 | One name for the kit ("Brand kits") in the nav, editor heading, kit list, Dashboard picker; sponsor spot descriptions say where each spot really shows | 2c7288a |
+| 9 | Dashboard desk sponsors: the "what airs" preview shows the merged set the boards air; the "override" is "Extra logos for this show" (added on top, not replacing) | ab809f2 |
+| 10 | CDL frame takes the brand colour (was a fixed teal); Settings RL sponsor slots say the kit's tags win | 180b83c |
+| 11 | Setup guide: the look step needs a kit choice, not just a game | 90fabb3 |
+| 12 | An event remembers its brand kit (`state.eventKits`, platform:slug): loading it again brings the kit back; e2e covered | 0902c32 |
+| 13 | Brand kit guide: a scene-by-spot table (`SPONSOR_SCENE_SPOTS`) of where sponsors actually show | 53ca326 |
+| 14 | One owner for the scorecard background (kit wins via applyBrandSlots); "Brand" colour mode is "Brand kit on both sides" | 080efff |
+| 15 | A teamless crest shows the game mark, not the organizer's logo; feed / sheet events set the on-air name; kit saves drop the removed OBS fields | 6b87a39 |
+| 16 | A show template carries its brand kit and colour mode; the schedule board inherits the event name | 4371734 |
+| 17 | The brand font renders on 32 more scenes that hardcoded Rajdhani (desks, line-up, matchup, series, winner, standings, schedule, bracket, BR boards, Smash / Tokon / Brawlhalla, Valorant, OW HUD, rail, banner, break screens, talent bar) | 26d3761 |
+| 18 | Brand kit Font field; the kit's font wins while the kit is live (blank = the app font) | 69ad0f3 |
+| 19 | Profile import puts its kit live properly; cloud sync keeps one profile per producer | d7fb0f2 |
+
+Still open from the list below: A (the "Use kit X?" offer is now automatic, done), B (one Event template: partly, templates carry the kit), C (kit owns the look: font done; layouts / accent / colour mode still set in several places), D (overlays reading the declared table: the table is shown, overlays still have their own rules), G (winner, Smash/Tokon, FGC/SNK, LoL, Marvel Rivals, Overwatch, cs2-pro, apex-observer, series, rl-player still ignore the brand colour).
+
 ## What a producer sees today (the path)
 
 Setup guide (4 steps: look, event, teams, OBS) > Event page (load a tournament: sets name + game only) > Brand page (pick a kit; editor for colours, logo, per-game overlay design, packages of sponsors with tiers and placements, banner, replay skin, scoreboard background) > Overlays page (HUD style and colour mode, again) > Graphics (each board's title typed separately) > Settings (font, theme, global accent, profile export) > "Save as template".
