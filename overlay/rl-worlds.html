@@ -722,7 +722,7 @@ function applyTheme(data){
   // instead of Montserrat — a visibly different size/design mixed into the same word. Setting only
   // the bare family name here lets --font's own chain (custom → Montserrat → Segoe UI → sans-serif)
   // do the fallback in the right order.
-  const font = data.fontFamily || brand.font;
+  const font = brand.font || data.fontFamily;   // the kit's font wins while it is live
   if (font) root.style.setProperty('--main-font', "'" + font + "'");
   else root.style.removeProperty('--main-font');
 }

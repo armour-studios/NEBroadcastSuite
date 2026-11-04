@@ -563,6 +563,7 @@ async function loadSystemFonts() {
   // Brand fonts pinned at top, then curated broadcast fonts, then system fonts sorted.
   const BRAND = ['Industry'];
   const CURATED = ['Bourgeois', 'Rajdhani', 'Barlow Condensed', 'Oswald', 'Bebas Neue', 'Inter', 'Anton', 'Exo 2', 'Teko', 'Saira Condensed', 'Saira', 'Arial', 'Impact', 'Verdana', 'Georgia', 'Trebuchet MS'];
+  window.overlayFontList = () => [...BRAND, ...CURATED];   // the brand kit's Font picker lists the same fonts
   const LABELS = { 'Industry': 'Industry (brand)', 'Bourgeois': 'Bourgeois' };
 
   function fontLabel(f) { return LABELS[f] || f; }

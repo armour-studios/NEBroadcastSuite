@@ -254,13 +254,14 @@
     if (brand) {
       if (brand.color)  root.style.setProperty('--accent', brand.color);
       if (brand.accent) root.style.setProperty('--accent-2', brand.accent);
-      if (brand.font)   root.style.setProperty('--main-font', `'${brand.font}', sans-serif`);
     }
-    // Settings "Overlay Font" always wins — applied last so it can't be silently
-    // overridden by a brand kit that has a stale or unwanted font set.
+    // The Settings "Overlay Font" is the default; a font set on the live brand kit wins over it
+    // (the kit editor's Font field, blank = the app font). The kit font used to be overridden
+    // always, which made it a dead field.
     if (data.fontFamily) {
       root.style.setProperty('--main-font', `'${data.fontFamily}', sans-serif`);
     }
+    if (brand && brand.font) root.style.setProperty('--main-font', `'${brand.font}', sans-serif`);
     refreshInk();
   }
 

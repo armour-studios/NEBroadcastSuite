@@ -182,9 +182,21 @@ function setBrandColorField(pickId, value) {
 wireColorHexPair('input-brand-color', 'input-brand-color-hex');
 wireColorHexPair('input-brand-accent', 'input-brand-accent-hex');
 
+// The kit's font picker lists the same fonts as Settings > Overlay Font (copied from that select
+// once it is built), plus whatever this kit already has.
+function fillBrandFontSelect(value) {
+  const sel = el('select-brand-font'); if (!sel) return;
+  const src = el('select-font');
+  const built = src ? [...src.options].map((o) => o.value).filter(Boolean) : [];   // includes system fonts once Settings has built it
+  const names = [...new Set([...(typeof window.overlayFontList === 'function' ? window.overlayFontList() : []), ...built])];
+  if (value && !names.includes(value)) names.unshift(value);
+  sel.innerHTML = '<option value="">App font (Settings &gt; Overlay Font)</option>' + names.map((n) => `<option value="${n.replace(/"/g, '&quot;')}">${n.replace(/</g, '&lt;')}</option>`).join('');
+  sel.value = value || '';
+}
 function resetBrandForm() {
   editingBrandId = null;
   editingBrandThemes = {};
+  fillBrandFontSelect('');
   { const ls = el('chk-brand-link-styles'); if (ls) ls.checked = false; }
   pendingBrandLogo = null;
   pendingSponsorLogo = null;
@@ -792,6 +804,7 @@ function loadBrandIntoForm(k) {
   editingBrandThemes = (k.themes && typeof k.themes === 'object') ? { ...k.themes } : {};
   { const ls = el('chk-brand-link-styles'); if (ls) ls.checked = !!k.linkStyles; }
   pendingBrandLogo = k.logo || null;
+  fillBrandFontSelect(k.font || '');
   // Server sends kit.packages; fall back to wrapping legacy top-level sponsor/banner fields.
   let src = Array.isArray(k.packages) && k.packages.length ? k.packages
     : [{ id: k.activePackageId, name: 'Main', sponsorLabel: k.sponsorLabel, sponsorInterval: k.sponsorInterval, sponsorMode: k.sponsorMode, sponsors: k.sponsors, bannerImages: k.bannerImages, bannerCaptions: k.bannerCaptions, bannerSlant: k.bannerSlant, bannerHeader: k.bannerHeader, bannerInterval: k.bannerInterval, replaySkin: k.replaySkin, scoreboardBg: k.scoreboardBg }];
@@ -980,6 +993,7 @@ function saveBrandKitFromEditor(activate) {
     logo: pendingBrandLogo || null,
     color: normalizeAnyColor(el('input-brand-color-hex')?.value) || el('input-brand-color').value,
     accent: normalizeAnyColor(el('input-brand-accent-hex')?.value) || el('input-brand-accent').value,
+    font: (el('select-brand-font')?.value || ''),
     themes: editingBrandThemes,
     linkStyles: !!el('chk-brand-link-styles')?.checked,
     packages: brandPackages,
