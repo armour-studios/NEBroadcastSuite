@@ -24456,6 +24456,30 @@ function renderBrandSponsors() {
 }
 // "Where sponsors show": every placement, what it is, and who has it in this package. Sits above
 // the sponsor list, folded by default once you have seen it.
+// Which spots each scene reads, as traced through the overlays (docs/audits/branding-audit-2026-11-02.md).
+// This is the honest answer to "where will this logo show": a scene only shows a sponsor whose spot it
+// reads. Keep it in step when an overlay's sponsor code changes.
+const SPONSOR_SCENE_SPOTS = [
+  ['Caster desk scenes (duo, single, trio, quad, analyst, interview, vertical)', ['title']],
+  ['Desk Show (pre-show)', ['scoreboard']],
+  ['Break screen', ['title']],
+  ['Countdown bar', ['title', 'desk', 'scoreboard']],
+  ['Rocket League HUD', ['rail', 'drop', 'scoreboard', 'replayGoal', 'replayOutro', 'overtime']],
+  ['Rocket League Worlds HUD', ['rail', 'title']],
+  ['Game HUDs (CS2, Valorant, Overwatch, Marvel Rivals, CDL, R6, Apex, The Finals)', ['rail']],
+  ['League of Legends HUD', ['rail', 'desk']],
+  ['Fighting-game boards (Smash, Tokon, SNK, FGC templates)', ['rail']],
+  ['Bracket', ['title', 'rail']],
+  ['Standings and league boards', ['desk']],
+  ['Matchup', ['rail', 'desk']],
+  ['Line-up', ['desk', 'scoreboard']],
+  ['Map pick / ban and Draft', ['desk', 'rail', 'banner']],
+  ['Replay desk', ['title', 'desk', 'scoreboard']],
+  ['Stream credits', ['desk']],
+  ['Ticker', ['ticker']],
+  ['Sponsor rail (its own source)', ['rail']],
+  ['Sponsor banner (its own source)', ['banner']],
+];
 function renderSponsorGuide() {
   const host = el('sponsor-guide'); if (!host) return;
   const who = (key) => brandSponsors.filter((o) => o.placements && o.placements[key]).map((o) => o.name || 'logo only');
@@ -24464,9 +24488,20 @@ function renderSponsorGuide() {
     return `<div class="sg-row"><b>${sp.label}${sp.multi ? '' : '<i title="One sponsor">1</i>'}</b><span>${escHtml(sp.desc)}</span><em class="${w.length ? '' : 'is-empty'}">${w.length ? escHtml(w.join(', ')) : 'Nobody yet'}</em></div>`;
   }).join('');
   const tiers = SPONSOR_TIERS.filter((t) => t.spots).map((t) => `<div class="sg-tier"><b>${t.label}</b><span>${escHtml(t.blurb)}</span></div>`).join('');
+  // the matrix: a tick where a scene reads a spot, named sponsors in the cell when any are tagged there
+  const spotKeys = SPONSOR_SPOTS_UI.map((sp) => sp.key);
+  const matrix = `<table class="sg-matrix"><thead><tr><th>Scene</th>${SPONSOR_SPOTS_UI.map((sp) => `<th title="${escHtml(sp.desc)}">${escHtml(sp.label)}</th>`).join('')}</tr></thead><tbody>`
+    + SPONSOR_SCENE_SPOTS.map(([scene, spots]) => `<tr><td>${escHtml(scene)}</td>${spotKeys.map((k) => {
+        if (!spots.includes(k)) return '<td></td>';
+        const w = who(k);
+        return `<td class="on" title="${escHtml(w.length ? w.join(', ') : 'nobody tagged here yet')}">${w.length ? escHtml(w.length === 1 ? w[0] : w.length + ' sponsors') : '•'}</td>`;
+      }).join('')}</tr>`).join('')
+    + '</tbody></table>';
   host.innerHTML = `<details class="sg"${brandSponsors.length ? '' : ' open'}><summary>Where sponsors show, and what the tiers mean</summary>`
     + `<div class="sg-tiers">${tiers}</div><div class="sg-rows">${rows}</div>`
-    + `<p class="sg-foot">Spots marked 1 hold one sponsor at a time. The rest show every sponsor ticked, taking turns in the order of the list.</p></details>`;
+    + `<p class="sg-foot">Spots marked 1 hold one sponsor at a time. The rest show every sponsor ticked, taking turns in the order of the list.</p>`
+    + `<h4 class="sg-h">By scene: which spots each scene shows</h4>${matrix}`
+    + `<p class="sg-foot">A dot means the scene reads that spot but nobody is tagged for it yet. Logos added on the Dashboard desk card join the Caster desk spot for this show only.</p></details>`;
 }
 
 // Show/hide the square brand-logo preview vs the empty placeholder.
