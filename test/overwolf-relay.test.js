@@ -139,8 +139,10 @@ const restore = () => { [console.log, console.warn, console.error] = quiet; };
     check('New code retires the old one', (await req(RELAY_PORT, 'GET', '/relay/hello?code=' + code)).status === 403 && (await req(RELAY_PORT, 'GET', '/relay/hello?code=' + state.gameRelay.code)).status === 200);
     send('set_game_relay', { enabled: false });
     await until(() => state.gameRelay.enabled === false);
-    await wait(150);
-    check('turning it off closes the port', (await req(RELAY_PORT, 'GET', '/relay/hello?code=' + state.gameRelay.code)).status === 0);
+    // the listener closes asynchronously: poll until the port refuses (a fixed 150 ms wait flaked)
+    let closed = false;
+    for (let i = 0; i < 60 && !closed; i++) { closed = (await req(RELAY_PORT, 'GET', '/relay/hello?code=' + state.gameRelay.code)).status === 0; if (!closed) await wait(50); }
+    check('turning it off closes the port', closed);
     sock.close();
   } catch (e) { restore(); fail++; console.log('  FAIL ' + (e && e.stack || e)); }
   console.log = () => {};
