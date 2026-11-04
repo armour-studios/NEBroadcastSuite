@@ -267,7 +267,7 @@ ok(/Twitch isn't connected\. <button/.test(read('control-panel/app/14-qrail-repl
 {
   const ui = read('control-panel/ui-style.js');
   ok(/function wizFlags\(\) \{ try \{ return JSON\.parse\(ssGet\(WIZ_FLAG_KEY/.test(ui), 'step flags last one app session');
-  ok(/done: function \(s, f\) \{ return !!s\.activeGame && !!\(f\.look \|\| f\.template\); \}/.test(ui), 'the default game alone does not tick Game and look');
+  ok(/done: function \(s, f\) \{ return !!s\.activeGame && !!\(s\.activeBrandKitId \|\| f\.kit \|\| f\.template\); \}/.test(ui), 'the default game alone does not tick Game and look: it needs a brand kit choice');
   ok(/return \(b\[key\] != null && b\[key\] === wizSigs\(s\)\[key\]\) \? 'carried' : 'done';/.test(ui), 'unchanged event / teams / desk read as carried over');
   ok(/ticks\[n\.id\] === 2 \? ' is-carried' : ''/.test(ui) && /From your last show/.test(ui), 'carried ticks look different and say why');
   ok(/window\.__mxWizFlag\('look'\)/.test(read('control-panel/app/11-brand-games.js')), 'picking a brand kit anywhere counts');
