@@ -209,7 +209,11 @@ async function connect() {
       if (Array.isArray(d.savedTeams)) savedTeams = d.savedTeams;
       if (d.brand) brand = d.brand;
       if (d.apex && d.apex.event) _realEvent = d.apex.event;
-      if (d.teams && d.teams.blue && d.teams.blue.color) document.documentElement.style.setProperty('--accent', d.teams.blue.color);
+      // the brand kit's colour and font (it took the blue team's colour and ignored the font)
+      const accent = (d.brand && d.brand.color) || (d.teams && d.teams.blue && d.teams.blue.color);
+      if (accent) document.documentElement.style.setProperty('--accent', accent);
+      const font = (d.brand && d.brand.font) || d.fontFamily;
+      if (font) document.documentElement.style.setProperty('--main-font', `'${font}', sans-serif`);
       if (d.apex) teamMap = d.apex.teamMap || {};
       // Refresh a running preview now that real teams/logos/event have arrived.
       if (devState && (IS_DEMO || _autoDemo)) { devState = demo(); render(devState); }
