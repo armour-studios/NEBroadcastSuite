@@ -15225,6 +15225,7 @@ registerWsHandlers({
           setActivePlatform(type);
           state.activeEvent = { platform: type, slug: url, name: lg.name, gameName: (GAMES[lg.game] && GAMES[lg.game].name) || '',
             numEntrants: (lg.teams || []).length, format: 'league', url, logo: lg.logo || '', loadedAt: Date.now() };
+          adoptEventName(type + ':' + url, lg.name);   // the on-air event name follows the load, as it does for the platforms
           applyEventKit();   // (the event is set after setActivePlatform here, so the hook there saw the old one)
         }
         saveAppState();

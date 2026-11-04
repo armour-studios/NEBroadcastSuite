@@ -25051,8 +25051,6 @@ function saveBrandKitFromEditor(activate) {
     linkStyles: !!el('chk-brand-link-styles')?.checked,
     packages: brandPackages,
     activePackageId: editingActivePackageId,
-    obsSceneCollection: (el('select-brand-obs-collection')?.value || '').trim(),
-    obsProfile: (el('select-brand-obs-profile')?.value || '').trim(),
     activate: !!activate,   // Save & Activate — put this profile on air in the same action
   });
   const livePkg = brandPackages.find((p) => p.id === editingActivePackageId);

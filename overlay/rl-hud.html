@@ -1888,7 +1888,7 @@ function showReplayCams(){
     // fallback logo ALWAYS sits behind the cam: covers the brief reparent-reload, and stands in if there's no cam
     const teams=currentState.teams||{};
     const teamLogo = side===0 ? (teams.blue&&teams.blue.logo) : (teams.orange&&teams.orange.logo);
-    const logo = teamLogo || (currentState.brand&&currentState.brand.logo) || '/assets/rl.png';
+    const logo = teamLogo || '/assets/rl.png';   // a team with no crest shows the game mark, like every other scene (not the organizer's logo as if it were theirs)
     const img=document.createElement('img'); img.className='rc-cam-fallback'; img.src=logo; cam.appendChild(img);
     const fr=document.getElementById('cam-'+safeId(p.name));
     if(fr){ fr.classList.remove('rc-ready','active'); fr.onload=()=>fr.classList.add('rc-ready'); cam.appendChild(fr); }
