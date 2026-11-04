@@ -24,8 +24,8 @@
     .iv-bg { position: absolute; inset: 0; z-index: -1; background: transparent; }
 
     .iv-header { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 22px; }
-    .iv-eyebrow { font-family: 'Rajdhani','Inter',sans-serif; font-weight: 700; font-size: 18px; letter-spacing: .4em; text-transform: uppercase; color: var(--duo-accent-ink, var(--duo-accent)); }
-    .iv-title { font-family: 'Rajdhani','Inter',sans-serif; font-weight: 700; font-size: 40px; letter-spacing: .02em; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 1400px; }
+    .iv-eyebrow { font-family: var(--main-font, 'Rajdhani'),'Inter',sans-serif; font-weight: 700; font-size: 18px; letter-spacing: .4em; text-transform: uppercase; color: var(--duo-accent-ink, var(--duo-accent)); }
+    .iv-title { font-family: var(--main-font, 'Rajdhani'),'Inter',sans-serif; font-weight: 700; font-size: 40px; letter-spacing: .02em; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 1400px; }
     .iv-title.is-empty, .iv-eyebrow.is-empty { display: none; }
 
     /* Optional team scorebar (?scorebar=1) */
@@ -42,7 +42,7 @@
     .iv-scorebar .match-team--b .match-name { text-align: right; }
     .iv-scorebar .match-score { flex: 0 0 auto; font-size: 44px; font-weight: 900; font-variant-numeric: tabular-nums; min-width: 24px; text-align: center; }
     .iv-scorebar .match-team--a .match-score { color: var(--team-a-ink, var(--team-a)); } .iv-scorebar .match-team--b .match-score { color: var(--team-b-ink, var(--team-b)); }
-    .iv-scorebar .match-center { flex: 0 0 104px; display: flex; align-items: center; justify-content: center; background: rgba(6,8,12,.97); border-left: 1px solid rgba(255,255,255,.1); border-right: 1px solid rgba(255,255,255,.1); font-family: 'Rajdhani','Inter',sans-serif; font-weight: 900; font-size: 32px; color: #fff; }
+    .iv-scorebar .match-center { flex: 0 0 104px; display: flex; align-items: center; justify-content: center; background: rgba(6,8,12,.97); border-left: 1px solid rgba(255,255,255,.1); border-right: 1px solid rgba(255,255,255,.1); font-family: var(--main-font, 'Rajdhani'),'Inter',sans-serif; font-weight: 900; font-size: 32px; color: #fff; }
     :root { --team-a: #055fdb; --team-b: #e97139; }
 
     .iv-body { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 26px; position: relative; }
@@ -74,7 +74,7 @@
     .cam-handle.link::before { content: "\f0c1"; font-family: 'Font Awesome 6 Free'; font-weight: 900; color: var(--duo-muted); }
 
     .iv-vs { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; width: 96px; height: 96px; border-radius: 50%;
-      display: flex; align-items: center; justify-content: center; font-family: 'Rajdhani','Inter',sans-serif; font-weight: 900; font-size: 40px; color: #fff;
+      display: flex; align-items: center; justify-content: center; font-family: var(--main-font, 'Rajdhani'),'Inter',sans-serif; font-weight: 900; font-size: 40px; color: #fff;
       background: radial-gradient(circle at 50% 35%, var(--duo-surface2), #0b0d12); border: 2px solid var(--duo-accent);
       box-shadow: 0 0 0 6px rgba(8,10,14,.85), 0 12px 30px rgba(0,0,0,.6); }
     .iv-stage.show .iv-vs { animation: pop .6s cubic-bezier(.16,.84,.24,1) .34s backwards; }

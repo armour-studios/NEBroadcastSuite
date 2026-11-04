@@ -163,7 +163,7 @@ span.tertiary {
 
 /* Social handle icon prefixes (FontAwesome brands) */
 .socials, .twitter, .twitch, .youtube, .bluesky, .facebook, .instagram, .x-twitter, .tiktok, .discord, .tumblr, .meta {
-  font-family: 'Rajdhani'; font-weight: normal; text-transform: none; font-size: 2em; position: relative;
+  font-family: var(--main-font, 'Rajdhani'); font-weight: normal; text-transform: none; font-size: 2em; position: relative;
   color: var(--accent-ink, var(--accent));
 }
 .socials:before, .twitter:before, .twitch:before, .youtube:before, .bluesky:before, .facebook:before,
@@ -216,6 +216,6 @@ div.altcolor {
 .preview .camerahole::after {
   content: "CAM"; position: absolute; inset: 0; z-index: 0;
   display: flex; align-items: center; justify-content: center;
-  color: #5a6068; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 2.4em; letter-spacing: 0.25em;
+  color: #5a6068; font-family: var(--main-font, 'Rajdhani'), sans-serif; font-weight: 700; font-size: 2.4em; letter-spacing: 0.25em;
 }
 .preview .camerahole iframe { position: relative; z-index: 1; }

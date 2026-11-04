@@ -27,9 +27,9 @@
     /* ── Header — fixed height so OBS cam positions never shift ──────────── */
     .sp-header { flex: 0 0 58px; display: flex; flex-direction: column; align-items: center;
       justify-content: center; gap: 2px; margin-bottom: 16px; }
-    .sp-eyebrow { font-family: 'Rajdhani','Inter',sans-serif; font-weight: 700; font-size: 16px;
+    .sp-eyebrow { font-family: var(--main-font, 'Rajdhani'),'Inter',sans-serif; font-weight: 700; font-size: 16px;
       letter-spacing: .46em; text-transform: uppercase; color: var(--feat); line-height: 1; }
-    .sp-title { font-family: 'Rajdhani','Inter',sans-serif; font-weight: 700; font-size: 36px;
+    .sp-title { font-family: var(--main-font, 'Rajdhani'),'Inter',sans-serif; font-weight: 700; font-size: 36px;
       text-transform: uppercase; color: #fff; line-height: 1; opacity: 0; transition: opacity .3s; }
     .sp-title.has-text { opacity: 1; }
 
@@ -55,7 +55,7 @@
     .sp-scorebar .match-team--b .match-score { color: var(--team-b-ink, var(--team-b)); }
     .sp-scorebar .match-center { flex: 0 0 92px; display: flex; align-items: center; justify-content: center;
       background: rgba(6,8,12,.97); border-left: 1px solid rgba(255,255,255,.1); border-right: 1px solid rgba(255,255,255,.1);
-      font-family: 'Rajdhani','Inter',sans-serif; font-weight: 900; font-size: 26px; color: #fff; }
+      font-family: var(--main-font, 'Rajdhani'),'Inter',sans-serif; font-weight: 900; font-size: 26px; color: #fff; }
 
     /* ── Body ─────────────────────────────────────────────────────────────── */
     .sp-body { flex: 1 1 0; min-height: 0; display: flex; align-items: center; gap: 20px; }
@@ -147,7 +147,7 @@
     .sp-plogo.logo-on-dark { filter: brightness(0) invert(1) drop-shadow(0 4px 14px rgba(0,0,0,.7)); }
     .sp-plogo.hidden { display: none; }
     .sp-pnames { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 0; }
-    .sp-pname { font-family: 'Rajdhani','Inter',sans-serif; font-weight: 800; font-size: 66px;
+    .sp-pname { font-family: var(--main-font, 'Rajdhani'),'Inter',sans-serif; font-weight: 800; font-size: 66px;
       line-height: .95; text-transform: uppercase; color: #fff;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sp-pteam { font-size: 15px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--feat); }
@@ -166,7 +166,7 @@
     .sp-stat { flex: 1 1 0; display: flex; flex-direction: column; align-items: center;
       justify-content: center; gap: 3px; padding: 10px 6px 12px; }
     .sp-stat + .sp-stat { border-left: 1px solid rgba(255,255,255,.06); }
-    .sp-stat .v { font-family: 'Rajdhani','Inter',sans-serif; font-weight: 900; font-size: 50px;
+    .sp-stat .v { font-family: var(--main-font, 'Rajdhani'),'Inter',sans-serif; font-weight: 900; font-size: 50px;
       line-height: 1; font-variant-numeric: tabular-nums; color: #fff; transition: color .3s; }
     .sp-stat .k { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--duo-muted); }
     .sp-stat.leading .v { color: var(--feat); }
