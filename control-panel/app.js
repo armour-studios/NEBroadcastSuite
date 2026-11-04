@@ -24271,9 +24271,9 @@ function resetBrandForm() {
 // Spots a sponsor logo can be assigned to. `desc` is what the producer reads: where it shows and
 // when it is on screen (the same conditions sponsor proof-of-play counts, server.js adProofOnAir).
 const SPONSOR_SPOTS_UI = [
-  { key: 'title',       label: 'Title',        multi: false, desc: 'The "Presented by" logo on the break screen and the full-screen boards: bracket, desk show, schedule, standings, matchup and credits.' },
+  { key: 'title',       label: 'Title',        multi: false, desc: 'The "Presented by" plate on the caster desk scenes, the break screen, the bracket, the Rocket League timer box and the Worlds HUD roll-out.' },
   { key: 'rail',        label: 'Rail',         multi: true,  desc: 'The sponsor bug on the gameplay overlay. Several sponsors take turns.' },
-  { key: 'desk',        label: 'Caster desk',  multi: true,  desc: 'Logos along the bottom of the caster desk while the casters are on screen.' },
+  { key: 'desk',        label: 'Caster desk',  multi: true,  desc: 'The sponsor row on the full-screen boards: countdown bar, standings, schedule-style boards, matchup, line-up, map pick / ban, draft, replay desk and credits (not the caster desk scenes themselves).' },
   { key: 'banner',      label: 'Banner',       multi: true,  desc: 'The sponsor banner graphic. It rotates through every sponsor ticked here while you show it.' },
   { key: 'scoreboard',  label: 'Scoreboard',   multi: false, desc: 'The logo on the post-game scoreboard.' },
   { key: 'ticker',      label: 'Ticker',       multi: false, desc: 'The logo on the scrolling ticker bar while it is on.' },

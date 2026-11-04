@@ -899,7 +899,7 @@
         <span style="font-size:11px; color:var(--muted); margin-top:4px; display:block;">Centred text on desk scenes. Saved when you click Apply below.</span>
       </div>
       <div class="field-row" style="margin-bottom:10px;">
-        <label class="field-label" for="select-active-brand-main">Active Brand (sponsor logos)</label>
+        <label class="field-label" for="select-active-brand-main">Brand kit</label>
         <select id="select-active-brand-main" class="input-select"></select>
         <select id="select-active-package-main" class="input-select" style="display:none; margin-top:6px;" title="Which sponsor package of this client is live for the stream"></select>
       </div>
@@ -5194,7 +5194,7 @@
             <li><b>Activate</b> — click <b>Set live</b> on your event below. That alone imports its teams, bracket and queue for the broadcast.</li>
             <li><b>Import teams</b> <i>(optional)</i> — <b>Pre-load teams</b> also saves them to your permanent Team library, separate from the broadcast import above. Skip it if you only need this event for tonight.</li>
             <li><b>Casters</b> — assign your desk on the <a href="#" id="ed-checklist-talent">Talent</a> page.</li>
-            <li><b>Branding</b> — apply your kit on the <a href="#" id="ed-checklist-brand">Profiles</a> page.</li>
+            <li><b>Branding</b> — apply your kit under <a href="#" id="ed-checklist-brand">Brand kits</a>.</li>
           </ol>
         </div>
         <!-- Manual event — not backed by start.gg/Challonge/NXGEN (a LAN, a one-off, anything not
@@ -7251,7 +7251,7 @@
 
 <!-- ════════════════════════════════════════════ TAB: BRANDS ═════ -->
 <div id="tab-brands-content" class="tab-content">
-  <div class="page-head"><h1>Profiles</h1><p>Client brand kits — sponsor slots, placements and banners that recolour every overlay and drive the sponsor rail.</p></div>
+  <div class="page-head"><h1>Brand kits</h1><p>Client brand kits — sponsor slots, placements and banners that recolour every overlay and drive the sponsor rail.</p></div>
 
   <section class="section">
     <h3 class="section-title">Live client</h3>
@@ -7272,7 +7272,7 @@
     <div style="padding:16px 18px; overflow-y:auto; flex:1 1 auto; min-height:0;">
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
       <div class="field-row" style="margin-bottom:0;">
-        <label class="field-label" for="input-brand-name">Client / Brand name</label>
+        <label class="field-label" for="input-brand-name">Kit name <span style="font-weight:500; color:var(--muted);">(the client or event)</span></label>
         <input type="text" id="input-brand-name" class="input-text" placeholder="e.g. FROST ESPORTS">
       </div>
       <div class="field-row" style="margin-bottom:0;">
@@ -7373,7 +7373,7 @@
     <p style="font-size:11px; color:var(--muted); margin:0 0 10px;">
       The standalone banner overlay rotates through <strong>two sources combined</strong>: any sponsors you tagged
       <strong>Banner</strong> above, plus the images you add below (with optional text). Copy this brand's banner URL
-      from the <em>Saved Brand Kits</em> list to add it in OBS.
+      from the <em>Brand kits</em> list to add it in OBS.
     </p>
     <div style="display:flex; gap:8px; align-items:center; margin-bottom:10px;">
       <label style="font-weight:600; font-size:13px; color:#e0e0e0; white-space:nowrap;" for="input-brand-banner-header">Header label</label>
@@ -7436,7 +7436,7 @@
 
   <section class="section">
     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
-      <h3 class="section-title" style="margin:0;">Saved Brand Kits</h3>
+      <h3 class="section-title" style="margin:0;">Brand kits</h3>
       <div style="display:flex;gap:6px;">
         <button class="btn btn-ghost btn-sm" id="btn-export-brand-kit">Export Kit</button>
         <button class="btn btn-ghost btn-sm" id="btn-import-brand-kit">Import Kit</button>
