@@ -907,18 +907,18 @@
         <span class="field-label" style="display:block; margin-bottom:6px;">Footer logos (what airs)</span>
         <div id="caster-desk-sponsors" class="caster-desk-sponsors"></div>
         <p style="font-size:11px; color:var(--muted); margin-top:6px;">
-          Logos split left/right on desk scenes. Set per client in the <button type="button" class="btn btn-ghost btn-sm" id="btn-goto-brands" style="padding:2px 8px; font-size:11px; vertical-align:baseline;">Profiles tab</button> (tag sponsors as "desk"), or override here.
+          The sponsor row on the countdown bar, standings, matchup, line-up, map pick / ban and replay desk. Set per kit on the <button type="button" class="btn btn-ghost btn-sm" id="btn-goto-brands" style="padding:2px 8px; font-size:11px; vertical-align:baseline;">Brand page</button> (tag sponsors "Caster desk"), or add extras below.
         </p>
       </div>
       <div style="margin-bottom:12px;">
-        <span class="field-label" style="display:block; margin-bottom:6px;">Dashboard override <span id="desk-footer-ov-badge" class="rp-sc-lib-badge" style="display:none;">ACTIVE</span></span>
+        <span class="field-label" style="display:block; margin-bottom:6px;">Extra logos for this show <span id="desk-footer-ov-badge" class="rp-sc-lib-badge" style="display:none;">ON</span></span>
         <div id="desk-footer-override" class="caster-desk-sponsors"></div>
         <div style="display:flex; gap:6px; margin-top:8px;">
           <label for="input-desk-footer-logo" class="btn btn-ghost btn-sm" style="cursor:pointer; margin:0;">+ Add logo</label>
           <input type="file" id="input-desk-footer-logo" accept="image/*" style="display:none;">
-          <button class="btn btn-ghost btn-sm" id="btn-desk-footer-clear" type="button">Use brand logos</button>
+          <button class="btn btn-ghost btn-sm" id="btn-desk-footer-clear" type="button">Remove extras</button>
         </div>
-        <p style="font-size:11px; color:var(--muted); margin-top:6px;">Add logos to override this match's footer; clear to fall back to the active brand's desk sponsors.</p>
+        <p style="font-size:11px; color:var(--muted); margin-top:6px;">Added on top of the brand kit's sponsors for this show only (they don't replace them). Not saved in the kit.</p>
       </div>
       <button class="btn btn-primary" id="btn-apply-casters-footer" style="width:100%; padding:11px;">Apply desk footer</button>
     </div>

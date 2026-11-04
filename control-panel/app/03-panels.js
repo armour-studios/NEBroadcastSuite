@@ -138,7 +138,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document
 const PAGE_LABELS = {
   principal: 'Dashboard', events: 'Events', produccion: 'Production',
   director: 'Director', replays: 'Replays', scenes: 'Overlays',
-  equipos: 'Talent', facecams: 'Cameras', brands: 'Profiles',
+  equipos: 'Talent', facecams: 'Cameras', brands: 'Brand kits',
   media: 'Assets', integrations: 'Marketplace', stats: 'Analytics',
   ajustes: 'Settings', roles: 'Roles',
   graphics: 'Graphics', social: 'Social',

@@ -282,15 +282,21 @@ const CASTER_DESK_LAYOUTS = [
 
 function renderCasterDeskSponsors(data) {
   const override = (data.deskFooter && Array.isArray(data.deskFooter.logos)) ? data.deskFooter.logos.filter(Boolean) : [];
-  // "What airs" preview = override logos if any, else the active brand's desk sponsors.
+  // "What airs" = what the boards merge (countdown-bar / replay-desk): the title sponsor, then the
+  // extra logos added here, the kit's desk sponsors and the scoreboard sponsor. It used to show
+  // only the extras, so the preview and the screen disagreed.
   const wrap = el('caster-desk-sponsors');
   if (wrap) {
     wrap.innerHTML = '';
-    const effective = override.length
-      ? override.map(l => ({ logo: l, name: '' }))
-      : ((data.brand && (data.brand.deskSponsors || data.brand.sponsors)) || []).filter(s => s && s.logo);
+    const brand = data.brand || {};
+    const effective = [];
+    const push = (s, name) => { const u = typeof s === 'string' ? s : (s && s.logo); if (u && !effective.some((e) => e.logo === u)) effective.push({ logo: u, name: name || (s && s.name) || '' }); };
+    push(brand.spots && brand.spots.title, 'Title sponsor');
+    override.forEach((l) => push(l, 'Added here'));
+    ((brand.deskSponsors || brand.sponsors) || []).forEach((s) => push(s));
+    push((data.scoreboardAd || {}).logo, 'Scoreboard sponsor');
     if (!effective.length) {
-      wrap.innerHTML = '<span class="field-hint">No desk logos yet — tag sponsors as “desk” on the active brand, or add override logos below.</span>';
+      wrap.innerHTML = '<span class="field-hint">No logos yet — tag sponsors as “Caster desk” on the brand kit, or add logos below.</span>';
     } else {
       effective.forEach(s => {
         const img = document.createElement('img');
@@ -306,7 +312,7 @@ function renderCasterDeskSponsors(data) {
   if (ov) {
     ov.innerHTML = '';
     if (!override.length) {
-      ov.innerHTML = '<span class="field-hint" style="font-size:11px;">No override — using the active brand\'s desk sponsors.</span>';
+      ov.innerHTML = '<span class="field-hint" style="font-size:11px;">None added — the boards show the brand kit\'s sponsors.</span>';
     } else {
       override.forEach((logo, i) => {
         const cell = document.createElement('div'); cell.className = 'desk-ov-cell';
