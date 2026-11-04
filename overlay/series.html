@@ -20,8 +20,9 @@
   #wrap.show{opacity:1;}
   .card{background:rgba(13,11,20,.92);border:1px solid rgba(255,255,255,.08);border-radius:14px;
     box-shadow:0 16px 40px rgba(0,0,0,.5);overflow:hidden;min-width:680px;}
-  .division{font-size:13px;letter-spacing:.18em;text-transform:uppercase;text-align:center;color:#cbb9e6;
+  .division{font-size:13px;letter-spacing:.18em;text-transform:uppercase;text-align:center;color:var(--accent, #cbb9e6);
     padding:8px 0 6px;font-weight:700;}
+  .card{border-top:3px solid var(--accent, rgba(255,255,255,.08));}   /* the brand kit's colour when one is live */
   .division:empty{display:none;}
   .top{display:flex;align-items:stretch;}
   .team{display:flex;align-items:center;gap:14px;padding:14px 22px;flex:1;}
@@ -108,6 +109,7 @@ function _esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){retur
       // in so far (a Bo5 that's 3-0 should still read "of 5", not "of 3").
       const total = linkedToVeto ? (data.bestOf || maps.length || 0) : (maps.length || FORMAT_MAPS[m.format] || 0);
 
+      if (data.brand && data.brand.color) document.documentElement.style.setProperty('--accent', data.brand.color);
       $('division').textContent = m.division || '';
       SceneBase.fitPair($('name-a'), a.name || 'Team A', $('name-b'), b.name || 'Team B');
       setLogo($('logo-a'), a.logo); setLogo($('logo-b'), b.logo);

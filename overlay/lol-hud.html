@@ -76,7 +76,7 @@
   /* centre score cluster */
   .tb-center {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    background: var(--panel); padding: 0 14px; min-width: 230px; border-bottom: 3px solid var(--gold);
+    background: var(--panel); padding: 0 14px; min-width: 230px; border-bottom: 3px solid var(--accent, var(--gold));   /* the brand kit's colour when one is live */
   }
   .tb-scoreline { display: flex; align-items: center; gap: 16px; }
   .tb-kills { font-size: 44px; font-weight: 800; line-height: .9; min-width: 52px; text-align: center;
@@ -634,6 +634,7 @@ function applyHudMode(l){
 function applyBrand(d){
   const root=document.documentElement; root.dataset.theme=d.theme||'default';
   if (d.fontFamily) root.style.setProperty('--main-font', `'${d.fontFamily}', sans-serif`);
+  if (d.brand && d.brand.color) root.style.setProperty('--accent', d.brand.color);
   const bt=(d.teams&&d.teams.blue)||{}, ot=(d.teams&&d.teams.orange)||{};
   if (bt.color) root.style.setProperty('--blue', bt.color);
   if (ot.color) root.style.setProperty('--red', ot.color);
