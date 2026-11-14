@@ -956,6 +956,31 @@ function gfxShow(key) {
         || null;
   }
   const MP_CUSTOM = 'custom:';   // <option> value for a name with no pool match (kept, not dropped)
+  // True when a wheel turn over an open list would scroll past its end: a list with nothing to
+  // scroll, at its top going up, or at its bottom going down. The browser then hands the turn to
+  // the page, the page scroll closes the list, and the wheel looks like it closes the dropdown.
+  function mpWheelEscapes(scrollTop, clientHeight, scrollHeight, deltaY) {
+    if (!deltaY) return false;
+    return deltaY < 0 ? scrollTop <= 0 : scrollTop + clientHeight >= scrollHeight - 1;
+  }
+  // Keeps the wheel inside an open position:fixed list, so it scrolls the list and never the page.
+  function mpHoldWheel(dd) {
+    dd.addEventListener('wheel', (e) => {
+      if (mpWheelEscapes(dd.scrollTop, dd.clientHeight, dd.scrollHeight, e.deltaY)) e.preventDefault();
+    }, { passive: false });
+  }
+  // The map list for a row. With a mode picked: that mode's maps only (all maps if none match, e.g.
+  // a custom mode). With none: every map, grouped by mode in the game's own mode order (Overwatch:
+  // Control, Hybrid, Escort, Push, Flashpoint, Clash), then A-Z inside each mode.
+  function mpMapsForMode(pool, mode, modeOrder) {
+    const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const order = (modeOrder || []).map(fold);
+    const rank = (t) => { const i = order.indexOf(fold(t)); return i < 0 ? order.length : i; };
+    const sorted = pool.slice().sort((a, b) => rank(a.type) - rank(b.type) || fold(a.type).localeCompare(fold(b.type)) || fold(a.name).localeCompare(fold(b.name)));
+    const m = fold(mode);
+    const only = m ? sorted.filter((p) => fold(p.type) === m) : [];
+    return only.length ? only : sorted;
+  }
   // Type-to-search front for a row's map <select>. The native select stays in the row (hidden) as
   // the value store, so mpBuildMapsPayload and the change listeners are untouched — picking from
   // the list just sets sel.value and fires 'change'. List is alphabetical; the query matches the
@@ -987,6 +1012,8 @@ function gfxShow(key) {
     };
     btn.addEventListener('click', () => (dd.classList.contains('show') ? close() : open()));
     btn.addEventListener('blur', () => setTimeout(close, 120));
+    btn.addEventListener('keydown', (e) => { if (e.key === 'Escape' && dd.classList.contains('show')) { e.preventDefault(); close(); } });
+    mpHoldWheel(dd);
     dd.addEventListener('mousedown', (e) => {
       const it = e.target.closest('.team-dd-item'); if (!it) return;
       e.preventDefault();
@@ -1004,12 +1031,9 @@ function gfxShow(key) {
   // if none match, e.g. a custom mode); with none, the maps are grouped under their mode.
   function mpMapCombo(sel, pool, getMode) {
     const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-    const sorted = pool.slice().sort((a, b) => fold(a.type).localeCompare(fold(b.type)) || fold(a.name).localeCompare(fold(b.name)));
-    const forMode = () => {
-      const m = fold(getMode ? getMode() : '');
-      const only = m ? sorted.filter((p) => fold(p.type) === m) : [];
-      return only.length ? only : sorted;
-    };
+    const modeOrder = mpModeOptions();
+    const sorted = mpMapsForMode(pool, '', modeOrder);
+    const forMode = () => mpMapsForMode(pool, getMode ? getMode() : '', modeOrder);
     // Same base as vmAsset(), inlined — that const is declared further down the file (TDZ on early render).
     const img = (p) => (p && p.startsWith('/') && location.protocol === 'file:' ? 'http://127.0.0.1:3000' + p : p || '');
     const box = document.createElement('div'); box.className = 'team-typeahead mp-map-combo';
@@ -1061,6 +1085,7 @@ function gfxShow(key) {
       e.preventDefault(); choose(hits[Number(it.dataset.i)]);
     });
     inp.addEventListener('blur', () => setTimeout(close, 0));
+    mpHoldWheel(dd);
     // The list is position:fixed — drop it if the panel scrolls out from under it.
     // Close when the PAGE scrolls under this position:fixed list, not when the list itself is wheeled
     // (a capture-phase window listener sees both; the wheel used to close it on the first notch).

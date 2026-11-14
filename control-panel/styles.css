@@ -3941,6 +3941,7 @@ img[src$="games/rivals.png"] { filter: none !important; }
 .team-dd {
   display: none; position: fixed; z-index: 200;   /* fixed so .team-card's overflow:hidden can't clip it; JS anchors it to the input */
   max-height: 280px; overflow-y: auto;
+  overscroll-behavior: contain;   /* a wheel at the list's end must not scroll (and so close) the page under it */
   background: #14161d; border: 1px solid var(--cp-accent, var(--cp-accent)); border-radius: 8px;
   box-shadow: 0 14px 38px rgba(0,0,0,.55);
 }
