@@ -6,7 +6,7 @@
     { visible, title, subtitle, game, teamStart:'a'|'b', layout:'auto'|'strip'|'board', stripPos, turnSeconds,
       sequence:[{action:'ban'|'pick', by:'a'|'b'}],   // planned order — drives every slot count
       ops:[{name, action:'ban'|'pick', by:'a'|'b', image, role, player}],  // what's been locked in
-      turn:{team,action}, complete }
+      turn:{team,action}, turnAt, complete }   // turnAt: server stamp of the last ban / pick / Start / Reset (restarts the shot clock)
   Team a = blue side (left), team b = red side (right). Ban and pick slot counts are read from the
   sequence per side, never assumed — a format can give a team anywhere from 0 to 8 bans.
   Three looks share one visual language:
@@ -812,10 +812,11 @@
     function tickTimer(d) {
       const el = document.getElementById('d-timer'), fl0 = document.getElementById('d-tfill');
       const board = document.getElementById('d-board');
-      // Ban boards drop the shot clock: nobody enforces it for a couple of bans, and a red 0:00 on air reads as a fault.
+      // Ban boards (Overwatch / Marvel Rivals) run the shot clock too. They used to drop it outright,
+      // so the Shot clock setting did nothing there and the ban timer never showed. Off turns it off.
       const sc = document.getElementById('ds-clock');
       const total = turnLength(d);
-      if (!_timerGame || !d || !d.turn || d.complete || stage.classList.contains('ban-mode') || !total) {
+      if (!_timerGame || !d || !d.turn || d.complete || !total) {
         board.classList.add('no-clock'); if (sc) sc.classList.add('off'); return;
       }
       const left = Math.max(0, (_deadline - Date.now()) / 1000);
@@ -875,11 +876,14 @@
       // of showing an empty/stale board of heroes.
       const visible = d.visible !== false && Array.isArray(d.sequence) && d.sequence.length > 0;
       stage.classList.toggle('show', visible);
-      if (!visible) { _sig = ''; return; }
+      // Hidden: the next push starts a fresh clock instead of one that ran out off air.
+      if (!visible) { _sig = ''; _turnKey = ''; return; }
       if (d.game === 'league') loadLolArt();
 
-      // Timer: reset the countdown whenever the turn advances.
-      const turnKey = (d.ops ? d.ops.length : 0) + ':' + (d.turn ? d.turn.team + d.turn.action : 'none');
+      // Timer: reset the countdown whenever the turn advances. turnAt is the server's stamp for each
+      // ban / pick / undo / Start / Reset, so a Reset restarts the clock even with no ops either side.
+      // Not the acting team: Swap Sides flips it mid-turn, and that must not restart the clock.
+      const turnKey = (d.ops ? d.ops.length : 0) + ':' + (d.turn ? d.turn.action : 'none') + ':' + (d.turnAt || 0);
       _timerGame = !!(d.turn && !d.complete);
       if (turnKey !== _turnKey) { _turnKey = turnKey; _deadline = Date.now() + turnLength(d) * 1000; }
       // A live game feed (Dota 2 GSI) carries the real time left on the clock: follow it while fresh.

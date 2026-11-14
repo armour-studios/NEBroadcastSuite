@@ -10982,6 +10982,8 @@ async function fetchPageHtml(url) {
 // ── Champion/hero draft engine ───────────────────────────────────────────────
 // Same step model as the veto, but ops carry the typed champion name. The overlay
 // (draft.html) renders state.draft into a blue/red pick-ban board.
+// d.turnAt stamps each ban / pick / undo / Start / Reset: the overlay restarts its shot clock on a new
+// stamp (a Reset with no bans either side looked the same as before). Swap Sides does not stamp it.
 function rebuildDraftTurn() {
   const d = state.draft;
   if (!d || !Array.isArray(d.sequence)) return;
@@ -11094,6 +11096,7 @@ function draftStart({ game, teamStart, title, subtitle, owBanCount, standard }) 
   // A fresh Overwatch start wipes THIS map's stored bans (other maps keep theirs).
   if (g === 'overwatch') { clearOwMapBans(owMapIdx()); state.draft.mapIdx = owMapIdx(); }
   rebuildDraftTurn();
+  state.draft.turnAt = Date.now();
 }
 // The in-game HUD overlay (overlay/overwatch.html) shows hero bans from state.owMatch.bansByMap,
 // NOT from state.draft — a separate, older per-map ban tracker. Mirror every Overwatch draft ban
@@ -11129,6 +11132,7 @@ function draftAction(name) {
   const priorBans = d.ops.filter((o) => o.by === step.by && o.action === 'ban').length;
   d.ops.push({ name: champ, action: step.action, by: step.by, image: draftData.imageFor(d.game, champ, state.gameConfigs), role });
   rebuildDraftTurn();
+  d.turnAt = Date.now();
   if (PER_MAP_BAN_STORE[d.game] && step.action === 'ban') setOwBanSlot(step.by, priorBans, champ, role, d.game);
 }
 function draftUndo() {
@@ -11140,6 +11144,7 @@ function draftUndo() {
       setOwBanSlot(removed.by, priorBans, '', '', d.game);
     }
     rebuildDraftTurn();
+    d.turnAt = Date.now();
   }
 }
 function draftReset() {
@@ -11151,6 +11156,7 @@ function draftReset() {
     // Reset actually changes the board (it used to keep whatever the draft was started with).
     rebuildDraftSequence(d);
     rebuildDraftTurn();
+    d.turnAt = Date.now();
   }
 }
 
