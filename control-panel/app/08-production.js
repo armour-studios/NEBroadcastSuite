@@ -1669,13 +1669,14 @@ const SCENE_GAME_TAGS = {
   '/fgc/sf6/template.html': ['sf6'], '/fgc/ggstrive/template.html': ['ggstrive'], '/fgc/2xko/template.html': ['2xko'],
   '/snk/kof15.html': ['kof15'], '/snk/fatal-fury.html': ['fatal-fury'], '/snk/samsho.html': ['samsho'], '/snk/garou.html': ['garou'],
   '/fn-dropmap.html': ['fortnite'], '/fn-compare.html': ['fortnite'], '/fn-victory.html': ['fortnite'],
+  '/stock-battle.html': ['fgc'], '/mk-strip.html': ['mario-kart'],
 };
 const SCENE_FEATURE_TAGS = {
   '/fgc/default/template.html': ['fgc'], '/fgc/default-img/template.html': ['fgc'],
   '/mapscreen.html': ['vetoes'], '/draft.html': ['draft', 'heroes', 'agents'],
   // The BR boards read the lobby board (state.br), which only lobby games fill (BR_LOBBY_GAMES in
   // server.js). Apex scores through its own feed and has its own overlays, so they are not offered there.
-  '/br-leaderboard.html': ['lobby'], '/br-rail.html': ['lobby'], '/br-match.html': ['lobby'], '/mk-strip.html': ['lobby'],
+  '/br-leaderboard.html': ['lobby'], '/br-rail.html': ['lobby'], '/br-match.html': ['lobby'],
 };
 // Head-to-head only: one team against another. A free-for-all game (format 'ffa': 20 squads in a
 // lobby) has nothing to put in them.

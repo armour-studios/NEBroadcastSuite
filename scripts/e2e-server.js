@@ -416,6 +416,27 @@ app.whenReady().then(async () => {
   if (gameBeforeMk) send('set_active_game', { game: gameBeforeMk });
   await until(() => state.activeGame === gameBeforeMk);
 
+  console.log('\nTekken 3v3 custom stock FT10 (stock battle)');
+  {
+    const sbs = () => state.stockBattle || {};
+    const left = (k) => (sbs()[k].players || []).map((p) => p.left).join(',');
+    send('set_stock_battle', { total: 10, size: 3 });
+    send('set_stock_battle', { side: 'blue', players: [{ name: 'Point', alloc: 2 }, { name: 'Mid', alloc: 3 }, { name: 'Anchor', alloc: 5 }], active: 0 });
+    send('set_stock_battle', { side: 'orange', players: [{ name: 'O1', alloc: 4 }, { name: 'O2', alloc: 3 }, { name: 'O3', alloc: 3 }], active: 0 });
+    send('stock_battle_reset');
+    check('each team splits 10 stocks over 3 players', await until(() => left('blue') === '2,3,5' && left('orange') === '4,3,3'), left('blue') + ' / ' + left('orange'));
+    send('stock_battle_game', { loser: 'blue' });
+    send('stock_battle_game', { loser: 'blue' });
+    check('the player who loses their last stock rotates out; the next teammate goes in', await until(() => left('blue') === '0,3,5' && sbs().blue.active === 1), JSON.stringify(sbs().blue));
+    send('set_stock_battle', { side: 'blue', active: 2 });
+    check('the team can tag in a different teammate', await until(() => sbs().blue.active === 2));
+    send('stock_battle_undo');
+    check('Undo puts the last stock back', await until(() => left('blue') === '1,3,5'), left('blue'));
+    for (let i = 0; i < 10; i++) send('stock_battle_game', { loser: 'orange' });
+    check('first team to take all 10 of the other team stocks wins the set', await until(() => sbs().winner === 'blue' && left('orange') === '0,0,0'), JSON.stringify([sbs().winner, left('orange')]));
+    send('stock_battle_reset', { clearNames: true });
+  }
+
   console.log('\ncrew, cameras and the live league');
   send('add_crew_member', { name: 'E2E Caster', handle: 'e2ecaster' });
   send('save_caster_to_library', { name: 'E2E Caster', handle: 'e2ecaster' });

@@ -435,6 +435,7 @@ const OVERLAY_LAYOUTS = {
   // standalone lower-third fed by fgc-adapter.js from the same match/teams/casters state.
   'tekken8':   [
     { id: 'fgc-tekken8-blue', name: 'Tekken 8 Scoreboard (Blue)', path: '/fgc/tekken8-blue/template.html' },
+    { id: 'stock-battle',     name: 'Team stock battle bar (3v3 custom stock)', path: '/stock-battle.html' },
     { id: 'fgc-tekken8-red',  name: 'Tekken 8 Scoreboard (Red)',  path: '/fgc/tekken8-red/template.html' },
     { id: 'fgc-default',      name: 'Generic FGC Scoreboard',      path: '/fgc/default/template.html' }
   ],
@@ -1175,6 +1176,12 @@ let state = {
   // characters[] is the crew's per-player fighter (team mode), parallel to players[]; `character`
   // stays the singles fighter. Both are fighter NAMES — the overlays resolve them to slugs/art via
   // overlay/smash-fighters.js, so free text a producer typed still finds the right stock icon.
+  // Team custom-stock sets (Tekken 3v3 FT10): each team splits `total` stocks over its players.
+  stockBattle: {
+    visible: false, total: 10, minEach: 1, maxEach: 8, winner: '', history: [],
+    blue:   { players: [{ name: '', char: '', alloc: 0, left: 0 }, { name: '', char: '', alloc: 0, left: 0 }, { name: '', char: '', alloc: 0, left: 0 }], active: 0 },
+    orange: { players: [{ name: '', char: '', alloc: 0, left: 0 }, { name: '', char: '', alloc: 0, left: 0 }, { name: '', char: '', alloc: 0, left: 0 }], active: 0 }
+  },
   smash: {
     startStocks: 3,
     mode: 'singles',
@@ -4680,6 +4687,9 @@ function loadState() {
       if (saved.observedPlayer && typeof saved.observedPlayer === 'object'
           && (saved.observedPlayer.side === 'blue' || saved.observedPlayer.side === 'orange')) {
         state.observedPlayer = { side: saved.observedPlayer.side, playerId: String(saved.observedPlayer.playerId || '') };
+      }
+      if (saved.stockBattle && typeof saved.stockBattle === 'object' && saved.stockBattle.blue && saved.stockBattle.orange) {
+        state.stockBattle = { ...saved.stockBattle, history: [] };   // Undo history is per session
       }
       if (saved.smash && typeof saved.smash === 'object') {
         const clampS = (v, d) => Math.max(0, Math.min(9, Number.isFinite(+v) ? Math.round(+v) : d));
@@ -16860,6 +16870,7 @@ registerWsHandlers(require('./backend/ws/lol')({
   lolReplay, lolReplayApply, lolReplayWatch, lolBroadcast,
   get _lolPollTimer() { return _lolPollTimer; }, set _lolPollTimer(v) { _lolPollTimer = v; }
 }));
+registerWsHandlers(require('./backend/ws/stock-battle')({ broadcastFullState, saveAppState, state }));
 registerWsHandlers(require('./backend/ws/fgc')({
   BH_REGIONS, broadcastFullState, checkBrawlhallaGameOver, checkSmashGameOver,
   normalizeTokonLayout, refillBrawlhallaStocks, refreshBrawlhallaCard, refreshBrawlhallaCards,

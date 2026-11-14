@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Stock battle</title>
+<!--
+  Team custom-stock set (Tekken 3v3 FT10 and similar): one slim bar. Tekken 8's own HUD owns the
+  top (health bars, names, rounds, timer) and the bottom corners (Heat / Rage gauges), so the bar
+  sits bottom-centre between them.
+  Each team: its name, then one chip per player with that player's stocks as pips (the one IN is
+  lit, an eliminated player is greyed). Centre: stocks taken from the other team, out of the pool.
+  Reads state.stockBattle (backend/ws/stock-battle.js) and teams.blue / orange (names, colours).
+    ?pos=bottom (default) | top        ?y=24  distance from the edge in px
+-->
+<link rel="stylesheet" href="/fonts.css">
+<script src="/scene-base.js"></script>
+<style>
+  :root { --a: #2f8dff; --b: #f0444e; --accent: #f5c451; --main-font: 'Industry', 'Rajdhani', sans-serif; --y: 24px; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+  body { font-family: var(--main-font), sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  #bar { position: absolute; left: 50%; bottom: var(--y); transform: translate(-50%, 160%); opacity: 0;
+    display: flex; align-items: stretch; height: 56px;
+    background: linear-gradient(180deg, rgba(14,16,22,.95), rgba(7,8,12,.95));
+    border: 1px solid rgba(255,255,255,.10); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.5);
+    transition: transform .55s cubic-bezier(.16,.84,.24,1), opacity .4s; }
+  #bar.show { transform: translate(-50%, 0); opacity: 1; }
+  body.pos-top #bar { bottom: auto; top: var(--y); transform: translate(-50%, -160%); }
+  body.pos-top #bar.show { transform: translate(-50%, 0); }
+
+  .side { display: flex; align-items: center; gap: 8px; padding: 0 10px; }
+  .side.b { flex-direction: row-reverse; }
+  .tm { display: flex; align-items: center; gap: 8px; padding: 0 6px; }
+  .side.b .tm { flex-direction: row-reverse; }
+  .tm img { height: 30px; width: auto; max-width: 54px; object-fit: contain; }
+  .tm .nm { font-size: 17px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+  .side.a .tm { border-left: 4px solid var(--a); padding-left: 10px; }
+  .side.b .tm { border-right: 4px solid var(--b); padding-right: 10px; }
+
+  .pl { display: flex; flex-direction: column; justify-content: center; gap: 4px; height: 40px; padding: 0 9px; border-radius: 7px;
+    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); min-width: 92px; transition: opacity .3s, background .3s, border-color .3s; }
+  .pl .n { font-size: 13px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; line-height: 1; }
+  .pl .pips { display: flex; gap: 3px; }
+  .pl .pip { width: 10px; height: 6px; border-radius: 2px; background: rgba(255,255,255,.16); }
+  .side.a .pl .pip.on { background: var(--a); }
+  .side.b .pl .pip.on { background: var(--b); }
+  .side.b .pl { align-items: flex-end; }
+  .side.b .pl .pips { flex-direction: row-reverse; }
+  .side.a .pl.now { border-color: var(--a); background: rgba(255,255,255,.12); box-shadow: inset 0 -3px 0 var(--a); }
+  .side.b .pl.now { border-color: var(--b); background: rgba(255,255,255,.12); box-shadow: inset 0 -3px 0 var(--b); }
+  .pl.out { opacity: .32; }
+  .pl.out .n { text-decoration: line-through; }
+
+  .mid { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 18px; min-width: 150px;
+    border-left: 1px solid rgba(255,255,255,.10); border-right: 1px solid rgba(255,255,255,.10); }
+  .sc { display: flex; align-items: baseline; gap: 10px; font-size: 30px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  .sc .d { font-size: 18px; color: rgba(255,255,255,.4); }
+  .ft { font-size: 10px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); margin-top: 3px; white-space: nowrap; }
+  .win .ft { color: #4adf88; }
+</style>
+</head>
+<body>
+  <div id="bar">
+    <div class="side a"><div class="tm"><img id="logo-a" alt=""><span class="nm" id="nm-a">TEAM A</span></div><div class="pls" id="pls-a" style="display:flex;gap:6px;"></div></div>
+    <div class="mid" id="mid"><div class="sc"><span id="sc-a">0</span><span class="d">–</span><span id="sc-b">0</span></div><div class="ft" id="ft">FIRST TO 10</div></div>
+    <div class="side b"><div class="tm"><img id="logo-b" alt=""><span class="nm" id="nm-b">TEAM B</span></div><div class="pls" id="pls-b" style="display:flex;gap:6px;flex-direction:row-reverse;"></div></div>
+  </div>
+<script>
+(function () {
+  const Q = new URLSearchParams(location.search);
+  if (Q.get('pos') === 'top') document.body.classList.add('pos-top');
+  if (Q.get('y')) document.documentElement.style.setProperty('--y', (parseInt(Q.get('y'), 10) || 24) + 'px');
+  const el = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let _sig = '';
+
+  function chips(side) {
+    const players = (side && side.players) || [];
+    return players.map((p, i) => {
+      const alloc = Math.max(0, Number(p.alloc) || 0), left = Math.max(0, Number(p.left) || 0);
+      const pips = Array.from({ length: alloc }, (_, k) => `<span class="pip${k < left ? ' on' : ''}"></span>`).join('');
+      const cls = 'pl' + (left <= 0 && alloc > 0 ? ' out' : '') + (i === side.active && left > 0 ? ' now' : '');
+      return `<div class="${cls}"><span class="n">${esc(p.name || ('Player ' + (i + 1)))}</span><span class="pips">${pips}</span></div>`;
+    }).join('');
+  }
+  const leftOf = (side) => ((side && side.players) || []).reduce((t, p) => t + (Number(p.left) || 0), 0);
+
+  function render(data) {
+    data = data || {};
+    const s = data.stockBattle || {};
+    const A = SceneBase.teamSide(data, 'blue'), B = SceneBase.teamSide(data, 'orange');
+    const root = document.documentElement;
+    root.style.setProperty('--a', A.color || '#2f8dff');
+    root.style.setProperty('--b', B.color || '#f0444e');
+    root.style.setProperty('--accent', SceneBase.brandColor(data) || '#f5c451');
+    const total = Number(s.total) || 10;
+    const takenA = total - leftOf(s.orange), takenB = total - leftOf(s.blue);
+    const sig = JSON.stringify([s.blue, s.orange, s.winner, total, A.name, B.name, A.logo, B.logo, A.color, B.color, s.visible]);
+    if (sig !== _sig) {
+      _sig = sig;
+      el('pls-a').innerHTML = chips(s.blue);
+      el('pls-b').innerHTML = chips(s.orange);
+      el('sc-a').textContent = String(Math.max(0, takenA));
+      el('sc-b').textContent = String(Math.max(0, takenB));
+      const win = s.winner === 'blue' ? A.name : s.winner === 'orange' ? B.name : '';
+      el('mid').classList.toggle('win', !!win);
+      el('ft').textContent = win ? `${String(win).toUpperCase()} WIN` : `FIRST TO ${total}`;
+      [['a', A], ['b', B]].forEach(([k, t]) => {
+        const img = el('logo-' + k);
+        if (t.logo) { if (img.getAttribute('src') !== t.logo) img.src = t.logo; img.style.display = ''; } else img.style.display = 'none';
+      });
+      SceneBase.fitPair(el('nm-a'), String(A.name || 'Team A').toUpperCase(), el('nm-b'), String(B.name || 'Team B').toUpperCase());
+      SceneBase.fitGroup(document.querySelectorAll('.pl .n'));
+    }
+    el('bar').classList.toggle('show', !!s.visible);
+  }
+  SceneBase.connect((data) => { SceneBase.applySceneConfig('stock-battle', data); render(data); });
+})();
+</script>
+</body>
+</html>

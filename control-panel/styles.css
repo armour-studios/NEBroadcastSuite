@@ -9617,6 +9617,20 @@ body.perf-noanim *, body.perf-noanim *::before, body.perf-noanim *::after {
 .mlb-c-num { text-align: center; }
 /* race lobby (Mario Kart): no drop spots or eliminations, and no Fortnite-only overlays */
 #match-lobby.race .mlb-c-drop, #match-lobby.race .mlb-c-el { visibility: hidden; }
+.sbt-card { margin-top: 12px; }
+.sbt-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sbt-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0; font-size: 12px; }
+.sbt-opts label { display: flex; align-items: center; gap: 6px; }
+.sbt-num { width: 58px; text-align: center; }
+.sbt-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sbt-side { border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.sbt-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.sbt-sum { font-size: 11px; } .sbt-sum.bad { color: #f59e0b; } .sbt-sum.ok { color: #22c55e; }
+.sbt-row { display: grid; grid-template-columns: 22px 1fr 58px 44px; gap: 6px; align-items: center; padding: 2px 4px; border-radius: 6px; }
+.sbt-row.now { background: rgba(59,130,246,.15); } .sbt-row.out { opacity: .45; }
+.sbt-left { font-size: 12px; font-weight: 700; text-align: right; }
+.sbt-lost { margin-top: 4px; }
+.sbt-status { margin-top: 10px; font-weight: 700; font-size: 13px; }
 .mlb-tracks { display: none; margin: 8px 0 10px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; }
 #match-lobby.race .mlb-tracks { display: block; }
 .mlb-tracks summary { cursor: pointer; font-weight: 700; font-size: 13px; }

@@ -1118,6 +1118,26 @@
 
     </div>
 
+    <!-- ── Stock battle (fighting games): team custom-stock sets, Tekken 3v3 FT10 style.
+         control-panel/stock-battle.js; server backend/ws/stock-battle.js; overlay /stock-battle.html -->
+    <div id="stock-battle-card" class="card sbt-card" style="display:none;">
+      <div class="sbt-top">
+        <h3 class="card-title" style="margin:0;">Stock battle <span class="msp-hint">team custom-stock set: each team splits its stocks over its players, winner stays, first to take all the other team's stocks wins</span></h3>
+        <label class="qt-toggle" title="Show the stock bar (overlay /stock-battle.html)"><span>On air</span><span class="switch"><input type="checkbox" id="sbt-show"><span class="slider"></span></span></label>
+      </div>
+      <div class="sbt-opts">
+        <label>Stocks per team <input type="number" id="sbt-total" class="input-text sbt-num" min="1" max="50" value="10"></label>
+        <label>Max per player <input type="number" id="sbt-max" class="input-text sbt-num" min="1" max="50" value="8"></label>
+        <label>Players per team <select id="sbt-size" class="input-select"><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+        <button class="btn btn-ghost btn-sm" id="sbt-names" type="button" title="Fill the player names from the teams on this page">Names from teams</button>
+        <button class="btn btn-ghost btn-sm" id="sbt-undo" type="button">Undo</button>
+        <button class="btn btn-ghost btn-sm" id="sbt-reset" type="button">Restart set</button>
+      </div>
+      <div id="sbt-sides" class="sbt-sides"></div>
+      <div id="sbt-status" class="sbt-status"></div>
+      <p class="msp-hint" style="margin:6px 0 0;">Enter each team's secret split before the set (the radio = who starts / who is in). After each game press the losing team's button. A player out of stocks rotates out automatically; to tag in a different teammate, pick them with the radio. OBS source: http://localhost:3000/stock-battle.html</p>
+    </div>
+
     <!-- ── Match — Lobby (battle-royale games only) ──────────────────────────
          A BR broadcast has no two sides, so for the games in BR_LOBBY_GAMES the blue/orange
          cards above are hidden and this replaces them. Everything here writes RAW results to
@@ -12998,6 +13018,7 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
 <script src="spotlight.js"></script>
 <script src="leagues.js"></script>
 <script src="br-lobby.js"></script>
+<script src="stock-battle.js"></script>
 <script src="gameconfig.js"></script>
 <script src="promos.js"></script>
 <script src="games-hub.js"></script>
