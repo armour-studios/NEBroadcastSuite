@@ -22,6 +22,7 @@
   const setVal = (node, v) => { if (node && !isActive(node)) node.value = v; };
 
   let _rowSig = '';       // field-table signature (rebuild gate)
+  let _tracksWired = false;
   let _metaSig = '';      // mode/format <select> option signature
   let _leagueSig = '';
   let _cmpRows = [];      // comparison builder rows, local until Apply
@@ -362,6 +363,7 @@
   // plus a one-click build of the whole scene set through OBS WebSocket.
   const PACK = [
     ['gfx',     'Graphics layer',  '/gfx.html',                        'Carries every pushed graphic — add this one first'],
+    ['strip',   'Slim race strip', '/mk-strip.html',                   'Thin top-centre bar: event, race and track, top 5 (Mario Kart)'],
     ['board',   'Standings board', '/br-leaderboard.html?skin=fncs',   'Full-frame board (drop ?skin=fncs for the dark board)'],
     ['rail',    'Standings rail',  '/br-rail.html',                    'Narrow always-on rail'],
     ['match',   'Match result',    '/br-match.html',                   'Winner + placements for the last match'],
@@ -902,6 +904,24 @@
     // are race wins. Layout stays (the cells are only hidden) so the columns don't jump.
     const race = !!(metaOf(data).mode && metaOf(data).mode.race);
     panel.classList.toggle('race', race);
+    // track list (race lobbies): show what is saved, unless the producer is editing it
+    const tr = Array.isArray(brOf(data).tracks) ? brOf(data).tracks : [];
+    const tta = el('mlb-tracks-text');
+    if (tta && document.activeElement !== tta && !tta.dataset.dirty) {
+      let g = '';
+      tta.value = tr.map((t, i) => { const head = t.group && t.group !== g ? (g = t.group) + '\n' : ''; return head + (i + 1) + '. ' + t.name + (t.hard ? ' (Higher difficulty)' : ''); }).join('\n');
+    }
+    const tc = el('mlb-tracks-count'); if (tc) tc.textContent = tr.length ? '· ' + tr.length + ' tracks' : '';
+    if (!_tracksWired) {
+      _tracksWired = true;
+      el('mlb-tracks-text')?.addEventListener('input', function () { this.dataset.dirty = '1'; });
+      el('mlb-tracks-save')?.addEventListener('click', () => {
+        const t = el('mlb-tracks-text'); if (!t) return;
+        send('set_br', { tracksText: t.value });
+        delete t.dataset.dirty;
+        if (typeof showToast === 'function') showToast('Track list saved.', '#22c55e');
+      });
+    }
     const winsH = el('mlb-h-wins');
     if (winsH) { winsH.textContent = race ? 'WINS' : 'VRS'; winsH.title = race ? 'Race wins across the cup' : 'Victory Royales across the cup'; }
     if (race && _entryMode === 'elims') setEntryMode('grid');

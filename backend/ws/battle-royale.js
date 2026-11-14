@@ -35,6 +35,21 @@ const handlers = {
       if (p.format.matches != null) br.format.matches = Math.max(1, Math.min(40, parseInt(p.format.matches, 10) || 6));
       if (p.format.teamSize != null) br.format.teamSize = Math.max(1, Math.min(8, parseInt(p.format.teamSize, 10) || 4));
     }
+    // Track list: pasted lines. "Group 1" lines set the group for the tracks under them; a numbered
+    // line "4. Bowser's Castle (Higher difficulty)" becomes a track (the number and the note dropped,
+    // the note kept as `hard`). The list also sets how many races the cup runs.
+    if (typeof p.tracksText === 'string') {
+      const out = []; let group = '';
+      p.tracksText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).forEach((l) => {
+        if (/^(group|cup|round|set)\s*\S*$/i.test(l)) { group = l.slice(0, 30); return; }
+        let name = l.replace(/^\d+\s*[.)\-:]\s*/, '');
+        const hard = /\((higher|high|hard)[^)]*\)/i.test(name);
+        name = name.replace(/\s*\([^)]*\)\s*$/, '').trim().slice(0, 60);
+        if (name) out.push({ name, group, hard });
+      });
+      br.tracks = out.slice(0, 48);
+      if (br.tracks.length) br.format.matches = br.tracks.length;
+    }
     if (typeof p.scoringPreset === 'string') brApplyScoringPreset(p.scoringPreset);
     if (p.scoring && typeof p.scoring === 'object') {
       // Hand-edited table -> the preset no longer describes it. Say so, rather than showing

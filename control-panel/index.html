@@ -1171,6 +1171,12 @@
       <!-- ── Roster + entry mode ────────────────────────────────────────────
            Entry mode is the turnaround lever: between games a producer has minutes to enter
            25-50 rows, and typing a placement into every row is the slow way to do it. -->
+      <details class="mlb-tracks" id="mlb-tracks">
+        <summary>Track list <span class="msp-hint" id="mlb-tracks-count"></span></summary>
+        <p class="msp-hint" style="margin:6px 0;">Paste the organizer's list, one track per line. "Group 1" lines name the group for the tracks under them; "(Higher difficulty)" is noted. Race 1 is the first track. Sets how many races the cup runs.</p>
+        <textarea id="mlb-tracks-text" class="input-text" rows="8" style="width:100%; font-family:inherit;" placeholder="Group 1&#10;1. Toad's Factory&#10;2. DK Spaceport&#10;..."></textarea>
+        <button class="btn btn-secondary btn-sm" id="mlb-tracks-save" type="button" style="margin-top:6px;">Save track list</button>
+      </details>
       <div class="mlb-toolbar">
         <div class="seg mlb-entry-seg" id="mlb-entry-seg">
           <button type="button" class="seg-btn active" data-entry="grid" title="Full table — placement, elims, drop and points per entrant">Grid</button>

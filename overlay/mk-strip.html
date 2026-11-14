@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Mario Kart strip</title>
+<!--
+  Slim race strip for Mario Kart (and any race lobby). The game's own HUD owns the corners: item
+  box top-left, lap and race count top-right, position and the map along the bottom. This stays
+  in the one band the game leaves clear, a 48px strip top-centre, and never grows: the standings
+  show the top N as pills and the rest scroll through on a timer.
+
+  Reads the lobby board (state.br: standings, event, format) like br-leaderboard.html.
+    ?rows=5        pills shown at once (3..8, default 5)
+    ?pos=top       top (default) or bottom (the strip sits above the game's bottom HUD at 1080-96)
+    ?cycle=6       seconds each page of pills stays (0 = never page)
+    ?logo=0        hide the brand logo
+-->
+<link rel="stylesheet" href="/fonts.css">
+<script src="/scene-base.js"></script>
+<style>
+  :root { --accent: #ff6600; --accent-2: #8b5cf6; --main-font: 'Industry', 'Rajdhani', sans-serif; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+  body { font-family: var(--main-font), sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  #strip {
+    position: absolute; left: 50%; top: 14px; transform: translate(-50%, -140%);
+    display: flex; align-items: stretch; height: 48px; max-width: 1360px;
+    background: linear-gradient(180deg, rgba(14,16,22,.94), rgba(8,9,13,.94));
+    border: 1px solid rgba(255,255,255,.10); border-radius: 10px;
+    box-shadow: 0 8px 28px rgba(0,0,0,.45);
+    transition: transform .55s cubic-bezier(.16,.84,.24,1), opacity .4s;
+    opacity: 0;
+  }
+  #strip.show { transform: translate(-50%, 0); opacity: 1; }
+  body.pos-bottom #strip { top: auto; bottom: 96px; transform: translate(-50%, 140%); }
+  body.pos-bottom #strip.show { transform: translate(-50%, 0); }
+
+  .head { display: flex; align-items: center; gap: 10px; padding: 0 14px 0 12px; border-right: 1px solid rgba(255,255,255,.10);
+    border-left: 4px solid var(--accent); border-radius: 10px 0 0 10px; }
+  .head img { height: 30px; width: auto; max-width: 80px; object-fit: contain; }
+  .head img[src=""] , .head img:not([src]) { display: none; }
+  .ev { display: flex; flex-direction: column; justify-content: center; line-height: 1; min-width: 0; }
+  .ev .t { font-size: 14px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+  .ev .s { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+
+  .pills { display: flex; align-items: center; gap: 6px; padding: 0 10px; }
+  .pill { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px 0 6px; border-radius: 7px;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); white-space: nowrap;
+    animation: in .4s cubic-bezier(.16,.84,.24,1) both; }
+  .pill .rk { width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center; font-size: 13px; font-weight: 900;
+    background: rgba(255,255,255,.10); color: #fff; }
+  .pill.r1 .rk { background: #f5c451; color: #1a1300; }
+  .pill.r2 .rk { background: #d6dbe6; color: #10131a; }
+  .pill.r3 .rk { background: #d28b52; color: #1d0f05; }
+  .pill img { width: 20px; height: 20px; object-fit: contain; }
+  .pill .nm { font-size: 15px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+  .pill .pt { font-size: 15px; font-weight: 900; color: var(--accent); font-variant-numeric: tabular-nums; min-width: 26px; text-align: right; }
+  .pill .mv { font-size: 10px; font-weight: 800; width: 22px; text-align: center; }
+  .pill .mv.up { color: #4adf88; } .pill .mv.down { color: #f56565; } .pill .mv.flat { color: rgba(255,255,255,.35); }
+  .page { display: flex; align-items: center; padding: 0 10px 0 2px; font-size: 10px; font-weight: 800; letter-spacing: .14em; color: rgba(255,255,255,.45); }
+  .page:empty { display: none; }
+  @keyframes in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .pills:empty + .page::after { content: 'NO RESULTS YET'; }
+</style>
+</head>
+<body>
+  <div id="strip">
+    <div class="head">
+      <img id="logo" alt="">
+      <div class="ev"><div class="t" id="ev-title">MARIO KART</div><div class="s" id="ev-sub">PRE-RACE</div></div>
+    </div>
+    <div class="pills" id="pills"></div>
+    <div class="page" id="page"></div>
+  </div>
+<script>
+(function () {
+  const Q = new URLSearchParams(location.search);
+  const ROWS = Math.max(3, Math.min(8, parseInt(Q.get('rows'), 10) || 5));
+  const CYCLE = Q.get('cycle') == null ? 6 : Math.max(0, Number(Q.get('cycle')) || 0);
+  const SHOW_LOGO = Q.get('logo') !== '0';
+  if (Q.get('pos') === 'bottom') document.body.classList.add('pos-bottom');
+  const el = (id) => document.getElementById(id);
+
+  let _rows = [], _page = 0, _timer = null, _sig = '', _data = {};
+  const pages = () => Math.max(1, Math.ceil(_rows.length / ROWS));
+
+  function logoFor(name) {
+    const want = (name || '').trim().toLowerCase();
+    const hit = (_data.savedTeams || []).find((t) => (t.name || '').trim().toLowerCase() === want);
+    return (hit && hit.logo) || '';
+  }
+
+  function paint() {
+    const host = el('pills');
+    host.innerHTML = '';
+    const slice = _rows.slice(_page * ROWS, _page * ROWS + ROWS);
+    slice.forEach((t, i) => {
+      const p = document.createElement('div');
+      p.className = 'pill' + (t.rank <= 3 ? ' r' + t.rank : '');
+      p.style.animationDelay = (i * 0.04) + 's';
+      const mv = t.move > 0 ? 'up' : t.move < 0 ? 'down' : 'flat';
+      const mvTxt = t.move > 0 ? '▲' + t.move : t.move < 0 ? '▼' + Math.abs(t.move) : '–';
+      const logo = logoFor(t.name);
+      p.innerHTML = `<span class="rk">${t.rank}</span>${logo ? `<img src="${logo}" alt="" onerror="this.remove()">` : ''}`
+        + `<span class="nm">${String(t.name || '').replace(/</g, '&lt;')}</span><span class="pt">${t.pts}</span><span class="mv ${mv}">${mvTxt}</span>`;
+      host.appendChild(p);
+    });
+    // every name on the strip at one size: a long one shrinks before it ellipsizes
+    SceneBase.fitGroup(host.querySelectorAll('.nm'));
+    el('page').textContent = pages() > 1 ? `${_page + 1}/${pages()}` : '';
+  }
+  function schedule() {
+    clearInterval(_timer); _timer = null;
+    if (CYCLE > 0 && pages() > 1) _timer = setInterval(() => { _page = (_page + 1) % pages(); paint(); }, CYCLE * 1000);
+  }
+
+  function render(data) {
+    _data = data || {};
+    const br = _data.br || {};
+    document.documentElement.style.setProperty('--accent', SceneBase.brandColor(_data) || '#ff6600');
+    document.documentElement.style.setProperty('--accent-2', SceneBase.brandAccent(_data) || '#8b5cf6');
+    const rows = Array.isArray(br.standings) ? br.standings : [];
+    const played = rows.reduce((m, t) => Math.max(m, ...Object.keys(t.matches || {}).map(Number), 0), 0);
+    const total = (br.format && br.format.matches) || 0;
+    const race = !!(_data.brMeta && _data.brMeta.mode && _data.brMeta.mode.race);
+    const unit = race ? 'RACE' : 'MATCH';
+    const title = (br.event && br.event.title) || _data.eventName || (race ? 'GRAND PRIX' : 'STANDINGS');
+    // the race being played (the lobby's current match) and its track from the organizer's list
+    const cur = Math.max(1, (br.live && br.live.match) || (played + 1) || 1);
+    const tracks = Array.isArray(br.tracks) ? br.tracks : [];
+    const trk = tracks[cur - 1];
+    const sub = trk ? `${unit} ${cur}${total ? '/' + total : ''} · ${trk.name}${trk.hard ? ' ★' : ''}`
+      : (played ? `${unit} ${played}${total ? ' OF ' + total : ''}` : (race ? 'PRE-RACE' : 'PRE-MATCH'));
+    const brandLogo = SHOW_LOGO ? (SceneBase.brandLogo(_data) || _data.eventLogo || '') : '';
+
+    const sig = JSON.stringify({ r: rows.map((t) => [t.rank, t.name, t.pts, t.move]), title, sub, brandLogo: brandLogo.slice(0, 40) });
+    if (sig === _sig) return;
+    _sig = sig;
+    _rows = rows;
+    if (_page >= pages()) _page = 0;
+
+    const lg = el('logo');
+    if (brandLogo) { if (lg.getAttribute('src') !== brandLogo) lg.src = brandLogo; lg.style.display = ''; } else { lg.style.display = 'none'; lg.removeAttribute('src'); }
+    SceneBase.fitText(el('ev-title'), String(title).toUpperCase());
+    el('ev-sub').textContent = sub;
+    paint();
+    schedule();
+    el('strip').classList.add('show');   // always on: it is the race's own bar (hide it with the OBS source)
+  }
+
+  SceneBase.connect((data) => { SceneBase.applySceneConfig('mk-strip', data); render(data); });
+})();
+</script>
+</body>
+</html>

@@ -392,6 +392,7 @@ const OVERLAY_LAYOUTS = {
   // manual grid (see state.br) — the br-* scenes render whatever the scoring engine derived.
   // the race lobby boards (BR overlays in race mode: races / racers, no eliminations)
   'mario-kart': [
+    { id: 'mk-strip',       name: 'Slim race strip (top-centre, clear of the game HUD)', path: '/mk-strip.html' },
     { id: 'br-leaderboard', name: 'Grand Prix Standings', path: '/br-leaderboard.html' },
     { id: 'br-rail',        name: 'Standings Rail',       path: '/br-rail.html' },
     { id: 'br-match',       name: 'Race Result',          path: '/br-match.html' }
@@ -502,7 +503,7 @@ const GAMES = {
   // Mario Kart: a race lobby scored by finishing place over a Grand Prix / set of races. No live data
   // (Nintendo has no API): it runs on the battle-royale lobby board (BR_LOBBY_GAMES), results typed
   // in or fed from a Sheet. No eliminations, so its points tables have killPoints 0.
-  'mario-kart':    { id: 'mario-kart',    name: 'Mario Kart',    overlay: '/br-leaderboard.html', format: 'ffa', teamLabels: { a: 'Team A', b: 'Team B' }, rosterSize: 1, logo: 'games/mariokart.svg', features: ['battle-royale', 'racing'], themes: [], statLabel: 'Points', statAbbr: 'PTS' },
+  'mario-kart':    { id: 'mario-kart',    name: 'Mario Kart',    overlay: '/mk-strip.html', format: 'ffa', teamLabels: { a: 'Team A', b: 'Team B' }, rosterSize: 1, logo: 'games/mariokart.svg', features: ['battle-royale', 'racing'], themes: [], statLabel: 'Points', statAbbr: 'PTS' },
   'fortnite':      { id: 'fortnite',      name: 'Fortnite',      overlay: '/br-leaderboard.html', format: 'ffa',   teamLabels: { a: 'Team A', b: 'Team B' },         rosterSize: 4, logo: 'games/fortnite.png',      features: ['battle-royale'],        themes: [] },
   // Minecraft Bedwars — multi-team lobby game run as a points series (no live data source; scored
   // manually or fed from a Sheet). rosterSize 4 = the common competitive 4s format; change here if
@@ -1135,6 +1136,7 @@ let state = {
     //   focus      entrant id the observer is spectating (drives the focus rail / director hints)
     //   teamsAlive producer-tracked, because no Fortnite feed reports it to us
     live: { match: 1, focus: '', teamsAlive: 0, playersAlive: 0, running: false, startedAt: 0 },
+    tracks: [],                       // race lobbies: [{ name, group, hard }] one per race, in race order
     // Drop map (fn-dropmap.html). mapUrl is a URL/relative path — NEVER a data URL, or it would
     // ride every live broadcast (see BROADCAST_TIERS: br is 'live').
     dropmap: { visible: false, title: '', mapUrl: '', showPlayers: true, showLogos: false },
@@ -5228,6 +5230,7 @@ function loadState() {
         const b = saved.br;
         state.br.enabled = !!b.enabled;
         if (typeof b.game === 'string' && GAMES[b.game]) state.br.game = b.game;
+        if (Array.isArray(b.tracks)) state.br.tracks = b.tracks.filter((t) => t && typeof t.name === 'string').slice(0, 48);
         if (b.event && typeof b.event === 'object') state.br.event = { ...state.br.event, ...b.event };
         if (b.format && typeof b.format === 'object') state.br.format = { ...state.br.format, ...b.format };
         if (typeof b.scoringPreset === 'string') brApplyScoringPreset(b.scoringPreset);
@@ -5327,7 +5330,7 @@ function buildSaveSnapshot() {
     lolObjectiveRules: (state.lol && state.lol.objectiveRules) || null,
     lolOcr: { enabled: !!(state.lol && state.lol.ocr && state.lol.ocr.enabled), displayId: (state.lol && state.lol.ocr && state.lol.ocr.displayId) || '', regions: (state.lol && state.lol.ocr && state.lol.ocr.regions) || undefined },
     br: {
-      enabled: state.br.enabled, game: state.br.game, event: state.br.event, format: state.br.format,
+      enabled: state.br.enabled, game: state.br.game, event: state.br.event, format: state.br.format, tracks: state.br.tracks || [],
       scoringPreset: state.br.scoringPreset, scoring: state.br.scoring,
       results: state.br.results, playerResults: state.br.playerResults, source: state.br.source,
       // Lobby: mode/format/field are event setup and must survive a restart mid-show. The

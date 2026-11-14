@@ -1675,7 +1675,7 @@ const SCENE_FEATURE_TAGS = {
   '/mapscreen.html': ['vetoes'], '/draft.html': ['draft', 'heroes', 'agents'],
   // The BR boards read the lobby board (state.br), which only lobby games fill (BR_LOBBY_GAMES in
   // server.js). Apex scores through its own feed and has its own overlays, so they are not offered there.
-  '/br-leaderboard.html': ['lobby'], '/br-rail.html': ['lobby'], '/br-match.html': ['lobby'],
+  '/br-leaderboard.html': ['lobby'], '/br-rail.html': ['lobby'], '/br-match.html': ['lobby'], '/mk-strip.html': ['lobby'],
 };
 // Head-to-head only: one team against another. A free-for-all game (format 'ffa': 20 squads in a
 // lobby) has nothing to put in them.
