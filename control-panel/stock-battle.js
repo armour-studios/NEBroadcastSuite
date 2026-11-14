@@ -80,10 +80,15 @@
       _sig = sig;
       host.innerHTML = sideHtml('blue', s.blue || {}, total, maxEach, tn('blue', 'Team A')) + sideHtml('orange', s.orange || {}, total, maxEach, tn('orange', 'Team B'));
     }
-    const left = (k) => ((s[k] && s[k].players) || []).reduce((t, p) => t + (Number(p.left) || 0), 0);
+    const sumOf = (k, f) => ((s[k] && s[k].players) || []).reduce((t, p) => t + (Number(p[f]) || 0), 0);
+    // stocks taken FROM a team = what it allocated minus what it has left (not the pool size, so an
+    // empty split reads 0, not 10)
+    const takenFrom = (k) => Math.max(0, sumOf(k, 'alloc') - sumOf(k, 'left'));
     const st = el('sbt-status');
-    if (st) st.textContent = s.winner ? `${tn(s.winner, s.winner)} win the set ${total - left(s.winner === 'blue' ? 'orange' : 'blue')}–${total - left(s.winner)}`
-      : `Stocks taken: ${tn('blue', 'Team A')} ${total - left('orange')} · ${tn('orange', 'Team B')} ${total - left('blue')} (first to ${total})`;
+    const ready = sumOf('blue', 'alloc') > 0 && sumOf('orange', 'alloc') > 0;
+    if (st) st.textContent = s.winner ? `${tn(s.winner, s.winner)} win the set ${takenFrom(s.winner === 'blue' ? 'orange' : 'blue')}–${takenFrom(s.winner)}`
+      : !ready ? `Enter each team's split of ${total} stocks to start the set`
+      : `Stocks taken: ${tn('blue', 'Team A')} ${takenFrom('orange')} · ${tn('orange', 'Team B')} ${takenFrom('blue')} (first to ${total})`;
   }
   window.stockBattleApply = stockBattleApply;
 })();

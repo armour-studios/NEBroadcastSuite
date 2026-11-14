@@ -82,7 +82,9 @@
       return `<div class="${cls}"><span class="n">${esc(p.name || ('Player ' + (i + 1)))}</span><span class="pips">${pips}</span></div>`;
     }).join('');
   }
-  const leftOf = (side) => ((side && side.players) || []).reduce((t, p) => t + (Number(p.left) || 0), 0);
+  const sumOf = (side, f) => ((side && side.players) || []).reduce((t, p) => t + (Number(p[f]) || 0), 0);
+  // stocks taken FROM a side = its allocation minus what it has left (an empty split reads 0)
+  const takenFrom = (side) => Math.max(0, sumOf(side, 'alloc') - sumOf(side, 'left'));
 
   function render(data) {
     data = data || {};
@@ -93,7 +95,7 @@
     root.style.setProperty('--b', B.color || '#f0444e');
     root.style.setProperty('--accent', SceneBase.brandColor(data) || '#f5c451');
     const total = Number(s.total) || 10;
-    const takenA = total - leftOf(s.orange), takenB = total - leftOf(s.blue);
+    const takenA = takenFrom(s.orange), takenB = takenFrom(s.blue);
     const sig = JSON.stringify([s.blue, s.orange, s.winner, total, A.name, B.name, A.logo, B.logo, A.color, B.color, s.visible]);
     if (sig !== _sig) {
       _sig = sig;
