@@ -374,10 +374,7 @@
     }
 
     // Overwatch hero art — same slug/URL rule overlay/overwatch.html uses for the in-game HUD.
-    function heroSlug(n) {
-      return (n || '').toLowerCase().replace(/ö/g, 'o').replace(/ú/g, 'u').replace(/[.']/g, '')
-        .replace(/:\s*/g, '-').replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
-    }
+    function heroSlug(n) { return SceneBase.owHeroSlug(n); }
     function heroImgUrl(n) { const s = heroSlug(n); return s ? `/assets/overwatch/heroes/${s}.png` : ''; }
     function banNamesFrom(entrySide) {
       if (Array.isArray(entrySide)) return entrySide.map((x) => x && x.hero).filter(Boolean);

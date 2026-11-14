@@ -28,6 +28,15 @@
   const HTTP_BASE = /^https?:$/.test(location.protocol) ? location.origin : 'http://127.0.0.1:3000';
   const FALLBACK_ACCENT = '#055fdb';
   const FALLBACK_ACCENT2 = '#e97139';
+  // Every Overwatch portrait in assets/overwatch/heroes (test/ow-heroes.test.js keeps the two equal).
+  const OW_HERO_IDS = ['ana', 'anran', 'ashe', 'baptiste', 'bastion', 'brigitte', 'cassidy', 'dmon', 'doctrine',
+    'domina', 'doomfist', 'dva', 'echo', 'emre', 'freja', 'genji', 'hanzo', 'hazard', 'illari', 'jetpack-cat',
+    'junker-queen', 'junkrat', 'juno', 'kiriko', 'lifeweaver', 'lucio', 'mauga', 'mei', 'mercy', 'mizuki', 'moira',
+    'orisa', 'pharah', 'ramattra', 'reaper', 'reinhardt', 'roadhog', 'shion', 'sierra', 'sigma', 'sojourn',
+    'soldier-76', 'sombra', 'symmetra', 'torbjorn', 'tracer', 'vendetta', 'venture', 'widowmaker', 'winston',
+    'wrecking-ball', 'wuyang', 'zarya', 'zenyatta'];
+  const OW_HERO_BY_KEY = {};
+  OW_HERO_IDS.forEach((id) => { OW_HERO_BY_KEY[id.replace(/-/g, '')] = id; });
 
   function qp(name) {
     return new URLSearchParams(global.location.search).get(name);
@@ -539,6 +548,17 @@
       const key = String(name || '').trim().toLowerCase();
       if (!key || !cfg || !Array.isArray(cfg.characters)) return null;
       return cfg.characters.find((c) => c && String(c.name || '').toLowerCase() === key) || null;
+    },
+    /* Overwatch hero name → portrait id (assets/overwatch/heroes/<id>.png), '' for no name. Names
+       arrive as the display name ("D.Va", "Lúcio", "Soldier: 76") or as Overwolf's run-together
+       caps ("SOLDIER76", "JUNKERQUEEN"), so both are matched on letters and digits alone. A name
+       not in OW_HERO_IDS still gets the display-name slug, so a new hero only needs its portrait. */
+    owHeroSlug(name) {
+      const s = String(name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+      if (!s) return '';
+      const known = OW_HERO_BY_KEY[s.replace(/[^a-z0-9]/g, '')];
+      if (known) return known;
+      return s.replace(/[.']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     },
 
     soloIdentity(data, side, team) {

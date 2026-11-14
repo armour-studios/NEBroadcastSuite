@@ -68,7 +68,10 @@
     background: linear-gradient(90deg, rgba(8,10,16,.94), rgba(14,17,26,.88));
     border: 1px solid rgba(255,255,255,.1); border-left: 3px solid var(--tc, var(--col-a)); }
   .ps.b .pr { border-left: none; border-right: 3px solid var(--tc, var(--col-b)); }
-  .pr img.hero { width: 40px; height: 44px; object-fit: cover; background: #10131a; }
+  .pr .hero-box { position: relative; width: 40px; height: 44px; display: grid; place-items: center; overflow: hidden;
+    background: #10131a; color: rgba(255,255,255,.55); font-weight: 800; font-size: 18px; }
+  .pr .hero-box.dead { color: rgba(255,255,255,.25); }
+  .pr img.hero { position: absolute; inset: 0; width: 40px; height: 44px; object-fit: cover; background: #10131a; }
   .pr img.hero.dead { filter: grayscale(1) brightness(.5); }
   .pr .nm { font-weight: 700; font-size: 17px; text-transform: uppercase; white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis; padding-left: 8px; }
@@ -96,7 +99,8 @@
 <script>
 (function () {
   var el = function (id) { return document.getElementById(id); };
-  function heroSlug(n) { return String(n || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+  // Shared with overwatch.html / mapscreen.html: "D.Va" -> dva, "Lúcio" -> lucio, "SOLDIER76" -> soldier-76.
+  function heroSlug(n) { return SceneBase.owHeroSlug(n); }
   var owData = null;   // latest state — resolves heroes added via Custom content
   function heroImg(n) {
     var c = SceneBase.customCharacter(owData, 'overwatch', n);
@@ -106,9 +110,8 @@
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function short(n) { return Math.round(Number(n) || 0).toLocaleString(); }
 
-  // Same slug rule as overwatch.html (keeps "D.Va" -> dva, "Soldier: 76" -> soldier-76, "Lúcio" -> lucio).
   function banImg(n) {
-    var s = String(n || '').toLowerCase().replace(/ö/g, 'o').replace(/ú/g, 'u').replace(/[.']/g, '').replace(/:\s*/g, '-').replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+    var s = heroSlug(n);
     return s ? '/assets/overwatch/heroes/' + s + '.png' : '';
   }
   // Bans for the CURRENT map: the live draft when it is the Overwatch one, else the per-map tracker.
@@ -195,7 +198,9 @@
         var url = heroImg(p.hero_name);
         var dead = p.is_alive === false ? ' dead' : '';
         return '<div class="pr" style="--tc:' + col + ';animation-delay:' + (players.indexOf(p) * 0.07) + 's">'
-          + (url ? '<img class="hero' + dead + '" src="' + url + '" onerror="this.remove()">' : '<span></span>')
+          // The tile keeps its grid cell and shows the hero's initial when there is no portrait.
+          + '<span class="hero-box' + dead + '" title="' + esc(p.hero_name || '') + '">' + esc(String(p.hero_name || '').charAt(0).toUpperCase())
+          + (url ? '<img class="hero' + dead + '" src="' + url + '" alt="" onerror="this.remove()">' : '') + '</span>'
           + '<span class="nm">' + esc(String(p.player_name || '').split('#')[0]) + '</span>'
           + '<span class="kda">' + (p.kills || 0) + ' / ' + (p.deaths || 0) + ' / ' + (p.assists || 0) + '</span>'
           + '<span class="stat dmg"><b>' + short(p.damage) + '</b><span>DMG</span></span>'

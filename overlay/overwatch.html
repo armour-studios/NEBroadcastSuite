@@ -332,9 +332,8 @@ let owData = null;
 const customHero = (n) => SceneBase.customCharacter(owData, 'overwatch', n);
 const roleIconHtml = (role) => { const src = role && SceneBase.roleIcon('overwatch', role, owData); return src ? '<img src="' + src + '" width="16" height="16" alt="">' : ''; };
 
-function heroSlug(n){
-  return(n||'').toLowerCase().replace(/ö/g,'o').replace(/ú/g,'u').replace(/[.']/g,'').replace(/:\s*/g,'-').replace(/\s+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
-}
+// "D.Va" -> dva, "Lúcio" -> lucio, Overwolf's "SOLDIER76" -> soldier-76 (SceneBase.owHeroSlug).
+function heroSlug(n){ return SceneBase.owHeroSlug(n); }
 function heroRole(n){ const c=customHero(n); return (c&&c.role&&c.role.toLowerCase())||HERO_ROLES[heroSlug(n)]||null; }
 function heroImgUrl(n){ const c=customHero(n); if(c&&c.image) return c.image; const s=heroSlug(n); return s?`/assets/overwatch/heroes/${s}.png`:''; }
 function owShowIcon(id){ const e=document.getElementById(id); if(e) e.style.opacity='.55'; }
