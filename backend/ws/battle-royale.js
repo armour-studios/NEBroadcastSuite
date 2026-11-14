@@ -41,8 +41,8 @@ const handlers = {
     if (typeof p.tracksText === 'string') {
       const out = []; let group = '';
       p.tracksText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).forEach((l) => {
-        if (/^(group|cup|round|set)\s*\S*$/i.test(l)) { group = l.slice(0, 30); return; }
-        let name = l.replace(/^\d+\s*[.)\-:]\s*/, '');
+        if (/^(group|cup|round|set)\b[^.]{0,28}$/i.test(l)) { group = l.replace(/[:\s]+$/, '').slice(0, 30); return; }
+        let name = l.replace(/^[-*•\s]+/, '').replace(/^\d+\s*[.)\-:]\s*/, '');
         const hard = /\((higher|high|hard)[^)]*\)/i.test(name);
         name = name.replace(/\s*\([^)]*\)\s*$/, '').trim().slice(0, 60);
         if (name) out.push({ name, group, hard });
