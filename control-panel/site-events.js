@@ -301,7 +301,14 @@
   function classify(raw) {
     var t = String(raw || '').trim();
     if (!t) return null;
-    if (/^[0-9a-f-]{36}$/i.test(t) && CM_ID.test(t)) return { src: 'challengermode', id: t.toLowerCase(), url: t };
+    // A bare id is a FACEIT championship or a Challengermode tournament (both are UUIDs). The
+    // provider picked in the dropdown decides; with none picked, the one that is connected does,
+    // and Challengermode stays the default. A FACEIT id with FACEIT picked used to go to Challengermode.
+    if (/^[0-9a-f-]{36}$/i.test(t) && CM_ID.test(t)) {
+      var s0 = cur();
+      var fc = view.src === 'faceit' || (view.src !== 'challengermode' && PROV.faceit.has(s0) && !PROV.challengermode.has(s0));
+      return fc ? { src: 'faceit', url: t.toLowerCase() } : { src: 'challengermode', id: t.toLowerCase(), url: t };
+    }
     var found = findUrl(t);
     if (!found) return null;
     // Typed words that merely contain a dot ("team.liquid") are a search, not a link: a link needs a path.

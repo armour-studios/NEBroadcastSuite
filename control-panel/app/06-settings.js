@@ -1965,13 +1965,22 @@ function faceitQueueRowHtml(m, btnClass) {
     <button class="btn btn-ghost btn-xs ${btnClass}" style="flex-shrink:0;" title="Set as current match">Set Live</button>`;
 }
 
+// An empty queue before the start is normal, not a fault: FACEIT creates a championship's matches
+// when it seeds the bracket, often only minutes before the first round (GitHub #7).
+function faceitEmptyQueueText() {
+  const ev = (currentState.faceit && currentState.faceit.selectedEvent) || {};
+  if (ev.type === 'hub') return 'No open matches in this hub right now.';
+  if (/finish|cancel/i.test(ev.status || '')) return 'No open matches: this championship is over.';
+  return 'No matches scheduled yet. They fill in once FACEIT seeds the bracket; the app keeps checking.';
+}
+
 function renderFaceitQueueInSettings(queue) {
   const list  = el('faceit-queue-list');
   const empty = el('faceit-queue-empty');
   if (!list) return;
   // The server already drops finished/cancelled matches — the queue IS the open list.
   const open = queue || [];
-  if (empty) empty.style.display = open.length ? 'none' : '';
+  if (empty) { empty.style.display = open.length ? 'none' : ''; empty.textContent = faceitEmptyQueueText(); }
   list.innerHTML = '';
   open.forEach((m) => {
     const row = document.createElement('div');
@@ -2057,7 +2066,7 @@ function renderDashFaceitQueue(queue, fetchedAt) {
   if (!container) return;
   const open = queue || [];
   if (!open.length) {
-    container.innerHTML = '<div style="font-size:12px; color:var(--muted); padding:4px 0;">No open matches.</div>';
+    container.innerHTML = `<div style="font-size:12px; color:var(--muted); padding:4px 0;">${escapeHtml(faceitEmptyQueueText())}</div>`;
   } else {
     container.innerHTML = '';
     open.slice(0, 6).forEach((m) => {

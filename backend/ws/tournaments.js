@@ -738,15 +738,23 @@ const handlers = {
     // Accept a pasted browser URL as well as a bare UUID — the producer has the URL, not the id.
     if (typeof p.competitionId === 'string') {
       const parsed = faceit.parseFaceitCompetition(p.competitionId);
-      if (parsed) {
+      const panelType = (p.competitionType === 'hub' || p.competitionType === 'championship') ? p.competitionType : '';
+      if (parsed && (parsed.type === 'championship' || parsed.type === 'hub')) {
         state.faceit.competitionId = parsed.id;
-        // An explicit type from the panel wins; otherwise let the pasted URL decide.
-        state.faceit.competitionType = (p.competitionType === 'hub' || p.competitionType === 'championship')
-          ? p.competitionType : parsed.type;
-      } else {
-        state.faceit.competitionId = p.competitionId.trim();
-        if (p.competitionType === 'hub' || p.competitionType === 'championship') state.faceit.competitionType = p.competitionType;
+        // The link's own kind wins over the dropdown. The dropdown always says something (it
+        // defaults to Championship), so a pasted hub link used to be polled as a championship and
+        // FACEIT answered "Not found" every 30 seconds. Only a bare ID takes the dropdown's word.
+        state.faceit.competitionType = parsed.bare ? (panelType || state.faceit.competitionType) : parsed.type;
+      } else if (parsed && parsed.type === 'organizer') {
+        // An organizer page is not a competition to poll: remember the organizer (the Event page
+        // lists its championships) and leave the saved competition alone.
+        state.faceit.organizerId = parsed.id;
+      } else if (!p.competitionId.trim()) {
+        state.faceit.competitionId = '';
+        if (panelType) state.faceit.competitionType = panelType;
       }
+      // Anything else (a name, a match room or team link) is never saved as the competition id:
+      // it was, and the live poll then asked FACEIT for it every 30 seconds. load_faceit_event says why.
     } else if (p.competitionType === 'hub' || p.competitionType === 'championship') {
       state.faceit.competitionType = p.competitionType;
     }
@@ -754,6 +762,8 @@ const handlers = {
     if (typeof p.apiKey === 'string' && p.apiKey.trim()) ctx.faceitApiKey = p.apiKey.trim();
     saveAppState();
     broadcastFullState();
+    const problem = (typeof p.competitionId === 'string' && p.competitionId.trim()) ? faceit.faceitInputProblem(p.competitionId) : '';
+    if (problem && ws) ws.send(JSON.stringify({ type: 'faceit-result', data: { ok: false, message: problem } }));
     if (state.faceit.enabled && ctx.faceitApiKey && state.faceit.competitionId) setFaceitPolling(true);
     else if (!state.faceit.enabled) setFaceitPolling(false);
   },
@@ -796,12 +806,17 @@ const handlers = {
 
   load_faceit_event(msg, ws) {
     const raw = (msg.data?.id || msg.data?.slug || state.faceit.competitionId || '').trim();
+    // A name, a match room or a team page never goes to FACEIT as if it were a championship id:
+    // say what to paste instead (a name sent to FACEIT came back as "invalid search query").
+    const problem = faceit.faceitInputProblem(raw);
+    if (problem) { ws.send(JSON.stringify({ type: 'faceit-result', data: { ok: false, message: problem } })); return; }
     const parsed = faceit.parseFaceitCompetition(raw);
-    let compId = parsed ? parsed.id : raw;
-    // the link's own kind wins (an organizer link arrives with the default 'championship' type)
-    let compType = (parsed && parsed.type === 'organizer') ? 'organizer'
-      : (msg.data?.competitionType || (parsed ? parsed.type : state.faceit.competitionType) || 'championship');
-    if (!compId) { ws.send(JSON.stringify({ type: 'faceit-result', data: { ok: false, message: 'No FACEIT championship or hub provided.' } })); return; }
+    let compId = parsed.id;
+    // The link's own kind wins (the dropdown always sends one, defaulting to Championship); a bare
+    // ID takes the dropdown's type, and the load tries the other kind if FACEIT has no such one.
+    let compType = parsed.type === 'organizer' ? 'organizer'
+      : !parsed.bare ? parsed.type
+      : (msg.data?.competitionType || state.faceit.competitionType || 'championship');
     if (!ctx.faceitApiKey) { ws.send(JSON.stringify({ type: 'faceit-result', data: { ok: false, message: 'No FACEIT API key yet. Add it under Apps > FACEIT.' } })); return; }
     (async () => {
       try {
@@ -832,7 +847,7 @@ const handlers = {
         saveAppState();
         broadcastFullState();
         setFaceitPolling(state.faceit.enabled);
-        ws.send(JSON.stringify({ type: 'faceit-result', data: { ok: true, message: `Loaded "${result.name}" — ${result.teamsCount} teams, ${result.matchesCount} matches.`, loaded: true } }));
+        ws.send(JSON.stringify({ type: 'faceit-result', data: { ok: true, message: faceit.faceitLoadSummary(result), loaded: true, noMatchesYet: !result.matchesCount } }));
       } catch (e) {
         state.faceit.connected = false;
         state.faceit.lastError = e.message;

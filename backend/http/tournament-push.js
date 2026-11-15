@@ -432,25 +432,16 @@ module.exports = function registerTournamentPushRoutes(c) {
   app.post('/api/faceit/competition', async (req, res) => {
     const key = faceitKey(req);
     if (!key) return res.status(400).json({ ok: false, error: 'API key required' });
+    const problem = faceit.faceitInputProblem(req.body?.id || '');
+    if (problem) return res.status(400).json({ ok: false, error: problem });
     const parsed = faceit.parseFaceitCompetition(req.body?.id || '');
-    const id = parsed ? parsed.id : (req.body?.id || '').trim();
-    if (!id) return res.status(400).json({ ok: false, error: 'championship or hub id required' });
-    const type = req.body?.competitionType || (parsed ? parsed.type : 'championship');
+    if (parsed.type === 'organizer') return res.status(400).json({ ok: false, error: 'That is a FACEIT organizer page. Paste the link of one of its championships.' });
+    const id = parsed.id;
+    // the link's own kind wins; a bare id takes the requested type (the client tries the other kind on a 404)
+    const type = parsed.bare ? (req.body?.competitionType || 'championship') : parsed.type;
     try {
-      const { comp, matches, subs, results } = await (async () => {
-        if (type === 'hub') {
-          const [c, m] = await Promise.all([faceit.getFaceitHub(key, id), faceit.getFaceitHubMatches(key, id, 'all')]);
-          return { comp: c, matches: m, subs: [], results: [] };
-        }
-        const [c, m, s, r] = await Promise.all([
-          faceit.getFaceitChampionship(key, id),
-          faceit.getFaceitChampionshipMatches(key, id, 'all'),
-          faceit.getFaceitChampionshipSubscriptions(key, id),
-          faceit.getFaceitChampionshipResults(key, id)
-        ]);
-        return { comp: c, matches: m, subs: s, results: r };
-      })();
-      res.json({ ok: true, competition: comp, matches, subscriptions: subs, results });
+      const { comp, matches, subs, results, type: kind } = await faceit.fetchFaceitCompetition(key, id, type);
+      res.json({ ok: true, competition: comp, competitionType: kind, matches, subscriptions: subs, results });
     } catch (e) {
       res.status(400).json({ ok: false, error: e.message });
     }

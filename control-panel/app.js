@@ -14979,13 +14979,22 @@ function faceitQueueRowHtml(m, btnClass) {
     <button class="btn btn-ghost btn-xs ${btnClass}" style="flex-shrink:0;" title="Set as current match">Set Live</button>`;
 }
 
+// An empty queue before the start is normal, not a fault: FACEIT creates a championship's matches
+// when it seeds the bracket, often only minutes before the first round (GitHub #7).
+function faceitEmptyQueueText() {
+  const ev = (currentState.faceit && currentState.faceit.selectedEvent) || {};
+  if (ev.type === 'hub') return 'No open matches in this hub right now.';
+  if (/finish|cancel/i.test(ev.status || '')) return 'No open matches: this championship is over.';
+  return 'No matches scheduled yet. They fill in once FACEIT seeds the bracket; the app keeps checking.';
+}
+
 function renderFaceitQueueInSettings(queue) {
   const list  = el('faceit-queue-list');
   const empty = el('faceit-queue-empty');
   if (!list) return;
   // The server already drops finished/cancelled matches — the queue IS the open list.
   const open = queue || [];
-  if (empty) empty.style.display = open.length ? 'none' : '';
+  if (empty) { empty.style.display = open.length ? 'none' : ''; empty.textContent = faceitEmptyQueueText(); }
   list.innerHTML = '';
   open.forEach((m) => {
     const row = document.createElement('div');
@@ -15071,7 +15080,7 @@ function renderDashFaceitQueue(queue, fetchedAt) {
   if (!container) return;
   const open = queue || [];
   if (!open.length) {
-    container.innerHTML = '<div style="font-size:12px; color:var(--muted); padding:4px 0;">No open matches.</div>';
+    container.innerHTML = `<div style="font-size:12px; color:var(--muted); padding:4px 0;">${escapeHtml(faceitEmptyQueueText())}</div>`;
   } else {
     container.innerHTML = '';
     open.slice(0, 6).forEach((m) => {
@@ -16521,7 +16530,7 @@ el('btn-load-event-dash')?.addEventListener('click', () => {
     const typed = (el('ev-faceit-search')?.value || '').trim();
     const pick = _evFaceitPick || (typed ? { id: typed, type: '' } : null)
       || (currentState.faceit?.competitionId ? { id: currentState.faceit.competitionId, type: currentState.faceit.competitionType } : null);
-    if (!pick) { showToast('Paste a FACEIT championship/hub link, or pick one from the search.', '#f59e0b'); return; }
+    if (!pick) { showToast('Paste a FACEIT championship or hub link (any public one), or pick one from the search.', '#f59e0b'); return; }
     if (status) status.textContent = 'Loading…';
     send('load_faceit_event', { id: pick.id, ...(pick.type ? { competitionType: pick.type } : {}) });
   }
@@ -16982,8 +16991,9 @@ function renderNxgenDropdown(events, filterQuery) {
         _evFaceitMyComps = mine.needsOrganizer ? [] : (mine.competitions || []);
       }
       if (_evFaceitMyComps.length) { renderFaceitDropdown(_evFaceitMyComps, (query || '').toLowerCase(), true); return; }
-      if (!query) {
-        resultsDiv.innerHTML = '<div class="ev-dropdown-msg">Type to search FACEIT championships, or paste a championship / hub link.<br><span style="opacity:.7;">Set your organiser name in ' + appsPath('FACEIT') + ' to list your own competitions here.</span></div>';
+      // FACEIT refuses a search under 3 letters ("invalid search query"), so don't send one.
+      if (!query || query.length < 3) {
+        resultsDiv.innerHTML = '<div class="ev-dropdown-msg">Type 3+ letters of a championship name, or paste its link (faceit.com/en/championship/...). Any public championship or hub loads, not only ones you organise.<br><span style="opacity:.7;">Set your organiser name in ' + appsPath('FACEIT') + ' to list your own competitions here.</span></div>';
         return;
       }
       const found = await post('/api/faceit/search', { name: query, limit: 30 });
@@ -16993,25 +17003,31 @@ function renderNxgenDropdown(events, filterQuery) {
     }
   }
 
+  // A pasted link or a bare championship ID is a direct load, never a search: FACEIT answers a
+  // link or an ID sent as a name with "invalid search query" (GitHub #7). Focus used to search
+  // with whatever was in the box, so clicking back into a pasted link raised exactly that.
+  const isFaceitLinkOrId = (q) => /faceit\.com/i.test(q) || /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(q);
+  function showLinkDetected() {
+    _evFaceitPick = null;
+    resultsDiv.innerHTML = '<div class="ev-dropdown-msg">FACEIT link detected — click <strong>Load Event</strong>. Any public championship or hub loads, not only ones you organise.</div>';
+    resultsDiv.style.display = 'block';
+  }
+
   searchInput.addEventListener('focus', () => {
     if (!currentState.faceit?.hasKey) {
       resultsDiv.innerHTML = '<div class="ev-dropdown-msg" style="color:#f59e0b;">Add a FACEIT API key under Apps > FACEIT first.</div>';
       resultsDiv.style.display = 'block';
       return;
     }
-    loadFaceitComps(searchInput.value.trim());
+    const q = searchInput.value.trim();
+    if (isFaceitLinkOrId(q)) { showLinkDetected(); return; }
+    loadFaceitComps(q);
   });
 
   searchInput.addEventListener('input', () => {
     const q = searchInput.value.trim();
     if (clearBtn) clearBtn.style.display = q ? 'block' : 'none';
-    // A pasted link is a direct load, not a search — say so instead of firing a useless query.
-    if (/faceit\.com/i.test(q)) {
-      _evFaceitPick = null;
-      resultsDiv.innerHTML = '<div class="ev-dropdown-msg">FACEIT link detected — click <strong>Load Event</strong>.</div>';
-      resultsDiv.style.display = 'block';
-      return;
-    }
+    if (isFaceitLinkOrId(q)) { clearTimeout(_evFaceitSearchTimer); showLinkDetected(); return; }
     clearTimeout(_evFaceitSearchTimer);
     _evFaceitSearchTimer = setTimeout(() => loadFaceitComps(q), 300);
   });
