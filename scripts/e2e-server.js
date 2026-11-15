@@ -411,6 +411,12 @@ app.whenReady().then(async () => {
   check('team wars: a team scores the sum of its racers\' places', await until(() => mkPts()['Mushroom Kingdom'] === 24 && mkPts()['Koopa Troop'] === 22), JSON.stringify(mkPts()));
   check('and its best place counts as the team\'s place', (state.br.standings.find((t) => t.name === 'Mushroom Kingdom') || {}).wins === 1, JSON.stringify(state.br.standings[0]));
   send('clear_br_results', { scope: 'all' });
+  send('set_br_mode', { mode: 'mkw-24' });
+  check('Mario Kart World mode moves the board onto the 24-place in-game table (13th 5, 24th 1)',
+    await until(() => state.br.scoringPreset === 'mkw24' && state.br.scoring.placementPoints.length === 24 && state.br.scoring.placementPoints[12] === 5 && state.br.scoring.placementPoints[23] === 1),
+    JSON.stringify([state.br.scoringPreset, state.br.scoring.placementPoints]));
+  send('set_br_mode', { mode: 'mk8dx-12' });
+  await until(() => state.br.scoringPreset === 'mk8dx');
   send('set_active_game', { game: 'fortnite' });
   check('back on Fortnite the board takes a Fortnite table again', await until(() => state.br.game === 'fortnite' && state.br.scoringPreset === 'fncsFinals' && state.br.scoring.killPoints > 0), JSON.stringify([state.br.game, state.br.scoringPreset]));
   if (gameBeforeMk) send('set_active_game', { game: gameBeforeMk });

@@ -4,7 +4,7 @@
 // dependencies below are bound once and can be used directly; values server.js reassigns are
 // read and written through ctx (_apexAcc, _apexGamesSig, gameConfigsVer, leaguesVer, obsClient, startggApiToken).
 let
-  BR_DEFAULT_MODE, BR_SCORING_PRESETS, BR_TEAM_FORMATS, GAMES, HTTP_PORT, apexLive,
+  BR_DEFAULT_MODE, BR_PRESET_GAME, BR_SCORING_PRESETS, BR_TEAM_FORMATS, GAMES, HTTP_PORT, apexLive,
   brApplyScoringPreset, brBinding, brFormatSize, brMergeLobby, brModeMeta, brModesFor,
   brNameFromPlayers, brNewMatrixId, brNewSeries, brResolveSeries, brSyncFromLeague,
   brWriteSheetTemplate, broadcastFullState, computeBrStandings, createStartGgClient,
@@ -162,7 +162,13 @@ const handlers = {
     const p = msg.data || {};
     if (typeof p.mode === 'string') {
       const meta = brModeMeta(state.br.game, p.mode);
-      if (meta) state.br.mode = meta.id;
+      if (meta) {
+        state.br.mode = meta.id;
+        // A mode with its own points table (Mario Kart World's 24 places vs MK8DX's 12) moves the
+        // board onto it, unless the producer is on their own table ('custom' or a saved matrix).
+        const cur = state.br.scoringPreset;
+        if (meta.preset && cur !== meta.preset && (!cur || BR_PRESET_GAME[cur] === state.br.game)) brApplyScoringPreset(meta.preset);
+      }
     }
     if (typeof p.teamFormat === 'string' && BR_TEAM_FORMATS.some((f) => f.id === p.teamFormat)) {
       state.br.teamFormat = p.teamFormat;
@@ -948,7 +954,7 @@ function autoPullTick(now) {
 module.exports = function createBattleRoyaleHandlers(c) {
   ctx = c;
   ({
-    BR_DEFAULT_MODE, BR_SCORING_PRESETS, BR_TEAM_FORMATS, GAMES, HTTP_PORT, apexLive,
+    BR_DEFAULT_MODE, BR_PRESET_GAME, BR_SCORING_PRESETS, BR_TEAM_FORMATS, GAMES, HTTP_PORT, apexLive,
     brApplyScoringPreset, brBinding, brFormatSize, brMergeLobby, brModeMeta, brModesFor,
     brNameFromPlayers, brNewMatrixId, brNewSeries, brResolveSeries, brSyncFromLeague,
     brWriteSheetTemplate, broadcastFullState, computeBrStandings, createStartGgClient,

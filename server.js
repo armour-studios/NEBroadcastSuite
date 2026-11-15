@@ -577,8 +577,8 @@ const BR_GAME_MODES = {
   ],
   // a race lobby: every racer finishes every race (no elimination), the field is the lobby size
   'mario-kart': [
-    { id: 'mk8dx-12', name: 'Mario Kart 8 Deluxe (12 racers)', kind: 'lobby', players: 12, respawn: true, short: 'MK8DX', race: true },
-    { id: 'mkw-24',   name: 'Mario Kart World (24 racers)',    kind: 'lobby', players: 24, respawn: true, short: 'MKW', race: true }
+    { id: 'mk8dx-12', name: 'Mario Kart 8 Deluxe (12 racers)', kind: 'lobby', players: 12, respawn: true, short: 'MK8DX', race: true, preset: 'mk8dx' },
+    { id: 'mkw-24',   name: 'Mario Kart World (24 racers)',    kind: 'lobby', players: 24, respawn: true, short: 'MKW', race: true, preset: 'mkw24' }
   ],
   apex: [
     { id: 'br',      name: 'Battle Royale', kind: 'lobby',  players: 60, respawn: true,  short: 'BR' },
@@ -5768,9 +5768,9 @@ const BR_SCORING_PRESETS = {
   warzone: { label: 'Warzone (Kill Race)',    placementPoints: [10, 8, 6, 5, 4, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0], killPoints: 1, killCap: 0 },
   // Mario Kart 8 Deluxe online / Grand Prix points for a 12-racer race.
   mk8dx:   { label: 'Mario Kart 8 Deluxe (12 racers)', placementPoints: [15, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1], killPoints: 0, killCap: 0 },
-  // Nintendo publishes no per-place table for 24-racer Mario Kart World races: a plain 24-to-1 to
-  // start from, which each league sets to its own rules (any edit makes it 'custom').
-  mkw24:   { label: 'Mario Kart World (24 racers): set to your rules', placementPoints: Array.from({ length: 24 }, (_, i) => 24 - i), killPoints: 0, killCap: 0 },
+  // Mario Kart World Grand Prix, 24 racers: the in-game table (several places share points; the
+  // first Mario Kart since Super Circuit to do that). Source: Super Mario Wiki "MK point spread".
+  mkw24:   { label: 'Mario Kart World (24 racers)', placementPoints: [15, 12, 10, 9, 9, 8, 8, 7, 7, 6, 6, 6, 5, 5, 5, 4, 4, 4, 3, 3, 3, 2, 2, 1], killPoints: 0, killCap: 0 },
   custom:  { label: 'Custom',                 placementPoints: [10, 8, 6, 5, 4, 3, 2, 1, 0, 0], killPoints: 1, killCap: 0 }
 };
 function brApplyScoringPreset(id) {
@@ -16837,7 +16837,7 @@ module.exports.hideRlNativeUi = function () {
 
 // ── Panel message handlers that live in backend/ws/ (registered last: every declaration above has run) ──
 registerWsHandlers(require('./backend/ws/battle-royale')({
-  BR_DEFAULT_MODE, BR_SCORING_PRESETS, BR_TEAM_FORMATS, GAMES, HTTP_PORT, apexLive,
+  BR_DEFAULT_MODE, BR_PRESET_GAME, BR_SCORING_PRESETS, BR_TEAM_FORMATS, GAMES, HTTP_PORT, apexLive,
   brApplyScoringPreset, brBinding, brFormatSize, brMergeLobby, brModeMeta, brModesFor,
   brNameFromPlayers, brNewMatrixId, brNewSeries, brResolveSeries, brSyncFromLeague,
   brWriteSheetTemplate, broadcastFullState, computeBrStandings, createStartGgClient,
