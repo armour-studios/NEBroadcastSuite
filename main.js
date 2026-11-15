@@ -4,6 +4,7 @@ const APP_ICON = path.join(__dirname, 'assets', process.platform === 'win32' ? '
 const fs = require('fs');
 const os = require('os');
 const { readConsoleMessage } = require('./backend/console-message');
+const quitGuard = require('./backend/quit-guard');
 
 let app, BrowserWindow, ipcMain, nativeTheme, Tray, Menu, nativeImage, globalShortcut;
 
@@ -423,6 +424,8 @@ function createControlPanel() {
     controlPanel = null;
     app.quit();
   });
+  // The X always closes the studio, even if the renderer is wedged and never finishes its unload.
+  quitGuard.closeOrDestroy(controlPanel);
 
   // Permissions by origin. The panel embeds pages it does not control (facecam preview URLs the
   // producer types, VDO.Ninja consoles), so granting everything to every frame handed camera, mic,
@@ -703,6 +706,11 @@ function setupApp() {
 
   // Set theme and initialize server when ready
   nativeTheme.themeSource = 'dark';
+
+  // Closing must quit (issue #10): an embedded page's beforeunload (VDO.Ninja consoles) silently
+  // cancelled the window close, and a quit that hangs is forced once the server has had time to save.
+  quitGuard.allowUnload(app);
+  quitGuard.forceQuitAfter(app);
 
   app.on('ready', () => {
     console.log('[APP] App ready event fired');
