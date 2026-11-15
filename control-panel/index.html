@@ -1005,6 +1005,17 @@
     </div>
     <div id="autofill-stream-status" class="ev-status" style="margin:-6px 0 8px;"></div>
     <datalist id="saved-teams-datalist"></datalist>
+    <!-- ── Format: how this match is scored (series / points / stocks). control-panel/match-format.js,
+         presets in backend/match-format.js -->
+    <div id="match-format-card" class="card mf-card" style="display:none;">
+      <div class="mf-row">
+        <span class="mf-lbl">Format</span>
+        <div class="mf-seg" id="mf-kinds"></div>
+        <select id="mf-preset" class="input-select mf-preset" title="The format preset: picking one sets the series, the race board or the stock battle up for it"></select>
+        <span id="mf-now" class="mf-now"></span>
+      </div>
+      <p id="mf-note" class="msp-hint mf-note"></p>
+    </div>
     <div class="teams-grid">
 
       <!-- Blue team -->
@@ -1130,6 +1141,7 @@
         <label>Max per player <input type="number" id="sbt-max" class="input-text sbt-num" min="1" max="50" value="8"></label>
         <label>Players per team <select id="sbt-size" class="input-select"><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
         <button class="btn btn-ghost btn-sm" id="sbt-names" type="button" title="Fill the player names from the teams on this page">Names from teams</button>
+        <label id="sbt-wl-wrap" style="display:none;" title="Crew battle: the stocks the WINNER of the game has left (what the game screen shows). Blank = they keep what they had.">Winner's stocks left <input type="number" id="sbt-wl" class="input-text sbt-num" min="1" max="50" placeholder="-"></label>
         <button class="btn btn-ghost btn-sm" id="sbt-undo" type="button">Undo</button>
         <button class="btn btn-ghost btn-sm" id="sbt-reset" type="button">Restart set</button>
       </div>
@@ -13019,6 +13031,7 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
 <script src="leagues.js"></script>
 <script src="br-lobby.js"></script>
 <script src="stock-battle.js"></script>
+<script src="match-format.js"></script>
 <script src="gameconfig.js"></script>
 <script src="promos.js"></script>
 <script src="games-hub.js"></script>

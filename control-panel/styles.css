@@ -9617,6 +9617,16 @@ body.perf-noanim *, body.perf-noanim *::before, body.perf-noanim *::after {
 .mlb-c-num { text-align: center; }
 /* race lobby (Mario Kart): no drop spots or eliminations, and no Fortnite-only overlays */
 #match-lobby.race .mlb-c-drop, #match-lobby.race .mlb-c-el { visibility: hidden; }
+.mf-card { margin: 0 0 12px; padding: 10px 14px; }
+.mf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.mf-lbl { font-weight: 800; font-size: 13px; }
+.mf-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.mf-seg button { background: transparent; border: 0; color: inherit; padding: 6px 12px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.mf-seg button + button { border-left: 1px solid var(--border); }
+.mf-seg button.is-on { background: var(--accent, #3b82f6); color: #fff; }
+.mf-preset { width: auto !important; min-width: 260px; max-width: 100%; flex: 0 1 auto; }
+.mf-now { margin-left: auto; font-weight: 800; font-size: 13px; white-space: nowrap; }
+.mf-note { margin: 6px 0 0; }
 .sbt-card { margin-top: 12px; }
 .sbt-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sbt-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0; font-size: 12px; }

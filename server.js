@@ -550,6 +550,7 @@ Object.keys(GAMES).forEach((id) => {
 // team cards exactly as before — that is the whole point of gating it on a list instead of on
 // `format: 'ffa'` (bedwars is ffa too, and its head-to-head cards still work for it).
 // To give another game the lobby panel, add its id here and nothing else.
+const MATCH_FORMAT = require('./backend/match-format');
 const BR_LOBBY_GAMES = ['fortnite', 'mario-kart'];
 function isLobbyGame(gameId) { return BR_LOBBY_GAMES.includes(gameId); }
 BR_LOBBY_GAMES.forEach((id) => {
@@ -1175,9 +1176,12 @@ let state = {
   // characters[] is the crew's per-player fighter (team mode), parallel to players[]; `character`
   // stays the singles fighter. Both are fighter NAMES — the overlays resolve them to slugs/art via
   // overlay/smash-fighters.js, so free text a producer typed still finds the right stock icon.
+  // How the match on air is scored: a preset from backend/match-format.js ('' = the game's default).
+  // Series / points / stocks; the preset sets up the matching engine (bestOf, br, stockBattle).
+  matchFormat: { preset: '' },
   // Team custom-stock sets (Tekken 3v3 FT10): each team splits `total` stocks over its players.
   stockBattle: {
-    visible: false, total: 10, minEach: 1, maxEach: 8, winner: '', history: [],
+    visible: false, total: 10, minEach: 1, maxEach: 8, perGame: 'one', winner: '', history: [],
     blue:   { players: [{ name: '', char: '', alloc: 0, left: 0 }, { name: '', char: '', alloc: 0, left: 0 }, { name: '', char: '', alloc: 0, left: 0 }], active: 0 },
     orange: { players: [{ name: '', char: '', alloc: 0, left: 0 }, { name: '', char: '', alloc: 0, left: 0 }, { name: '', char: '', alloc: 0, left: 0 }], active: 0 }
   },
@@ -4687,6 +4691,7 @@ function loadState() {
           && (saved.observedPlayer.side === 'blue' || saved.observedPlayer.side === 'orange')) {
         state.observedPlayer = { side: saved.observedPlayer.side, playerId: String(saved.observedPlayer.playerId || '') };
       }
+      if (saved.matchFormat && typeof saved.matchFormat === 'object') state.matchFormat = { preset: String(saved.matchFormat.preset || '').slice(0, 40) };
       if (saved.stockBattle && typeof saved.stockBattle === 'object' && saved.stockBattle.blue && saved.stockBattle.orange) {
         state.stockBattle = { ...saved.stockBattle, history: [] };   // Undo history is per session
       }
@@ -6336,6 +6341,13 @@ function buildLiveState() {
     // tables (a few hundred bytes), so they ride live rather than needing a library round-trip —
     // and the POI set is resolved server-side so producer edits in gameConfigs win everywhere at
     // once instead of each surface reimplementing the override.
+    // Match format: the presets this game offers and a one-line description of what is on air
+    // (a dozen short rows; backend/match-format.js).
+    matchFormatMeta: {
+      kinds: MATCH_FORMAT.KINDS,
+      presets: MATCH_FORMAT.presetsFor(GAMES, state.activeGame, isLobbyGame),
+      current: MATCH_FORMAT.describe(state, GAMES, isLobbyGame)
+    },
     brMeta: {
       lobbyGames: BR_LOBBY_GAMES,
       modes: brModesFor(state.br.game),
@@ -16870,6 +16882,11 @@ registerWsHandlers(require('./backend/ws/lol')({
   get _lolPollTimer() { return _lolPollTimer; }, set _lolPollTimer(v) { _lolPollTimer = v; }
 }));
 registerWsHandlers(require('./backend/ws/stock-battle')({ broadcastFullState, saveAppState, state }));
+// Match format picker: runs the existing engines' own handlers so their rules still apply.
+registerWsHandlers(require('./backend/ws/match-format')({
+  state, GAMES, isLobbyGame, saveAppState, broadcastFullState,
+  runWs: (type, data) => { const h = WS_HANDLERS[type]; if (h) h({ type, data }, null); }
+}));
 registerWsHandlers(require('./backend/ws/fgc')({
   BH_REGIONS, broadcastFullState, checkBrawlhallaGameOver, checkSmashGameOver,
   normalizeTokonLayout, refillBrawlhallaStocks, refreshBrawlhallaCard, refreshBrawlhallaCards,

@@ -8517,6 +8517,7 @@ function applyState(data) {
   // not blank the panels below it.
   if (typeof brLobbyApply === 'function') _ap('brLobbyApply', () => brLobbyApply(data));
   if (typeof stockBattleApply === 'function') _ap('stockBattleApply', () => stockBattleApply(data));
+  if (typeof matchFormatApply === 'function') _ap('matchFormatApply', () => matchFormatApply(data));
   // Graphics rail: reveal the Battle Royale scene group only while a BR game is active.
   if (typeof window.gfxSyncBrNav === 'function') _ap('gfxSyncBrNav', () => window.gfxSyncBrNav(data));
   // Graphics rail + Match — Teams gear: the RL-only Series Stats controls.

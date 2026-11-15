@@ -20,6 +20,9 @@ function sb() {
   if (typeof s.maxEach !== 'number') s.maxEach = 8;
   if (typeof s.visible !== 'boolean') s.visible = false;
   if (typeof s.winner !== 'string') s.winner = '';
+  // 'one': the loser of a game loses one stock (Tekken custom stock, King of the Hill).
+  // 'carry': the loser is out and the winner stays on with the stocks they have left (crew battles).
+  if (s.perGame !== 'one' && s.perGame !== 'carry') s.perGame = 'one';
   if (!Array.isArray(s.history)) s.history = [];
   SIDES.forEach((k) => { if (!s[k] || !Array.isArray(s[k].players)) s[k] = blankSide(); });
   return s;
@@ -52,6 +55,8 @@ const handlers = {
     const s = sb();
     if (d.total != null) s.total = Math.max(1, Math.min(50, parseInt(d.total, 10) || 10));
     if (d.maxEach != null) s.maxEach = Math.max(1, Math.min(50, parseInt(d.maxEach, 10) || 8));
+    if (d.minEach != null) s.minEach = Math.max(0, Math.min(s.maxEach, parseInt(d.minEach, 10) || 0));
+    if (d.perGame === 'one' || d.perGame === 'carry') s.perGame = d.perGame;
     if (typeof d.visible === 'boolean') s.visible = d.visible;
     if (d.size != null) {
       const n = Math.max(2, Math.min(5, parseInt(d.size, 10) || 3));
@@ -87,6 +92,8 @@ const handlers = {
 
   // A game ended: `loser` loses one stock from the player who was in. Out of stocks -> the next
   // teammate who has some goes in (the panel can pick another with set_stock_battle active).
+  // Crew battles ('carry', or winnerLeft sent): the loser's player is out, and the winner's player
+  // stays on with `winnerLeft` stocks (what the game screen shows, 1 or more).
   stock_battle_game(msg) {
     const d = msg.data || {};
     const s = sb();
@@ -95,7 +102,12 @@ const handlers = {
     const p = side.players[side.active];
     if (!p || (p.left || 0) <= 0) return;
     pushHistory(s);
-    p.left -= 1;
+    if (s.perGame === 'carry' || d.winnerLeft != null) {
+      const ws = s[d.loser === 'blue' ? 'orange' : 'blue'];
+      const wp = ws.players[ws.active];
+      if (wp && d.winnerLeft != null) wp.left = Math.max(1, Math.min(wp.left || 1, parseInt(d.winnerLeft, 10) || 1));
+      p.left = 0;
+    } else p.left -= 1;
     if (p.left <= 0) {
       const nx = firstAlive(side, side.active + 1);
       side.active = nx >= 0 ? nx : side.active;
