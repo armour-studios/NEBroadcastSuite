@@ -139,7 +139,12 @@ module.exports = function registerPublicApiRoutes(c) {
     'series-reset': { desc: 'Reset the series score and game number: {}', build: () => ({ type: 'reset_series', data: {} }) },
     'swap-sides': { desc: 'Swap the two teams between the sides: {}', build: () => ({ type: 'swap_teams', data: {} }) },
     game:         { desc: 'Move the game number: { delta: 1 }', build: (b) => ({ type: 'adjust_game_number', data: { delta: Math.max(-9, Math.min(9, Math.trunc(Number(b.delta) || 1))) } }) },
-    'best-of':    { desc: 'Series length: { value: 5 }', build: (b) => { const n = Math.trunc(Number(b.value)); return n >= 1 && n <= 15 && { type: 'set_best_of', data: { value: n } }; } },
+    'best-of':    { desc: 'Series length, any number of games: { value: 5 } (first to 10 = 19)', build: (b) => { const n = Math.trunc(Number(b.value)); return n >= 1 && n <= 99 && { type: 'set_best_of', data: { value: n } }; } },
+    // Match ▸ Format: how this game's match is scored. GET /api/v1/state lists the presets.
+    format:       { desc: 'How the match is scored: { preset: "ft3" | "stock-10" | "mkw-gp" | ... } ("" = the game default). GET /api/v1/state lists them.',
+      build: (b) => typeof b.preset === 'string' && { type: 'set_match_format', data: { preset: b.preset.slice(0, 40) } } },
+    'stock-game': { desc: 'Stock format: a game ended. { loser: "blue"|"orange", winnerLeft?: 2 } (winnerLeft = crew battle stocks the winner has left)',
+      build: (b) => V1_SIDE(b.loser) && { type: 'stock_battle_game', data: Object.assign({ loser: V1_SIDE(b.loser) }, Number(b.winnerLeft) >= 1 ? { winnerLeft: Math.trunc(Number(b.winnerLeft)) } : {}) } },
     team:         { desc: 'Put a team on a side: { side, name, logo?, abbr?, color? }. A team in your library brings its roster and logo.',
       build: (b) => V1_SIDE(b.side) && typeof b.name === 'string' && b.name.trim() && { type: 'set_team', data: Object.fromEntries(Object.entries({
         side: V1_SIDE(b.side), name: b.name.trim().slice(0, 80), logo: V1_URL(b.logo), abbr: typeof b.abbr === 'string' ? b.abbr.slice(0, 6) : undefined,
@@ -165,7 +170,13 @@ module.exports = function registerPublicApiRoutes(c) {
       logo: typeof t.logo === 'string' && /^https?:/i.test(t.logo) ? t.logo : (t.logo ? '(image)' : ''), players: (t.players || []).map((p) => (p && p.name) || '').filter(Boolean) }; };
     return {
       game: state.activeGame, eventName: state.eventName || '', roundLabel: state.roundLabel || '',
-      bestOf: state.bestOf, gameNumber: (state.game && state.game.number) || 1,
+      bestOf: state.bestOf, seriesLabel: state.seriesLabel || 'bo', gameNumber: (state.game && state.game.number) || 1,
+      format: (() => {
+        const MF = require('../match-format');
+        const cur = MF.describe(state, ctx.GAMES, ctx.isLobbyGame);
+        return { kind: cur.kind, preset: cur.preset, name: cur.name, line: cur.line,
+          presets: MF.presetsFor(ctx.GAMES, state.activeGame, ctx.isLobbyGame).map((p) => ({ id: p.id, kind: p.kind, name: p.name })) };
+      })(),
       teams: { blue: side('blue'), orange: side('orange') },
       graphic: typeof state.gfxActive === 'string' ? state.gfxActive : null,
       graphics: Object.keys(GFX_EXCLUSIVE_VISIBLE).filter((k) => k !== 'upcoming').concat(['matchup']),

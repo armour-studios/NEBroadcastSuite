@@ -19,7 +19,8 @@ The same actions the control panel and the Stream Deck send over the WebSocket, 
 |---|---|
 | `game` | The active game id (`rocket-league`, `csgo`, ...). |
 | `eventName`, `roundLabel` | Titles on the overlays. |
-| `bestOf`, `gameNumber` | Series length and the game being played. |
+| `bestOf`, `seriesLabel`, `gameNumber` | Series length, its wording (`bo` = best of, `ft` = first to) and the game being played. |
+| `format` | How the match is scored (Match ▸ Format): `{ kind: "series"\|"points"\|"stocks", preset, name, line, presets[] }`. `line` is one sentence for what is on air ("First to 3 · 2–1", "Race 3 of 12"); `presets[]` is every format this game offers. |
 | `teams.blue` / `teams.orange` | `{ name, abbr, color, score, logo, players[] }`. A logo stored as an image (not a URL) reads `"(image)"`. |
 | `graphic`, `graphics[]` | The full-screen graphic on air (or null) and every key `graphic` accepts. |
 | `break` | `{ visible, title, endsAt }` |
@@ -35,11 +36,13 @@ For a live stream of every change, read the WebSocket feed instead (Apps > API >
 
 | Action | Body | Does |
 |---|---|---|
-| `score` | `{ side: "blue"\|"orange", delta: 1 }` | Adds (or with -1 takes away) a game win; the game number follows. `a`/`b` are accepted for the sides. |
+| `score` | `{ side: "blue"\|"orange", delta: 1 }` | Adds (or with -1 takes away) a game win; the game number follows. `a`/`b` are accepted for the sides. In a stock format a +1 is the other team losing a game and -1 takes the last game back. |
 | `series-reset` | `{}` | 0-0, game 1. |
 | `swap-sides` | `{}` | Swaps the teams. |
 | `game` | `{ delta: 1 }` | Moves the game number. |
-| `best-of` | `{ value: 5 }` | 1 to 15. |
+| `best-of` | `{ value: 5 }` | Any length, 1 to 99 games (first to 10 = 19). |
+| `format` | `{ preset: "ft3" }` | How this game's match is scored; ids in `state.format.presets`. `""` goes back to the game default. |
+| `stock-game` | `{ loser: "blue"\|"orange", winnerLeft? }` | Stock format: a game ended. `winnerLeft` is the stocks the winner has left in a crew battle. |
 | `team` | `{ side, name, logo?, abbr?, color? }` | Puts a team on a side. A library team brings its roster and logo. `logo` must be an http(s) or data:image URL. |
 | `team-color` | `{ side, color: "#rrggbb" }` | |
 | `round` | `{ text }` | |

@@ -16186,7 +16186,7 @@ function startHttpServer(baseDir) {
   });
 
   require('./backend/http/public-api')({
-    GFX_EXCLUSIVE_VISIBLE, app, applyCompetitionDoc, broadcastFullState, compResolveTeam,
+    GAMES, isLobbyGame, GFX_EXCLUSIVE_VISIBLE, app, applyCompetitionDoc, broadcastFullState, compResolveTeam,
     competition, competitionGoLive, competitionLiveIds, describeSyncReport,
     fetchTournamentEvents, handleControlMessage, lgRecalcServer, loadStartggEventTeams,
     migrateLeague, refreshCompetitionFeed, saveAppState, saveTeams, srvLgUid, state, teamDb,
@@ -17057,6 +17057,7 @@ registerWsHandlers(require('./backend/ws/match')({
   csGameTeamsKey, entrantOrgName, finalizeAndResetSeries, gameDefaultColors, persistMatchCrest,
   rebuildCombinedPlayers, resetOvertimeTrigger, retuneRoundLabel, saveAppState, state,
   swapTeamSides, vetoDraws, owDraftLoadMap,
+  runWs: (type, data) => { const h = WS_HANDLERS[type]; if (h) h({ type, data }, null); },
   get _csManualSwapKey() { return _csManualSwapKey; }, set _csManualSwapKey(v) { _csManualSwapKey = v; },
   get _smashGameClosed() { return _smashGameClosed; }, set _smashGameClosed(v) { _smashGameClosed = v; },
   get savedTeams() { return savedTeams; }, set savedTeams(v) { savedTeams = v; }

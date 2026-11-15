@@ -467,8 +467,18 @@ app.whenReady().then(async () => {
     send('stock_battle_game', { loser: 'orange' });
     check('and the stock count is the series score every scoreboard reads (FT3, 1-0)', await until(() => state.bestOf === 5 && state.seriesLabel === 'ft' && state.series.blue === 1 && state.series.orange === 0),
       JSON.stringify([state.bestOf, state.seriesLabel, state.series]));
+    send('adjust_series', { side: 'blue', delta: 1 });
+    check('a score +1 (Dashboard, dock, Stream Deck) in a stock set is the other team losing a game', await until(() => state.series.blue === 2 && state.stockBattle.orange.players.filter((p) => p.left > 0).length === 1),
+      JSON.stringify([state.series, state.stockBattle.orange.players.map((p) => p.left)]));
+    send('adjust_series', { side: 'blue', delta: -1 });
+    check('and a -1 takes that game back', await until(() => state.series.blue === 1 && state.stockBattle.orange.players.filter((p) => p.left > 0).length === 2),
+      JSON.stringify([state.series, state.stockBattle.orange.players.map((p) => p.left)]));
     send('set_active_game', { game: 'rocket-league' });
     await until(() => state.activeGame === 'rocket-league');
+    send('adjust_series', { side: 'blue', delta: 1 });
+    check('on a series game the score button is a plain score again', await until(() => state.series.blue >= 1 && state.stockBattle.orange.players.filter((p) => p.left > 0).length === 2),
+      JSON.stringify([state.series, state.stockBattle.orange.players.map((p) => p.left)]));
+    send('reset_series');
     send('set_match_format', { preset: 'lobby-custom' });
     check('a points format on Rocket League opens the points board for it', await until(() => state.br.game === 'rocket-league' && (state.brMeta.lobbyGames || []).includes('rocket-league') && state.brMeta.mode && state.brMeta.mode.id === 'points'),
       JSON.stringify([state.br.game, state.brMeta.lobbyGames, state.brMeta.mode]));
@@ -569,6 +579,12 @@ app.whenReady().then(async () => {
   check('graphic goes on air', gx.status === 200 && gx.json.state.graphic === 'standings', gx.text && gx.text.slice(0, 200));
   const br = await request('POST', '/api/v1/control/break', { visible: true, title: 'BACK SOON', seconds: 300 }, auth);
   check('break screen with a countdown', br.status === 200 && br.json.state.break.visible && br.json.state.break.endsAt > Date.now(), br.text && br.text.slice(0, 200));
+  const bo21 = await request('POST', '/api/v1/control/best-of', { value: 21 }, auth);
+  check('best-of takes any length', bo21.status === 200 && bo21.json.state.bestOf === 21, bo21.text && bo21.text.slice(0, 160));
+  const fmt = await request('POST', '/api/v1/control/format', { preset: 'ft3' }, auth);
+  check('format picks how the match is scored and state reads it back', fmt.status === 200 && fmt.json.state.format.preset === 'ft3' && fmt.json.state.bestOf === 5 && fmt.json.state.format.presets.some((p) => p.kind === 'stocks'),
+    fmt.text && fmt.text.slice(0, 240));
+  await request('POST', '/api/v1/control/format', { preset: '' }, auth);
   const st = await request('GET', '/api/v1/state', null, auth);
   check('state lists graphics and brand kits', st.status === 200 && Array.isArray(st.json.state.graphics) && st.json.state.graphics.includes('standings') && Array.isArray(st.json.state.brandKits));
   const unk = await request('POST', '/api/v1/control/nuke', {}, auth);
