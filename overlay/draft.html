@@ -689,11 +689,13 @@
       return STRIP_GAMES.includes(d.game);
     }
     // Seconds on the shot clock for the turn now running. turnSeconds: >0 fixed, -1 off, 0 = the
-    // game's own clock (Dota bans are 15s in Captains Mode, everything else 30s).
+    // game's own clock (Dota bans are 15s in Captains Mode, everything else 30s). Ban-only boards
+    // (Overwatch / Marvel Rivals) have no clock of their own, so the default there is none.
     function turnLength(d) {
       const t = Number(d && d.turnSeconds) || 0;
       if (t < 0) return 0;
       if (t > 0) return t;
+      if (!((d && d.sequence) || []).some((s) => s.action === 'pick')) return 0;
       return d && d.game === 'dota2' && d.turn && d.turn.action === 'ban' ? 15 : PER_PICK_SECONDS;
     }
     let _seenStrip = new Set();
@@ -812,8 +814,8 @@
     function tickTimer(d) {
       const el = document.getElementById('d-timer'), fl0 = document.getElementById('d-tfill');
       const board = document.getElementById('d-board');
-      // Ban boards (Overwatch / Marvel Rivals) run the shot clock too. They used to drop it outright,
-      // so the Shot clock setting did nothing there and the ban timer never showed. Off turns it off.
+      // Ban boards (Overwatch / Marvel Rivals) show no clock unless the producer sets a Shot clock
+      // length; turnLength() returns 0 for them on Game default.
       const sc = document.getElementById('ds-clock');
       const total = turnLength(d);
       if (!_timerGame || !d || !d.turn || d.complete || !total) {
