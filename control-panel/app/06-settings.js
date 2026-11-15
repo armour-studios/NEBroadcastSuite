@@ -638,7 +638,7 @@ el('settings-accent-hex')?.addEventListener('change', function () {
 });
 
 // ── Broadcast Defaults ────────────────────────────────────────────────────
-// 1/3/5/7 or Custom… (any Best of up to 25).
+// 1/3/5/7 or Custom… (any Best of up to 99).
 wireBestOfSelect(el('settings-default-bo'), (n) => send('set_default_bo', { bestOf: n }));
 el('settings-clock-24h')?.addEventListener('change', function () {
   send('set_clock_format', { clock24h: this.checked });

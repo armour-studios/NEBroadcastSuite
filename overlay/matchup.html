@@ -661,6 +661,7 @@ function splitTeamName(name) {
     }
 
     function renderPips(container, won, needed) {
+      if (SceneBase.pipsCompact(container, won, needed, 13)) return;
       container.innerHTML = '';
       container.classList.toggle('dense', (needed || 0) > SceneBase.PIP_MAX);
       for (let i = 0; i < (needed || 0); i++) {

@@ -70,7 +70,7 @@ function faceitTeams(match) {
 function faceitBestOf(match) {
   const m = match && match.payload ? match.payload : (match || {});
   const bo = Number(m.best_of || m.bestOf || 0);
-  return Number.isInteger(bo) && bo >= 1 && bo <= 25 ? bo : 0;
+  return Number.isInteger(bo) && bo >= 1 && bo <= 99 ? bo : 0;
 }
 function faceitEntities(match) {
   const m = match && match.payload ? match.payload : (match || {});
@@ -144,7 +144,7 @@ function hltvBestOf(html) {
   const m = /Best of (\d{1,2})/i.exec(stripTags((/<div class="padding preformatted-text">([\s\S]*?)<\/div>/.exec(html) || [])[1] || ''))
     || /Best of (\d{1,2})/i.exec(html);
   const bo = m ? Number(m[1]) : 0;
-  return bo >= 1 && bo <= 25 ? bo : 0;
+  return bo >= 1 && bo <= 99 ? bo : 0;
 }
 // "1. Vitality removed Dust2" / "3. FaZe picked Mirage" / "7. Train was left over"
 function hltvSteps(html, teams) {
@@ -232,7 +232,7 @@ function importPasted(text) {
   if (names.length < 2) throw new Error('Only one team appears in those lines.');
   const bm = /Best of (\d{1,2})/i.exec(src);
   const pickCount = steps.filter((s) => s.action !== 'ban').length;
-  const bestOf = bm && Number(bm[1]) >= 1 && Number(bm[1]) <= 25 ? Number(bm[1]) : (pickCount >= 5 ? 5 : pickCount >= 3 ? 3 : 1);
+  const bestOf = bm && Number(bm[1]) >= 1 && Number(bm[1]) <= 99 ? Number(bm[1]) : (pickCount >= 5 ? 5 : pickCount >= 3 ? 3 : 1);
   return finish({
     source: 'pasted',
     teams: names.slice(0, 2).map((name) => ({ name, logo: '' })),

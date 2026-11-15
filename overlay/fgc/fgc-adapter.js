@@ -139,9 +139,13 @@
   }
 
   function bestOfLabel(state) {
+    var ft = state.seriesLabel === 'ft';
     var fmt = str(state.match && state.match.format);
+    // a plain "boN" follows the series wording (First to 10 reads FT10, not BO19)
+    var m = /^bo(\d+)$/i.exec(fmt);
+    if (m && ft) return 'FT' + Math.ceil(Number(m[1]) / 2);
     if (fmt) return fmt;                         // producer-set label wins ("FT2", "BO7", …)
-    var bo = Math.min(25, Math.trunc(Number(state.bestOf)) || 0);
+    var bo = Math.min(99, Math.trunc(Number(state.bestOf)) || 0);
     if (bo > 1 && state.seriesLabel === 'ft') return 'FT' + (Math.floor(bo / 2) + 1);   // First to N wins
     return bo > 0 ? ('BO' + bo) : '';
   }

@@ -319,7 +319,7 @@ function mergedMapPools(gameConfigs) {
 
 // Resolve the manual ban/pick steps for a game + best-of, sized to the pool.
 // Falls back to a generic "alternate bans down to N maps" order for any game/size.
-// Any Best of 1-25 works: one with no authored order (Bo2, Bo7, Bo10) takes the fallback, and a
+// Any Best of 1-99 works: one with no authored order (Bo2, Bo7, Bo10) takes the fallback, and a
 // series longer than the pool bans nothing (every map is played; the board leaves the extra games
 // as open slots, see rebuildVetoBoard in server.js).
 function buildSequence(game, bestOf, poolSize) {

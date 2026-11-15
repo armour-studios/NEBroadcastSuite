@@ -26,7 +26,7 @@ const { createStartGgClient } = require('./backend/integrations/startgg-client')
 const { createChallongeClient } = require('./backend/integrations/challonge-client');
 const { resolveGameId } = require('./backend/game-match');
 const matchTitle = require('./backend/match-title');
-const seriesLen = require('./backend/series');   // Best of 1-25 / First to 1-13, wins needed, draws
+const seriesLen = require('./backend/series');   // Best of 1-99 / First to 1-50, wins needed, draws
 const obsPlace = require('./backend/obs-overlay-place');
 const vmixPlace = require('./backend/vmix-place');
 const lanSeats = require('./backend/lan-seats');
@@ -551,6 +551,7 @@ Object.keys(GAMES).forEach((id) => {
 // team cards exactly as before — that is the whole point of gating it on a list instead of on
 // `format: 'ffa'` (bedwars is ffa too, and its head-to-head cards still work for it).
 // To give another game the lobby panel, add its id here and nothing else.
+const MATCH_FORMAT = require('./backend/match-format');
 const BR_LOBBY_GAMES = ['fortnite', 'mario-kart'];
 function isLobbyGame(gameId) { return BR_LOBBY_GAMES.includes(gameId); }
 BR_LOBBY_GAMES.forEach((id) => {
@@ -592,7 +593,10 @@ const BR_DEFAULT_MODE = { fortnite: 'br-build', apex: 'br', 'mario-kart': 'mk8dx
 const BR_DEFAULT_PRESET = { fortnite: 'fncsFinals', 'mario-kart': 'mk8dx' };
 // Which game a built-in table belongs to, so switching games never leaves the wrong one in place.
 const BR_PRESET_GAME = { mk8dx: 'mario-kart', mkw24: 'mario-kart' };
-function brModesFor(gameId) { return BR_GAME_MODES[gameId] || BR_GAME_MODES.fortnite; }
+// A game with no lobby modes of its own running a points format (Match ▸ Format) gets one plain
+// points mode: every entrant scores by place, no drop map.
+const BR_GENERIC_MODES = [{ id: 'points', name: 'Points', kind: 'lobby', players: 16, respawn: true, short: 'PTS' }];
+function brModesFor(gameId) { return BR_GAME_MODES[gameId] || (gameId && GAMES[gameId] && !isLobbyGame(gameId) && gameId !== 'fortnite' ? BR_GENERIC_MODES : BR_GAME_MODES.fortnite); }
 function brModeMeta(gameId, modeId) {
   const list = brModesFor(gameId);
   return list.find((m) => m.id === modeId) || list[0];
@@ -1150,7 +1154,7 @@ let state = {
     victory: { visible: false, team: '', players: [], stage: '', match: '', elims: 0, at: 0 }
   },
   bestOf: 5,
-  // Best of 1-25 (even lengths allowed; a level finish is a draw). backend/series.js has the rules.
+  // Best of 1-99 (even lengths allowed; a level finish is a draw). backend/series.js has the rules.
   // How every overlay words the series: 'bo' = Best of N, 'ft' = First to N wins (N = floor(bestOf / 2) + 1).
   // '' = never set: best of everywhere, and the Overwatch scoreboard keeps its own owMatch.seriesLabel.
   seriesLabel: '',
@@ -1177,9 +1181,12 @@ let state = {
   // characters[] is the crew's per-player fighter (team mode), parallel to players[]; `character`
   // stays the singles fighter. Both are fighter NAMES — the overlays resolve them to slugs/art via
   // overlay/smash-fighters.js, so free text a producer typed still finds the right stock icon.
+  // How the match on air is scored: a preset from backend/match-format.js ('' = the game's default).
+  // Series / points / stocks; the preset sets up the matching engine (bestOf, br, stockBattle).
+  matchFormat: { byGame: {} },
   // Team custom-stock sets (Tekken 3v3 FT10): each team splits `total` stocks over its players.
   stockBattle: {
-    visible: false, total: 10, minEach: 1, maxEach: 8, winner: '', history: [],
+    visible: false, total: 10, minEach: 1, maxEach: 8, perGame: 'one', winner: '', history: [],
     blue:   { players: [{ name: '', char: '', alloc: 0, left: 0 }, { name: '', char: '', alloc: 0, left: 0 }, { name: '', char: '', alloc: 0, left: 0 }], active: 0 },
     orange: { players: [{ name: '', char: '', alloc: 0, left: 0 }, { name: '', char: '', alloc: 0, left: 0 }, { name: '', char: '', alloc: 0, left: 0 }], active: 0 }
   },
@@ -4689,6 +4696,11 @@ function loadState() {
           && (saved.observedPlayer.side === 'blue' || saved.observedPlayer.side === 'orange')) {
         state.observedPlayer = { side: saved.observedPlayer.side, playerId: String(saved.observedPlayer.playerId || '') };
       }
+      if (saved.matchFormat && typeof saved.matchFormat === 'object') {
+        const bg = {};
+        Object.entries(saved.matchFormat.byGame || {}).forEach(([g, id]) => { if (GAMES[g] && typeof id === 'string') bg[g] = id.slice(0, 40); });
+        state.matchFormat = { byGame: bg };
+      }
       if (saved.stockBattle && typeof saved.stockBattle === 'object' && saved.stockBattle.blue && saved.stockBattle.orange) {
         state.stockBattle = { ...saved.stockBattle, history: [] };   // Undo history is per session
       }
@@ -6338,8 +6350,18 @@ function buildLiveState() {
     // tables (a few hundred bytes), so they ride live rather than needing a library round-trip —
     // and the POI set is resolved server-side so producer edits in gameConfigs win everywhere at
     // once instead of each surface reimplementing the override.
+    // Match format: the presets this game offers and a one-line description of what is on air
+    // (a dozen short rows; backend/match-format.js).
+    matchFormatMeta: {
+      kinds: MATCH_FORMAT.KINDS,
+      presets: MATCH_FORMAT.presetsFor(GAMES, state.activeGame, isLobbyGame),
+      current: MATCH_FORMAT.describe(state, GAMES, isLobbyGame)
+    },
     brMeta: {
-      lobbyGames: BR_LOBBY_GAMES,
+      // the games the points board is open for: the lobby games, plus whatever game is on air
+      // when its match format is points (Match ▸ Format makes points universal)
+      lobbyGames: (MATCH_FORMAT.currentPreset(state, GAMES, isLobbyGame) || {}).kind === 'points' && !BR_LOBBY_GAMES.includes(state.activeGame)
+        ? BR_LOBBY_GAMES.concat(state.activeGame) : BR_LOBBY_GAMES,
       modes: brModesFor(state.br.game),
       formats: BR_TEAM_FORMATS,
       mode: brModeMeta(state.br.game, state.br.mode),
@@ -14567,7 +14589,7 @@ registerWsHandlers({
   set_veto(msg) {
     const v = msg.data || {};
     const cur = state.veto || {};
-    // up to 25 maps: a 9-map Rainbow Six veto, an all-maps CS2 / Valorant one (7 cut those off) or
+    // up to 99 maps: a 9-map Rainbow Six veto, an all-maps CS2 / Valorant one (7 cut those off) or
     // one row per game of a long series (Bo25)
     const maps = Array.isArray(v.maps) ? v.maps.slice(0, seriesLen.MAX_BEST_OF).map((m) => ({
       name: (m.name || '').toString().slice(0, 40),
@@ -16938,6 +16960,11 @@ registerWsHandlers(require('./backend/ws/lol')({
   get _lolPollTimer() { return _lolPollTimer; }, set _lolPollTimer(v) { _lolPollTimer = v; }
 }));
 registerWsHandlers(require('./backend/ws/stock-battle')({ broadcastFullState, saveAppState, state }));
+// Match format picker: runs the existing engines' own handlers so their rules still apply.
+registerWsHandlers(require('./backend/ws/match-format')({
+  state, GAMES, isLobbyGame, saveAppState, broadcastFullState,
+  runWs: (type, data) => { const h = WS_HANDLERS[type]; if (h) h({ type, data }, null); }
+}));
 registerWsHandlers(require('./backend/ws/fgc')({
   BH_REGIONS, broadcastFullState, checkBrawlhallaGameOver, checkSmashGameOver,
   normalizeTokonLayout, refillBrawlhallaStocks, refreshBrawlhallaCard, refreshBrawlhallaCards,

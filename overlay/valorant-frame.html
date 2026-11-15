@@ -170,6 +170,8 @@
     function pipsFor(box, won, need) {
       let p = box.querySelector('.pips');
       if (need < 2) { if (p) p.remove(); return; }
+      if (need > 13) { if (!p) { p = mk('div', 'pips'); box.appendChild(p); } p._compact = true; SceneBase.pipsCompact(p, won, need, 13); return; }   // past 13 wins needed reads as a count
+      if (p && p._compact) { p.remove(); p = null; }
       if (!p || p.children.length !== need) { if (p) p.remove(); p = mk('div', 'pips'); box.appendChild(p); for (let i = 0; i < need; i++) p.appendChild(mk('span', 'pip')); p.classList.toggle('many', need > 7); }
       [].forEach.call(p.children, (pip, i) => {
         const on = i < won;

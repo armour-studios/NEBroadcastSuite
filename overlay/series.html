@@ -77,8 +77,8 @@ function _esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){retur
     const WS = 'ws://' + (location.hostname || 'localhost') + ':3001';
     const HTTP_BASE = 'http://' + (location.hostname || 'localhost') + ':3000';
     const $ = (id) => document.getElementById(id);
-    // 'bo10' -> 10 (any length up to 25), 'ft4' -> 7
-    const formatMaps = (f) => { const x = /^(bo|ft)(\d+)$/i.exec(String(f || '')); if (!x) return 0; const n = Number(x[2]); return x[1].toLowerCase() === 'ft' ? Math.min(13, n) * 2 - 1 : Math.min(25, n); };
+    // 'bo10' -> 10 (any length up to 99), 'ft4' -> 7
+    const formatMaps = (f) => { const x = /^(bo|ft)(\d+)$/i.exec(String(f || '')); if (!x) return 0; const n = Number(x[2]); return x[1].toLowerCase() === 'ft' ? Math.min(13, n) * 2 - 1 : Math.min(99, n); };
 
     function setLogo(img, url) {
       if (url) { img.src = url; img.classList.remove('ph'); }

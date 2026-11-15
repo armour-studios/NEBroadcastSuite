@@ -1,5 +1,5 @@
 // node test/series-length.test.js
-// Series length past 7: Best of 1-25 (even lengths too), First to 1-13, wins needed, a level
+// Series length past 7: Best of 1-99 (even lengths too), First to 1-50, wins needed, a level
 // finish as a draw, the match handlers that set it, and a veto with more games than maps.
 'use strict';
 const assert = require('assert');
@@ -16,12 +16,15 @@ function eq(actual, expected, label) {
 // ── lengths ──
 eq(series.clampBestOf(10), 10, 'Best of 10 is kept (even length)');
 eq(series.clampBestOf(25), 25, 'Best of 25 is kept');
-eq(series.clampBestOf(40), 25, 'past 25 is clamped to 25');
+eq(series.clampBestOf(29), 29, 'Bo29 (a 5-player, 15-stock crew battle) is kept');
+eq(series.clampBestOf(140), 99, 'past 99 is clamped to 99');
 eq(series.clampBestOf('7'), 7, 'a saved string still loads');
 eq(series.clampBestOf(0, 5), 5, 'nothing usable falls back');
 eq(series.clampBestOf(undefined, 3), 3, 'missing falls back');
 eq(series.clampFirstTo(9), 9, 'First to 9 is kept');
-eq(series.clampFirstTo(20), 13, 'First to past 13 is clamped');
+eq(series.clampFirstTo(20), 20, 'First to 20 is kept');
+eq(series.clampFirstTo(60), 50, 'First to past 50 is clamped');
+eq(series.bestOfForFirstTo(15), 29, 'First to 15 plays as Best of 29');
 eq(series.bestOfForFirstTo(9), 17, 'First to 9 plays as Best of 17');
 eq(series.bestOfForFirstTo(13), 25, 'First to 13 plays as Best of 25');
 
@@ -83,8 +86,8 @@ function makeHandlers() {
   h.set_best_of({ data: { value: 25 } });
   eq(state.bestOf, 25, 'set_best_of 25');
   eq(state.match.format, 'bo25', 'format bo25');
-  h.set_best_of({ data: { value: 99 } });
-  eq(state.bestOf, 25, 'set_best_of past 25 is clamped');
+  h.set_best_of({ data: { value: 150 } });
+  eq(state.bestOf, 99, 'set_best_of past 99 is clamped');
   h.set_best_of({ data: { value: 3 } });
   eq([state.bestOf, state.series.blue, state.series.orange], [3, 2, 2], 'shortening the series caps each side at the new wins needed');
   eq(state.game.number, 3, 'and the game number at the new length');
@@ -100,7 +103,7 @@ function makeHandlers() {
   h.set_match({ data: { format: 'bo10' } });
   eq(state.bestOf, 10, 'set_match format bo10 sets Best of 10');
   h.set_match({ data: { maps: Array.from({ length: 30 }, (_, i) => ({ name: 'M' + i })) } });
-  eq(state.match.maps.length, 25, 'match maps hold one row per game up to 25');
+  eq(state.match.maps.length, 30, 'match maps hold one row per game (30 for 30 games)');
   h.set_default_bo({ data: { bestOf: 12 } });
   eq(state.defaultBestOf, 12, 'default best-of takes 12');
 }

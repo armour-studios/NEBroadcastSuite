@@ -1684,7 +1684,7 @@ function drawBoost(pct, color){
 function renderPips(id, wins, bestOf, side){
   const c=el(id); if(!c) return;
   // wins that take the series: floor(bo/2)+1 (a Bo10 needs 6; even lengths can end level)
-  const needed=Math.floor(Math.min(25,Math.max(1,Math.trunc(Number(bestOf))||5))/2)+1; c.innerHTML='';
+  const needed=Math.floor(Math.min(99,Math.max(1,Math.trunc(Number(bestOf))||5))/2)+1; c.innerHTML='';
   // Past seven (First to 8+), the pills narrow to the width seven take (182px), so they never push the name.
   const w=needed>7?Math.max(5,Math.floor((7*26-3*(needed-1))/needed)):0;
   c.style.gap=w?'3px':'';

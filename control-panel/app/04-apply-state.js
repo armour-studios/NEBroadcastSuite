@@ -65,6 +65,7 @@ function applyState(data) {
   // not blank the panels below it.
   if (typeof brLobbyApply === 'function') _ap('brLobbyApply', () => brLobbyApply(data));
   if (typeof stockBattleApply === 'function') _ap('stockBattleApply', () => stockBattleApply(data));
+  if (typeof matchFormatApply === 'function') _ap('matchFormatApply', () => matchFormatApply(data));
   // Graphics rail: reveal the Battle Royale scene group only while a BR game is active.
   if (typeof window.gfxSyncBrNav === 'function') _ap('gfxSyncBrNav', () => window.gfxSyncBrNav(data));
   // Graphics rail + Match — Teams gear: the RL-only Series Stats controls.
@@ -1502,7 +1503,7 @@ function count2(match) { return (match.maps && match.maps.length) || formatMaps(
 el('sel-series-format')?.addEventListener('change', async function () {
   let fmt = this.value;
   if (fmt === 'custom') {
-    // Any Best of up to 25: ask, then carry on as if that format had been picked.
+    // Any Best of up to 99: ask, then carry on as if that format had been picked.
     const prev = (currentState && currentState.match && currentState.match.format) || '';
     this.value = prev;
     const v = await customPrompt('Format', 'Best of how many games? 1 to ' + SERIES_BO_MAX + '.', String(formatMaps(prev) || (currentState && currentState.bestOf) || ''), 'Set');

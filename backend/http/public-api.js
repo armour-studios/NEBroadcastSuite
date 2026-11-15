@@ -139,7 +139,7 @@ module.exports = function registerPublicApiRoutes(c) {
     'series-reset': { desc: 'Reset the series score and game number: {}', build: () => ({ type: 'reset_series', data: {} }) },
     'swap-sides': { desc: 'Swap the two teams between the sides: {}', build: () => ({ type: 'swap_teams', data: {} }) },
     game:         { desc: 'Move the game number: { delta: 1 }', build: (b) => ({ type: 'adjust_game_number', data: { delta: Math.max(-9, Math.min(9, Math.trunc(Number(b.delta) || 1))) } }) },
-    'best-of':    { desc: 'Series length: { value: 5 }', build: (b) => { const n = Math.trunc(Number(b.value)); return n >= 1 && n <= 25 && { type: 'set_best_of', data: { value: n } }; } },
+    'best-of':    { desc: 'Series length: { value: 5 }', build: (b) => { const n = Math.trunc(Number(b.value)); return n >= 1 && n <= 99 && { type: 'set_best_of', data: { value: n } }; } },
     team:         { desc: 'Put a team on a side: { side, name, logo?, abbr?, color? }. A team in your library brings its roster and logo.',
       build: (b) => V1_SIDE(b.side) && typeof b.name === 'string' && b.name.trim() && { type: 'set_team', data: Object.fromEntries(Object.entries({
         side: V1_SIDE(b.side), name: b.name.trim().slice(0, 80), logo: V1_URL(b.logo), abbr: typeof b.abbr === 'string' ? b.abbr.slice(0, 6) : undefined,

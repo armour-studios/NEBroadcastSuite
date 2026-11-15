@@ -4350,7 +4350,7 @@ function gfxShow(key) {
     mpRenderSlots(cur, cur.length + 1);
     mpSendDebounced();
   });
-  // 1/3/5/7 or Custom… (any Best of up to 25).
+  // 1/3/5/7 or Custom… (any Best of up to 99).
   wireBestOfSelect(el('mp-bestof'), (bo) => {
     // Keep whatever's already picked (capped to the new format's max); re-derive the slot count
     // from that, not a hard reset — switching Bo5→Bo7 shouldn't erase the 3 maps already entered.
@@ -4586,7 +4586,7 @@ function gfxShow(key) {
   // ── Series panel: format pills, stage field, map grid ───────────────────
   document.querySelectorAll('#gfx-ser-format .gfx-pill').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      // Custom…: any Best of up to 25 (the pill then reads the length, e.g. Bo10).
+      // Custom…: any Best of up to 99 (the pill then reads the length, e.g. Bo10).
       const bo = btn.dataset.bo === 'custom'
         ? await promptSeriesLength(false, currentState && currentState.bestOf)
         : parseInt(btn.dataset.bo, 10);
@@ -8567,6 +8567,7 @@ function applyState(data) {
   // not blank the panels below it.
   if (typeof brLobbyApply === 'function') _ap('brLobbyApply', () => brLobbyApply(data));
   if (typeof stockBattleApply === 'function') _ap('stockBattleApply', () => stockBattleApply(data));
+  if (typeof matchFormatApply === 'function') _ap('matchFormatApply', () => matchFormatApply(data));
   // Graphics rail: reveal the Battle Royale scene group only while a BR game is active.
   if (typeof window.gfxSyncBrNav === 'function') _ap('gfxSyncBrNav', () => window.gfxSyncBrNav(data));
   // Graphics rail + Match — Teams gear: the RL-only Series Stats controls.
@@ -10004,7 +10005,7 @@ function count2(match) { return (match.maps && match.maps.length) || formatMaps(
 el('sel-series-format')?.addEventListener('change', async function () {
   let fmt = this.value;
   if (fmt === 'custom') {
-    // Any Best of up to 25: ask, then carry on as if that format had been picked.
+    // Any Best of up to 99: ask, then carry on as if that format had been picked.
     const prev = (currentState && currentState.match && currentState.match.format) || '';
     this.value = prev;
     const v = await customPrompt('Format', 'Best of how many games? 1 to ' + SERIES_BO_MAX + '.', String(formatMaps(prev) || (currentState && currentState.bestOf) || ''), 'Set');
@@ -12593,7 +12594,7 @@ el('btn-quick-save-orange')?.addEventListener('click', () => {
 function scorecardHTML(sfx) {
   const bo = SERIES_BO_PRESETS.map((v) => `<label class="bo-opt"><input type="radio" name="bestof-${sfx}" value="${v}">${v}</label>`).join('')
     // Any other length (Bo10, Bo25, First to 9): shows the current value when it isn't a preset.
-    + `<label class="bo-opt bo-opt-custom" title="Any other length: Best of 1-25 or First to 1-13"><input type="radio" name="bestof-${sfx}" value="custom"><span class="bo-custom-val">…</span></label>`;
+    + `<label class="bo-opt bo-opt-custom" title="Any other length: Best of 1-99 or First to 1-50"><input type="radio" name="bestof-${sfx}" value="custom"><span class="bo-custom-val">…</span></label>`;
   return `
   <div class="sc-live-tags" title="What's currently showing on the overlay">
     <span class="sc-live-tag-val" id="sc-live-status-${sfx}">—</span>
@@ -13722,7 +13723,7 @@ el('settings-accent-hex')?.addEventListener('change', function () {
 });
 
 // ── Broadcast Defaults ────────────────────────────────────────────────────
-// 1/3/5/7 or Custom… (any Best of up to 25).
+// 1/3/5/7 or Custom… (any Best of up to 99).
 wireBestOfSelect(el('settings-default-bo'), (n) => send('set_default_bo', { bestOf: n }));
 el('settings-clock-24h')?.addEventListener('change', function () {
   send('set_clock_format', { clock24h: this.checked });
@@ -26491,7 +26492,7 @@ function wireSmashControls() {
   const on = (id, ev, fn) => { const n = el(id); if (n) n.addEventListener(ev, () => fn(n)); };
   on('smash-start-stocks', 'change', (n) => send('set_smash_start_stocks', { value: parseInt(n.value, 10) }));
   on('smash-rail-pos', 'change', (n) => send('set_smash_rail_pos', { value: n.value }));
-  wireBestOfSelect(el('smash-best-of'));   // 1/3/5/7 or Custom… (Bo up to 25)
+  wireBestOfSelect(el('smash-best-of'));   // 1/3/5/7 or Custom… (Bo up to 99)
   on('smash-crew-size', 'change', (n) => send('set_smash_crew_size', { value: parseInt(n.value, 10) }));
   on('smash-auto-advance', 'change', (n) => send('set_smash_auto_advance', { value: n.checked }));
   on('btn-smash-reset', 'click', () => send('reset_smash_stocks', {}));
@@ -26557,7 +26558,7 @@ var _tokonWired = false;
 function wireTokonControls() {
   if (_tokonWired) return; _tokonWired = true;
   const bo = el('tokon-best-of');
-  wireBestOfSelect(bo);   // 1/3/5/7 or Custom… (Bo up to 25)
+  wireBestOfSelect(bo);   // 1/3/5/7 or Custom… (Bo up to 99)
   document.querySelectorAll('[data-tokon-game]').forEach((btn) => {
     btn.addEventListener('click', () => send('adjust_game_number', { delta: parseInt(btn.dataset.tokonGame, 10) }));
   });
@@ -26724,7 +26725,7 @@ function wireBrawlhallaControls() {
   if (dl && !dl.childElementCount) dl.innerHTML = bhLegendNames().map((n) => `<option value="${tlEsc(n)}"></option>`).join('');
   const on = (id, ev, fn) => { const n = el(id); if (n) n.addEventListener(ev, () => fn(n)); };
   on('bh-start-stocks', 'change', (n) => send('set_brawlhalla_start_stocks', { value: parseInt(n.value, 10) }));
-  wireBestOfSelect(el('bh-best-of'));   // 1/3/5/7 or Custom… (Bo up to 25)
+  wireBestOfSelect(el('bh-best-of'));   // 1/3/5/7 or Custom… (Bo up to 99)
   on('bh-auto-advance', 'change', (n) => send('set_brawlhalla_options', { autoAdvance: n.checked }));
   on('bh-show-rank', 'change', (n) => send('set_brawlhalla_options', { showRank: n.checked }));
   on('bh-rank-mode', 'change', (n) => send('set_brawlhalla_options', { rankMode: n.value }));

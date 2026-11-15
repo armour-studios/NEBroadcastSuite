@@ -1489,7 +1489,7 @@ function gfxShow(key) {
     mpRenderSlots(cur, cur.length + 1);
     mpSendDebounced();
   });
-  // 1/3/5/7 or Custom… (any Best of up to 25).
+  // 1/3/5/7 or Custom… (any Best of up to 99).
   wireBestOfSelect(el('mp-bestof'), (bo) => {
     // Keep whatever's already picked (capped to the new format's max); re-derive the slot count
     // from that, not a hard reset — switching Bo5→Bo7 shouldn't erase the 3 maps already entered.
@@ -1725,7 +1725,7 @@ function gfxShow(key) {
   // ── Series panel: format pills, stage field, map grid ───────────────────
   document.querySelectorAll('#gfx-ser-format .gfx-pill').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      // Custom…: any Best of up to 25 (the pill then reads the length, e.g. Bo10).
+      // Custom…: any Best of up to 99 (the pill then reads the length, e.g. Bo10).
       const bo = btn.dataset.bo === 'custom'
         ? await promptSeriesLength(false, currentState && currentState.bestOf)
         : parseInt(btn.dataset.bo, 10);

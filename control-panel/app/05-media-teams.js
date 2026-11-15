@@ -2559,7 +2559,7 @@ el('btn-quick-save-orange')?.addEventListener('click', () => {
 function scorecardHTML(sfx) {
   const bo = SERIES_BO_PRESETS.map((v) => `<label class="bo-opt"><input type="radio" name="bestof-${sfx}" value="${v}">${v}</label>`).join('')
     // Any other length (Bo10, Bo25, First to 9): shows the current value when it isn't a preset.
-    + `<label class="bo-opt bo-opt-custom" title="Any other length: Best of 1-25 or First to 1-13"><input type="radio" name="bestof-${sfx}" value="custom"><span class="bo-custom-val">…</span></label>`;
+    + `<label class="bo-opt bo-opt-custom" title="Any other length: Best of 1-99 or First to 1-50"><input type="radio" name="bestof-${sfx}" value="custom"><span class="bo-custom-val">…</span></label>`;
   return `
   <div class="sc-live-tags" title="What's currently showing on the overlay">
     <span class="sc-live-tag-val" id="sc-live-status-${sfx}">—</span>

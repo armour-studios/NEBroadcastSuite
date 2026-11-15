@@ -11,10 +11,11 @@
   const isActive = (n) => n && n === document.activeElement;
   let _wired = false, _sig = '';
 
-  function sideHtml(k, side, total, maxEach, teamName) {
+  function sideHtml(k, side, total, maxEach, teamName, minEach, carry) {
     const players = (side && side.players) || [];
     const sum = players.reduce((t, p) => t + (Number(p.alloc) || 0), 0);
-    const bad = players.some((p) => (Number(p.alloc) || 0) < 1 || (Number(p.alloc) || 0) > maxEach) || sum !== total;
+    const lo = Math.max(1, minEach || 1);
+    const bad = players.some((p) => (Number(p.alloc) || 0) < lo || (Number(p.alloc) || 0) > maxEach) || sum !== total;
     const rows = players.map((p, i) => {
       const left = Number(p.left) || 0, alloc = Number(p.alloc) || 0;
       return `<div class="sbt-row${i === side.active && left > 0 ? ' now' : ''}${alloc && left <= 0 ? ' out' : ''}">
@@ -25,9 +26,9 @@
       </div>`;
     }).join('');
     return `<div class="sbt-side sbt-${k}"><div class="sbt-head"><b>${esc(teamName)}</b>
-        <span class="sbt-sum ${bad ? 'bad' : 'ok'}">${sum}/${total} allocated${bad ? ' — each player 1 to ' + maxEach + ', total ' + total : ''}</span></div>
+        <span class="sbt-sum ${bad ? 'bad' : 'ok'}">${sum}/${total} allocated${bad ? ' — each player ' + (lo === maxEach ? lo : lo + ' to ' + maxEach) + ', total ' + total : ''}</span></div>
       ${rows}
-      <button class="btn btn-danger btn-sm sbt-lost" data-sbt="lost" data-side="${k}" type="button">${esc(teamName)} lost the game (−1 stock)</button>
+      <button class="btn btn-danger btn-sm sbt-lost" data-sbt="lost" data-side="${k}" type="button">${esc(teamName)} lost the game${carry ? ' (player out)' : ' (−1 stock)'}</button>
     </div>`;
   }
 
@@ -45,7 +46,9 @@
     });
     host.addEventListener('click', (e) => {
       const b = e.target.closest('[data-sbt="lost"]'); if (!b) return;
-      send('stock_battle_game', { loser: b.dataset.side });
+      const wl = el('sbt-wl'); const n = wl && wl.value !== '' ? parseInt(wl.value, 10) : null;
+      send('stock_battle_game', n ? { loser: b.dataset.side, winnerLeft: n } : { loser: b.dataset.side });
+      if (wl) wl.value = '';
     });
     el('sbt-total')?.addEventListener('change', function () { send('set_stock_battle', { total: parseInt(this.value, 10) || 10 }); });
     el('sbt-max')?.addEventListener('change', function () { send('set_stock_battle', { maxEach: parseInt(this.value, 10) || 8 }); });
@@ -62,12 +65,19 @@
   function stockBattleApply(data) {
     const card = el('stock-battle-card'); if (!card) return;
     const g = ((data.games || {})[data.activeGame]) || {};
-    const on = (g.features || []).indexOf('fgc') >= 0;
+    // Shown when the match format is a stock format (Match ▸ Format), or for a set already under
+    // way from before the format picker existed.
+    const cur = ((data.matchFormatMeta || {}).current) || {};
+    const begun = ['blue', 'orange'].some((k) => (((data.stockBattle || {})[k] || {}).players || []).some((p) => Number(p.alloc) > 0));
+    const picked = ((data.matchFormat || {}).byGame || {})[data.activeGame];
+    const on = cur.kind === 'stocks' || (!picked && begun && (g.features || []).some((f) => f === 'fgc' || f === 'stocks'));
     card.style.display = on ? '' : 'none';
     if (!on) return;
     wire();
     const s = data.stockBattle || {};
-    const total = Number(s.total) || 10, maxEach = Number(s.maxEach) || 8;
+    const total = Number(s.total) || 10, maxEach = Number(s.maxEach) || 8, minEach = s.minEach == null ? 1 : Number(s.minEach);
+    const carry = s.perGame === 'carry';
+    el('sbt-wl-wrap').style.display = carry ? '' : 'none';
     if (!isActive(el('sbt-total'))) el('sbt-total').value = total;
     if (!isActive(el('sbt-max'))) el('sbt-max').value = maxEach;
     if (!isActive(el('sbt-size'))) el('sbt-size').value = String(((s.blue && s.blue.players) || []).length || 3);
@@ -78,7 +88,7 @@
     const host = el('sbt-sides');
     if (sig !== _sig && !host.contains(document.activeElement)) {
       _sig = sig;
-      host.innerHTML = sideHtml('blue', s.blue || {}, total, maxEach, tn('blue', 'Team A')) + sideHtml('orange', s.orange || {}, total, maxEach, tn('orange', 'Team B'));
+      host.innerHTML = sideHtml('blue', s.blue || {}, total, maxEach, tn('blue', 'Team A'), minEach, carry) + sideHtml('orange', s.orange || {}, total, maxEach, tn('orange', 'Team B'), minEach, carry);
     }
     const sumOf = (k, f) => ((s[k] && s[k].players) || []).reduce((t, p) => t + (Number(p[f]) || 0), 0);
     // stocks taken FROM a team = what it allocated minus what it has left (not the pool size, so an

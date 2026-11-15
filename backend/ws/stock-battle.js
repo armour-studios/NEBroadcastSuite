@@ -20,6 +20,9 @@ function sb() {
   if (typeof s.maxEach !== 'number') s.maxEach = 8;
   if (typeof s.visible !== 'boolean') s.visible = false;
   if (typeof s.winner !== 'string') s.winner = '';
+  // 'one': the loser of a game loses one stock (Tekken custom stock, King of the Hill).
+  // 'carry': the loser is out and the winner stays on with the stocks they have left (crew battles).
+  if (s.perGame !== 'one' && s.perGame !== 'carry') s.perGame = 'one';
   if (!Array.isArray(s.history)) s.history = [];
   SIDES.forEach((k) => { if (!s[k] || !Array.isArray(s[k].players)) s[k] = blankSide(); });
   return s;
@@ -43,7 +46,22 @@ function fillNamesFromTeams(s) {
     s[k].players.forEach((p, i) => { if (!p.name && roster[i]) p.name = roster[i]; });
   });
 }
-function done() { saveAppState(); broadcastFullState(); }
+// When the match format is a stock format the stock count IS the series score: every scoreboard
+// then reads it with no change of its own (first to 10 stocks = FT10, stocks taken = the score).
+function syncSeries(s) {
+  if (!s.drivesSeries) return;
+  const taken = (k) => Math.max(0, s[k].players.reduce((t, p) => t + (Number(p.alloc) || 0), 0) - teamLeft(s[k]));
+  state.bestOf = Math.max(1, 2 * s.total - 1);
+  state.seriesLabel = 'ft';
+  if (state.owMatch) state.owMatch.seriesLabel = 'ft';
+  if (!state.series || typeof state.series !== 'object') state.series = { blue: 0, orange: 0 };
+  state.series.blue = taken('orange');
+  state.series.orange = taken('blue');
+  if (state.game) state.game.number = Math.max(1, Math.min(state.bestOf, state.series.blue + state.series.orange + 1));
+  const fmt = (state.match && state.match.format) || '';
+  if (/^bo\d+$/i.test(fmt)) state.match.format = 'bo' + state.bestOf;
+}
+function done() { syncSeries(sb()); saveAppState(); broadcastFullState(); }
 
 const handlers = {
   // Settings and the allocation: { total?, size?, visible?, side?, players?: [{ name?, char?, alloc? }], active? }
@@ -52,6 +70,9 @@ const handlers = {
     const s = sb();
     if (d.total != null) s.total = Math.max(1, Math.min(50, parseInt(d.total, 10) || 10));
     if (d.maxEach != null) s.maxEach = Math.max(1, Math.min(50, parseInt(d.maxEach, 10) || 8));
+    if (d.minEach != null) s.minEach = Math.max(0, Math.min(s.maxEach, parseInt(d.minEach, 10) || 0));
+    if (d.perGame === 'one' || d.perGame === 'carry') s.perGame = d.perGame;
+    if (typeof d.drivesSeries === 'boolean') s.drivesSeries = d.drivesSeries;
     if (typeof d.visible === 'boolean') s.visible = d.visible;
     if (d.size != null) {
       const n = Math.max(2, Math.min(5, parseInt(d.size, 10) || 3));
@@ -87,6 +108,8 @@ const handlers = {
 
   // A game ended: `loser` loses one stock from the player who was in. Out of stocks -> the next
   // teammate who has some goes in (the panel can pick another with set_stock_battle active).
+  // Crew battles ('carry', or winnerLeft sent): the loser's player is out, and the winner's player
+  // stays on with `winnerLeft` stocks (what the game screen shows, 1 or more).
   stock_battle_game(msg) {
     const d = msg.data || {};
     const s = sb();
@@ -95,7 +118,12 @@ const handlers = {
     const p = side.players[side.active];
     if (!p || (p.left || 0) <= 0) return;
     pushHistory(s);
-    p.left -= 1;
+    if (s.perGame === 'carry' || d.winnerLeft != null) {
+      const ws = s[d.loser === 'blue' ? 'orange' : 'blue'];
+      const wp = ws.players[ws.active];
+      if (wp && d.winnerLeft != null) wp.left = Math.max(1, Math.min(wp.left || 1, parseInt(d.winnerLeft, 10) || 1));
+      p.left = 0;
+    } else p.left -= 1;
     if (p.left <= 0) {
       const nx = firstAlive(side, side.active + 1);
       side.active = nx >= 0 ? nx : side.active;

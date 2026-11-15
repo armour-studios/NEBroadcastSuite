@@ -370,15 +370,25 @@
         seriesText(data) -> 'Best of 5' / 'First to 3'; seriesText(data, true) -> 'BO5' / 'FT3'.
         A single game reads 'Best of 1' / 'BO1' either way. */
     seriesText(data, short) {
+      // Match ▸ Format: a points format reads as the race / match count (a stock format already
+      // runs through bestOf: first to 10 stocks = FT10)
+      const mf = data && data.matchFormatMeta && data.matchFormatMeta.current;
+      if (mf && mf.kind === 'points') {
+        const br = data.br || {};
+        const n = (br.format && br.format.matches) || 0;
+        const played = new Set((br.results || []).map((r) => r.match)).size;
+        const cur = Math.max(1, n ? Math.min(n, played + 1) : played + 1);
+        return short ? 'R' + cur + (n ? '/' + n : '') : 'Race ' + cur + (n ? ' of ' + n : '');
+      }
       const bo = SceneBase.bestOf(data, 1);
       const ft = !!data && data.seriesLabel === 'ft' && bo > 1;
       const n = ft ? SceneBase.winsNeeded(bo) : bo;
       return short ? (ft ? 'FT' : 'BO') + n : (ft ? 'First to ' : 'Best of ') + n;
     },
-    /** The series length, a whole number 1-25 (Best of 10 is real; First to N is Bo 2N-1). */
+    /** The series length, a whole number 1-99 (Best of 10 is real; First to N is Bo 2N-1). */
     bestOf(data, fallback) {
       const n = Math.trunc(Number(data && typeof data === 'object' ? data.bestOf : data));
-      return n >= 1 ? Math.min(25, n) : (fallback || 5);
+      return n >= 1 ? Math.min(99, n) : (fallback || 5);
     },
     /** Wins that take the series: floor(bo / 2) + 1, so Bo10 needs 6 (Math.ceil(bo / 2) said 5). */
     winsNeeded(bo) {
@@ -401,6 +411,15 @@
     /** Compact series text for long series: '3 – 2 (BO10)'. */
     seriesCompact(a, b, data) {
       return (Number(a) || 0) + ' – ' + (Number(b) || 0) + ' (' + SceneBase.seriesText(data, true) + ')';
+    },
+    /** Series pips for any length. Up to `max` wins needed (7, or 13 where the overlay has slim
+        pips) the overlay draws its own dots; a longer series (a crew battle, first to 25) would run
+        off the graphic, so the pip row shows the count instead ("4/10"). Call at the top of a pip renderer: if it returns true, stop. */
+    pipsCompact(container, won, needed, max) {
+      if (!container || !(needed > (max || 7))) return false;
+      container.innerHTML = '<span class="sb-pip-count" style="font:inherit;font-weight:800;font-size:14px;line-height:1;letter-spacing:.06em;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--pip-count-color,rgba(255,255,255,.9));text-shadow:0 1px 2px rgba(0,0,0,.5);">'
+        + Math.max(0, Number(won) || 0) + '/' + needed + '</span>';
+      return true;
     },
     brandAccent(data) {
       return (data && data.brand && data.brand.accent) || cssVar('--accent-2', FALLBACK_ACCENT2);

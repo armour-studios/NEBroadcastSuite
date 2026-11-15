@@ -388,6 +388,7 @@ function applyTeamBans(team, state, idx){
 
 function buildHistory(id, wins, target) {
   const w = document.getElementById(id); if (!w) return;
+  if (SceneBase.pipsCompact(w, wins, target)) return;
   w.innerHTML = '';
   // Past seven pips (First to 8+, Bo14+) they shrink so the row keeps the width seven take.
   const dotW = target > 7 ? Math.max(4, Math.floor(7 * 19 / target) - 3) : 0;

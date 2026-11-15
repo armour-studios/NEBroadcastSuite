@@ -39,7 +39,7 @@ For a live stream of every change, read the WebSocket feed instead (Apps > API >
 | `series-reset` | `{}` | 0-0, game 1. |
 | `swap-sides` | `{}` | Swaps the teams. |
 | `game` | `{ delta: 1 }` | Moves the game number. |
-| `best-of` | `{ value: 5 }` | 1 to 25 (even lengths allowed; a level finish is a draw). |
+| `best-of` | `{ value: 5 }` | 1 to 99 (even lengths allowed; a level finish is a draw). |
 | `team` | `{ side, name, logo?, abbr?, color? }` | Puts a team on a side. A library team brings its roster and logo. `logo` must be an http(s) or data:image URL. |
 | `team-color` | `{ side, color: "#rrggbb" }` | |
 | `round` | `{ text }` | |

@@ -9,7 +9,7 @@ const HOLD_MS = 600;
 
 const isDestructive = (cmd: string): boolean => cmd === "reset_series" || cmd === "clear_scoreboard";
 
-/** Series length: any Best of 1-25 (even lengths too). The cycle steps through the usual presets;
+/** Series length: any Best of 1-99 (even lengths too). The cycle steps through the usual presets;
  *  from a custom length (Bo10) it goes to the next preset up, past Bo7 back to Bo1. */
 const BO_MAX = 25;
 const BO_PRESETS = [1, 3, 5, 7];

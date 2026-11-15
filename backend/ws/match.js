@@ -10,7 +10,7 @@ let
   swapTeamSides, vetoDraws, owDraftLoadMap;
 let ctx;
 const teamRosters = require('../team-rosters');   // per-game rosters inside one saved team
-const series = require('../series');               // series length: Best of 1-25 / First to 1-13
+const series = require('../series');               // series length: Best of 1-99 / First to 1-50
 
 // Set the series length and keep what depends on it in range: the game number, each side's wins
 // (never past the wins needed) and the match FORMAT string.
@@ -242,12 +242,12 @@ const handlers = {
     broadcastFullState();
   },
 
-  // Any whole Best of from 1 to 25, even ones (a Bo10 can end 5-5: a draw).
+  // Any whole Best of from 1 to 99, even ones (a Bo10 can end 5-5: a draw).
   set_best_of(msg, ws) {
     applyBestOf(series.clampBestOf(msg.data && msg.data.value, 5));
   },
 
-  // First to N (1-13) is played as Best of 2N-1 and worded 'First to' on every overlay.
+  // First to N (1-50) is played as Best of 2N-1 and worded 'First to' on every overlay.
   set_first_to(msg) {
     const n = series.clampFirstTo(msg.data && msg.data.value, 0);
     if (!n) return;

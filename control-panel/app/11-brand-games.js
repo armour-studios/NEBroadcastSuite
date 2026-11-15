@@ -2276,7 +2276,7 @@ function wireSmashControls() {
   const on = (id, ev, fn) => { const n = el(id); if (n) n.addEventListener(ev, () => fn(n)); };
   on('smash-start-stocks', 'change', (n) => send('set_smash_start_stocks', { value: parseInt(n.value, 10) }));
   on('smash-rail-pos', 'change', (n) => send('set_smash_rail_pos', { value: n.value }));
-  wireBestOfSelect(el('smash-best-of'));   // 1/3/5/7 or Custom… (Bo up to 25)
+  wireBestOfSelect(el('smash-best-of'));   // 1/3/5/7 or Custom… (Bo up to 99)
   on('smash-crew-size', 'change', (n) => send('set_smash_crew_size', { value: parseInt(n.value, 10) }));
   on('smash-auto-advance', 'change', (n) => send('set_smash_auto_advance', { value: n.checked }));
   on('btn-smash-reset', 'click', () => send('reset_smash_stocks', {}));
@@ -2342,7 +2342,7 @@ var _tokonWired = false;
 function wireTokonControls() {
   if (_tokonWired) return; _tokonWired = true;
   const bo = el('tokon-best-of');
-  wireBestOfSelect(bo);   // 1/3/5/7 or Custom… (Bo up to 25)
+  wireBestOfSelect(bo);   // 1/3/5/7 or Custom… (Bo up to 99)
   document.querySelectorAll('[data-tokon-game]').forEach((btn) => {
     btn.addEventListener('click', () => send('adjust_game_number', { delta: parseInt(btn.dataset.tokonGame, 10) }));
   });
@@ -2509,7 +2509,7 @@ function wireBrawlhallaControls() {
   if (dl && !dl.childElementCount) dl.innerHTML = bhLegendNames().map((n) => `<option value="${tlEsc(n)}"></option>`).join('');
   const on = (id, ev, fn) => { const n = el(id); if (n) n.addEventListener(ev, () => fn(n)); };
   on('bh-start-stocks', 'change', (n) => send('set_brawlhalla_start_stocks', { value: parseInt(n.value, 10) }));
-  wireBestOfSelect(el('bh-best-of'));   // 1/3/5/7 or Custom… (Bo up to 25)
+  wireBestOfSelect(el('bh-best-of'));   // 1/3/5/7 or Custom… (Bo up to 99)
   on('bh-auto-advance', 'change', (n) => send('set_brawlhalla_options', { autoAdvance: n.checked }));
   on('bh-show-rank', 'change', (n) => send('set_brawlhalla_options', { showRank: n.checked }));
   on('bh-rank-mode', 'change', (n) => send('set_brawlhalla_options', { rankMode: n.value }));

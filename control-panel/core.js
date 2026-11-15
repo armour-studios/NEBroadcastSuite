@@ -230,11 +230,11 @@ async function confirmResetSeries() {
   send('reset_series', {});
 }
 
-// ── Series length: Best of 1-25 (even lengths too), First to 1-13 ─────────────
+// ── Series length: Best of 1-99 (even lengths too), First to 1-50 ─────────────
 // The quick presets stay 1/3/5/7; anything else goes through "Custom…". First to N is stored as
 // Best of 2N-1 with seriesLabel 'ft' (the server's set_first_to does both).
 const SERIES_BO_PRESETS = [1, 3, 5, 7];
-const SERIES_BO_MAX = 25, SERIES_FT_MAX = 13;
+const SERIES_BO_MAX = 99, SERIES_FT_MAX = 50;
 /** Wins that take the series: floor(bo / 2) + 1 (Bo10 -> 6). */
 function seriesWins(bo) { return Math.floor(Math.max(1, Math.min(SERIES_BO_MAX, Number(bo) || 5)) / 2) + 1; }
 /** 'Best of 10' / 'First to 6' (short: 'Bo10' / 'FT6'). */

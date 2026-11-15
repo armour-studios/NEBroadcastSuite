@@ -241,6 +241,8 @@
       const need = bo > 1 ? SceneBase.winsNeeded(bo) : 0;
       bug.querySelectorAll('.pips').forEach((p, i) => {
         const won = i ? sb : sa;
+        if (SceneBase.pipsCompact(p, won, need, 13)) { p._compact = true; return; }   // past 13 wins needed reads as a count
+        if (p._compact) { p._compact = false; p.replaceChildren(); }
         p.classList.toggle('dense', need > SceneBase.PIP_MAX);
         if (p.children.length !== need) { p.replaceChildren(); for (let k = 0; k < need; k++) p.appendChild(mk('span', 'pip')); }
         [].forEach.call(p.children, (pip, k) => pip.classList.toggle('on', k < won));

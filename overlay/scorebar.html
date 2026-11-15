@@ -79,8 +79,10 @@
       const need = SceneBase.winsNeeded(bo);
       const won = Number((data.series || {})[side === 'a' ? 'blue' : 'orange']) || 0;
       const row = mk('div', 'pips');
-      for (let i = 0; i < need; i++) row.appendChild(mk('span', 'pip' + (i < won ? ' ' + side : '')));
-      if (need > SceneBase.PIP_MAX) row.classList.add('many');
+      if (!SceneBase.pipsCompact(row, won, need, 13)) {
+        for (let i = 0; i < need; i++) row.appendChild(mk('span', 'pip' + (i < won ? ' ' + side : '')));
+        if (need > SceneBase.PIP_MAX) row.classList.add('many');
+      }
       return row;
     }
     function render(data) {

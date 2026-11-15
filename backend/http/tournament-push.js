@@ -349,7 +349,7 @@ module.exports = function registerTournamentPushRoutes(c) {
           handleControlMessage({ type: 'set_team', data: { side, name: String(tm.name).trim(), logo: (lib && lib.logo) || tm.logo || null } }, null);
         });
         const bo = Number(prepared.bestOf);
-        if (Number.isInteger(bo) && bo >= 1 && bo <= 25 && bo !== state.bestOf) handleControlMessage({ type: 'set_best_of', data: { value: bo } }, null);
+        if (Number.isInteger(bo) && bo >= 1 && bo <= 99 && bo !== state.bestOf) handleControlMessage({ type: 'set_best_of', data: { value: bo } }, null);
       }
       vetoLoad(prepared, { game: 'csgo' });
       if (req.body.show) setExclusiveGfxVisible('veto', true);

@@ -111,7 +111,7 @@
         id.appendChild(nm); p.appendChild(id);
         const need = SceneBase.winsNeeded(bo), won = Number(ser[side === 'a' ? 'blue' : 'orange']) || 0;
         const pr = mk('div', 'pips' + (need > SceneBase.PIP_MAX ? ' dense' : ''));
-        for (let i = 0; i < need; i++) pr.appendChild(mk('span', 'pip' + (i < won ? ' on' : '')));
+        if (!SceneBase.pipsCompact(pr, won, need, 13)) for (let i = 0; i < need; i++) pr.appendChild(mk('span', 'pip' + (i < won ? ' on' : '')));
         p.appendChild(pr);
         // Net-worth lead shows on the team that has it.
         const mine = side === 'a' ? leadA : -leadA;

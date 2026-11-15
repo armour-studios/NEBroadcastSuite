@@ -340,7 +340,7 @@
   // ── Helpers ────────────────────────────────────────────────────────────────────────────
   function $(id) { return document.getElementById(id); }
   // Series length: wins needed = floor(bo / 2) + 1 (a Bo10 needs 6). "Custom…" asks for any Best of
-  // 1-25 or First to 1-13 (core.js promptSeriesLength sends it) and then reads the live length.
+  // 1-99 or First to 1-50 (core.js promptSeriesLength sends it) and then reads the live length.
   function winsFor(bo) { return Math.floor((Number(bo) || 1) / 2) + 1; }
   function customSeriesLength() {
     var s = state() || {};
@@ -350,7 +350,7 @@
     var custom = !!bo && [1, 3, 5, 7].indexOf(bo) < 0;
     b.classList.toggle('is-on', custom);
     b.textContent = !custom ? 'Custom…' : look === 'short' ? (ft && bo > 1 ? 'FT' + winsFor(bo) : 'Bo' + bo) : String(ft && bo > 1 ? winsFor(bo) : bo);
-    b.title = custom ? (ft && bo > 1 ? 'First to ' + winsFor(bo) + ' (up to ' + bo + ' games)' : 'Best of ' + bo) + ' — click to change' : 'Any other length: Best of 1-25 or First to 1-13';
+    b.title = custom ? (ft && bo > 1 ? 'First to ' + winsFor(bo) + ' (up to ' + bo + ' games)' : 'Best of ' + bo) + ' — click to change' : 'Any other length: Best of 1-99 or First to 1-50';
   }
   function navBtn(tab) { return document.querySelector('.sidebar-nav .tab-btn[data-tab="' + tab + '"]'); }
   function activeTab() { var b = document.querySelector('.sidebar-nav .tab-btn.active[data-tab]'); return b ? b.getAttribute('data-tab') : ''; }
@@ -870,7 +870,7 @@
       // Series: worded Best of N or First to N wins (Overwatch, FGC); the length buttons read Bo5 / FT3
       +       '<span class="mx-hero-fmt" title="How the overlays word the series"><button type="button" data-cr="fmt" data-v="bo">Best of</button><button type="button" data-cr="fmt" data-v="ft">First to</button></span>'
       +       '<span class="mx-seg mx-hero-bo" title="Series length">' + [1, 3, 5, 7].map(function (n) { return '<button type="button" data-cr="bo" data-n="' + n + '">Bo' + n + '</button>'; }).join('')
-      +       '<button type="button" data-cr="bo" data-n="custom" title="Any other length: Best of 1-25 or First to 1-13">Custom…</button></span></div>'
+      +       '<button type="button" data-cr="bo" data-n="custom" title="Any other length: Best of 1-99 or First to 1-50">Custom…</button></span></div>'
       +     scoreHTML('orange')
       +   '</div>'
       +   teamHTML('orange')
@@ -1533,7 +1533,7 @@
       + '<div class="mx-field mx-bo"><span>Series</span><div class="mx-seg">'
       + '<button type="button" data-fmt="bo">Best of</button><button type="button" data-fmt="ft">First to</button></div><div class="mx-seg">'
       + [1, 3, 5, 7].map(function (n) { return '<button type="button" data-bo="' + n + '">' + n + '</button>'; }).join('')
-      + '<button type="button" data-bo="custom" title="Any other length: Best of 1-25 or First to 1-13">Custom…</button>'
+      + '<button type="button" data-bo="custom" title="Any other length: Best of 1-99 or First to 1-50">Custom…</button>'
       + '</div></div>';
     panel.parentNode.insertBefore(matchHead, panel);
     matchHead.addEventListener('click', function (e) {
@@ -1926,7 +1926,7 @@
         + '<div class="mx-row"><button type="button" class="mx-btn mx-btn-quiet" data-wz="go-match">Logos, colours and rosters</button></div>'
         + '<h3 class="mx-wp-sub">Best of</h3><div class="mx-seg mx-wz-bo">'
         + [1, 3, 5, 7].map(function (n) { return '<button type="button" data-wz="bo" data-n="' + n + '" class="' + (n === bo ? 'is-on' : '') + '">' + n + '</button>'; }).join('')
-        + '<button type="button" data-wz="bo" data-n="custom" class="' + (bo && [1, 3, 5, 7].indexOf(bo) < 0 ? 'is-on' : '') + '" title="Any other length, up to Best of 25">' + (bo && [1, 3, 5, 7].indexOf(bo) < 0 ? bo : 'Custom…') + '</button>'
+        + '<button type="button" data-wz="bo" data-n="custom" class="' + (bo && [1, 3, 5, 7].indexOf(bo) < 0 ? 'is-on' : '') + '" title="Any other length, up to Best of 99">' + (bo && [1, 3, 5, 7].indexOf(bo) < 0 ? bo : 'Custom…') + '</button>'
         + '</div>' + navRow(true);
     }
     if (id === 'talent') {
