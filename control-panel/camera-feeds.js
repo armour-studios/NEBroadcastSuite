@@ -22,6 +22,15 @@ function cfShowSubtab(cf) {
 document.querySelectorAll('#cf-subnav .cf-tab').forEach((btn) => {
   btn.addEventListener('click', () => cfShowSubtab(btn.dataset.cf));
 });
+// Interview (Production ▸ Interview, Talent ▸ Interview in Modern): the Talent Rooms list, where each
+// player's mic button pulls them into the Interview / Desk room and makes them the interviewee on the
+// interview scenes, and Return sends them back. Opens that sub-tab and brings the list into view.
+function cfShowInterview() {
+  cfShowSubtab('talent');
+  const sec = el('cf-talent-section');
+  if (!sec) return;
+  setTimeout(() => { try { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) { sec.scrollIntoView(); } }, 0);
+}
 // Reopen whichever Camera Feeds sub-tab was last active — survives refresh. Deferred to a
 // macrotask: cfLoadTalent()/fetchVdoLinksForFacecam() reference VDO_API, a `const` declared just
 // below this block — calling them synchronously here would hit the same TDZ crash documented for

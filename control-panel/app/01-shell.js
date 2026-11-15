@@ -2650,7 +2650,9 @@ function _borrowGraphicsToDash() {
   const husk = el('prod-graphics-tab'); if (husk) husk.style.display = 'none';
 })();
 
-// ── Production page: one flat sub-nav (Cameras | Rundown | Flows | Hotkeys | NEURAL AI) ──
+// ── Production page: one flat sub-nav (Cameras | Interview | Rundown | Flows | Hotkeys | NEURAL AI) ──
+// Interview is the Cameras pane opened on Talent Rooms, where each player's mic button pulls them
+// into the Interview / Desk room and onto the interview scenes. It is named so producers can find it.
 // Director ("NEURAL AI") and the whole Cameras page are pulled in as panes. Deck and Graphics left
 // this page — both live on the Dashboard (the deck grid with its live preview, and the On Air /
 // Graphics sections) — so Production is camera feeds, run of show, automation and hotkeys.
@@ -2661,12 +2663,13 @@ function _borrowGraphicsToDash() {
   const camTab = document.getElementById('tab-facecams-content');
   const panes = {
     cameras:  camTab,
+    interview: camTab,
     rundown:  document.getElementById('prod-rundown-content'),
     flows:    document.getElementById('prod-flows-content'),
     hotkeys:  document.getElementById('prod-hotkeys-tab'),
     director: dirTab,
   };
-  const TABS = [['cameras', 'Cameras'], ['rundown', 'Rundown'], ['flows', 'Flows'], ['hotkeys', 'Hotkeys'], ['director', 'NEURAL AI']];
+  const TABS = [['cameras', 'Cameras'], ['interview', 'Interview'], ['rundown', 'Rundown'], ['flows', 'Flows'], ['hotkeys', 'Hotkeys'], ['director', 'NEURAL AI']];
   const sub = document.createElement('div');
   sub.id = 'pd-subnav'; sub.className = 'ev-subnav';
   sub.innerHTML = TABS.map(([k, l], i) => `<button type="button" class="ev-subnav-btn${i === 0 ? ' active' : ''}" data-pd="${k}">${l}</button>`).join('');
@@ -2686,7 +2689,8 @@ function _borrowGraphicsToDash() {
     // leaving a blank page — land on Cameras instead.
     if (!TABS.some(([k]) => k === which)) which = 'cameras';
     sub.querySelectorAll('.ev-subnav-btn').forEach((b) => b.classList.toggle('active', b.dataset.pd === which));
-    TABS.forEach(([k]) => { if (panes[k]) panes[k].style.display = (k === which) ? '' : 'none'; });
+    // Cameras and Interview share one pane: show whichever element the chosen tab points at.
+    TABS.forEach(([k]) => { if (panes[k]) panes[k].style.display = (panes[k] === panes[which]) ? '' : 'none'; });
     try {
       if (which === 'flows' && typeof renderFlows === 'function') renderFlows();
       if (which === 'hotkeys' && typeof renderDeckHkLegend === 'function' && window._deck) renderDeckHkLegend();
@@ -2695,6 +2699,7 @@ function _borrowGraphicsToDash() {
         const active = document.querySelector('#cf-subnav .cf-tab.active');
         cfShowSubtab((active && active.dataset.cf) || 'talent');
       }
+      if (which === 'interview' && typeof cfShowInterview === 'function') cfShowInterview();
     } catch (_) {}
     try { localStorage.setItem('prod_active_tab', which); } catch (_) {}
   };
@@ -2703,7 +2708,7 @@ function _borrowGraphicsToDash() {
   // Migrate retired values: the old combined scroll, plus Deck/Graphics now that both live on the
   // Dashboard — anyone parked on one of those lands on Cameras instead of a blank page.
   if (saved === 'production' || saved === 'deck' || saved === 'graphics') saved = 'cameras';
-  const initialPdTab = (saved && ['cameras', 'rundown', 'flows', 'hotkeys', 'director'].includes(saved)) ? saved : 'cameras';
+  const initialPdTab = (saved && ['cameras', 'interview', 'rundown', 'flows', 'hotkeys', 'director'].includes(saved)) ? saved : 'cameras';
   // Deferred: _pdShow('cameras') calls cfShowSubtab, which lives in camera-feeds.js (loaded after
   // this file) and reaches for VDO_API, a const declared further down it. A macrotask lets both
   // scripts finish first; calling it synchronously hits the TDZ crash camera-feeds.js documents.

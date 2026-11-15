@@ -265,9 +265,11 @@
       subs: [
         { mirror: '#talent-page-nav > button[data-talentpage="showdeck"]', tab: 'equipos' },
         { label: 'Live monitor', go: { tab: 'principal', view: 'monitor', click: '.dcc-role-tab[data-dcrole="monitor"]' } },
-        { label: 'Cameras', go: { tab: 'produccion', click: '#pd-subnav > button[data-pd="cameras"]' }, pd: 'cameras' }
+        { label: 'Cameras', go: { tab: 'produccion', click: '#pd-subnav > button[data-pd="cameras"]' }, pd: 'cameras' },
+        // Who is on the interview scenes: pull a player into the Interview / Desk room, then Return.
+        { label: 'Interview', go: { tab: 'produccion', click: '#pd-subnav > button[data-pd="interview"]' }, pd: 'interview' }
       ],
-      desc: 'Who is on the show tonight: the desk, their cameras and the live monitor.' },
+      desc: 'Who is on the show tonight: the desk, their cameras, interviews and the live monitor.' },
     { id: 'sponsors', rail: 'Brand', label: 'Brand', icon: 'sponsors', go: { tab: 'principal', view: 'sponsors' },
       desc: 'Brand kits, sponsor logos and where they appear on air.' },
     { id: 'overlays', rail: 'Overlays', label: 'Overlays', icon: 'overlays', go: { tab: 'principal', view: 'overlays' },
@@ -280,8 +282,8 @@
     { id: 'replays', rail: 'Replay Studio', label: 'Replay Studio', icon: 'replays', go: { tab: 'replays' },
       subs: [],
       desc: 'Capture moments during the game, play them back on air, and build highlight reels for the breaks.' },
-    { id: 'show', rail: 'Rundown', label: 'Rundown', icon: 'show', go: { tab: 'produccion', click: '#pd-subnav > button[data-pd]:not([data-pd="cameras"])', keep: true },
-      subs: [{ mirror: '#pd-subnav > button[data-pd]:not([data-pd="cameras"])', tab: 'produccion' }],
+    { id: 'show', rail: 'Rundown', label: 'Rundown', icon: 'show', go: { tab: 'produccion', click: '#pd-subnav > button[data-pd]:not([data-pd="cameras"]):not([data-pd="interview"])', keep: true },
+      subs: [{ mirror: '#pd-subnav > button[data-pd]:not([data-pd="cameras"]):not([data-pd="interview"])', tab: 'produccion' }],
       desc: 'Run of show, automations, hotkeys and the AI director.' },
     { group: 'Library' },
     { id: 'assets', rail: 'Assets', label: 'Assets', icon: 'assets', go: { tab: 'media' },
@@ -382,7 +384,7 @@
     if (settingsOpen()) return 'settings';
     var tab = activeTab();
     if (tab === 'principal') { var v = VIEW_OF[mxView] || 'live'; return v === 'live' && crMode(state()) === 'setup' ? 'guide' : v; }
-    if (tab === 'produccion') return pdActive() === 'cameras' ? 'people' : 'show';
+    if (tab === 'produccion') return (pdActive() === 'cameras' || pdActive() === 'interview') ? 'people' : 'show';
     if (tab === 'equipos') {
       var tp = document.querySelector('#talent-page-nav .talent-page-btn.active');
       return tp && tp.getAttribute('data-talentpage') !== 'showdeck' ? 'library' : 'people';
