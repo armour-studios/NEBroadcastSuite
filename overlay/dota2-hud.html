@@ -27,6 +27,8 @@
     .name { font-size:26px; font-weight:700; text-transform:uppercase; line-height:1.05; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .pips { display:flex; gap:5px; }
     .plate.b .pips { flex-direction:row-reverse; }
+    /* past 7 wins needed (Bo15+ / First to 8+) the pips halve, so 13 still fit the plate */
+    .pips.dense { gap:3px; } .pips.dense .pip { width:8px; }
     .pip { width:16px; height:6px; border-radius:2px; background:rgba(255,255,255,.16); }
     .plate.a .pip.on { background:var(--ta); } .plate.b .pip.on { background:var(--tb); }
     .lead { min-width:86px; text-align:center; font-size:20px; font-weight:700; color:#ffd56b; font-variant-numeric:tabular-nums;
@@ -107,8 +109,8 @@
         const nm = mk('div', 'name', t.name || (side === 'a' ? 'Blue' : 'Red'));
         nm.style.color = SceneBase.liftForDark(t.color || '#ffffff', 0.12);
         id.appendChild(nm); p.appendChild(id);
-        const need = Math.ceil(bo / 2), won = Number(ser[side === 'a' ? 'blue' : 'orange']) || 0;
-        const pr = mk('div', 'pips');
+        const need = SceneBase.winsNeeded(bo), won = Number(ser[side === 'a' ? 'blue' : 'orange']) || 0;
+        const pr = mk('div', 'pips' + (need > SceneBase.PIP_MAX ? ' dense' : ''));
         for (let i = 0; i < need; i++) pr.appendChild(mk('span', 'pip' + (i < won ? ' on' : '')));
         p.appendChild(pr);
         // Net-worth lead shows on the team that has it.

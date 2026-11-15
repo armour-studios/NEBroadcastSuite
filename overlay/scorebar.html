@@ -55,6 +55,9 @@
     .plate .name { font-size:25px; }
     .plate.b .name { text-align:right; }
     .plate .pips { margin:0; }
+    /* First to 8+ in a corner plate: slimmer pips (the bar's middle switches to "3 – 2 (BO15)" instead) */
+    .pips.many { gap:3px; } .pips.many .pip { width:8px; }
+    .pips-txt { margin-top:5px; font-size:15px; font-weight:700; letter-spacing:.08em; color:#fff; white-space:nowrap; line-height:1; font-variant-numeric:tabular-nums; }
   </style>
 </head>
 <body>
@@ -72,17 +75,18 @@
     }
     // Maps won so far: one pip per game needed to win, filled per side.
     function pips(data, side) {
-      const bo = Math.max(1, Number(data.bestOf) || Number(data.series && data.series.bestOf) || 3);
-      const need = Math.ceil(bo / 2);
+      const bo = SceneBase.bestOf(Number(data.bestOf) || Number(data.series && data.series.bestOf), 3);
+      const need = SceneBase.winsNeeded(bo);
       const won = Number((data.series || {})[side === 'a' ? 'blue' : 'orange']) || 0;
       const row = mk('div', 'pips');
       for (let i = 0; i < need; i++) row.appendChild(mk('span', 'pip' + (i < won ? ' ' + side : '')));
+      if (need > SceneBase.PIP_MAX) row.classList.add('many');
       return row;
     }
     function render(data) {
       const A = SceneBase.teamSide(data, 'blue'), B = SceneBase.teamSide(data, 'orange');
       const ser = data.series || {};
-      const bo = Math.max(1, Number(data.bestOf) || 3);
+      const bo = SceneBase.bestOf(data, 3);
       const gameNo = Math.max(1, (data.game && data.game.number) || ((Number(ser.blue) || 0) + (Number(ser.orange) || 0) + 1));
       // Hidden only by the producer's own "hide HUD" switch; otherwise always on (it is the HUD).
       const visible = !(data.rlHudHidden && data.activeGame === 'rocket-league');
@@ -120,11 +124,16 @@
       const mid = mk('div', 'mid');
       mid.appendChild(mk('div', 'mid-top', 'Game ' + gameNo + '  ·  ' + SceneBase.seriesText(data, true)));
       // Both sides' maps won: left team's pips, a gap, the right team's (mirrored).
-      const pr = mk('div', 'pips');
-      [...pips(data, 'a').childNodes].forEach((p) => pr.appendChild(p));
-      pr.appendChild(mk('span', '', '')).style.width = '10px';
-      [...pips(data, 'b').childNodes].reverse().forEach((p) => pr.appendChild(p));
-      mid.appendChild(pr);
+      // Past seven a side (First to 8+), both rows no longer fit the middle: the score in words instead.
+      if (SceneBase.winsNeeded(bo) > SceneBase.PIP_MAX) {
+        mid.appendChild(mk('div', 'pips-txt', SceneBase.seriesCompact(ser.blue, ser.orange, data)));
+      } else {
+        const pr = mk('div', 'pips');
+        [...pips(data, 'a').childNodes].forEach((p) => pr.appendChild(p));
+        pr.appendChild(mk('span', '', '')).style.width = '10px';
+        [...pips(data, 'b').childNodes].reverse().forEach((p) => pr.appendChild(p));
+        mid.appendChild(pr);
+      }
       if (data.eventName) mid.appendChild(mk('div', 'mid-ev', data.eventName));
       bar.appendChild(side(A, 'a')); bar.appendChild(mid); bar.appendChild(side(B, 'b'));
       root.replaceChildren(bar);

@@ -337,6 +337,19 @@
 
   // ── Helpers ────────────────────────────────────────────────────────────────────────────
   function $(id) { return document.getElementById(id); }
+  // Series length: wins needed = floor(bo / 2) + 1 (a Bo10 needs 6). "Custom…" asks for any Best of
+  // 1-25 or First to 1-13 (core.js promptSeriesLength sends it) and then reads the live length.
+  function winsFor(bo) { return Math.floor((Number(bo) || 1) / 2) + 1; }
+  function customSeriesLength() {
+    var s = state() || {};
+    if (typeof promptSeriesLength === 'function') promptSeriesLength(s.seriesLabel === 'ft', s.bestOf || 5);
+  }
+  function paintCustomBo(b, bo, ft, look) {
+    var custom = !!bo && [1, 3, 5, 7].indexOf(bo) < 0;
+    b.classList.toggle('is-on', custom);
+    b.textContent = !custom ? 'Custom…' : look === 'short' ? (ft && bo > 1 ? 'FT' + winsFor(bo) : 'Bo' + bo) : String(ft && bo > 1 ? winsFor(bo) : bo);
+    b.title = custom ? (ft && bo > 1 ? 'First to ' + winsFor(bo) + ' (up to ' + bo + ' games)' : 'Best of ' + bo) + ' — click to change' : 'Any other length: Best of 1-25 or First to 1-13';
+  }
   function navBtn(tab) { return document.querySelector('.sidebar-nav .tab-btn[data-tab="' + tab + '"]'); }
   function activeTab() { var b = document.querySelector('.sidebar-nav .tab-btn.active[data-tab]'); return b ? b.getAttribute('data-tab') : ''; }
   function pdActive() { var b = document.querySelector('#pd-subnav > button.active'); return b ? b.getAttribute('data-pd') : ''; }
@@ -854,7 +867,8 @@
       +       '<button type="button" class="mx-ic" data-cr="game" data-d="1" title="Next game">' + svg('plus') + '</button></span>'
       // Series: worded Best of N or First to N wins (Overwatch, FGC); the length buttons read Bo5 / FT3
       +       '<span class="mx-hero-fmt" title="How the overlays word the series"><button type="button" data-cr="fmt" data-v="bo">Best of</button><button type="button" data-cr="fmt" data-v="ft">First to</button></span>'
-      +       '<span class="mx-seg mx-hero-bo" title="Series length">' + [1, 3, 5, 7].map(function (n) { return '<button type="button" data-cr="bo" data-n="' + n + '">Bo' + n + '</button>'; }).join('') + '</span></div>'
+      +       '<span class="mx-seg mx-hero-bo" title="Series length">' + [1, 3, 5, 7].map(function (n) { return '<button type="button" data-cr="bo" data-n="' + n + '">Bo' + n + '</button>'; }).join('')
+      +       '<button type="button" data-cr="bo" data-n="custom" title="Any other length: Best of 1-25 or First to 1-13">Custom…</button></span></div>'
       +     scoreHTML('orange')
       +   '</div>'
       +   teamHTML('orange')
@@ -989,7 +1003,8 @@
       }
       if (k === 'take') { if (typeof window.takePreview === 'function') window.takePreview(); setTimeout(renderControlRoom, 120); return; }
       if (k === 'team') { var te = b.closest('.mx-team'); if (te.classList.contains('is-edit')) closeTeamPickers(); else openTeamPicker(te, state() || {}); return; }
-      if (k === 'bo' && typeof send === 'function') send('set_best_of', { value: parseInt(b.getAttribute('data-n'), 10) });
+      if (k === 'bo' && b.getAttribute('data-n') === 'custom') customSeriesLength();
+      else if (k === 'bo' && typeof send === 'function') send('set_best_of', { value: parseInt(b.getAttribute('data-n'), 10) });
       else if (k === 'fmt' && typeof send === 'function') send('set_series_label', { label: b.getAttribute('data-v') });
       else if (k === 'score' && typeof send === 'function') send('adjust_series', { side: b.getAttribute('data-side'), delta: d });
       else if (k === 'game' && typeof send === 'function') send('adjust_game_number', { delta: d });
@@ -1069,10 +1084,11 @@
       var ft = s.seriesLabel === 'ft';
       var bos = cr.querySelectorAll('.mx-hero-bo button');
       for (var bi = 0; bi < bos.length; bi++) {
+        if (bos[bi].getAttribute('data-n') === 'custom') { paintCustomBo(bos[bi], bo, ft, 'short'); continue; }
         var bn = parseInt(bos[bi].getAttribute('data-n'), 10);
         bos[bi].classList.toggle('is-on', bn === bo);
-        bos[bi].textContent = ft && bn > 1 ? 'FT' + Math.ceil(bn / 2) : 'Bo' + bn;
-        bos[bi].title = ft && bn > 1 ? 'First to ' + Math.ceil(bn / 2) + ' wins (up to ' + bn + ' games)' : 'Best of ' + bn;
+        bos[bi].textContent = ft && bn > 1 ? 'FT' + winsFor(bn) : 'Bo' + bn;
+        bos[bi].title = ft && bn > 1 ? 'First to ' + winsFor(bn) + ' wins (up to ' + bn + ' games)' : 'Best of ' + bn;
       }
       var fmts = cr.querySelectorAll('.mx-hero-fmt button');
       for (var fi = 0; fi < fmts.length; fi++) fmts[fi].classList.toggle('is-on', fmts[fi].getAttribute('data-v') === (ft ? 'ft' : 'bo'));
@@ -1454,7 +1470,7 @@
   function renderSeries(s) {
     var maps = ((s.match && s.match.maps) || []).filter(function (m) { return m && (m.name || m.played || m.scoreA || m.scoreB); });
     var bo = Number(s.bestOf) || 0;
-    cr.querySelector('.mx-series-bo').textContent = bo ? (s.seriesLabel === 'ft' && bo > 1 ? 'First to ' + Math.ceil(bo / 2) : 'Best of ' + bo) : '';
+    cr.querySelector('.mx-series-bo').textContent = bo ? (s.seriesLabel === 'ft' && bo > 1 ? 'First to ' + winsFor(bo) : 'Best of ' + bo) : '';
     var host = cr.querySelector('.mx-series-maps');
     var teams = s.teams || {};
     var sig = JSON.stringify([maps, teams.blue && teams.blue.color, teams.orange && teams.orange.color]);
@@ -1507,11 +1523,13 @@
       + '<div class="mx-field mx-bo"><span>Series</span><div class="mx-seg">'
       + '<button type="button" data-fmt="bo">Best of</button><button type="button" data-fmt="ft">First to</button></div><div class="mx-seg">'
       + [1, 3, 5, 7].map(function (n) { return '<button type="button" data-bo="' + n + '">' + n + '</button>'; }).join('')
+      + '<button type="button" data-bo="custom" title="Any other length: Best of 1-25 or First to 1-13">Custom…</button>'
       + '</div></div>';
     panel.parentNode.insertBefore(matchHead, panel);
     matchHead.addEventListener('click', function (e) {
       var b = e.target.closest('[data-bo]');
-      if (b && typeof send === 'function') send('set_best_of', { value: parseInt(b.getAttribute('data-bo'), 10) });
+      if (b && b.getAttribute('data-bo') === 'custom') customSeriesLength();
+      else if (b && typeof send === 'function') send('set_best_of', { value: parseInt(b.getAttribute('data-bo'), 10) });
       var f = e.target.closest('[data-fmt]');
       if (f && typeof send === 'function') send('set_series_label', { label: f.getAttribute('data-fmt') });
       setTimeout(renderMatchExtras, 80);
@@ -1544,10 +1562,11 @@
     var ft = s.seriesLabel === 'ft';
     // First to: the buttons read the wins needed (1 / 2 / 3 / 4 for a Bo1 / 3 / 5 / 7)
     Array.prototype.forEach.call(matchHead.querySelectorAll('[data-bo]'), function (b) {
+      if (b.getAttribute('data-bo') === 'custom') { paintCustomBo(b, bo, ft, 'num'); return; }
       var n = Number(b.getAttribute('data-bo'));
       b.classList.toggle('is-on', n === bo);
-      b.textContent = ft ? String(Math.ceil(n / 2)) : String(n);
-      b.title = ft ? 'First to ' + Math.ceil(n / 2) + ' (up to ' + n + ' games)' : 'Best of ' + n;
+      b.textContent = ft ? String(winsFor(n)) : String(n);
+      b.title = ft ? 'First to ' + winsFor(n) + ' (up to ' + n + ' games)' : 'Best of ' + n;
     });
     Array.prototype.forEach.call(matchHead.querySelectorAll('[data-fmt]'), function (b) {
       b.classList.toggle('is-on', b.getAttribute('data-fmt') === (ft ? 'ft' : 'bo'));
@@ -1897,6 +1916,7 @@
         + '<div class="mx-row"><button type="button" class="mx-btn mx-btn-quiet" data-wz="go-match">Logos, colours and rosters</button></div>'
         + '<h3 class="mx-wp-sub">Best of</h3><div class="mx-seg mx-wz-bo">'
         + [1, 3, 5, 7].map(function (n) { return '<button type="button" data-wz="bo" data-n="' + n + '" class="' + (n === bo ? 'is-on' : '') + '">' + n + '</button>'; }).join('')
+        + '<button type="button" data-wz="bo" data-n="custom" class="' + (bo && [1, 3, 5, 7].indexOf(bo) < 0 ? 'is-on' : '') + '" title="Any other length, up to Best of 25">' + (bo && [1, 3, 5, 7].indexOf(bo) < 0 ? bo : 'Custom…') + '</button>'
         + '</div>' + navRow(true);
     }
     if (id === 'talent') {
@@ -1994,6 +2014,7 @@
     else if (k === 'go-event') openDrawer('event') || go(ITEM.event.go);
     else if (k === 'go-match') openDrawer('teams') || go(ITEM.match.go);
     else if (k === 'load-next') pushSet(b.getAttribute('data-set'));
+    else if (k === 'bo' && b.getAttribute('data-n') === 'custom') customSeriesLength();
     else if (k === 'bo') S('set_best_of', { value: parseInt(b.getAttribute('data-n'), 10) });
     else if (k === 'go-desk') { if (!openDrawer('desk')) { go(ITEM.people.go); } }
     else if (k === 'open-sw') { if (!openDrawer('obs')) openApp('obs'); }

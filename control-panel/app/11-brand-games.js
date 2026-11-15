@@ -2276,7 +2276,7 @@ function wireSmashControls() {
   const on = (id, ev, fn) => { const n = el(id); if (n) n.addEventListener(ev, () => fn(n)); };
   on('smash-start-stocks', 'change', (n) => send('set_smash_start_stocks', { value: parseInt(n.value, 10) }));
   on('smash-rail-pos', 'change', (n) => send('set_smash_rail_pos', { value: n.value }));
-  on('smash-best-of', 'change', (n) => send('set_best_of', { value: parseInt(n.value, 10) }));
+  wireBestOfSelect(el('smash-best-of'));   // 1/3/5/7 or Custom… (Bo up to 25)
   on('smash-crew-size', 'change', (n) => send('set_smash_crew_size', { value: parseInt(n.value, 10) }));
   on('smash-auto-advance', 'change', (n) => send('set_smash_auto_advance', { value: n.checked }));
   on('btn-smash-reset', 'click', () => send('reset_smash_stocks', {}));
@@ -2342,7 +2342,7 @@ var _tokonWired = false;
 function wireTokonControls() {
   if (_tokonWired) return; _tokonWired = true;
   const bo = el('tokon-best-of');
-  if (bo) bo.addEventListener('change', () => send('set_best_of', { value: parseInt(bo.value, 10) }));
+  wireBestOfSelect(bo);   // 1/3/5/7 or Custom… (Bo up to 25)
   document.querySelectorAll('[data-tokon-game]').forEach((btn) => {
     btn.addEventListener('click', () => send('adjust_game_number', { delta: parseInt(btn.dataset.tokonGame, 10) }));
   });
@@ -2366,12 +2366,7 @@ function applyTokonControls(data) {
   const strip = el('msp-tokon');
   if (strip) strip.style.display = on ? '' : 'none';
   if (!data) return;   // filled even when Tokon isn't on air, so Game Settings can prep it
-  const bo = el('tokon-best-of');
-  if (bo && document.activeElement !== bo) {
-    const v = String(data.bestOf || 3);
-    if (![].some.call(bo.options, (o) => o.value === v)) bo.add(new Option(v, v));
-    bo.value = v;
-  }
+  syncBestOfSelect(el('tokon-best-of'), data.bestOf || 3);
   const gn = el('tokon-game-num');
   if (gn) gn.textContent = String((data.game && data.game.number) || 1);
   const rp = el('tokon-rail-pos');
@@ -2414,12 +2409,7 @@ function applySmashControls(data) {
   // Match-wide settings.
   setVal('smash-start-stocks', String(sm.startStocks || 3));
   setVal('smash-rail-pos', (sm.railPos === 'topleft' || sm.railPos === 'bottom') ? sm.railPos : 'auto');
-  const bo = el('smash-best-of');
-  if (bo && document.activeElement !== bo) {
-    const v = String(data.bestOf || 3);
-    if (![].some.call(bo.options, (o) => o.value === v)) bo.add(new Option(v, v));
-    bo.value = v;
-  }
+  syncBestOfSelect(el('smash-best-of'), data.bestOf || 3);
   setVal('smash-crew-size', String(sm.crewSize || 4));
   const csw = el('smash-crew-size-wrap'); if (csw) csw.style.display = mode === 'team' ? '' : 'none';
   const aa = el('smash-auto-advance'); if (aa && document.activeElement !== aa) aa.checked = sm.autoAdvance !== false;
@@ -2432,7 +2422,7 @@ function applySmashControls(data) {
   }
 
   const start = Math.max(1, Math.min(9, Number(sm.startStocks) || 3));
-  const need = Math.max(1, Math.ceil((Number(data.bestOf) || 3) / 2));
+  const need = seriesWins(Number(data.bestOf) || 3);
   const series = data.series || {};
   ['blue', 'orange'].forEach((side) => {
     const card = el('smash-side-' + side);
@@ -2519,7 +2509,7 @@ function wireBrawlhallaControls() {
   if (dl && !dl.childElementCount) dl.innerHTML = bhLegendNames().map((n) => `<option value="${tlEsc(n)}"></option>`).join('');
   const on = (id, ev, fn) => { const n = el(id); if (n) n.addEventListener(ev, () => fn(n)); };
   on('bh-start-stocks', 'change', (n) => send('set_brawlhalla_start_stocks', { value: parseInt(n.value, 10) }));
-  on('bh-best-of', 'change', (n) => send('set_best_of', { value: parseInt(n.value, 10) }));
+  wireBestOfSelect(el('bh-best-of'));   // 1/3/5/7 or Custom… (Bo up to 25)
   on('bh-auto-advance', 'change', (n) => send('set_brawlhalla_options', { autoAdvance: n.checked }));
   on('bh-show-rank', 'change', (n) => send('set_brawlhalla_options', { showRank: n.checked }));
   on('bh-rank-mode', 'change', (n) => send('set_brawlhalla_options', { rankMode: n.value }));
@@ -2635,12 +2625,7 @@ function applyBrawlhallaControls(data) {
   setVal('bh-start-stocks', String(start));
   setVal('bh-rank-mode', bh.rankMode === 'ranked_3v3' ? 'ranked_3v3' : 'ranked_1v1');
   setVal('bh-region', bh.region || 'ALL');
-  const bo = el('bh-best-of');
-  if (bo && document.activeElement !== bo) {
-    const v = String(data.bestOf || 3);
-    if (![].some.call(bo.options, (o) => o.value === v)) bo.add(new Option(v, v));
-    bo.value = v;
-  }
+  syncBestOfSelect(el('bh-best-of'), data.bestOf || 3);
   const aa = el('bh-auto-advance'); if (aa && document.activeElement !== aa) aa.checked = bh.autoAdvance !== false;
   const sr = el('bh-show-rank'); if (sr && document.activeElement !== sr) sr.checked = bh.showRank !== false;
   const ti = el('bh-title');
@@ -2653,7 +2638,7 @@ function applyBrawlhallaControls(data) {
   // on screen rather than being wiped by the state push that the link itself caused.
   if (status && bh.lastError) status.textContent = 'Brawlhalla API: ' + bh.lastError;
 
-  const need = Math.max(1, Math.ceil((Number(data.bestOf) || 3) / 2));
+  const need = seriesWins(Number(data.bestOf) || 3);
   const series = data.series || {};
   ['blue', 'orange'].forEach((side) => {
     const card = el('bh-side-' + side);
@@ -2870,7 +2855,7 @@ function applyRlSceneAuto(data) {
     document.querySelectorAll('.sc-ow-label').forEach((row) => {
       row.style.display = isOw ? '' : 'none';
       row.querySelectorAll('button[data-v]').forEach((b) => {
-        b.textContent = b.dataset.v === 'bo' ? 'BO' + bestOf : 'FT' + Math.ceil(bestOf / 2);
+        b.textContent = b.dataset.v === 'bo' ? 'BO' + bestOf : 'FT' + seriesWins(bestOf);
         b.classList.toggle('is-on', b.dataset.v === lbl);
       });
     });

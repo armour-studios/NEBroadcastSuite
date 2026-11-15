@@ -113,6 +113,8 @@
   .cs-record.hidden { display: none; }
   .sb-dot { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,0.16); transition: background 0.2s; }
   .sb-dot.won-atk { background: var(--atk-color,#71edc0); box-shadow: 0 0 6px var(--atk-color,#71edc0); }
+  /* First to 8+ (Bo14+): smaller dots, so the row keeps the width seven take */
+  .cs-series.many { gap: 2px; } .cs-series.many .sb-dot { width: 5px; height: 5px; }
   .sb-dot.won-def { background: var(--def-color,#eb535d); box-shadow: 0 0 6px var(--def-color,#eb535d); }
 
   /* Score numbers */
@@ -1178,6 +1180,7 @@ function renderSeriesDots(containerId, total, won, wonCls) {
   if (c._dotsKey === key) return;
   c._dotsKey = key;
   c.innerHTML = '';
+  c.classList.toggle('many', total > 7);
   for (let i = 0; i < total; i++) {
     const d = document.createElement('div');
     d.className = 'sb-dot' + (i < won ? ` ${wonCls}` : '');
@@ -1246,7 +1249,7 @@ function renderTeamBlocks(v) {
   if (root.style.getPropertyValue('--def-color') !== defC) { root.style.setProperty('--def-color', defC); root.style.setProperty('--def-trans', hexAlpha(defC, 0.45)); }
 
   // Series dots (Game X of Y) inside panel below each team name
-  const winsNeeded = Math.ceil(bestOf / 2);
+  const winsNeeded = Math.floor(Math.min(25, Math.max(1, bestOf || 1)) / 2) + 1;   // Bo10 -> 6
   renderSeriesDots('maps-atk', winsNeeded, atkSer, 'won-atk');
   renderSeriesDots('maps-def', winsNeeded, defSer, 'won-def');
 

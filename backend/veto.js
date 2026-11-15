@@ -6,6 +6,8 @@
 //   2) a competitive VETO FORMAT per best-of (the ban/pick order + who acts),
 //   3) a way to resolve "team index 0/1" → the concrete side ('a'/'b') that starts.
 
+const series = require('./series');
+
 // ── Map pools ───────────────────────────────────────────────────────────────
 // CS2 ships with radar PNGs we already host; other games carry names (drop images
 // into /assets/<game>/maps/ later and fill the `image` field to light them up).
@@ -317,8 +319,11 @@ function mergedMapPools(gameConfigs) {
 
 // Resolve the manual ban/pick steps for a game + best-of, sized to the pool.
 // Falls back to a generic "alternate bans down to N maps" order for any game/size.
+// Any Best of 1-25 works: one with no authored order (Bo2, Bo7, Bo10) takes the fallback, and a
+// series longer than the pool bans nothing (every map is played; the board leaves the extra games
+// as open slots, see rebuildVetoBoard in server.js).
 function buildSequence(game, bestOf, poolSize) {
-  const bo = [1, 3, 5, 7].includes(Number(bestOf)) ? Number(bestOf) : 1;
+  const bo = series.clampBestOf(bestOf, 1);
   // Smash strikes down to one stage for game 1 regardless of how many starters the pool holds.
   if (game === 'smash') return smashStrikeOrder(poolSize).map(s => ({ action: s[0], teamIdx: s[1] }));
   const fmt = VETO_FORMATS[game] && VETO_FORMATS[game][bo];
@@ -336,7 +341,7 @@ function buildSequence(game, bestOf, poolSize) {
   }
   // Generic fallback for games without an authored format: alternate bans until
   // `bo` maps remain (the remainder become deciders).
-  const bans = Math.max(0, poolSize - bo);
+  const bans = Math.max(0, (Number(poolSize) || 0) - bo);
   const seq = [];
   for (let i = 0; i < bans; i++) seq.push({ action: 'ban', teamIdx: i % 2 });
   return seq;

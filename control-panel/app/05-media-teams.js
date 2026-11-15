@@ -2557,7 +2557,9 @@ el('btn-quick-save-orange')?.addEventListener('click', () => {
 
 // ── Scorecard (reusable: rendered below Match-Teams on Dashboard + on Teams tab)
 function scorecardHTML(sfx) {
-  const bo = [1, 3, 5, 7].map((v) => `<label class="bo-opt"><input type="radio" name="bestof-${sfx}" value="${v}">${v}</label>`).join('');
+  const bo = SERIES_BO_PRESETS.map((v) => `<label class="bo-opt"><input type="radio" name="bestof-${sfx}" value="${v}">${v}</label>`).join('')
+    // Any other length (Bo10, Bo25, First to 9): shows the current value when it isn't a preset.
+    + `<label class="bo-opt bo-opt-custom" title="Any other length: Best of 1-25 or First to 1-13"><input type="radio" name="bestof-${sfx}" value="custom"><span class="bo-custom-val">…</span></label>`;
   return `
   <div class="sc-live-tags" title="What's currently showing on the overlay">
     <span class="sc-live-tag-val" id="sc-live-status-${sfx}">—</span>
@@ -2655,7 +2657,14 @@ function wireScorecard(containerId, sfx) {
     }
   });
   c.addEventListener('change', (e) => {
-    if (e.target.name === `bestof-${sfx}` && e.target.checked) send('set_best_of', { value: parseInt(e.target.value, 10) });
+    if (e.target.name === `bestof-${sfx}` && e.target.checked && e.target.value !== 'custom') send('set_best_of', { value: parseInt(e.target.value, 10) });
+  });
+  // Custom… asks for the length (click, so it works again while already selected). Cancel puts the
+  // radios back on the live length.
+  c.addEventListener('click', (e) => {
+    const r = e.target.closest(`input[name="bestof-${sfx}"][value="custom"]`); if (!r) return;
+    const cs = (typeof currentState !== 'undefined' && currentState) || {};
+    promptSeriesLength(cs.seriesLabel === 'ft', cs.bestOf || 5).then((n) => { if (!n && currentState) syncSeriesDeskUI(currentState); });
   });
   c.addEventListener('input', (e) => {
     if (e.target.id === `input-game-label-${sfx}`) send('set_game_label', { text: e.target.value });
@@ -2787,7 +2796,10 @@ function syncSeriesDeskUI(data) {
     set(`val-game-number-${sfx}`, data.game?.number ?? 1);
     const lb = el(`series-label-blue-${sfx}`); if (lb) { lb.textContent = (labels.a || 'A').toUpperCase(); lb.style.color = blueColor; }
     const lo = el(`series-label-orange-${sfx}`); if (lo) { lo.textContent = (labels.b || 'B').toUpperCase(); lo.style.color = orangeColor; }
-    document.querySelectorAll(`input[name="bestof-${sfx}"]`).forEach((r) => { if (document.activeElement !== r) r.checked = parseInt(r.value, 10) === bo; });
+    const boCustom = !SERIES_BO_PRESETS.includes(Number(bo));
+    document.querySelectorAll(`input[name="bestof-${sfx}"]`).forEach((r) => { if (document.activeElement !== r) r.checked = r.value === 'custom' ? boCustom : parseInt(r.value, 10) === bo; });
+    const bcv = el(`scorecard-${sfx}`) && el(`scorecard-${sfx}`).querySelector('.bo-custom-val');
+    if (bcv) bcv.textContent = boCustom ? String(bo) : '…';
     const glEl = el(`input-game-label-${sfx}`);
     if (glEl && document.activeElement !== glEl) glEl.value = data.gameLabel || '';
     const rlEl = el(`input-round-label-${sfx}`);

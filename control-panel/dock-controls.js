@@ -161,7 +161,7 @@
 
     el.innerHTML = `
       <section class="dkc-card dkc-match">
-        <div class="dkc-head dkc-head-center"><span>Match</span><span class="dkc-sub">${s.seriesLabel === 'ft' && bestOf > 1 ? 'First to ' + Math.ceil(bestOf / 2) : 'Best of ' + esc(bestOf)}</span><span class="dkc-head-pad" aria-hidden="true">Match</span></div>
+        <div class="dkc-head dkc-head-center"><span>Match</span><span class="dkc-sub">${s.seriesLabel === 'ft' && bestOf > 1 ? 'First to ' + (Math.floor(bestOf / 2) + 1) : 'Best of ' + esc(bestOf)}</span><span class="dkc-head-pad" aria-hidden="true">Match</span></div>
         <div class="dkc-board">
           ${[['blue', tb, 'Blue'], ['orange', to, 'Orange']].map(([side, t, fb]) => `
             <div class="dkc-team" style="--team:${esc(t.color || (side === 'blue' ? '#3b82f6' : '#f97316'))}">
@@ -176,7 +176,12 @@
         <div class="dkc-games">
           <span class="dkc-lbl">Game</span>
           <div class="dkc-seg" role="radiogroup" aria-label="Game of the series">
-            ${Array.from({ length: bestOf }, (_, i) => i + 1).map((n) => `<button type="button" class="dkc-seg-btn${n === gnum ? ' is-on' : ''}" data-act="game-set" data-n="${n}" aria-pressed="${n === gnum}" title="Game ${n} of ${bestOf}">${n}</button>`).join('')}
+            ${bestOf <= 9
+              ? Array.from({ length: bestOf }, (_, i) => i + 1).map((n) => `<button type="button" class="dkc-seg-btn${n === gnum ? ' is-on' : ''}" data-act="game-set" data-n="${n}" aria-pressed="${n === gnum}" title="Game ${n} of ${bestOf}">${n}</button>`).join('')
+              // A long series (Bo10+) gets a stepper: 25 buttons don't fit the dock.
+              : `<button type="button" class="dkc-seg-btn" data-act="game-set" data-n="${Math.max(1, gnum - 1)}" ${gnum > 1 ? '' : 'disabled'} title="Previous game">−</button>
+                 <span class="dkc-seg-btn is-on" style="flex:2;display:flex;align-items:center;justify-content:center;cursor:default;">${esc(gnum)} / ${esc(bestOf)}</span>
+                 <button type="button" class="dkc-seg-btn" data-act="game-set" data-n="${Math.min(bestOf, gnum + 1)}" ${gnum < bestOf ? '' : 'disabled'} title="Next game">+</button>`}
           </div>
         </div>
         ${s.activeGame === 'rocket-league' ? `<div class="dkc-row dkc-rl">

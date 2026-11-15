@@ -12,7 +12,7 @@ function getStorylineBoost(event, ctx) {
   const bestOf = ctx.bestOf || 5;
   const blue = series.blue || 0;
   const orange = series.orange || 0;
-  const winsNeeded = Math.ceil(bestOf / 2);
+  const winsNeeded = Math.floor(bestOf / 2) + 1;   // Bo10 needs 6
 
   const blueMatchPoint = blue === winsNeeded - 1;
   const orangeMatchPoint = orange === winsNeeded - 1;

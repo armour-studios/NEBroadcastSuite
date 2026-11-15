@@ -14,6 +14,14 @@ function leadingSide(state: Record<string, any>): "blue" | "orange" | "" {
   return b > o ? "blue" : o > b ? "orange" : "";
 }
 
+/** An even Best of that finished level (5-5 in a Bo10): a draw, so the Winner graphic names nobody. */
+function seriesDrawn(state: Record<string, any>): boolean {
+  const b = Number(state.series?.blue) || 0;
+  const o = Number(state.series?.orange) || 0;
+  const bo = Math.max(1, Math.trunc(Number(state.bestOf)) || 5);
+  return b === o && b + o >= bo && b < Math.floor(bo / 2) + 1;
+}
+
 /** Toggle an exclusive full-screen graphic, mirroring the panel's GOLIVE toggles:
  *  the per-graphic message carries params (winner/intro side), then set_gfx_active
  *  does the exclusive switch server-side (only one graphic renders at a time).
@@ -64,7 +72,7 @@ export class GfxOnAir extends SuiteKeyAction<Settings> {
             // Line-up's alone). A 0-0 tie has no champion to name, so it falls back to blue. Sending
             // no name and no subtitle is deliberate: the suite clears the last winner's team and
             // refreshes the score line from the live series score.
-            payload.side = leadingSide(suite.state) || "blue";
+            payload.side = seriesDrawn(suite.state) ? "draw" : (leadingSide(suite.state) || "blue");
           } else {
             payload.side = s.side === "orange" ? "orange" : "blue";   // Line-up uses the chosen side
           }
@@ -95,6 +103,7 @@ export class GfxOnAir extends SuiteKeyAction<Settings> {
    *  can SEE it tracking Match — Teams instead of trusting it; other keys keep the cut-scene hint. */
   #sub(s: Settings, g: ReturnType<typeof gfxByKey>): string {
     if (g?.msg === "set_winner") {
+      if (seriesDrawn(suite.state)) return "DRAW";
       const lead = leadingSide(suite.state);
       if (!lead) return "0-0 — NO LEAD";
       const name = suite.state.teams?.[lead]?.name;

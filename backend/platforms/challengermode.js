@@ -156,7 +156,7 @@ async function refreshChallengermodeLive() {
         ctx.autoFollowTeams(liveMatch, { logoMap: state.challengermode.logoMap, platform: 'challengermode', rosterFor });
         // The series is a best-of; following it without the format leaves the scorebar on the
         // previous match's Bo, which is wrong on screen the moment the first game ends.
-        if (liveMatch.bestOf) state.bestOf = Math.max(1, Math.min(9, Number(liveMatch.bestOf)));
+        if (liveMatch.bestOf) state.bestOf = Math.max(1, Math.min(25, Math.trunc(Number(liveMatch.bestOf)) || 1));
         saveAppState();
       }
     }

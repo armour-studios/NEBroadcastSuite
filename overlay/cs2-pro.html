@@ -357,7 +357,7 @@ const spentOf = (p) => { const s = roundStartMoney[p.steamid]; return s != null 
 function renderChips(cs) {
   const name = cs.map && cs.map.name;
   const parts = [];
-  if (bestOf) parts.push(seriesLbl === 'ft' && bestOf > 1 ? 'FT' + Math.ceil(bestOf / 2) : 'BO' + bestOf);
+  if (bestOf) parts.push(seriesLbl === 'ft' && bestOf > 1 ? 'FT' + (Math.floor(bestOf / 2) + 1) : 'BO' + bestOf);
   if (name) parts.push('Playing on ' + esc(mapLabel(name)));
   const lbl = mapLabel(name).toLowerCase();
   const v = vetoMaps.find((m) => m && String(m.name || '').toLowerCase() === lbl);

@@ -85,6 +85,33 @@ const restoreConsole = () => { [console.log, console.warn] = quiet; console.erro
       send(type, data);
       check(`${type} (${mod}) changes the broadcast state`, await until(ok), mod);
     }
+    // Series past 7: Bo10 / Bo25 / First to 9, a 5-5 draw in a Bo10 and a veto longer than the pool.
+    send('set_best_of', { value: 10 });
+    check('set_best_of 10 is kept', await until(() => state.bestOf === 10), state.bestOf);
+    send('set_best_of', { value: 25 });
+    check('set_best_of 25 is kept', await until(() => state.bestOf === 25), state.bestOf);
+    send('set_first_to', { value: 9 });
+    check('set_first_to 9 = Best of 17 worded First to', await until(() => state.bestOf === 17 && state.seriesLabel === 'ft'), [state.bestOf, state.seriesLabel]);
+    send('set_series_label', { label: 'bo' });
+    send('set_best_of', { value: 10 });
+    send('reset_series', {});
+    await until(() => state.bestOf === 10 && state.series && state.series.blue === 0 && state.series.orange === 0);
+    for (let i = 0; i < 5; i++) { send('adjust_series', { side: 'blue', delta: 1 }); send('adjust_series', { side: 'orange', delta: 1 }); }
+    check('Bo10 reaches 5-5', await until(() => state.series.blue === 5 && state.series.orange === 5), state.series);
+    send('set_winner', { side: 'auto', visible: true });
+    check('a 5-5 Bo10 winner on auto is a draw, not a team', await until(() => state.winner && state.winner.side === 'draw' && state.winner.visible), state.winner);
+    send('set_winner', { visible: false });
+    send('adjust_series', { side: 'blue', delta: 1 }); send('adjust_series', { side: 'blue', delta: 1 });
+    check('a Bo10 side stops at 6 wins', await until(() => state.series.blue === 6), state.series);
+    send('set_winner', { side: 'auto', visible: true });
+    check('a 6-5 Bo10 on auto crowns blue', await until(() => state.winner && state.winner.side === 'blue'), state.winner);
+    send('set_winner', { visible: false });
+    send('veto_start', { game: 'valorant', bestOf: 25 });
+    check('a Bo25 veto on a smaller pool builds without throwing', await until(() => state.veto && Array.isArray(state.veto.maps) && state.veto.maps.length === 25), state.veto && state.veto.maps && state.veto.maps.length);
+    check('the games past the pool are open slots', (state.veto.maps || []).filter((m) => m.open && m.name === '').length === 25 - (state.veto.maps || []).filter((m) => !m.open).length);
+    send('reset_series', {});
+    send('set_best_of', { value: 5 });
+
     // Replies: a handler that answers the sender.
     send('save_game_config', {});
     check('save_game_config (game-config) answers the panel', await until(() => replies.some((m) => /import-export|result/.test(m.type))));

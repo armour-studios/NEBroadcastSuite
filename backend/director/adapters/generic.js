@@ -20,7 +20,7 @@ function extractEvents(prev, cur) {
   const game = cur.game || {};
   const series = cur.series || {};
   const bestOf = cur.bestOf || 5;
-  const winsNeeded = Math.ceil(bestOf / 2);
+  const winsNeeded = Math.floor(bestOf / 2) + 1;   // Bo10 needs 6
 
   const blueMP = (series.blue || 0) === winsNeeded - 1;
   const orangeMP = (series.orange || 0) === winsNeeded - 1;

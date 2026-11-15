@@ -301,7 +301,10 @@
     }
 
     /* series pip row */
-    .mu-pips { display: flex; gap: 6px; margin-top: 10px; }
+    .mu-pips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-width: 100%; }
+    /* past 7 wins needed (Bo15+ / First to 8+) the pips get smaller so 13 stay on one row */
+    .mu-pips.dense { gap: 4px; }
+    .mu-pips.dense .mu-pip { width: 10px; height: 10px; }
     /* Side B fills from its OUTER edge inward, mirroring side A, so the two rows meet in the
        middle instead of both marching right. row-reverse flips the main axis, so flex-START is
        what now packs the row against the right-hand edge. */
@@ -659,6 +662,7 @@ function splitTeamName(name) {
 
     function renderPips(container, won, needed) {
       container.innerHTML = '';
+      container.classList.toggle('dense', (needed || 0) > SceneBase.PIP_MAX);
       for (let i = 0; i < (needed || 0); i++) {
         const d = document.createElement('div');
         d.className = 'mu-pip' + (i < (won || 0) ? ' won' : '');
@@ -736,8 +740,8 @@ function splitTeamName(name) {
 
       const blue   = SceneBase.teamSide(data, 'blue');
       const orange = SceneBase.teamSide(data, 'orange');
-      const bo     = data.bestOf || 5;
-      const winsNeeded = Math.ceil(bo / 2);
+      const bo     = SceneBase.bestOf(data, 5);
+      const winsNeeded = SceneBase.winsNeeded(bo);
 
       // ── Brand mark (above the VS) + event line (under the sponsor rail) ──
       const brandLogo = (data.brand && data.brand.logo) ? data.brand.logo : '';

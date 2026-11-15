@@ -319,7 +319,7 @@ el('select-winner-side')?.addEventListener('change', function() {
 });
 function winnerPayload(visible) {
   const sel = el('select-winner-side')?.value || 'blue';
-  const isSide = sel === 'blue' || sel === 'orange';
+  const isSide = sel === 'blue' || sel === 'orange' || sel === 'draw';   // 'draw' = an even series finished level
   // Fall back to the auto-suggested series score if the producer left the subtitle empty.
   const subtitle = (el('input-winner-subtitle')?.value || '').trim()
     || (window._winnerSeriesScore ? window._winnerSeriesScore(currentState, isSide ? sel : '') : '');
@@ -378,6 +378,8 @@ let _vetoGameInit = false;
 // Which stage tier each game's veto strikes from, once the producer has picked one. Kept here
 // rather than on the <select> because that element is rebuilt on every game change.
 const _vetoTierPick = {};
+// Veto length: Bo1/3/5/7 or Custom… (up to Bo25; past the pool's size the veto repeats or leaves slots open).
+wireBestOfSelect(el('veto-bestof'), (n) => syncBestOfSelect(el('veto-bestof'), n, (k) => 'Best of ' + k));
 el('btn-veto-start')?.addEventListener('click', () => {
   send('veto_start', {
     game: el('veto-game')?.value || '',
@@ -1017,6 +1019,21 @@ if (owMapLabelsToggle) {
 
 var OW_MODE_KEYS = ['escort','hybrid','control','push','flashpoint','clash'];
 
+// Map Results rows past G7 (Bo10, Bo25): cloned from G1, so the delegated click listeners below
+// and the sync loops treat them exactly like the seven written in index.html.
+function ensureMapResultRows(prefix, n) {
+  var wrap = el(prefix + '-map-results-rows'), first = el(prefix + '-gr-0');
+  if (!wrap || !first) return;
+  for (var i = wrap.querySelectorAll('.' + prefix + '-gr').length; i < n; i++) {
+    var row = first.cloneNode(true);
+    row.id = prefix + '-gr-' + i;
+    row.querySelectorAll('[data-map-idx]').forEach(function (b) { b.dataset.mapIdx = String(i); });
+    row.querySelectorAll('[id]').forEach(function (b) { b.id = b.id.replace(prefix + '-gr-0-', prefix + '-gr-' + i + '-'); });
+    var num = row.querySelector('.' + prefix + '-gr-num'); if (num) num.textContent = 'G' + (i + 1);
+    wrap.appendChild(row);
+  }
+}
+
 // Map Results — single delegated listener on the container; data-* attributes carry intent
 (function() {
   var owResults = el('ow-map-results-rows');
@@ -1069,11 +1086,14 @@ function renderOwBanManager(data) {
   if (chkLabels) { var wantLabels = ow.showMapLabels !== false; if (chkLabels.checked !== wantLabels) chkLabels.checked = wantLabels; }
 
   // Map Results — sync winner buttons + mode icon active states
-  var bestOf = data.bestOf || 5;
-  var totalMaps = Math.ceil(bestOf / 2) * 2 - 1;
+  // One row per game the series can run to (an even Best of plays every game: Bo10 = 10 rows).
+  var bestOf = Math.max(1, Math.min(SERIES_BO_MAX, Number(data.bestOf) || 5));
+  var totalMaps = bestOf;
   var mapWinners = Array.isArray(ow.mapWinners) ? ow.mapWinners : [];
   var mapModes   = Array.isArray(ow.mapModes)   ? ow.mapModes   : [];
-  for (var mi = 0; mi < 7; mi++) {
+  ensureMapResultRows('ow', totalMaps);
+  var owRowCount = document.querySelectorAll('#ow-map-results-rows .ow-gr').length;
+  for (var mi = 0; mi < owRowCount; mi++) {
     var grRow = el('ow-gr-' + mi);
     if (!grRow) continue;
     grRow.style.display = mi < totalMaps ? '' : 'none';
@@ -1330,11 +1350,14 @@ function renderMrBanManager(data) {
   if (chkLabels) { var wantLabels = mr.showMapLabels !== false; if (chkLabels.checked !== wantLabels) chkLabels.checked = wantLabels; }
 
   // Map Results
-  var bestOf     = data.bestOf || 5;
-  var totalMaps  = Math.ceil(bestOf / 2) * 2 - 1;
+  // One row per game the series can run to (an even Best of plays every game: Bo10 = 10 rows).
+  var bestOf     = Math.max(1, Math.min(SERIES_BO_MAX, Number(data.bestOf) || 5));
+  var totalMaps  = bestOf;
   var mapWinners = Array.isArray(mr.mapWinners) ? mr.mapWinners : [];
   var mapModes   = Array.isArray(mr.mapModes)   ? mr.mapModes   : [];
-  for (var mi = 0; mi < 7; mi++) {
+  ensureMapResultRows('mr', totalMaps);
+  var mrRowCount = document.querySelectorAll('#mr-map-results-rows .mr-gr').length;
+  for (var mi = 0; mi < mrRowCount; mi++) {
     var grRow = el('mr-gr-' + mi);
     if (!grRow) continue;
     grRow.style.display = mi < totalMaps ? '' : 'none';
@@ -2428,7 +2451,7 @@ document.querySelectorAll('.js-cut-all').forEach((btn) => {
 const GOLIVE_TRIGGERS = [
   { toggle: 'ck-break-toggle',    state: 'breakScreen', sceneKey: 'break',    msg: 'set_break',    show: () => startBreakFromRail() },
   { toggle: 'ck-matchup-toggle',  state: 'matchup',     sceneKey: 'matchup',  pushOnly: true },
-  { toggle: 'ck-winner-toggle',   state: 'winner',      sceneKey: 'winner',   msg: 'set_winner',   show: () => ({ visible: true, side: ((window._qkWinnerAuto !== false) && window._winnerLeadingSide && window._winnerLeadingSide(currentState)) || el('ck-winner-side')?.value || 'blue' }) },
+  { toggle: 'ck-winner-toggle',   state: 'winner',      sceneKey: 'winner',   msg: 'set_winner',   show: () => ({ visible: true, side: ((window._qkWinnerAuto !== false) && ((window._winnerDrawn && window._winnerDrawn(currentState)) ? 'draw' : (window._winnerLeadingSide && window._winnerLeadingSide(currentState)))) || el('ck-winner-side')?.value || 'blue' }) },
   { toggle: 'ck-intro-toggle',    state: 'intro',       sceneKey: 'intro',    msg: 'set_intro',    show: () => ({ visible: true, side: el('ck-intro-side')?.value || 'blue' }) },
   { toggle: 'ck-veto-toggle',     state: 'veto',        sceneKey: 'veto',     msg: 'set_veto',     show: () => ({ visible: true }) },
   { toggle: 'ck-spotlight-toggle',state: 'watchlist',   sceneKey: 'spotlight',msg: 'set_watchlist',show: () => ({ visible: true }) },

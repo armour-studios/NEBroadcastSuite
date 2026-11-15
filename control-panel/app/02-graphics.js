@@ -1102,7 +1102,7 @@ function gfxShow(key) {
     if (g === 'csgo') return { label: 'Starts T side', atk: 'T side' };
     return { label: 'Starts on attack', atk: 'Attack' };
   }
-  function mpMinSlots(bo) { return Math.max(1, Math.ceil((Number(bo) || 5) / 2)); }   // maps needed to CLINCH
+  function mpMinSlots(bo) { return seriesWins(bo); }                                  // maps needed to CLINCH (Bo10 → 6)
   function mpMaxSlots(bo) { return Math.max(1, Number(bo) || 5); }                    // can't exceed the format
   // count omitted → max(existing picks, the format's minimum). Pass it explicitly for Add/Remove/BO-change.
   // Inline icons, NOT svgIcon(): this IIFE renders at startup, before app.js reaches its ICON_SVG
@@ -1489,10 +1489,11 @@ function gfxShow(key) {
     mpRenderSlots(cur, cur.length + 1);
     mpSendDebounced();
   });
-  el('mp-bestof')?.addEventListener('change', () => {
+  // 1/3/5/7 or Custom… (any Best of up to 25).
+  wireBestOfSelect(el('mp-bestof'), (bo) => {
     // Keep whatever's already picked (capped to the new format's max); re-derive the slot count
     // from that, not a hard reset — switching Bo5→Bo7 shouldn't erase the 3 maps already entered.
-    const bo = parseInt(el('mp-bestof')?.value, 10) || 5;
+    bo = bo || 5;
     const capped = mpBuildMapsPayload(true).slice(0, mpMaxSlots(bo));
     mpRenderSlots(capped, Math.max(mpMinSlots(bo), capped.length));
     mpSendDebounced();
@@ -1517,7 +1518,7 @@ function gfxShow(key) {
     }
     const fmtN = parseInt(String(match.format || '').replace(/\D/g, ''), 10);
     const boSel = el('mp-bestof');
-    if (boSel && fmtN && [...boSel.options].some((o) => +o.value === fmtN)) boSel.value = String(fmtN);
+    if (boSel && fmtN >= 1 && fmtN <= SERIES_BO_MAX) syncBestOfSelect(boSel, fmtN, (n) => 'Bo' + n);
     const cur = mpBuildMapsPayload(true);
     const prefill = maps.map((m, i) => {
       const keep = cur[i] || {};
@@ -1622,7 +1623,7 @@ function gfxShow(key) {
     if (titleEl && document.activeElement !== titleEl) titleEl.value = (v.title && v.title !== 'MAP POOL') ? v.title : '';
     const maps = Array.isArray(v.maps) ? v.maps : [];
     const boSel = el('mp-bestof');
-    if (boSel && document.activeElement !== boSel) boSel.value = String((data && data.bestOf) || 5);
+    syncBestOfSelect(boSel, (data && data.bestOf) || 5, (n) => 'Bo' + n);
     if (document.activeElement?.closest('#mp-slots') == null && !el('mp-slots')?._mpDragging) {
       // Blank slots aren't in the saved payload, so a plain broadcast would otherwise wipe the
       // empty slot the producer just added with "+ Add map". Never shrink below the current count.
@@ -1699,7 +1700,7 @@ function gfxShow(key) {
     if (typeof send !== 'function') return;
     const sel = el('select-winner-side')?.value || 'blue';
     const subtitle = (el('input-winner-subtitle')?.value || '').trim();
-    const isSide = sel === 'blue' || sel === 'orange';
+    const isSide = sel === 'blue' || sel === 'orange' || sel === 'draw';
     send('set_winner', isSide ? { side: sel, name: '', subtitle } : { side: '', name: _winnerNameFromSel(sel), subtitle });
   }, 350);
   ['select-winner-side', 'input-winner-name', 'input-winner-subtitle'].forEach((id) => {
@@ -1723,12 +1724,16 @@ function gfxShow(key) {
 
   // ── Series panel: format pills, stage field, map grid ───────────────────
   document.querySelectorAll('#gfx-ser-format .gfx-pill').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const bo = parseInt(btn.dataset.bo, 10);
+    btn.addEventListener('click', async () => {
+      // Custom…: any Best of up to 25 (the pill then reads the length, e.g. Bo10).
+      const bo = btn.dataset.bo === 'custom'
+        ? await promptSeriesLength(false, currentState && currentState.bestOf)
+        : parseInt(btn.dataset.bo, 10);
+      if (!bo) return;
       const maps = ((currentState && currentState.match) || {}).maps || [];
       while (maps.length < bo) maps.push({ name: '', scoreA: 0, scoreB: 0, played: false });
       maps.length = bo;
-      send('set_best_of', { value: bo });
+      if (btn.dataset.bo !== 'custom') send('set_best_of', { value: bo });
       send('set_match', { maps });
     });
   });
@@ -2921,7 +2926,12 @@ function gfxShow(key) {
   // Expose refresh hooks called from applyState
   window._gfxRefreshSeriesControls = function (state) {
     const bestOf = state.bestOf || 5;
-    document.querySelectorAll('#gfx-ser-format .gfx-pill').forEach((b) => b.classList.toggle('is-on', parseInt(b.dataset.bo, 10) === bestOf));
+    const boCustom = !SERIES_BO_PRESETS.includes(Number(bestOf));
+    document.querySelectorAll('#gfx-ser-format .gfx-pill').forEach((b) => {
+      const custom = b.dataset.bo === 'custom';
+      b.classList.toggle('is-on', custom ? boCustom : parseInt(b.dataset.bo, 10) === bestOf);
+      if (custom) b.textContent = boCustom ? 'Bo' + bestOf : 'Custom…';
+    });
     const divEl = el('gfx-ser-division');
     if (divEl && document.activeElement !== divEl) divEl.value = (state.match && state.match.division) || '';
     gfxRenderSeriesMaps((state.match && state.match.maps) || [], state.teams);
@@ -2962,12 +2972,19 @@ function gfxShow(key) {
     if (b === o) return '';                 // tie / no games played → don't guess a winner
     return b > o ? 'blue' : 'orange';
   };
+  // An even Best of that finished level (5-5 in a Bo10): a draw, not a winner.
+  window._winnerDrawn = function (state) {
+    const s = (state && state.series) || {};
+    const out = seriesOutcome(s.blue, s.orange, state && state.bestOf);
+    return !!(out && out.draw);
+  };
   window._winnerSeriesScore = function (state, sideVal) {
     const s = (state && state.series) || {};
     const b = Number(s.blue) || 0, o = Number(s.orange) || 0;
     if (b + o <= 0) return '';
     let hi, lo;
-    if (sideVal === 'blue') { hi = b; lo = o; }
+    if (sideVal === 'draw') { hi = b; lo = o; }   // level: 5–5
+    else if (sideVal === 'blue') { hi = b; lo = o; }
     else if (sideVal === 'orange') { hi = o; lo = b; }
     else { hi = Math.max(b, o); lo = Math.min(b, o); }   // custom/saved winner → winner's (higher) score first
     return hi + '–' + lo;              // en-dash
@@ -2984,6 +3001,9 @@ function gfxShow(key) {
     const mkOpt = (val, lbl) => { const o = document.createElement('option'); o.value = val; o.textContent = lbl; return o; };
     sel.appendChild(mkOpt('blue',   blueNm   || 'Blue team'));
     sel.appendChild(mkOpt('orange', orgNm    || 'Orange team'));
+    // A level finish in an even Best of: the graphic reads as a draw, no champion.
+    const drawn = window._winnerDrawn(state);
+    if (drawn || prev === 'draw') sel.appendChild(mkOpt('draw', 'Draw (series level)'));
     if (teams.length) {
       const sep = document.createElement('option'); sep.disabled = true; sep.textContent = '──────────'; sel.appendChild(sep);
       teams.forEach((t, i) => sel.appendChild(mkOpt('__saved_' + i, t.name || '(unnamed)')));
@@ -2998,7 +3018,7 @@ function gfxShow(key) {
                       + ((state && state.series && Number(state.series.orange)) || 0);
     if (seriesTotal === 0) { auto.sideManual = false; auto.subTouched = false; auto.lastScore = ''; }  // fresh match → re-arm
     if (!auto.sideManual) {
-      const lead = window._winnerLeadingSide(state);
+      const lead = drawn ? 'draw' : window._winnerLeadingSide(state);
       if (lead && Array.from(sel.options).some((o) => o.value === lead)) sel.value = lead;
     }
     const subEl = el('input-winner-subtitle');

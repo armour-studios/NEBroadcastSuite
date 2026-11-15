@@ -130,7 +130,7 @@ function matchFields(state, opts) {
     team2: teamName('orange'),
     score: `${Number(ser.blue) || 0}-${Number(ser.orange) || 0}`,
     // {bestof}: Bo5, or FT3 when the series is worded First to (state.seriesLabel)
-    bestof: bo > 0 ? (st.seriesLabel === 'ft' && bo > 1 ? `FT${Math.ceil(bo / 2)}` : `Bo${bo}`) : '',
+    bestof: bo > 0 ? (st.seriesLabel === 'ft' && bo > 1 ? `FT${Math.floor(bo / 2) + 1}` : `Bo${bo}`) : '',
     game: String(o.gameName || '').trim(),
     maps: maps.join(', '),
     date: localDate(now),

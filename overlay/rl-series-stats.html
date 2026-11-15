@@ -207,6 +207,10 @@
   .gpip .gl{font-size:9px;letter-spacing:.20em;text-transform:uppercase;color:var(--dim);font-weight:700;}
   .gpip .gv{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;}
   .gstrip:empty{display:none;}
+  /* a long series (Bo10+): slimmer game cards that wrap onto a second row inside the frame */
+  .gstrip.many{flex-wrap:wrap;justify-content:center;gap:6px;max-width:1760px;}
+  .gstrip.many .gpip{min-width:60px;padding:5px 10px;}
+  .gstrip.many .gpip .gv{font-size:16px;}
 
   /* Nothing banked and nothing live — say so rather than airing an empty frame. */
   .nodata{background:var(--panel);border:1px solid var(--hair);border-radius:16px;padding:30px 46px;
@@ -539,6 +543,7 @@
 
       // Per-game strip — banked games only (the live game has no final score yet).
       const games = Array.isArray(ss.games) ? ss.games : [];
+      $('gstrip').classList.toggle('many', games.length > 9);
       setHtml($('gstrip'), games.map((g) => '<div class="gpip">'
         + '<span class="gl">Game ' + num(g.number) + '</span>'
         + '<span class="gv">' + num(g.blueScore) + ' - ' + num(g.orangeScore) + '</span>'
