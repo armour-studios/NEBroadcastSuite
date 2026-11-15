@@ -1389,6 +1389,9 @@ html[data-ui="modern"] .mx-bo .mx-seg + .mx-seg { margin-left: 8px; }
 html[data-ui="modern"] .mx-hero-bo { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: rgba(255,255,255,.05); border: 1px solid var(--border); }
 html[data-ui="modern"] .mx-hero-bo button { height: 26px; min-width: 38px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 html[data-ui="modern"] .mx-hero-bo button:hover { color: var(--text); background: var(--mx-hover); }
+html[data-ui="modern"] .mx-bo-any { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--muted); }
+html[data-ui="modern"] .mx-bo-num { width: 52px; height: 28px; padding: 0 6px; text-align: center; border-radius: 7px; border: 1px solid var(--border); background: rgba(255,255,255,.05); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; }
+html[data-ui="modern"] .mx-bo-num.is-on { border-color: var(--accent, #3b82f6); box-shadow: 0 0 0 1px var(--accent, #3b82f6) inset; }
 html[data-ui="modern"] .mx-hero-bo button.is-on { background: var(--surface3); color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.35); }
 /* The team name is a button: click to change the team. */
 html[data-ui="modern"] button.mx-team-name {

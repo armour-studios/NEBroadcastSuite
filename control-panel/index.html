@@ -1011,7 +1011,12 @@
       <div class="mf-row">
         <span class="mf-lbl">Format</span>
         <div class="mf-seg" id="mf-kinds"></div>
-        <select id="mf-preset" class="input-select mf-preset" title="The format preset: picking one sets the series, the race board or the stock battle up for it"></select>
+        <select id="mf-preset" class="input-select mf-preset" title="Quick picks: picking one sets the series, the race board or the stock battle up for it"></select>
+        <span id="mf-series" class="mf-any" style="display:none;">
+          <span class="mf-seg" id="mf-wording"><button type="button" data-lbl="bo">Best of</button><button type="button" data-lbl="ft">First to</button></span>
+          <input type="number" id="mf-n" class="input-text mf-num" min="1" max="99" step="1" title="Any length. In First to it is the wins needed (first to 10 = up to 19 games).">
+        </span>
+        <label id="mf-points" class="mf-any" style="display:none;">Races <input type="number" id="mf-races" class="input-text mf-num" min="1" max="40" step="1" title="Any number of races or matches"></label>
         <span id="mf-now" class="mf-now"></span>
       </div>
       <p id="mf-note" class="msp-hint mf-note"></p>

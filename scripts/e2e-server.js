@@ -454,6 +454,12 @@ app.whenReady().then(async () => {
     send('set_match_format', { preset: 'ft3' });
     check('First to 3 sets the series engine: best of 5, first-to wording', await until(() => state.bestOf === 5 && state.seriesLabel === 'ft' && mfm().current && mfm().current.preset === 'ft3'),
       JSON.stringify([state.bestOf, state.seriesLabel, mfm().current]));
+    send('set_best_of', { value: 11 });
+    check('any length typed in: first to 6 is best of 11, and the picker reads it as First to 6', await until(() => state.bestOf === 11 && mfm().current && mfm().current.name === 'First to 6' && mfm().current.custom),
+      JSON.stringify([state.bestOf, mfm().current]));
+    send('set_best_of', { value: 'junk' });
+    await new Promise((r) => setTimeout(r, 200));
+    check('junk is ignored, not turned into a Bo5', state.bestOf === 11, String(state.bestOf));
     send('set_match_format', { preset: 'koth-3' });
     check('King of the Hill sets the stock engine: 3 a team, one life each', await until(() => state.stockBattle.total === 3 && state.stockBattle.blue.players.map((p) => p.alloc).join(',') === '1,1,1' && mfm().current.kind === 'stocks'),
       JSON.stringify([state.stockBattle.total, state.stockBattle.blue.players, mfm().current]));

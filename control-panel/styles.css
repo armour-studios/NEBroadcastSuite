@@ -9625,6 +9625,8 @@ body.perf-noanim *, body.perf-noanim *::before, body.perf-noanim *::after {
 .mf-seg button + button { border-left: 1px solid var(--border); }
 .mf-seg button.is-on { background: var(--accent, #3b82f6); color: #fff; }
 .mf-preset { width: auto !important; min-width: 260px; max-width: 100%; flex: 0 1 auto; }
+.mf-any { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+.mf-num { width: 62px !important; text-align: center; }
 .mf-now { margin-left: auto; font-weight: 800; font-size: 13px; white-space: nowrap; }
 .mf-note { margin: 6px 0 0; }
 .sbt-card { margin-top: 12px; }

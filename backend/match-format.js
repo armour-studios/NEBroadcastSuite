@@ -94,17 +94,29 @@ function defaultPresetId(GAMES, gameId, isLobbyGame, bestOf, seriesLabel, br) {
   }
   const bo = Number(bestOf) || 5;
   const ft = seriesLabel === 'ft' || (!seriesLabel && f.includes('fgc'));
-  const id = ft ? 'ft' + Math.ceil(bo / 2) : 'bo' + bo;
-  return findPreset(id) ? id : (ft ? 'ft2' : 'bo5');
+  return ft ? 'ft' + Math.ceil(bo / 2) : 'bo' + bo;
+}
+// A series length typed into a number box (first to 6, best of 11) is not a preset row; it reads as
+// itself rather than as the nearest preset.
+function seriesPreset(id) {
+  const hit = findPreset(id); if (hit) return hit;
+  const m = /^(ft|bo)(\d+)$/.exec(id || ''); if (!m) return null;
+  const n = Number(m[2]);
+  return m[1] === 'ft' ? { id, kind: 'series', for: 'all', name: 'First to ' + n, bestOf: 2 * n - 1, label: 'ft', custom: true }
+    : { id, kind: 'series', for: 'all', name: 'Best of ' + n, bestOf: n, label: 'bo', custom: true };
 }
 
-// The preset in force: the picked one if this game offers it, else the game's default.
+// The preset in force: the picked one if this game offers it, else the game's default. A series
+// always reads from the series engine, so a length changed with the quick buttons or the number
+// box shows as what it is (the pick only says "this match is a series").
 function currentPreset(state, GAMES, isLobbyGame) {
   const mf = state.matchFormat || {};
   const gid = state.activeGame;
   const picked = findPreset(mf.preset);
-  if (picked && offeredOn(picked, GAMES, gid, isLobbyGame)) return picked;
-  return findPreset(defaultPresetId(GAMES, gid, isLobbyGame, state.bestOf, state.seriesLabel, state.br));
+  const seriesNow = () => seriesPreset(defaultPresetId(GAMES, gid, () => false, state.bestOf, state.seriesLabel || (picked && picked.label), state.br));
+  if (picked && offeredOn(picked, GAMES, gid, isLobbyGame)) return picked.kind === 'series' ? seriesNow() : picked;
+  const id = defaultPresetId(GAMES, gid, isLobbyGame, state.bestOf, state.seriesLabel, state.br);
+  return findPreset(id) || seriesPreset(id);
 }
 
 // Push a preset into its engine. runWs(type, data) calls an existing WS handler.
@@ -137,9 +149,8 @@ function describe(state, GAMES, isLobbyGame) {
   if (!p) return { kind: 'series', preset: '', name: '', line: '' };
   let line = p.name;
   if (p.kind === 'series') {
-    const bo = Number(state.bestOf) || 1, need = Math.ceil(bo / 2);
     const s = state.series || {};
-    line = (state.seriesLabel === 'ft' ? 'First to ' + need : 'Best of ' + bo) + ' · ' + (s.blue || 0) + '–' + (s.orange || 0);
+    line = p.name + ' · ' + (s.blue || 0) + '–' + (s.orange || 0);
   } else if (p.kind === 'points') {
     const br = state.br || {};
     const n = (br.format && br.format.matches) || 0;
@@ -151,7 +162,10 @@ function describe(state, GAMES, isLobbyGame) {
     const taken = (k) => Math.max(0, sum(k, 'alloc') - sum(k, 'left'));
     line = 'Stocks taken ' + taken('orange') + '–' + taken('blue') + ' · first to ' + (sb.total || p.total);
   }
-  return { kind: p.kind, preset: p.id, name: p.name, line };
+  const out = { kind: p.kind, preset: p.id, name: p.name, line, custom: !!p.custom };
+  if (p.kind === 'series') { out.bestOf = Number(state.bestOf) || 1; out.label = p.label; }
+  if (p.kind === 'points') out.races = ((state.br || {}).format || {}).matches || 0;
+  return out;
 }
 
 module.exports = { KINDS, PRESETS, presetsFor, findPreset, defaultPresetId, currentPreset, applyPreset, describe, offeredOn };

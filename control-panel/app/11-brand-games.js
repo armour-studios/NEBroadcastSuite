@@ -2269,6 +2269,25 @@ function smashBindPicker(input, cb) {
   input.addEventListener('focus', () => { SmashPicker.wire(); SmashPicker.open(input, cb); });
 }
 
+// Any series length next to a best-of dropdown (1 / 3 / 5 / 7 stay the quick picks): a small number
+// box after the select. The select already shows an off-list length as its own option.
+function addBoAnyBox(selectId) {
+  const sel = el(selectId);
+  if (!sel || sel.dataset.boAny) return;
+  sel.dataset.boAny = '1';
+  const inp = document.createElement('input');
+  inp.type = 'number'; inp.min = '1'; inp.max = '99'; inp.step = '1';
+  inp.className = 'input-text bo-any-num';
+  inp.placeholder = 'Other';
+  inp.title = 'Any series length: type the number of games (best of)';
+  inp.style.cssText = 'width:64px;margin-left:6px;text-align:center;';
+  inp.addEventListener('change', () => {
+    const n = parseInt(inp.value, 10);
+    if (n >= 1) send('set_best_of', { value: Math.min(99, n) });
+    inp.value = '';
+  });
+  sel.insertAdjacentElement('afterend', inp);
+}
 function wireSmashControls() {
   if (_smashWired) return; _smashWired = true;
   const dl = el('smash-fighters');
@@ -2277,6 +2296,7 @@ function wireSmashControls() {
   on('smash-start-stocks', 'change', (n) => send('set_smash_start_stocks', { value: parseInt(n.value, 10) }));
   on('smash-rail-pos', 'change', (n) => send('set_smash_rail_pos', { value: n.value }));
   on('smash-best-of', 'change', (n) => send('set_best_of', { value: parseInt(n.value, 10) }));
+  addBoAnyBox('smash-best-of');
   on('smash-crew-size', 'change', (n) => send('set_smash_crew_size', { value: parseInt(n.value, 10) }));
   on('smash-auto-advance', 'change', (n) => send('set_smash_auto_advance', { value: n.checked }));
   on('btn-smash-reset', 'click', () => send('reset_smash_stocks', {}));
@@ -2343,6 +2363,7 @@ function wireTokonControls() {
   if (_tokonWired) return; _tokonWired = true;
   const bo = el('tokon-best-of');
   if (bo) bo.addEventListener('change', () => send('set_best_of', { value: parseInt(bo.value, 10) }));
+  addBoAnyBox('tokon-best-of');
   document.querySelectorAll('[data-tokon-game]').forEach((btn) => {
     btn.addEventListener('click', () => send('adjust_game_number', { delta: parseInt(btn.dataset.tokonGame, 10) }));
   });
@@ -2520,6 +2541,7 @@ function wireBrawlhallaControls() {
   const on = (id, ev, fn) => { const n = el(id); if (n) n.addEventListener(ev, () => fn(n)); };
   on('bh-start-stocks', 'change', (n) => send('set_brawlhalla_start_stocks', { value: parseInt(n.value, 10) }));
   on('bh-best-of', 'change', (n) => send('set_best_of', { value: parseInt(n.value, 10) }));
+  addBoAnyBox('bh-best-of');
   on('bh-auto-advance', 'change', (n) => send('set_brawlhalla_options', { autoAdvance: n.checked }));
   on('bh-show-rank', 'change', (n) => send('set_brawlhalla_options', { showRank: n.checked }));
   on('bh-rank-mode', 'change', (n) => send('set_brawlhalla_options', { rankMode: n.value }));

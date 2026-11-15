@@ -195,8 +195,8 @@ const handlers = {
     const p = msg.data || {};
     if (typeof p.format === 'string') {
       state.match.format = p.format;
-      const bo = { bo1: 1, bo3: 3, bo5: 5, bo7: 7 }[p.format];
-      if (bo) state.bestOf = bo;   // keep the legacy best-of in sync with the format
+      const m = /^bo(\d+)$/i.exec(p.format);
+      if (m && +m[1] >= 1) state.bestOf = Math.min(99, +m[1]);   // keep the legacy best-of in sync with the format
     }
     if (typeof p.seriesVisible === 'boolean') state.match.seriesVisible = p.seriesVisible;
     if (typeof p.division === 'string') state.match.division = p.division;
@@ -223,7 +223,10 @@ const handlers = {
   },
 
   set_best_of(msg, ws) {
-    state.bestOf = msg.data.value || 5;
+    // Any length: 3 / 5 / 7 are the quick picks, the number box takes anything (first to 10 = best of 19).
+    const n = parseInt(msg.data && msg.data.value, 10);
+    if (!n || n < 1) return;   // junk is ignored, not turned into a Bo5
+    state.bestOf = Math.min(99, n);
     state.game.number = Math.min(state.game.number, state.bestOf);
     state.series.blue = Math.min(state.series.blue, Math.ceil(state.bestOf / 2));
     state.series.orange = Math.min(state.series.orange, Math.ceil(state.bestOf / 2));
@@ -233,8 +236,7 @@ const handlers = {
     // changed best-of from the Scorecard or Map Pool. Only rewrite an EXISTING bo-style format:
     // if they deliberately set Format to "None" (''), leave that row switched off.
     const curFmt = (state.match && state.match.format) || '';
-    const nextFmt = { 1: 'bo1', 3: 'bo3', 5: 'bo5', 7: 'bo7' }[state.bestOf];
-    if (nextFmt && /^bo\d+$/i.test(curFmt)) state.match.format = nextFmt;
+    if (/^bo\d+$/i.test(curFmt)) state.match.format = 'bo' + state.bestOf;
     saveAppState();
     broadcastFullState();
   },

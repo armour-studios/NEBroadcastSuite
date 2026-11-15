@@ -139,10 +139,14 @@
   }
 
   function bestOfLabel(state) {
+    var ft = state.seriesLabel === 'ft';
     var fmt = str(state.match && state.match.format);
+    // a plain "boN" follows the series wording (First to 10 reads FT10, not BO19)
+    var m = /^bo(\d+)$/i.exec(fmt);
+    if (m && ft) return 'FT' + Math.ceil(Number(m[1]) / 2);
     if (fmt) return fmt;                         // producer-set label wins ("FT2", "BO7", …)
     var bo = Number(state.bestOf);
-    return bo > 0 ? ('BO' + bo) : '';
+    return bo > 0 ? (ft ? 'FT' + Math.ceil(bo / 2) : 'BO' + bo) : '';
   }
 
   function mapState(state) {

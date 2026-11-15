@@ -7537,7 +7537,7 @@ function putSiteMatchOnAir(matchId) {
   if (m.round || m.week) state.roundLabel = String(m.round || ('Week ' + m.week)).toUpperCase();
   else if (isNew) state.roundLabel = '';
   const bo = Number(String(m.format || '').replace(/\D/g, '')) || 0;
-  if (bo) state.bestOf = Math.max(1, Math.min(9, bo));
+  if (bo) state.bestOf = Math.max(1, Math.min(99, bo));
   if (isNew || !(state.leagueCapture && state.leagueCapture.active && state.leagueCapture.matchId === m.id)) {
     state.leagueCapture = {
       active: true, leagueId: lg.id, matchId: m.id, aSide: 'blue',
@@ -12725,7 +12725,7 @@ function captureSeriesStatsGame() {
   if (at >= 0) ss.games[at] = entry; else ss.games.push(entry);
   // A Bo3 holding a "game 7" is holding another series' data, and the board printed it as real.
   // BO9 stays the ceiling for when bestOf isn't set.
-  const cap = Math.min(9, Math.max(1, Number(state.bestOf) || 9));
+  const cap = Math.min(99, Math.max(1, Number(state.bestOf) || 9));
   ss.games = ss.games.filter((g) => g && (!g.number || g.number <= cap)).slice(-cap);
   ss._roster = [..._seriesBankedNames(ss)];
   ss.liveBanked = true;            // playerCache is now represented in games[] — stop adding it live

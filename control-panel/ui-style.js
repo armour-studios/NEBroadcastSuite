@@ -854,7 +854,8 @@
       +       '<button type="button" class="mx-ic" data-cr="game" data-d="1" title="Next game">' + svg('plus') + '</button></span>'
       // Series: worded Best of N or First to N wins (Overwatch, FGC); the length buttons read Bo5 / FT3
       +       '<span class="mx-hero-fmt" title="How the overlays word the series"><button type="button" data-cr="fmt" data-v="bo">Best of</button><button type="button" data-cr="fmt" data-v="ft">First to</button></span>'
-      +       '<span class="mx-seg mx-hero-bo" title="Series length">' + [1, 3, 5, 7].map(function (n) { return '<button type="button" data-cr="bo" data-n="' + n + '">Bo' + n + '</button>'; }).join('') + '</span></div>'
+      +       '<span class="mx-seg mx-hero-bo" title="Series length">' + [1, 3, 5, 7].map(function (n) { return '<button type="button" data-cr="bo" data-n="' + n + '">Bo' + n + '</button>'; }).join('') + '</span>'
+      +       boNumHTML() + '</div>'
       +     scoreHTML('orange')
       +   '</div>'
       +   teamHTML('orange')
@@ -1074,6 +1075,7 @@
         bos[bi].textContent = ft && bn > 1 ? 'FT' + Math.ceil(bn / 2) : 'Bo' + bn;
         bos[bi].title = ft && bn > 1 ? 'First to ' + Math.ceil(bn / 2) + ' wins (up to ' + bn + ' games)' : 'Best of ' + bn;
       }
+      syncBoNum(cr, s);
       var fmts = cr.querySelectorAll('.mx-hero-fmt button');
       for (var fi = 0; fi < fmts.length; fi++) fmts[fi].classList.toggle('is-on', fmts[fi].getAttribute('data-v') === (ft ? 'ft' : 'bo'));
       var air = cr.querySelector('.mx-hero-air');
@@ -1507,7 +1509,7 @@
       + '<div class="mx-field mx-bo"><span>Series</span><div class="mx-seg">'
       + '<button type="button" data-fmt="bo">Best of</button><button type="button" data-fmt="ft">First to</button></div><div class="mx-seg">'
       + [1, 3, 5, 7].map(function (n) { return '<button type="button" data-bo="' + n + '">' + n + '</button>'; }).join('')
-      + '</div></div>';
+      + '</div>' + boNumHTML() + '</div>';
     panel.parentNode.insertBefore(matchHead, panel);
     matchHead.addEventListener('click', function (e) {
       var b = e.target.closest('[data-bo]');
@@ -1552,7 +1554,30 @@
     Array.prototype.forEach.call(matchHead.querySelectorAll('[data-fmt]'), function (b) {
       b.classList.toggle('is-on', b.getAttribute('data-fmt') === (ft ? 'ft' : 'bo'));
     });
+    syncBoNum(matchHead, s);
   }
+
+  // Series length, any number: 1 / 3 / 5 / 7 are the quick picks, this box takes anything else. In
+  // "First to" wording it is the wins needed (first to 10 = best of 19), in "Best of" the games.
+  function boNumHTML() {
+    return '<label class="mx-bo-any" title="Any series length: type the number. In First to it is the wins needed.">'
+      + '<span class="mx-bo-any-lbl">Other</span><input type="number" class="mx-bo-num" min="1" max="99" step="1" inputmode="numeric"></label>';
+  }
+  function syncBoNum(root, s) {
+    var inp = root && root.querySelector('.mx-bo-num'); if (!inp) return;
+    var bo = Number(s.bestOf) || 0, ft = s.seriesLabel === 'ft';
+    var quick = [1, 3, 5, 7].indexOf(bo) >= 0;
+    if (document.activeElement !== inp) inp.value = bo ? String(ft ? Math.ceil(bo / 2) : bo) : '';
+    inp.classList.toggle('is-on', !!bo && !quick);
+    var lbl = root.querySelector('.mx-bo-any-lbl'); if (lbl) lbl.textContent = ft ? 'First to' : 'Best of';
+  }
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || !t.classList || !t.classList.contains('mx-bo-num') || typeof send !== 'function') return;
+    var n = parseInt(t.value, 10); if (!n || n < 1) return;
+    var ft = (state() || {}).seriesLabel === 'ft';
+    send('set_best_of', { value: Math.min(99, ft ? 2 * n - 1 : n) });
+  });
 
   // ── Event page: three plain steps ──────────────────────────────────────────────────────────
   // The match source panel reads as one long form. Modern labels it as the order you do it in:
