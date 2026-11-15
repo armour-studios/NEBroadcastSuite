@@ -77,6 +77,9 @@
     .seed:empty { display: none; }
     .pips { display: flex; gap: 5px; }
     .b .pips { flex-direction: row-reverse; }
+    /* past 7 wins needed (Bo15+ / First to 8+) the pips halve so the row stays the Bo13 width */
+    .pips.dense { gap: 3px; }
+    .pips.dense .pip { width: 8px; }
     .pip { width: 16px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.30);
       box-shadow: inset 0 0 0 1px rgba(255,255,255,.28), 0 1px 2px rgba(0,0,0,.5); transition: background .35s, box-shadow .35s; }
     .a .pip.on { background: var(--ta); box-shadow: inset 0 0 0 1px rgba(0,0,0,.35), 0 0 11px color-mix(in srgb, var(--ta) 85%, transparent); }
@@ -235,9 +238,10 @@
         if (v > prev) { box.classList.remove('bump'); void box.offsetWidth; box.classList.add('bump'); }
       });
       lastSer = [sa, sb];
-      const need = bo > 1 ? Math.ceil(bo / 2) : 0;
+      const need = bo > 1 ? SceneBase.winsNeeded(bo) : 0;
       bug.querySelectorAll('.pips').forEach((p, i) => {
         const won = i ? sb : sa;
+        p.classList.toggle('dense', need > SceneBase.PIP_MAX);
         if (p.children.length !== need) { p.replaceChildren(); for (let k = 0; k < need; k++) p.appendChild(mk('span', 'pip')); }
         [].forEach.call(p.children, (pip, k) => pip.classList.toggle('on', k < won));
       });
@@ -275,11 +279,16 @@
       mapsSig = sig;
       if (!SHOW_MAPS || !played.length) { put('maps', null); return; }
       const nowIdx = played.findIndex((m) => !isDone(m));
+      // A long series (Bo10+) lists at most 9 rows: the window slides to keep the live map in view,
+      // so the card never runs down the screen.
+      const MAX_ROWS = 9, focus = nowIdx >= 0 ? nowIdx : played.length - 1;
+      const from = played.length > MAX_ROWS ? Math.max(0, Math.min(played.length - MAX_ROWS, focus - 5)) : 0;
       const box = mk('div', 'ser'), hd = mk('div', 'ser-hd');
       hd.appendChild(mk('span', 'ser-t', 'Series · ' + SceneBase.seriesText(data, true)));
       const sc = mk('span', 'ser-sc'); sc.append(mk('span', 'a', String(Number(ser.blue) || 0)), mk('i', '', '-'), mk('span', 'b', String(Number(ser.orange) || 0)));
       hd.appendChild(sc); box.appendChild(hd);
       played.forEach((m, i) => {
+        if (i < from || i >= from + MAX_ROWS) return;
         const done = isDone(m);
         const row = mk('div', 'ser-row' + (done ? ' done' : i === nowIdx ? ' now' : ' next'));
         if (m.winner === 'a') row.style.setProperty('--wc', 'var(--ta)');

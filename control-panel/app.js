@@ -3963,7 +3963,7 @@ function gfxShow(key) {
     if (g === 'csgo') return { label: 'Starts T side', atk: 'T side' };
     return { label: 'Starts on attack', atk: 'Attack' };
   }
-  function mpMinSlots(bo) { return Math.max(1, Math.ceil((Number(bo) || 5) / 2)); }   // maps needed to CLINCH
+  function mpMinSlots(bo) { return seriesWins(bo); }                                  // maps needed to CLINCH (Bo10 → 6)
   function mpMaxSlots(bo) { return Math.max(1, Number(bo) || 5); }                    // can't exceed the format
   // count omitted → max(existing picks, the format's minimum). Pass it explicitly for Add/Remove/BO-change.
   // Inline icons, NOT svgIcon(): this IIFE renders at startup, before app.js reaches its ICON_SVG
@@ -4350,10 +4350,11 @@ function gfxShow(key) {
     mpRenderSlots(cur, cur.length + 1);
     mpSendDebounced();
   });
-  el('mp-bestof')?.addEventListener('change', () => {
+  // 1/3/5/7 or Custom… (any Best of up to 25).
+  wireBestOfSelect(el('mp-bestof'), (bo) => {
     // Keep whatever's already picked (capped to the new format's max); re-derive the slot count
     // from that, not a hard reset — switching Bo5→Bo7 shouldn't erase the 3 maps already entered.
-    const bo = parseInt(el('mp-bestof')?.value, 10) || 5;
+    bo = bo || 5;
     const capped = mpBuildMapsPayload(true).slice(0, mpMaxSlots(bo));
     mpRenderSlots(capped, Math.max(mpMinSlots(bo), capped.length));
     mpSendDebounced();
@@ -4378,7 +4379,7 @@ function gfxShow(key) {
     }
     const fmtN = parseInt(String(match.format || '').replace(/\D/g, ''), 10);
     const boSel = el('mp-bestof');
-    if (boSel && fmtN && [...boSel.options].some((o) => +o.value === fmtN)) boSel.value = String(fmtN);
+    if (boSel && fmtN >= 1 && fmtN <= SERIES_BO_MAX) syncBestOfSelect(boSel, fmtN, (n) => 'Bo' + n);
     const cur = mpBuildMapsPayload(true);
     const prefill = maps.map((m, i) => {
       const keep = cur[i] || {};
@@ -4483,7 +4484,7 @@ function gfxShow(key) {
     if (titleEl && document.activeElement !== titleEl) titleEl.value = (v.title && v.title !== 'MAP POOL') ? v.title : '';
     const maps = Array.isArray(v.maps) ? v.maps : [];
     const boSel = el('mp-bestof');
-    if (boSel && document.activeElement !== boSel) boSel.value = String((data && data.bestOf) || 5);
+    syncBestOfSelect(boSel, (data && data.bestOf) || 5, (n) => 'Bo' + n);
     if (document.activeElement?.closest('#mp-slots') == null && !el('mp-slots')?._mpDragging) {
       // Blank slots aren't in the saved payload, so a plain broadcast would otherwise wipe the
       // empty slot the producer just added with "+ Add map". Never shrink below the current count.
@@ -4560,7 +4561,7 @@ function gfxShow(key) {
     if (typeof send !== 'function') return;
     const sel = el('select-winner-side')?.value || 'blue';
     const subtitle = (el('input-winner-subtitle')?.value || '').trim();
-    const isSide = sel === 'blue' || sel === 'orange';
+    const isSide = sel === 'blue' || sel === 'orange' || sel === 'draw';
     send('set_winner', isSide ? { side: sel, name: '', subtitle } : { side: '', name: _winnerNameFromSel(sel), subtitle });
   }, 350);
   ['select-winner-side', 'input-winner-name', 'input-winner-subtitle'].forEach((id) => {
@@ -4584,12 +4585,16 @@ function gfxShow(key) {
 
   // ── Series panel: format pills, stage field, map grid ───────────────────
   document.querySelectorAll('#gfx-ser-format .gfx-pill').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const bo = parseInt(btn.dataset.bo, 10);
+    btn.addEventListener('click', async () => {
+      // Custom…: any Best of up to 25 (the pill then reads the length, e.g. Bo10).
+      const bo = btn.dataset.bo === 'custom'
+        ? await promptSeriesLength(false, currentState && currentState.bestOf)
+        : parseInt(btn.dataset.bo, 10);
+      if (!bo) return;
       const maps = ((currentState && currentState.match) || {}).maps || [];
       while (maps.length < bo) maps.push({ name: '', scoreA: 0, scoreB: 0, played: false });
       maps.length = bo;
-      send('set_best_of', { value: bo });
+      if (btn.dataset.bo !== 'custom') send('set_best_of', { value: bo });
       send('set_match', { maps });
     });
   });
@@ -5782,7 +5787,12 @@ function gfxShow(key) {
   // Expose refresh hooks called from applyState
   window._gfxRefreshSeriesControls = function (state) {
     const bestOf = state.bestOf || 5;
-    document.querySelectorAll('#gfx-ser-format .gfx-pill').forEach((b) => b.classList.toggle('is-on', parseInt(b.dataset.bo, 10) === bestOf));
+    const boCustom = !SERIES_BO_PRESETS.includes(Number(bestOf));
+    document.querySelectorAll('#gfx-ser-format .gfx-pill').forEach((b) => {
+      const custom = b.dataset.bo === 'custom';
+      b.classList.toggle('is-on', custom ? boCustom : parseInt(b.dataset.bo, 10) === bestOf);
+      if (custom) b.textContent = boCustom ? 'Bo' + bestOf : 'Custom…';
+    });
     const divEl = el('gfx-ser-division');
     if (divEl && document.activeElement !== divEl) divEl.value = (state.match && state.match.division) || '';
     gfxRenderSeriesMaps((state.match && state.match.maps) || [], state.teams);
@@ -5823,12 +5833,19 @@ function gfxShow(key) {
     if (b === o) return '';                 // tie / no games played → don't guess a winner
     return b > o ? 'blue' : 'orange';
   };
+  // An even Best of that finished level (5-5 in a Bo10): a draw, not a winner.
+  window._winnerDrawn = function (state) {
+    const s = (state && state.series) || {};
+    const out = seriesOutcome(s.blue, s.orange, state && state.bestOf);
+    return !!(out && out.draw);
+  };
   window._winnerSeriesScore = function (state, sideVal) {
     const s = (state && state.series) || {};
     const b = Number(s.blue) || 0, o = Number(s.orange) || 0;
     if (b + o <= 0) return '';
     let hi, lo;
-    if (sideVal === 'blue') { hi = b; lo = o; }
+    if (sideVal === 'draw') { hi = b; lo = o; }   // level: 5–5
+    else if (sideVal === 'blue') { hi = b; lo = o; }
     else if (sideVal === 'orange') { hi = o; lo = b; }
     else { hi = Math.max(b, o); lo = Math.min(b, o); }   // custom/saved winner → winner's (higher) score first
     return hi + '–' + lo;              // en-dash
@@ -5845,6 +5862,9 @@ function gfxShow(key) {
     const mkOpt = (val, lbl) => { const o = document.createElement('option'); o.value = val; o.textContent = lbl; return o; };
     sel.appendChild(mkOpt('blue',   blueNm   || 'Blue team'));
     sel.appendChild(mkOpt('orange', orgNm    || 'Orange team'));
+    // A level finish in an even Best of: the graphic reads as a draw, no champion.
+    const drawn = window._winnerDrawn(state);
+    if (drawn || prev === 'draw') sel.appendChild(mkOpt('draw', 'Draw (series level)'));
     if (teams.length) {
       const sep = document.createElement('option'); sep.disabled = true; sep.textContent = '──────────'; sel.appendChild(sep);
       teams.forEach((t, i) => sel.appendChild(mkOpt('__saved_' + i, t.name || '(unnamed)')));
@@ -5859,7 +5879,7 @@ function gfxShow(key) {
                       + ((state && state.series && Number(state.series.orange)) || 0);
     if (seriesTotal === 0) { auto.sideManual = false; auto.subTouched = false; auto.lastScore = ''; }  // fresh match → re-arm
     if (!auto.sideManual) {
-      const lead = window._winnerLeadingSide(state);
+      const lead = drawn ? 'draw' : window._winnerLeadingSide(state);
       if (lead && Array.from(sel.options).some((o) => o.value === lead)) sel.value = lead;
     }
     const subEl = el('input-winner-subtitle');
@@ -9892,7 +9912,18 @@ function renderMatchPlayers(side, players) {
 
 // ── Series / match editor (format · division · per-map results) ────────────
 let _seriesMaps = [];   // local working copy of the per-map results
-const FORMAT_MAPS = { bo1: 1, bo3: 3, bo5: 5, bo7: 7 };
+// 'bo1'..'bo25' → map count (Bo10 is a real format); 0 for anything else.
+function formatMaps(fmt) { const m = /^bo(\d+)$/i.exec(String(fmt || '')); const n = m ? Number(m[1]) : 0; return n >= 1 && n <= SERIES_BO_MAX ? n : 0; }
+// The Format select: None, the Bo1/3/5/7 presets, the current length when it isn't one, Custom….
+function syncSeriesFormatSelect(fmtEl, fmt) {
+  const n = formatMaps(fmt);
+  const want = ['', 'bo1', 'bo3', 'bo5', 'bo7'].concat(n && !SERIES_BO_PRESETS.includes(n) ? ['bo' + n] : []);
+  const have = Array.from(fmtEl.options).map((o) => o.value).filter((v) => v !== 'custom');
+  if (have.join() !== want.join()) {
+    fmtEl.innerHTML = want.map((v) => '<option value="' + v + '">' + (v ? 'Best of ' + formatMaps(v) : 'None') + '</option>').join('') + '<option value="custom">Custom…</option>';
+  }
+  fmtEl.value = fmt || '';
+}
 
 function collectSeriesMaps() {
   const wrap = el('series-maps'); if (!wrap) return _seriesMaps;
@@ -9918,8 +9949,8 @@ function renderSeriesPanel(match, teams) {
   const editing = document.activeElement;
   const focusedInPanel = editing && (editing === fmtEl || editing === numEl || editing === divEl || wrap.contains(editing));
 
-  if (fmtEl && editing !== fmtEl) fmtEl.value = match.format || '';
-  const mapCount = (match.maps && match.maps.length) || FORMAT_MAPS[match.format] || 5;
+  if (fmtEl && editing !== fmtEl) syncSeriesFormatSelect(fmtEl, (match.format || '').toLowerCase());
+  const mapCount = (match.maps && match.maps.length) || formatMaps(match.format) || 5;
   if (numEl && editing !== numEl) numEl.value = mapCount;
   if (divEl && editing !== divEl) divEl.value = match.division || '';
   const visEl = el('check-series-visible');
@@ -9934,7 +9965,7 @@ function renderSeriesPanel(match, teams) {
   const sig = JSON.stringify({ m: _seriesMaps, a: aLabel, b: bLabel, aColor, bColor });
   if (!focusedInPanel && wrap.dataset.sig !== sig) {
     wrap.dataset.sig = sig;
-    const count = Math.max(1, Math.min(9, Number(numEl?.value) || mapCount));
+    const count = Math.max(1, Math.min(SERIES_BO_MAX, Number(numEl?.value) || mapCount));
     let rows = '';
     for (let i = 0; i < count; i++) {
       const m = _seriesMaps[i] || { name: '', scoreA: 0, scoreB: 0, played: false };
@@ -9966,18 +9997,30 @@ function renderSeriesPanel(match, teams) {
     summary.textContent = played.length ? `${aLabel} ${aw} — ${bw} ${bLabel} · ${played.length}/${count2(match)} maps` : '';
   }
 }
-function count2(match) { return (match.maps && match.maps.length) || FORMAT_MAPS[match.format] || 5; }
+function count2(match) { return (match.maps && match.maps.length) || formatMaps(match.format) || 5; }
 
 // Format / maps-count / division controls.
-el('sel-series-format')?.addEventListener('change', function () {
-  const bo = FORMAT_MAPS[this.value];
+el('sel-series-format')?.addEventListener('change', async function () {
+  let fmt = this.value;
+  if (fmt === 'custom') {
+    // Any Best of up to 25: ask, then carry on as if that format had been picked.
+    const prev = (currentState && currentState.match && currentState.match.format) || '';
+    this.value = prev;
+    const v = await customPrompt('Format', 'Best of how many games? 1 to ' + SERIES_BO_MAX + '.', String(formatMaps(prev) || (currentState && currentState.bestOf) || ''), 'Set');
+    if (v == null) return;
+    const n = Math.trunc(Number(v));
+    if (!(n >= 1 && n <= SERIES_BO_MAX)) { showToast('Best of must be a whole number from 1 to ' + SERIES_BO_MAX, '#c53030', 3000); return; }
+    fmt = 'bo' + n;
+    syncSeriesFormatSelect(this, fmt);
+  }
+  const bo = formatMaps(fmt);
   // Resize the working map list to the format's map count, preserving existing results.
   const maps = collectSeriesMaps();
   if (bo) { while (maps.length < bo) maps.push({ name: '', scoreA: 0, scoreB: 0, played: false }); maps.length = bo; }
-  send('set_match', { format: this.value, maps });
+  send('set_match', { format: fmt, maps });
 });
 el('num-series-maps')?.addEventListener('change', function () {
-  const n = Math.max(1, Math.min(9, Number(this.value) || 5));
+  const n = Math.max(1, Math.min(SERIES_BO_MAX, Number(this.value) || 5));
   this.value = n;
   const maps = collectSeriesMaps();
   while (maps.length < n) maps.push({ name: '', scoreA: 0, scoreB: 0, played: false });
@@ -12547,7 +12590,9 @@ el('btn-quick-save-orange')?.addEventListener('click', () => {
 
 // ── Scorecard (reusable: rendered below Match-Teams on Dashboard + on Teams tab)
 function scorecardHTML(sfx) {
-  const bo = [1, 3, 5, 7].map((v) => `<label class="bo-opt"><input type="radio" name="bestof-${sfx}" value="${v}">${v}</label>`).join('');
+  const bo = SERIES_BO_PRESETS.map((v) => `<label class="bo-opt"><input type="radio" name="bestof-${sfx}" value="${v}">${v}</label>`).join('')
+    // Any other length (Bo10, Bo25, First to 9): shows the current value when it isn't a preset.
+    + `<label class="bo-opt bo-opt-custom" title="Any other length: Best of 1-25 or First to 1-13"><input type="radio" name="bestof-${sfx}" value="custom"><span class="bo-custom-val">…</span></label>`;
   return `
   <div class="sc-live-tags" title="What's currently showing on the overlay">
     <span class="sc-live-tag-val" id="sc-live-status-${sfx}">—</span>
@@ -12654,7 +12699,14 @@ function wireScorecard(containerId, sfx) {
     }
   });
   c.addEventListener('change', (e) => {
-    if (e.target.name === `bestof-${sfx}` && e.target.checked) send('set_best_of', { value: parseInt(e.target.value, 10) });
+    if (e.target.name === `bestof-${sfx}` && e.target.checked && e.target.value !== 'custom') send('set_best_of', { value: parseInt(e.target.value, 10) });
+  });
+  // Custom… asks for the length (click, so it works again while already selected). Cancel puts the
+  // radios back on the live length.
+  c.addEventListener('click', (e) => {
+    const r = e.target.closest(`input[name="bestof-${sfx}"][value="custom"]`); if (!r) return;
+    const cs = (typeof currentState !== 'undefined' && currentState) || {};
+    promptSeriesLength(cs.seriesLabel === 'ft', cs.bestOf || 5).then((n) => { if (!n && currentState) syncSeriesDeskUI(currentState); });
   });
   c.addEventListener('input', (e) => {
     if (e.target.id === `input-game-label-${sfx}`) send('set_game_label', { text: e.target.value });
@@ -12786,7 +12838,10 @@ function syncSeriesDeskUI(data) {
     set(`val-game-number-${sfx}`, data.game?.number ?? 1);
     const lb = el(`series-label-blue-${sfx}`); if (lb) { lb.textContent = (labels.a || 'A').toUpperCase(); lb.style.color = blueColor; }
     const lo = el(`series-label-orange-${sfx}`); if (lo) { lo.textContent = (labels.b || 'B').toUpperCase(); lo.style.color = orangeColor; }
-    document.querySelectorAll(`input[name="bestof-${sfx}"]`).forEach((r) => { if (document.activeElement !== r) r.checked = parseInt(r.value, 10) === bo; });
+    const boCustom = !SERIES_BO_PRESETS.includes(Number(bo));
+    document.querySelectorAll(`input[name="bestof-${sfx}"]`).forEach((r) => { if (document.activeElement !== r) r.checked = r.value === 'custom' ? boCustom : parseInt(r.value, 10) === bo; });
+    const bcv = el(`scorecard-${sfx}`) && el(`scorecard-${sfx}`).querySelector('.bo-custom-val');
+    if (bcv) bcv.textContent = boCustom ? String(bo) : '…';
     const glEl = el(`input-game-label-${sfx}`);
     if (glEl && document.activeElement !== glEl) glEl.value = data.gameLabel || '';
     const rlEl = el(`input-round-label-${sfx}`);
@@ -13666,9 +13721,8 @@ el('settings-accent-hex')?.addEventListener('change', function () {
 });
 
 // ── Broadcast Defaults ────────────────────────────────────────────────────
-el('settings-default-bo')?.addEventListener('change', function () {
-  send('set_default_bo', { bestOf: Number(this.value) });
-});
+// 1/3/5/7 or Custom… (any Best of up to 25).
+wireBestOfSelect(el('settings-default-bo'), (n) => send('set_default_bo', { bestOf: n }));
 el('settings-clock-24h')?.addEventListener('change', function () {
   send('set_clock_format', { clock24h: this.checked });
 });
@@ -13808,7 +13862,7 @@ function syncSettingsFromState() {
   const th = el('select-theme');
   if (th && currentState.theme && document.activeElement !== th) th.value = currentState.theme;
   const bo = el('settings-default-bo');
-  if (bo && currentState.defaultBestOf && document.activeElement !== bo) bo.value = String(currentState.defaultBestOf);
+  if (bo && currentState.defaultBestOf) syncBestOfSelect(bo, currentState.defaultBestOf, (n) => 'BO' + n);
   const cl = el('settings-clock-24h');
   if (cl && currentState.clock24h !== undefined) cl.checked = !!currentState.clock24h;
   const ss = el('settings-show-series');
@@ -17456,7 +17510,7 @@ el('select-winner-side')?.addEventListener('change', function() {
 });
 function winnerPayload(visible) {
   const sel = el('select-winner-side')?.value || 'blue';
-  const isSide = sel === 'blue' || sel === 'orange';
+  const isSide = sel === 'blue' || sel === 'orange' || sel === 'draw';   // 'draw' = an even series finished level
   // Fall back to the auto-suggested series score if the producer left the subtitle empty.
   const subtitle = (el('input-winner-subtitle')?.value || '').trim()
     || (window._winnerSeriesScore ? window._winnerSeriesScore(currentState, isSide ? sel : '') : '');
@@ -17515,6 +17569,8 @@ let _vetoGameInit = false;
 // Which stage tier each game's veto strikes from, once the producer has picked one. Kept here
 // rather than on the <select> because that element is rebuilt on every game change.
 const _vetoTierPick = {};
+// Veto length: Bo1/3/5/7 or Custom… (up to Bo25; past the pool's size the veto repeats or leaves slots open).
+wireBestOfSelect(el('veto-bestof'), (n) => syncBestOfSelect(el('veto-bestof'), n, (k) => 'Best of ' + k));
 el('btn-veto-start')?.addEventListener('click', () => {
   send('veto_start', {
     game: el('veto-game')?.value || '',
@@ -18154,6 +18210,21 @@ if (owMapLabelsToggle) {
 
 var OW_MODE_KEYS = ['escort','hybrid','control','push','flashpoint','clash'];
 
+// Map Results rows past G7 (Bo10, Bo25): cloned from G1, so the delegated click listeners below
+// and the sync loops treat them exactly like the seven written in index.html.
+function ensureMapResultRows(prefix, n) {
+  var wrap = el(prefix + '-map-results-rows'), first = el(prefix + '-gr-0');
+  if (!wrap || !first) return;
+  for (var i = wrap.querySelectorAll('.' + prefix + '-gr').length; i < n; i++) {
+    var row = first.cloneNode(true);
+    row.id = prefix + '-gr-' + i;
+    row.querySelectorAll('[data-map-idx]').forEach(function (b) { b.dataset.mapIdx = String(i); });
+    row.querySelectorAll('[id]').forEach(function (b) { b.id = b.id.replace(prefix + '-gr-0-', prefix + '-gr-' + i + '-'); });
+    var num = row.querySelector('.' + prefix + '-gr-num'); if (num) num.textContent = 'G' + (i + 1);
+    wrap.appendChild(row);
+  }
+}
+
 // Map Results — single delegated listener on the container; data-* attributes carry intent
 (function() {
   var owResults = el('ow-map-results-rows');
@@ -18206,11 +18277,14 @@ function renderOwBanManager(data) {
   if (chkLabels) { var wantLabels = ow.showMapLabels !== false; if (chkLabels.checked !== wantLabels) chkLabels.checked = wantLabels; }
 
   // Map Results — sync winner buttons + mode icon active states
-  var bestOf = data.bestOf || 5;
-  var totalMaps = Math.ceil(bestOf / 2) * 2 - 1;
+  // One row per game the series can run to (an even Best of plays every game: Bo10 = 10 rows).
+  var bestOf = Math.max(1, Math.min(SERIES_BO_MAX, Number(data.bestOf) || 5));
+  var totalMaps = bestOf;
   var mapWinners = Array.isArray(ow.mapWinners) ? ow.mapWinners : [];
   var mapModes   = Array.isArray(ow.mapModes)   ? ow.mapModes   : [];
-  for (var mi = 0; mi < 7; mi++) {
+  ensureMapResultRows('ow', totalMaps);
+  var owRowCount = document.querySelectorAll('#ow-map-results-rows .ow-gr').length;
+  for (var mi = 0; mi < owRowCount; mi++) {
     var grRow = el('ow-gr-' + mi);
     if (!grRow) continue;
     grRow.style.display = mi < totalMaps ? '' : 'none';
@@ -18467,11 +18541,14 @@ function renderMrBanManager(data) {
   if (chkLabels) { var wantLabels = mr.showMapLabels !== false; if (chkLabels.checked !== wantLabels) chkLabels.checked = wantLabels; }
 
   // Map Results
-  var bestOf     = data.bestOf || 5;
-  var totalMaps  = Math.ceil(bestOf / 2) * 2 - 1;
+  // One row per game the series can run to (an even Best of plays every game: Bo10 = 10 rows).
+  var bestOf     = Math.max(1, Math.min(SERIES_BO_MAX, Number(data.bestOf) || 5));
+  var totalMaps  = bestOf;
   var mapWinners = Array.isArray(mr.mapWinners) ? mr.mapWinners : [];
   var mapModes   = Array.isArray(mr.mapModes)   ? mr.mapModes   : [];
-  for (var mi = 0; mi < 7; mi++) {
+  ensureMapResultRows('mr', totalMaps);
+  var mrRowCount = document.querySelectorAll('#mr-map-results-rows .mr-gr').length;
+  for (var mi = 0; mi < mrRowCount; mi++) {
     var grRow = el('mr-gr-' + mi);
     if (!grRow) continue;
     grRow.style.display = mi < totalMaps ? '' : 'none';
@@ -19565,7 +19642,7 @@ document.querySelectorAll('.js-cut-all').forEach((btn) => {
 const GOLIVE_TRIGGERS = [
   { toggle: 'ck-break-toggle',    state: 'breakScreen', sceneKey: 'break',    msg: 'set_break',    show: () => startBreakFromRail() },
   { toggle: 'ck-matchup-toggle',  state: 'matchup',     sceneKey: 'matchup',  pushOnly: true },
-  { toggle: 'ck-winner-toggle',   state: 'winner',      sceneKey: 'winner',   msg: 'set_winner',   show: () => ({ visible: true, side: ((window._qkWinnerAuto !== false) && window._winnerLeadingSide && window._winnerLeadingSide(currentState)) || el('ck-winner-side')?.value || 'blue' }) },
+  { toggle: 'ck-winner-toggle',   state: 'winner',      sceneKey: 'winner',   msg: 'set_winner',   show: () => ({ visible: true, side: ((window._qkWinnerAuto !== false) && ((window._winnerDrawn && window._winnerDrawn(currentState)) ? 'draw' : (window._winnerLeadingSide && window._winnerLeadingSide(currentState)))) || el('ck-winner-side')?.value || 'blue' }) },
   { toggle: 'ck-intro-toggle',    state: 'intro',       sceneKey: 'intro',    msg: 'set_intro',    show: () => ({ visible: true, side: el('ck-intro-side')?.value || 'blue' }) },
   { toggle: 'ck-veto-toggle',     state: 'veto',        sceneKey: 'veto',     msg: 'set_veto',     show: () => ({ visible: true }) },
   { toggle: 'ck-spotlight-toggle',state: 'watchlist',   sceneKey: 'spotlight',msg: 'set_watchlist',show: () => ({ visible: true }) },
@@ -20862,7 +20939,9 @@ function qkRenderTeamTarget() {
   // Write the leader into ck-winner-side so EVERY winner UI reflects the champion — the chip, the
   // gear popover's Team field (cloned from this select), and any re-fire — instead of prompting.
   if (lead) { const ws = el('ck-winner-side'); if (ws && ws.value !== lead) ws.value = lead; }
-  const cur = lead || ((el('ck-winner-side') && el('ck-winner-side').value === 'orange') ? 'orange' : 'blue');
+  // A drawn series (level finish in an even Best of) has no champion to point at.
+  const drawn = (window._qkWinnerAuto !== false) && window._winnerDrawn && window._winnerDrawn(currentState);
+  const cur = drawn ? '' : lead || ((el('ck-winner-side') && el('ck-winner-side').value === 'orange') ? 'orange' : 'blue');
   ['blue', 'orange'].forEach((side) => {
     const btn = bar.querySelector(`[data-ttside="${side}"]`); if (!btn) return;
     const t = teams[side] || {};
@@ -26410,7 +26489,7 @@ function wireSmashControls() {
   const on = (id, ev, fn) => { const n = el(id); if (n) n.addEventListener(ev, () => fn(n)); };
   on('smash-start-stocks', 'change', (n) => send('set_smash_start_stocks', { value: parseInt(n.value, 10) }));
   on('smash-rail-pos', 'change', (n) => send('set_smash_rail_pos', { value: n.value }));
-  on('smash-best-of', 'change', (n) => send('set_best_of', { value: parseInt(n.value, 10) }));
+  wireBestOfSelect(el('smash-best-of'));   // 1/3/5/7 or Custom… (Bo up to 25)
   on('smash-crew-size', 'change', (n) => send('set_smash_crew_size', { value: parseInt(n.value, 10) }));
   on('smash-auto-advance', 'change', (n) => send('set_smash_auto_advance', { value: n.checked }));
   on('btn-smash-reset', 'click', () => send('reset_smash_stocks', {}));
@@ -26476,7 +26555,7 @@ var _tokonWired = false;
 function wireTokonControls() {
   if (_tokonWired) return; _tokonWired = true;
   const bo = el('tokon-best-of');
-  if (bo) bo.addEventListener('change', () => send('set_best_of', { value: parseInt(bo.value, 10) }));
+  wireBestOfSelect(bo);   // 1/3/5/7 or Custom… (Bo up to 25)
   document.querySelectorAll('[data-tokon-game]').forEach((btn) => {
     btn.addEventListener('click', () => send('adjust_game_number', { delta: parseInt(btn.dataset.tokonGame, 10) }));
   });
@@ -26500,12 +26579,7 @@ function applyTokonControls(data) {
   const strip = el('msp-tokon');
   if (strip) strip.style.display = on ? '' : 'none';
   if (!data) return;   // filled even when Tokon isn't on air, so Game Settings can prep it
-  const bo = el('tokon-best-of');
-  if (bo && document.activeElement !== bo) {
-    const v = String(data.bestOf || 3);
-    if (![].some.call(bo.options, (o) => o.value === v)) bo.add(new Option(v, v));
-    bo.value = v;
-  }
+  syncBestOfSelect(el('tokon-best-of'), data.bestOf || 3);
   const gn = el('tokon-game-num');
   if (gn) gn.textContent = String((data.game && data.game.number) || 1);
   const rp = el('tokon-rail-pos');
@@ -26548,12 +26622,7 @@ function applySmashControls(data) {
   // Match-wide settings.
   setVal('smash-start-stocks', String(sm.startStocks || 3));
   setVal('smash-rail-pos', (sm.railPos === 'topleft' || sm.railPos === 'bottom') ? sm.railPos : 'auto');
-  const bo = el('smash-best-of');
-  if (bo && document.activeElement !== bo) {
-    const v = String(data.bestOf || 3);
-    if (![].some.call(bo.options, (o) => o.value === v)) bo.add(new Option(v, v));
-    bo.value = v;
-  }
+  syncBestOfSelect(el('smash-best-of'), data.bestOf || 3);
   setVal('smash-crew-size', String(sm.crewSize || 4));
   const csw = el('smash-crew-size-wrap'); if (csw) csw.style.display = mode === 'team' ? '' : 'none';
   const aa = el('smash-auto-advance'); if (aa && document.activeElement !== aa) aa.checked = sm.autoAdvance !== false;
@@ -26566,7 +26635,7 @@ function applySmashControls(data) {
   }
 
   const start = Math.max(1, Math.min(9, Number(sm.startStocks) || 3));
-  const need = Math.max(1, Math.ceil((Number(data.bestOf) || 3) / 2));
+  const need = seriesWins(Number(data.bestOf) || 3);
   const series = data.series || {};
   ['blue', 'orange'].forEach((side) => {
     const card = el('smash-side-' + side);
@@ -26653,7 +26722,7 @@ function wireBrawlhallaControls() {
   if (dl && !dl.childElementCount) dl.innerHTML = bhLegendNames().map((n) => `<option value="${tlEsc(n)}"></option>`).join('');
   const on = (id, ev, fn) => { const n = el(id); if (n) n.addEventListener(ev, () => fn(n)); };
   on('bh-start-stocks', 'change', (n) => send('set_brawlhalla_start_stocks', { value: parseInt(n.value, 10) }));
-  on('bh-best-of', 'change', (n) => send('set_best_of', { value: parseInt(n.value, 10) }));
+  wireBestOfSelect(el('bh-best-of'));   // 1/3/5/7 or Custom… (Bo up to 25)
   on('bh-auto-advance', 'change', (n) => send('set_brawlhalla_options', { autoAdvance: n.checked }));
   on('bh-show-rank', 'change', (n) => send('set_brawlhalla_options', { showRank: n.checked }));
   on('bh-rank-mode', 'change', (n) => send('set_brawlhalla_options', { rankMode: n.value }));
@@ -26769,12 +26838,7 @@ function applyBrawlhallaControls(data) {
   setVal('bh-start-stocks', String(start));
   setVal('bh-rank-mode', bh.rankMode === 'ranked_3v3' ? 'ranked_3v3' : 'ranked_1v1');
   setVal('bh-region', bh.region || 'ALL');
-  const bo = el('bh-best-of');
-  if (bo && document.activeElement !== bo) {
-    const v = String(data.bestOf || 3);
-    if (![].some.call(bo.options, (o) => o.value === v)) bo.add(new Option(v, v));
-    bo.value = v;
-  }
+  syncBestOfSelect(el('bh-best-of'), data.bestOf || 3);
   const aa = el('bh-auto-advance'); if (aa && document.activeElement !== aa) aa.checked = bh.autoAdvance !== false;
   const sr = el('bh-show-rank'); if (sr && document.activeElement !== sr) sr.checked = bh.showRank !== false;
   const ti = el('bh-title');
@@ -26787,7 +26851,7 @@ function applyBrawlhallaControls(data) {
   // on screen rather than being wiped by the state push that the link itself caused.
   if (status && bh.lastError) status.textContent = 'Brawlhalla API: ' + bh.lastError;
 
-  const need = Math.max(1, Math.ceil((Number(data.bestOf) || 3) / 2));
+  const need = seriesWins(Number(data.bestOf) || 3);
   const series = data.series || {};
   ['blue', 'orange'].forEach((side) => {
     const card = el('bh-side-' + side);
@@ -27004,7 +27068,7 @@ function applyRlSceneAuto(data) {
     document.querySelectorAll('.sc-ow-label').forEach((row) => {
       row.style.display = isOw ? '' : 'none';
       row.querySelectorAll('button[data-v]').forEach((b) => {
-        b.textContent = b.dataset.v === 'bo' ? 'BO' + bestOf : 'FT' + Math.ceil(bestOf / 2);
+        b.textContent = b.dataset.v === 'bo' ? 'BO' + bestOf : 'FT' + seriesWins(bestOf);
         b.classList.toggle('is-on', b.dataset.v === lbl);
       });
     });
@@ -33024,9 +33088,8 @@ async function _qsggFlagMatch(item) {
 el('qsgg-clear-activity')?.addEventListener('click', () => { _qsggActivity = []; _renderQsggActivity(); });
 
 function _qsggFormatRound(match, index, total) {
-  const win = Math.ceil((match.best_of || 5) / 2);
   const sa = match.score_a || 0, sb = match.score_b || 0;
-  if (sa >= win || sb >= win) {
+  if (seriesOutcome(sa, sb, match.best_of || 5)) {   // decided, a level Bo10 finish included
     if (total <= 2) return index === 0 ? 'Grand Finals' : 'Losers Finals';
     if (index === 0) return 'Grand Finals';
     if (index === 1) return 'Losers Finals';
@@ -38046,12 +38109,13 @@ let _seriesDoneKey = '', _seriesDoneAt = 0, _adBreakDismissed = '';
 const _adLenLabel = (n) => (n < 120 ? n + 's' : (n / 60) + 'm');
 function seriesDecided(d) {
   const s = (d && d.series) || {};
-  const need = Math.max(1, Math.ceil((Number(d && d.bestOf) || 3) / 2));
   const b = Number(s.blue) || 0, o = Number(s.orange) || 0;
-  if (Math.max(b, o) < need) return null;
+  // Won (floor(bo/2)+1 wins), or an even Best of played out level (5-5 in a Bo10) = drawn.
+  const out = seriesOutcome(b, o, Number(d && d.bestOf) || 3);
+  if (!out) return null;
   const teams = d.teams || {};
-  const w = teams[b > o ? 'blue' : 'orange'] || {};
-  return { key: [b, o, (teams.blue && teams.blue.name) || '', (teams.orange && teams.orange.name) || ''].join('|'), winner: w.name || '' };
+  const w = (out.winner && teams[out.winner]) || {};
+  return { key: [b, o, (teams.blue && teams.blue.name) || '', (teams.orange && teams.orange.name) || ''].join('|'), winner: out.draw ? '' : (w.name || ''), draw: out.draw };
 }
 function adBreakBar() {
   let bar = el('adbreak-bar');
@@ -38096,7 +38160,7 @@ setInterval(() => {
   if (!bar) return;
   if (show) {
     const t = el('adbreak-txt');
-    if (t) t.textContent = (done.winner ? done.winner + ' take the series. ' : 'Series over. ') + 'Ad break on ' + (adTargetName() || 'your channel') + '?';
+    if (t) t.textContent = (done.draw ? 'Series drawn. ' : done.winner ? done.winner + ' take the series. ' : 'Series over. ') + 'Ad break on ' + (adTargetName() || 'your channel') + '?';
     const sz = el('adbreak-snooze'); if (sz) sz.hidden = adTarget() === 'org' && !_orgAds.canSnooze;
   }
   bar.hidden = !show;

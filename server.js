@@ -26,6 +26,7 @@ const { createStartGgClient } = require('./backend/integrations/startgg-client')
 const { createChallongeClient } = require('./backend/integrations/challonge-client');
 const { resolveGameId } = require('./backend/game-match');
 const matchTitle = require('./backend/match-title');
+const seriesLen = require('./backend/series');   // Best of 1-25 / First to 1-13, wins needed, draws
 const obsPlace = require('./backend/obs-overlay-place');
 const vmixPlace = require('./backend/vmix-place');
 const lanSeats = require('./backend/lan-seats');
@@ -1149,7 +1150,8 @@ let state = {
     victory: { visible: false, team: '', players: [], stage: '', match: '', elims: 0, at: 0 }
   },
   bestOf: 5,
-  // How every overlay words the series: 'bo' = Best of N, 'ft' = First to N wins (N = ceil(bestOf / 2)).
+  // Best of 1-25 (even lengths allowed; a level finish is a draw). backend/series.js has the rules.
+  // How every overlay words the series: 'bo' = Best of N, 'ft' = First to N wins (N = floor(bestOf / 2) + 1).
   // '' = never set: best of everywhere, and the Overwatch scoreboard keeps its own owMatch.seriesLabel.
   seriesLabel: '',
   teams: {
@@ -3602,7 +3604,7 @@ function applyPreset(cfg) {
   if (cfg.teamRecord && typeof cfg.teamRecord === 'object') state.teamRecord = { ...state.teamRecord, ...cfg.teamRecord };
   if (cfg.startggLeagueStandings && typeof cfg.startggLeagueStandings === 'object') state.startggLeagueStandings = { ...state.startggLeagueStandings, ...cfg.startggLeagueStandings };
   if (typeof cfg.fontFamily === 'string') state.fontFamily = cfg.fontFamily;
-  if (cfg.bestOf) state.bestOf = cfg.bestOf;
+  if (cfg.bestOf) state.bestOf = seriesLen.clampBestOf(cfg.bestOf, state.bestOf || 5);
   if (typeof cfg.facecamsEnabled === 'boolean') state.facecamsEnabled = cfg.facecamsEnabled;
   if (cfg.banner && typeof cfg.banner === 'object') state.banner = structuredCloneSafe(cfg.banner);
   if (cfg.ticker && typeof cfg.ticker === 'object') state.ticker = structuredCloneSafe(cfg.ticker);
@@ -4636,7 +4638,7 @@ function loadState() {
       if (saved.gameConfigFrom && typeof saved.gameConfigFrom === 'object' && !Array.isArray(saved.gameConfigFrom)) {
         state.gameConfigFrom = saved.gameConfigFrom;
       }
-      if (saved.bestOf) state.bestOf = saved.bestOf;
+      if (saved.bestOf) state.bestOf = seriesLen.clampBestOf(saved.bestOf, 5);
       if (saved.teams) {
         state.teams = saved.teams;
         // Ensure team colors exist for older saves
@@ -6801,8 +6803,8 @@ function lgCaptureAppendGame(blue, orange) {
   const sa = cap.games.filter((g) => g.scoreA > g.scoreB).length;
   const sb = cap.games.filter((g) => g.scoreB > g.scoreA).length;
   cap.lastNote = `Recording ${cap.teamA} vs ${cap.teamB}: ${sa}-${sb} (game ${cap.games.length})`;
-  const need = Math.floor((cap.bestOf || 5) / 2) + 1;
-  if (sa >= need || sb >= need) lgCaptureFinalize('series clinched');
+  // An even Best of can also finish level (5-5 in a Bo10): every game played ends the capture too.
+  if (seriesLen.seriesResult(sa, sb, cap.bestOf || 5, cap.games.length - sa - sb).done) lgCaptureFinalize(sa === sb ? 'series drawn' : 'series clinched');
   else siteReportCapture(cap.leagueId, cap.matchId, cap.games.slice(), false);
 }
 // Write the captured games + derived series score into the league fixture, recalc standings, disarm.
@@ -7516,7 +7518,7 @@ function putSiteMatchOnAir(matchId) {
   if (m.round || m.week) state.roundLabel = String(m.round || ('Week ' + m.week)).toUpperCase();
   else if (isNew) state.roundLabel = '';
   const bo = Number(String(m.format || '').replace(/\D/g, '')) || 0;
-  if (bo) state.bestOf = Math.max(1, Math.min(9, bo));
+  if (bo) state.bestOf = seriesLen.clampBestOf(bo, 5);
   if (isNew || !(state.leagueCapture && state.leagueCapture.active && state.leagueCapture.matchId === m.id)) {
     state.leagueCapture = {
       active: true, leagueId: lg.id, matchId: m.id, aSide: 'blue',
@@ -8083,6 +8085,11 @@ function finalizeAndResetSeries() {
       logo: state.winner.logo || t.logo || null,
       color: state.winner.color || t.color || '',
       frozen: { loser: ((state.teams && state.teams[other]) || {}).name || '', score: mine + theirs > 0 ? mine + ' | ' + theirs : '', round: state.roundLabel || '' } };
+  } else if (state.winner && state.winner.visible && state.winner.side === 'draw') {
+    // A drawn series (even Best of finished level) on air: keep both finished teams and the score.
+    const b = Number(state.series.blue) || 0, o = Number(state.series.orange) || 0;
+    state.winner = { ...state.winner,
+      frozen: { teamA: (state.teams.blue || {}).name || '', teamB: (state.teams.orange || {}).name || '', loser: '', score: b + o > 0 ? b + ' | ' + o : '', round: state.roundLabel || '' } };
   }
   if (statsCurrentMatchId) {
     stats.endMatch(statsCurrentMatchId, statsResult(state.series.blue, state.series.orange));
@@ -10852,6 +10859,18 @@ function rebuildVetoBoard() {
       atk: (action === 'pick' || action === 'decider') && ['a', 'b'].includes(prev.atk) ? prev.atk : ''
     };
   });
+  // A series longer than the pool (a Bo10 on a 7-map pool): every map is played and the games past
+  // the pool are open slots (no map yet; name ''), so the board shows one row per game. Stage
+  // striking (Smash) picks a stage per game instead, so it never gets slots.
+  const played = v.maps.filter((m) => m.action === 'pick' || m.action === 'decider').length;
+  const bo = seriesLen.clampBestOf(v.bestOf, 1);
+  const extra = complete && v.kind !== 'stage' && bo > v.pool.length ? Math.max(0, bo - played) : 0;
+  for (let i = 0; i < extra; i++) {
+    const id = 'open-' + (i + 1), prev = prevById[id] || {};
+    v.maps.push({ _id: id, name: '', mode: '', image: '', action: 'decider', by: '', open: true,
+      winner: prev.winner || '', score: { a: Number(prev.score?.a) || 0, b: Number(prev.score?.b) || 0 },
+      atk: ['a', 'b'].includes(prev.atk) ? prev.atk : '' });
+  }
 
   // Whose turn / what action next (null once the veto is complete).
   const next = (v.sequence || [])[(v.ops || []).length] || null;
@@ -10871,7 +10890,7 @@ function vetoStart({ game, bestOf, teamStart, title, strikeFrom }) {
   const wantTier = typeof strikeFrom === 'string' ? strikeFrom : vetoData.getMeta(g).strikeFrom;
   const subset = (wantTier && wantTier !== 'all') ? fullPool.filter((m) => m && m.tier === wantTier) : [];
   const pool = subset.length >= 2 ? subset : fullPool;
-  const bo = [1, 3, 5, 7].includes(Number(bestOf)) ? Number(bestOf) : 1;
+  const bo = seriesLen.clampBestOf(bestOf, 1);
   const ts = teamStart === 'b' ? 'b' : 'a';
   const seq = vetoData.buildSequence(g, bo, pool.length)
     .map(s => ({ action: s.action, by: vetoData.resolveSide(s.teamIdx, ts) }));
@@ -10938,7 +10957,7 @@ function vetoLoad(imp, { game = 'csgo', title } = {}) {
   state.veto = {
     visible: !!(state.veto && state.veto.visible),
     title: typeof title === 'string' ? title : (state.veto && state.veto.title) || '',
-    game: g, bestOf: [1, 3, 5, 7].includes(Number(imp.bestOf)) ? Number(imp.bestOf) : 3,
+    game: g, bestOf: seriesLen.clampBestOf(imp.bestOf, 3),
     teamStart: imp.teamStart === 'b' ? 'b' : 'a',
     kind: meta.kind, banWord: meta.banWord, unit: meta.unit, strikeFrom: '',
     pool,
@@ -12710,7 +12729,7 @@ function captureSeriesStatsGame() {
   if (at >= 0) ss.games[at] = entry; else ss.games.push(entry);
   // A Bo3 holding a "game 7" is holding another series' data, and the board printed it as real.
   // BO9 stays the ceiling for when bestOf isn't set.
-  const cap = Math.min(9, Math.max(1, Number(state.bestOf) || 9));
+  const cap = seriesLen.clampBestOf(state.bestOf, 9);
   ss.games = ss.games.filter((g) => g && (!g.number || g.number <= cap)).slice(-cap);
   ss._roster = [..._seriesBankedNames(ss)];
   ss.liveBanked = true;            // playerCache is now represented in games[] — stop adding it live
@@ -13863,9 +13882,11 @@ function handleMatchEnded(data) {
 
   // Emit flow triggers after series is updated
   flowBus.emit('rl_match_ended', { winner: _scoreWinnerSide });
-  const _winsNeeded = Math.ceil(state.bestOf / 2);
-  if (_scoreWinnerSide && state.series[_scoreWinnerSide] >= _winsNeeded) {
-    flowBus.emit('series_ended', { winner: _scoreWinnerSide });
+  // Clinched (wins needed reached) or, in an even Best of, every game played level: a draw, which
+  // passes winner null + draw true so a "series ended -> show winner" flow never crowns a side.
+  const _seriesRes = seriesLen.seriesResult(state.series.blue, state.series.orange, state.bestOf);
+  if (_scoreWinnerSide && _seriesRes.done) {
+    flowBus.emit('series_ended', { winner: _seriesRes.winner, draw: _seriesRes.draw });
   }
 
   saveAppState();
@@ -14537,8 +14558,9 @@ registerWsHandlers({
   set_veto(msg) {
     const v = msg.data || {};
     const cur = state.veto || {};
-    // up to 12 maps: a 9-map Rainbow Six veto or an all-maps CS2 / Valorant one (7 cut those off)
-    const maps = Array.isArray(v.maps) ? v.maps.slice(0, 12).map((m) => ({
+    // up to 25 maps: a 9-map Rainbow Six veto, an all-maps CS2 / Valorant one (7 cut those off) or
+    // one row per game of a long series (Bo25)
+    const maps = Array.isArray(v.maps) ? v.maps.slice(0, seriesLen.MAX_BEST_OF).map((m) => ({
       name: (m.name || '').toString().slice(0, 40),
       mode: (m.mode || '').toString().slice(0, 40),
       image: (m.image || '').toString().slice(0, 2000),
@@ -14598,7 +14620,7 @@ registerWsHandlers({
       const game = v.game || state.activeGame;
       const pool = vetoData.mergedMapPools(state.gameConfigs)[game] || [];
       const r = vetoStartgg.mergeIntoBoard(v.maps, games, pool, Array.isArray(v.pool));
-      v.maps = r.maps.slice(0, 12);
+      v.maps = r.maps.slice(0, Math.max(12, seriesLen.MAX_BEST_OF));
       saveAppState(); broadcastFullState();
       const n = r.matched + r.added;
       reply(true, n + ' map' + (n === 1 ? '' : 's') + ' from start.gg' + (r.missing.length ? '. Not on the veto board: ' + r.missing.join(', ') : '') + '.');
@@ -14828,7 +14850,7 @@ registerWsHandlers({
     const mmIdx = msg.data && typeof msg.data.mapIdx === 'number' ? msg.data.mapIdx : -1;
     const mmVal = msg.data && msg.data.mode;
     const VALID_MM = ['escort','hybrid','control','push','flashpoint','clash'];
-    if (mmIdx >= 0 && mmIdx < 9 && VALID_MM.includes(mmVal)) {
+    if (mmIdx >= 0 && mmIdx < seriesLen.MAX_BEST_OF && VALID_MM.includes(mmVal)) {
       while (state.owMatch.mapModes.length <= mmIdx) state.owMatch.mapModes.push(null);
       state.owMatch.mapModes[mmIdx] = mmVal;
       saveAppState(); broadcastFullState();
@@ -14839,7 +14861,7 @@ registerWsHandlers({
     if (!Array.isArray(state.owMatch.mapWinners)) state.owMatch.mapWinners = [];
     const mwIdx = msg.data && typeof msg.data.mapIdx === 'number' ? msg.data.mapIdx : -1;
     const mwVal = msg.data && msg.data.winner; // 'a' | 'b' | null
-    if (mwIdx >= 0 && mwIdx < 9) {
+    if (mwIdx >= 0 && mwIdx < seriesLen.MAX_BEST_OF) {
       while (state.owMatch.mapWinners.length <= mwIdx) state.owMatch.mapWinners.push(null);
       state.owMatch.mapWinners[mwIdx] = mwVal || null;
       // Clearing a result also wipes the bans for that map so the ban display resets.
@@ -14972,7 +14994,7 @@ registerWsHandlers({
     const mrMmIdx = msg.data && typeof msg.data.mapIdx === 'number' ? msg.data.mapIdx : -1;
     const mrMmVal = msg.data && msg.data.mode;
     const MR_VALID_MM = ['convergence','domination','convoy'];
-    if (mrMmIdx >= 0 && mrMmIdx < 9 && MR_VALID_MM.includes(mrMmVal)) {
+    if (mrMmIdx >= 0 && mrMmIdx < seriesLen.MAX_BEST_OF && MR_VALID_MM.includes(mrMmVal)) {
       while (state.mrMatch.mapModes.length <= mrMmIdx) state.mrMatch.mapModes.push(null);
       state.mrMatch.mapModes[mrMmIdx] = mrMmVal;
       saveAppState(); broadcastFullState();
@@ -14983,7 +15005,7 @@ registerWsHandlers({
     if (!Array.isArray(state.mrMatch.mapWinners)) state.mrMatch.mapWinners = [];
     const mrMwIdx = msg.data && typeof msg.data.mapIdx === 'number' ? msg.data.mapIdx : -1;
     const mrMwVal = msg.data && msg.data.winner;
-    if (mrMwIdx >= 0 && mrMwIdx < 9) {
+    if (mrMwIdx >= 0 && mrMwIdx < seriesLen.MAX_BEST_OF) {
       while (state.mrMatch.mapWinners.length <= mrMwIdx) state.mrMatch.mapWinners.push(null);
       state.mrMatch.mapWinners[mrMwIdx] = mrMwVal || null;
       if (!mrMwVal && Array.isArray(state.mrMatch.bansByMap)) {
@@ -15027,11 +15049,15 @@ registerWsHandlers({
     let side = ('side' in w) ? (w.side || '') : (cur.side ?? '');
     // 'auto' resolves to the side leading the series, so a Stream Deck button / flow / any caller can
     // fire the winner WITHOUT pre-picking a team (mirrors the control panel's auto-winner).
+    // A series finished level (an even Best of, 5-5 in a Bo10) resolves to 'draw': never a team.
     if (side === 'auto') {
+      const res = seriesLen.seriesResult(state.series.blue, state.series.orange, state.bestOf, vetoDraws());
       side = state.series.blue > state.series.orange ? 'blue'
            : state.series.orange > state.series.blue ? 'orange'
+           : res.draw ? 'draw'
            : (cur.side || 'blue');
     }
+    if (side !== 'blue' && side !== 'orange' && side !== 'draw') side = '';
     // Fired by SIDE without a name (Stream Deck / toggle / 'auto'): clear name/logo/colour so the
     // overlay resolves the champion fresh from that team — winner.html prefers an explicit name over
     // the side, so a leftover name from a previous winner would otherwise show the wrong team.
@@ -15040,7 +15066,7 @@ registerWsHandlers({
     // while that graphic is on air, then goes. It used to be kept (and saved), so the next show of
     // the winner graphic from a toggle / rundown read "<last match's team> WINS!".
     const frozenEnds = !!cur.frozen && !(winnerVisible && cur.visible);
-    const sideFired = (('side' in w) && (side === 'blue' || side === 'orange') && typeof w.name !== 'string') || (frozenEnds && typeof w.name !== 'string');
+    const sideFired = (('side' in w) && (side === 'blue' || side === 'orange' || side === 'draw') && typeof w.name !== 'string') || (frozenEnds && typeof w.name !== 'string');
     // Subtitle: the control panel always sends one (it auto-suggests the series score); a SIDE-only
     // fire — Stream Deck, a Flow, 'auto' — sends none, and the leftover subtitle from the LAST match
     // then went on air under the new champion ("1–0" while Match — Teams read 1–3). Refresh it from
@@ -15599,7 +15625,7 @@ function checkBrawlhallaGameOver() {
   if (_bhGameClosed) return false;
   _bhGameClosed = true;
   const winner = left.blue > 0 ? 'blue' : 'orange';
-  const cap = Math.ceil(state.bestOf / 2);
+  const cap = seriesLen.winsNeeded(state.bestOf);
   state.series[winner] = Math.max(0, Math.min(cap, (state.series[winner] || 0) + 1));
   const played = (state.series.blue || 0) + (state.series.orange || 0);
   state.game.number = Math.max(1, Math.min(state.bestOf, played + 1));
@@ -15654,7 +15680,7 @@ function checkSmashGameOver() {
   if (_smashGameClosed) return false;
   _smashGameClosed = true;
   const winner = left.blue > 0 ? 'blue' : 'orange';
-  const cap = Math.ceil(state.bestOf / 2);
+  const cap = seriesLen.winsNeeded(state.bestOf);
   state.series[winner] = Math.max(0, Math.min(cap, (state.series[winner] || 0) + 1));
   const played = (state.series.blue || 0) + (state.series.orange || 0);
   state.game.number = Math.max(1, Math.min(state.bestOf, played + 1));

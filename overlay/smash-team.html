@@ -239,6 +239,8 @@
       transition: background .25s ease;
     }
     .pscore-pip.won { background: #fff; box-shadow: 0 0 5px rgba(255,255,255,.65); }
+    /* First to 8+ (Bo14+): smaller pips, so the row keeps the width seven take */
+    .pscore-pips.many { gap: 2px; } .pscore-pips.many .pscore-pip { width: 3px; height: 3px; }
 
     /* ── Centre: the brand mark, straddling the seam ──────────────────
        .mid spans BOTH rows so the logo can be centred on the boundary between the two bars
@@ -349,6 +351,7 @@
       background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
     .tally .pscore-pip.won { background: linear-gradient(180deg, #fff 0%, #fff 55%, var(--tc) 100%);
       box-shadow: 0 0 9px var(--tc), 0 0 2px rgba(255,255,255,.9); }
+    .tally .pscore-pips.many { gap: 1px; } .tally .pscore-pips.many .pscore-pip { width: auto; height: 10px; }
     .sb.has-tally .sub { width: calc(100% - 76px); }
     .sb.has-tally .sub--a { justify-self: start; }
     .sb.has-tally .sub--b { justify-self: end; }
@@ -732,7 +735,7 @@ const recLine = (tr) => (tr && tr.lineOn !== undefined) ? Object.assign({}, tr, 
         { side: smash.orange, record: recOn ? str(tr.orange) : '' }, round, bestOf));
 
       // Games won as pips under each stock count — the set score, since the number is stocks.
-      const need = Math.max(1, Math.ceil((Number(data.bestOf) || 3) / 2));
+      const need = SceneBase.winsNeeded(SceneBase.bestOf(data, 3));   // Bo10 -> 6
       [['A', Number(series.blue) || 0], ['B', Number(series.orange) || 0]].forEach(([sfx, won]) => {
         const row = el('pips' + sfx);
         if (!row) return;
@@ -741,6 +744,7 @@ const recLine = (tr) => (tr && tr.lineOn !== undefined) ? Object.assign({}, tr, 
           row.innerHTML = Array.from({ length: need }, () => '<span class="pscore-pip"></span>').join('');
         }
         [].forEach.call(row.children, (pip, i) => pip.classList.toggle('won', i < won));
+        row.classList.toggle('many', need > SceneBase.PIP_MAX);
         row.classList.toggle('is-hidden', need < 2);
         el('tally' + sfx).classList.toggle('is-hidden', need < 2);
       });

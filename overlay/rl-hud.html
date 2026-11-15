@@ -1683,9 +1683,13 @@ function drawBoost(pct, color){
 /* ── series pips ──────────────────────────────────────────────────────────── */
 function renderPips(id, wins, bestOf, side){
   const c=el(id); if(!c) return;
-  const needed=Math.max(1,Math.ceil((bestOf||5)/2)); c.innerHTML='';
+  // wins that take the series: floor(bo/2)+1 (a Bo10 needs 6; even lengths can end level)
+  const needed=Math.floor(Math.min(25,Math.max(1,Math.trunc(Number(bestOf))||5))/2)+1; c.innerHTML='';
+  // Past seven (First to 8+), the pills narrow to the width seven take (182px), so they never push the name.
+  const w=needed>7?Math.max(5,Math.floor((7*26-3*(needed-1))/needed)):0;
+  c.style.gap=w?'3px':'';
   for(let i=0;i<needed;i++){ const d=document.createElement('div');
-    d.className='pip'+(i<wins?(side==='blue'?' win-blue':' win-orange'):''); c.appendChild(d); }
+    d.className='pip'+(i<wins?(side==='blue'?' win-blue':' win-orange'):''); if(w) d.style.width=w+'px'; c.appendChild(d); }
 }
 
 /* ── side player lists (boost + goals/assists/saves) ──────────────────────────

@@ -370,10 +370,37 @@
         seriesText(data) -> 'Best of 5' / 'First to 3'; seriesText(data, true) -> 'BO5' / 'FT3'.
         A single game reads 'Best of 1' / 'BO1' either way. */
     seriesText(data, short) {
-      const bo = Math.max(1, Number(data && data.bestOf) || 1);
+      const bo = SceneBase.bestOf(data, 1);
       const ft = !!data && data.seriesLabel === 'ft' && bo > 1;
-      const n = ft ? Math.ceil(bo / 2) : bo;
+      const n = ft ? SceneBase.winsNeeded(bo) : bo;
       return short ? (ft ? 'FT' : 'BO') + n : (ft ? 'First to ' : 'Best of ') + n;
+    },
+    /** The series length, a whole number 1-25 (Best of 10 is real; First to N is Bo 2N-1). */
+    bestOf(data, fallback) {
+      const n = Math.trunc(Number(data && typeof data === 'object' ? data.bestOf : data));
+      return n >= 1 ? Math.min(25, n) : (fallback || 5);
+    },
+    /** Wins that take the series: floor(bo / 2) + 1, so Bo10 needs 6 (Math.ceil(bo / 2) said 5). */
+    winsNeeded(bo) {
+      return Math.floor(SceneBase.bestOf(bo, 5) / 2) + 1;
+    },
+    /** Where the series stands: { done, winner: 'blue' | 'orange' | null, draw } — an even Best of
+        that finishes level (5-5 in a Bo10) is a draw. */
+    seriesResult(a, b, bo, draws) {
+      bo = SceneBase.bestOf(bo, 5);
+      const need = SceneBase.winsNeeded(bo), wa = Math.max(0, Number(a) || 0), wb = Math.max(0, Number(b) || 0);
+      if (wa >= need && wa > wb) return { done: true, winner: 'blue', draw: false };
+      if (wb >= need && wb > wa) return { done: true, winner: 'orange', draw: false };
+      if (wa + wb + Math.max(0, Number(draws) || 0) >= bo) {
+        return wa === wb ? { done: true, winner: null, draw: true } : { done: true, winner: wa > wb ? 'blue' : 'orange', draw: false };
+      }
+      return { done: false, winner: null, draw: false };
+    },
+    /** Past this many pips a per-game / per-win pip row reads as a compact '3 – 2 (BO10)' instead. */
+    PIP_MAX: 7,
+    /** Compact series text for long series: '3 – 2 (BO10)'. */
+    seriesCompact(a, b, data) {
+      return (Number(a) || 0) + ' – ' + (Number(b) || 0) + ' (' + SceneBase.seriesText(data, true) + ')';
     },
     brandAccent(data) {
       return (data && data.brand && data.brand.accent) || cssVar('--accent-2', FALLBACK_ACCENT2);

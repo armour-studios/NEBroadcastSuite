@@ -3,7 +3,9 @@
 <!--
   winner.html — post-match WINNER reveal.
 
-  Driven by full_state.winner: { visible, side:'blue'|'orange', name, logo, color, subtitle, style }
+  Driven by full_state.winner: { visible, side:'blue'|'orange'|'draw', name, logo, color, subtitle, style }
+  side 'draw': an even Best of that finished level (5-5 in a Bo10). Nobody is crowned: the headline
+  reads DRAW, both teams and the level score show, and the wash takes the brand colour, not a team's.
   If `side` is set the team's name/logo/colour resolve from full_state.teams; otherwise name/logo/
   color are used directly. No baked background — the Scenes page sets fill + opacity.
 
@@ -247,7 +249,7 @@
         <div class="w-logo" id="w-logo"><img id="w-logo-img" alt=""></div>
       </div>
       <div class="w-text">
-        <div class="w-eyebrow">CHAMPION</div>
+        <div class="w-eyebrow" id="w-eyebrow">CHAMPION</div>
         <div class="w-name" id="w-name">WINNER</div>
         <div class="w-rule"></div>
         <div class="w-sub is-empty" id="w-sub"></div>
@@ -279,6 +281,29 @@
     }
 
     function resolve(w, data) {
+      // A drawn series (even Best of, level at the end): both teams, the level score, no champion.
+      if (w.side === 'draw') {
+        const fz = w.frozen && typeof w.frozen === 'object' ? w.frozen : null;
+        const s = data.series || {};
+        const a = Number(s.blue) || 0, b = Number(s.orange) || 0;
+        const teamA = (fz && fz.teamA) || (SceneBase.teamSide(data, 'blue') || {}).name || 'Team A';
+        const teamB = (fz && fz.teamB) || (SceneBase.teamSide(data, 'orange') || {}).name || 'Team B';
+        return {
+          draw: true,
+          name: 'DRAW',
+          logo: null,
+          color: SceneBase.brandColor(data) || null,
+          subtitle: w.subtitle || '',
+          teamA, teamB,
+          loser: '',
+          score: fz ? (fz.score || '') : (a + b > 0 ? a + ' | ' + b : ''),
+          round: fz ? (fz.round || '') : (data.roundLabel || ''),
+          bestOf: Number(data.bestOf) || 0,
+          series: Number(data.bestOf) ? SceneBase.seriesText(data) : '',
+          event: data.eventName || '',
+          style: STYLE_Q || (STYLES.includes(w.style) ? w.style : 'slam'),
+        };
+      }
       let name = w.name, logo = w.logo, color = w.color;
       const side = (w.side === 'blue' || w.side === 'orange') ? w.side : '';
       let loser = '';
@@ -322,6 +347,7 @@
 
     function renderSlam(r) {
       const name = r.name.toUpperCase();
+      el('sl-kicker').textContent = r.draw ? 'SERIES DRAWN' : 'CHAMPIONS';
       const nameEl = el('sl-name');
       nameEl.textContent = name;
       // Step the type down rather than letting a long org name wrap off frame.
@@ -345,13 +371,19 @@
         const dash = document.createElement('em'); dash.textContent = '–';
         scoreEl.append(dash, document.createTextNode(lo));
       } else { scoreEl.textContent = ''; }
-      if (r.loser) {
+      if (r.draw) {
+        // both teams, level: "<b>A</b> and <b>B</b>"
+        overEl.innerHTML = '';
+        const ba = document.createElement('b'); ba.textContent = r.teamA.toUpperCase();
+        const bb = document.createElement('b'); bb.textContent = r.teamB.toUpperCase();
+        overEl.append(ba, document.createTextNode(' and '), bb);
+      } else if (r.loser) {
         overEl.innerHTML = ''; overEl.append(document.createTextNode('over '));
         const b = document.createElement('b'); b.textContent = r.loser.toUpperCase();
         overEl.append(b);
       } else { overEl.textContent = ''; }
-      overEl.classList.toggle('is-empty', !r.loser);
-      resultEl.classList.toggle('is-empty', !r.score && !r.loser);
+      overEl.classList.toggle('is-empty', !r.loser && !r.draw);
+      resultEl.classList.toggle('is-empty', !r.score && !r.loser && !r.draw);
 
       // Context strip — round, best-of, event, and any producer caption. Dots only BETWEEN chips.
       const bits = [];
@@ -372,10 +404,15 @@
     }
 
     function renderDepth(r) {
-      el('w-name').textContent = (r.name + ' WINS!').toUpperCase();
+      el('w-eyebrow').textContent = r.draw ? 'SERIES DRAWN' : 'CHAMPION';
+      el('w-name').textContent = r.draw ? 'DRAW' : (r.name + ' WINS!').toUpperCase();
       const sub = el('w-sub');
-      sub.textContent = r.subtitle;
-      sub.classList.toggle('is-empty', !r.subtitle);
+      // a draw names both teams and the level score under the headline: "A 5 – 5 B"
+      const subText = r.draw && !r.subtitle
+        ? (r.teamA + ' ' + (r.score ? r.score.replace(' | ', ' – ') + ' ' : 'vs ') + r.teamB).toUpperCase()
+        : r.subtitle;
+      sub.textContent = subText;
+      sub.classList.toggle('is-empty', !subText);
       const logoBox = el('w-logo'), logoImg = el('w-logo-img');
       logoBox.classList.toggle('is-empty', !r.logo);
       if (r.logo) { logoImg.src = r.logo; logoImg.classList.toggle('on-dark', SceneBase.isDefaultGameLogo(r.logo)); }
@@ -388,7 +425,7 @@
       // so `visible` alone can't tell "no winner yet" apart from "a real winner, just not on air
       // via gfx.html". A real winner always has a side or an explicit name; a fresh/idle state has
       // neither — render nothing rather than defaulting to a bare "WINNER WINS!" placeholder.
-      const hasWinner = w.side === 'blue' || w.side === 'orange' || !!(w.name && w.name.trim());
+      const hasWinner = w.side === 'blue' || w.side === 'orange' || w.side === 'draw' || !!(w.name && w.name.trim());
       if (!hasWinner) { stage.classList.remove('show'); _sig = ''; return; }
       stage.classList.add('show');
 

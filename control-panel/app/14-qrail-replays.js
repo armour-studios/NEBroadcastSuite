@@ -507,9 +507,8 @@ async function _qsggFlagMatch(item) {
 el('qsgg-clear-activity')?.addEventListener('click', () => { _qsggActivity = []; _renderQsggActivity(); });
 
 function _qsggFormatRound(match, index, total) {
-  const win = Math.ceil((match.best_of || 5) / 2);
   const sa = match.score_a || 0, sb = match.score_b || 0;
-  if (sa >= win || sb >= win) {
+  if (seriesOutcome(sa, sb, match.best_of || 5)) {   // decided, a level Bo10 finish included
     if (total <= 2) return index === 0 ? 'Grand Finals' : 'Losers Finals';
     if (index === 0) return 'Grand Finals';
     if (index === 1) return 'Losers Finals';

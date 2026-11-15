@@ -389,9 +389,12 @@ function applyTeamBans(team, state, idx){
 function buildHistory(id, wins, target) {
   const w = document.getElementById(id); if (!w) return;
   w.innerHTML = '';
+  // Past seven pips (First to 8+, Bo14+) they shrink so the row keeps the width seven take.
+  const dotW = target > 7 ? Math.max(4, Math.floor(7 * 19 / target) - 3) : 0;
   for (let i = 0; i < target; i++) {
     const d = document.createElement('div');
     d.className = 'ow-map-dot' + (i < wins ? ' win' : '');
+    if (dotW) d.style.width = dotW + 'px';
     w.appendChild(d);
   }
 }
@@ -442,6 +445,7 @@ function buildHistoryBar(containerId,hist,tA,tB,fallbackMode,showLabels){
   const w=document.getElementById(containerId); if(!w) return;
   w.innerHTML='';
   hist.forEach(function(m,i){
+    const n=(m.idx!=null?m.idx:i)+1;   // the map number (a long series shows a window of its maps)
     if(i>0){ const sep=document.createElement('div'); sep.className='ow-hist-divider'; w.appendChild(sep); }
     const card=document.createElement('div'); card.className='ow-hist-card';
 
@@ -484,7 +488,7 @@ function buildHistoryBar(containerId,hist,tA,tB,fallbackMode,showLabels){
         card.appendChild(lbl);
       }
     } else {
-      const num=document.createElement('span'); num.className='ow-hist-future-num'; num.textContent=i+1; card.appendChild(num);
+      const num=document.createElement('span'); num.className='ow-hist-future-num'; num.textContent=n; card.appendChild(num);
     }
     w.appendChild(card);
   });
@@ -516,8 +520,8 @@ function render(state){
   // The maps PLAYED, in order: a guided veto's board also lists the banned maps, which read as
   // played maps in the history (map 2 = a ban). Same rule as mapscreen.html.
   const vetoMaps=(Array.isArray(veto.maps)?veto.maps:[]).filter(function(m){return m&&m.action!=='ban';});
-  const bestOf=state.bestOf||5;
-  const total=Math.ceil(bestOf/2)*2-1;
+  const bestOf=SceneBase.bestOf(state,5);
+  const total=bestOf;   // every map of the series: a Best of 10 is ten maps (it can end 5-5)
   const gameNum=((state.game&&state.game.number)||1);
   const curIdx=Math.max(0,gameNum-1);
 
@@ -529,7 +533,7 @@ function render(state){
   setText('ow-map-of',String(displayGame));
   // FT3 = first to N map wins; BO5 = best of N maps (producer's pick on the scorecard).
   // the app-wide series wording once it is set (Dashboard / Match), else this scoreboard's own pill setting
-  setText('ow-map-ft',(state.seriesLabel||ow.seriesLabel)==='bo' ? 'BO'+bestOf : 'FT'+Math.ceil(bestOf/2));
+  setText('ow-map-ft',(state.seriesLabel||ow.seriesLabel)==='bo' ? 'BO'+bestOf : 'FT'+SceneBase.winsNeeded(bestOf));
 
   renderSponsors(brand);
 
@@ -542,13 +546,17 @@ function render(state){
     hist.push({
       name:m.name||'',mode:mapModes[i]||m.mode||null,
       winner:winner,by:m.by||null,action:m.action||'',
-      current:!winner&&i===curIdx
+      current:!winner&&i===curIdx,idx:i
     });
   }
-  const winsNeeded=Math.ceil(bestOf/2);
+  // The centre pill fits about nine map cards: a longer series shows nine around the current map.
+  const HIST_MAX=9;
+  const histStart=hist.length>HIST_MAX?Math.max(0,Math.min(hist.length-HIST_MAX,curIdx-Math.floor(HIST_MAX/2))):0;
+  const histShown=hist.slice(histStart,histStart+HIST_MAX);
+  const winsNeeded=SceneBase.winsNeeded(bestOf);
   buildHistory('ow-history-a',series.blue||0,winsNeeded);
   buildHistory('ow-history-b',series.orange||0,winsNeeded);
-  buildHistoryBar('ow-hist-cards',hist,tA,tB,ow.gameMode||'escort',ow.showMapLabels!==false);
+  buildHistoryBar('ow-hist-cards',histShown,tA,tB,ow.gameMode||'escort',ow.showMapLabels!==false);
 
   // Bans — per the CURRENT map (mirrors _owCurMapIdx in the control panel: game.number-1),
   // not always map 1 — otherwise a later game keeps showing game 1's bans forever. Prefers the

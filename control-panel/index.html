@@ -1613,7 +1613,7 @@
             </label>
             <label class="sm-opt"><span>Best of</span>
               <select id="smash-best-of" class="input-text">
-                <option value="1">1</option><option value="3" selected>3</option><option value="5">5</option><option value="7">7</option>
+                <option value="1">1</option><option value="3" selected>3</option><option value="5">5</option><option value="7">7</option><option value="custom">Custom…</option>
               </select>
             </label>
             <label class="sm-opt" title="Stocks each player starts a game with"><span>Stocks</span>
@@ -1672,7 +1672,7 @@
             </label>
             <label class="sm-opt"><span>Best of</span>
               <select id="bh-best-of" class="input-text">
-                <option value="1">1</option><option value="3" selected>3</option><option value="5">5</option><option value="7">7</option>
+                <option value="1">1</option><option value="3" selected>3</option><option value="5">5</option><option value="7">7</option><option value="custom">Custom…</option>
               </select>
             </label>
             <label class="sm-opt" title="Stocks each player starts a game with"><span>Stocks</span>
@@ -1724,7 +1724,7 @@
             <p class="msp-label" style="flex:1; margin:0;">Marvel Tokon <span class="msp-hint">(feeds the Marvel Tokon Scoreboard)</span></p>
             <label class="msp-toggle" style="gap:6px;" title="Printed on the scoreboard's second row as &quot;Best of 3&quot;, and sets how many pips sit under each score.">Best of
               <select id="tokon-best-of" class="input-text msp-input" style="width:56px;">
-                <option>1</option><option selected>3</option><option>5</option><option>7</option>
+                <option value="1">1</option><option value="3" selected>3</option><option value="5">5</option><option value="7">7</option><option value="custom">Custom…</option>
               </select>
             </label>
             <span class="msp-toggle" style="gap:6px;" title="The current game, printed beside the best-of. Moves on its own as the set score changes; nudge it here if it needs correcting.">Game
@@ -1792,11 +1792,12 @@
           <option value="bo3">Best of 3</option>
           <option value="bo5">Best of 5</option>
           <option value="bo7">Best of 7</option>
+          <option value="custom">Custom…</option>
         </select>
       </div>
       <div class="sr-meta-field">
         <label class="field-label" for="num-series-maps">Maps</label>
-        <input type="number" id="num-series-maps" class="input-text" min="1" max="9" step="1" value="5" style="width:70px;">
+        <input type="number" id="num-series-maps" class="input-text" min="1" max="25" step="1" value="5" style="width:70px;">
       </div>
       <div class="sr-meta-field" style="flex:1; min-width:160px;">
         <label class="field-label" for="input-series-division">Division</label>
@@ -4837,7 +4838,7 @@
                 <div class="lg2-am-meta">
                   <label class="lgov-mini-opt">Format
                     <select id="lg-sch-fmt" class="input-select">
-                      <option value="BO1">BO1</option><option value="BO3" selected>BO3</option><option value="BO5">BO5</option><option value="BO7">BO7</option>
+                      <option value="BO1">BO1</option><option value="BO3" selected>BO3</option><option value="BO5">BO5</option><option value="BO7">BO7</option><option value="custom">Custom…</option>
                     </select>
                   </label>
                   <label class="lgov-mini-opt">Week <input type="text" id="lg-sch-week" class="input-text lg2-am-week" placeholder="1"></label>
@@ -5885,6 +5886,7 @@
                   <option value="3">Bo3</option>
                   <option value="5" selected>Bo5</option>
                   <option value="7">Bo7</option>
+                  <option value="custom">Custom…</option>
                 </select>
                 <span class="field-hint">Sets the starting map count &amp; the max — a series doesn't always play every map (Bo5 is often decided 3-0/3-1). Add slots below as it goes further.</span>
               </div>
@@ -6254,6 +6256,7 @@
                   <button class="gfx-pill" data-bo="3">Bo3</button>
                   <button class="gfx-pill" data-bo="5">Bo5</button>
                   <button class="gfx-pill" data-bo="7">Bo7</button>
+                  <button class="gfx-pill" data-bo="custom" title="Any other length, up to Best of 25">Custom…</button>
                 </div>
               </div>
               <!-- Stage -->
@@ -6726,7 +6729,8 @@
                 <select id="veto-game" title="Game (map pool)"></select>
                 <select id="veto-bestof" title="Best of">
                   <option value="1">Best of 1</option><option value="3" selected>Best of 3</option>
-                  <option value="5">Best of 5</option>
+                  <option value="5">Best of 5</option><option value="7">Best of 7</option>
+                  <option value="custom">Custom…</option>
                 </select>
                 <select id="veto-start" title="Which side bans first">
                   <option value="a">Blue bans first</option><option value="b">Orange bans first</option>
@@ -11070,6 +11074,7 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
           <option value="3" selected>BO3</option>
           <option value="5">BO5</option>
           <option value="7">BO7</option>
+          <option value="custom">Custom…</option>
         </select>
       </div>
       <div class="field-row" style="margin:0;">

@@ -1175,12 +1175,13 @@ let _seriesDoneKey = '', _seriesDoneAt = 0, _adBreakDismissed = '';
 const _adLenLabel = (n) => (n < 120 ? n + 's' : (n / 60) + 'm');
 function seriesDecided(d) {
   const s = (d && d.series) || {};
-  const need = Math.max(1, Math.ceil((Number(d && d.bestOf) || 3) / 2));
   const b = Number(s.blue) || 0, o = Number(s.orange) || 0;
-  if (Math.max(b, o) < need) return null;
+  // Won (floor(bo/2)+1 wins), or an even Best of played out level (5-5 in a Bo10) = drawn.
+  const out = seriesOutcome(b, o, Number(d && d.bestOf) || 3);
+  if (!out) return null;
   const teams = d.teams || {};
-  const w = teams[b > o ? 'blue' : 'orange'] || {};
-  return { key: [b, o, (teams.blue && teams.blue.name) || '', (teams.orange && teams.orange.name) || ''].join('|'), winner: w.name || '' };
+  const w = (out.winner && teams[out.winner]) || {};
+  return { key: [b, o, (teams.blue && teams.blue.name) || '', (teams.orange && teams.orange.name) || ''].join('|'), winner: out.draw ? '' : (w.name || ''), draw: out.draw };
 }
 function adBreakBar() {
   let bar = el('adbreak-bar');
@@ -1225,7 +1226,7 @@ setInterval(() => {
   if (!bar) return;
   if (show) {
     const t = el('adbreak-txt');
-    if (t) t.textContent = (done.winner ? done.winner + ' take the series. ' : 'Series over. ') + 'Ad break on ' + (adTargetName() || 'your channel') + '?';
+    if (t) t.textContent = (done.draw ? 'Series drawn. ' : done.winner ? done.winner + ' take the series. ' : 'Series over. ') + 'Ad break on ' + (adTargetName() || 'your channel') + '?';
     const sz = el('adbreak-snooze'); if (sz) sz.hidden = adTarget() === 'org' && !_orgAds.canSnooze;
   }
   bar.hidden = !show;

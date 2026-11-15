@@ -74,10 +74,10 @@
   // ── Labels (English / Japanese) ──────────────────────────────────────────
   var JA = QP.get('lang') === 'ja';
   var L = JA ? {
-    seed: 'シード', bo: function (n) { return Math.ceil(n / 2) + '本先取'; }, vs: 'VS', win: '勝者', beat: 'VS', adv: '勝利',
+    seed: 'シード', bo: function (n) { return (Math.floor(n / 2) + 1) + '本先取'; }, vs: 'VS', win: '勝者', draw: '引き分け', beat: 'VS', adv: '勝利',
     brb: 'まもなく再開', next: '次の試合', ate: '大会速報', live: 'LIVE', fin: '終了', up: '次', cam: 'プレイヤーカメラ', feed: 'カメラ映像', empty: '試合情報なし'
   } : {
-    seed: 'SEED', bo: function (n) { return 'BEST OF ' + n; }, vs: 'VS', win: 'WINNER', beat: 'VS', adv: '',
+    seed: 'SEED', bo: function (n) { return 'BEST OF ' + n; }, vs: 'VS', win: 'WINNER', draw: 'DRAW', beat: 'VS', adv: '',
     brb: 'BE RIGHT BACK', next: 'UP NEXT', ate: 'AROUND THE EVENT', live: 'LIVE', fin: 'FINAL', up: 'NEXT', cam: 'PLAYER CAM', feed: 'CAMERA FEED', empty: 'RESULTS WILL APPEAR HERE'
   };
   if (JA) document.documentElement.style.setProperty('--jp', "'Yu Gothic UI', 'Yu Gothic', 'Meiryo', 'Noto Sans JP'");
@@ -225,6 +225,21 @@
 
   function renderWinner(data, game) {
     var w = data.winner || {}, ser = data.series || {};
+    // A drawn set (an even Best of that finished level, winner.side 'draw'): both players, the level
+    // score, nobody crowned.
+    var lbl = el('wlabel');
+    if (w.side === 'draw') {
+      var DA = sideInfo(data, 'A'), DB = sideInfo(data, 'B');
+      setChar('wchar', '');
+      if (lbl) lbl.textContent = L.draw;
+      var dn = el('wname'), dh = '<span class="tag">' + esc(DA.name.toUpperCase()) + '</span><span class="pre"> ' + esc(L.vs) + ' </span><span class="tag">' + esc(DB.name.toUpperCase()) + '</span>';
+      if (dn.dataset.sig !== dh) { dn.dataset.sig = dh; dn.innerHTML = dh; }
+      el('score').innerHTML = '<span>' + (Number(ser.blue) || 0) + '</span><span class="sx">-</span><span>' + (Number(ser.orange) || 0) + '</span>';
+      el('wsub').textContent = firstNonEmpty(w.subtitle, roundText(data)).toUpperCase();
+      renderFoot(data);
+      return;
+    }
+    if (lbl) lbl.textContent = L.win;
     var side = w.side === 'blue' ? 'A' : w.side === 'orange' ? 'B' : ((Number(ser.orange) || 0) > (Number(ser.blue) || 0) ? 'B' : 'A');
     var W = sideInfo(data, side), O = sideInfo(data, side === 'A' ? 'B' : 'A');
     var c = charFor(game, data, side, W.p, W.prof);

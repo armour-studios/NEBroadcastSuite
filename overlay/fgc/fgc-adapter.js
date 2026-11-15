@@ -141,7 +141,8 @@
   function bestOfLabel(state) {
     var fmt = str(state.match && state.match.format);
     if (fmt) return fmt;                         // producer-set label wins ("FT2", "BO7", …)
-    var bo = Number(state.bestOf);
+    var bo = Math.min(25, Math.trunc(Number(state.bestOf)) || 0);
+    if (bo > 1 && state.seriesLabel === 'ft') return 'FT' + (Math.floor(bo / 2) + 1);   // First to N wins
     return bo > 0 ? ('BO' + bo) : '';
   }
 

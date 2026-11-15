@@ -625,7 +625,9 @@ function shortTag(t, side){
 }
 function renderPips(id, wins, bestOf){
   const c = el(id); if (!c) return;
-  const need = Math.max(1, Math.ceil((bestOf || 5) / 2));
+  // wins that take the series: floor(bo/2)+1 (Bo10 -> 6). The pips are flex-sized across the half,
+  // so First to 13 just makes thirteen narrower segments.
+  const need = Math.floor(Math.min(25, Math.max(1, Math.trunc(Number(bestOf)) || 5)) / 2) + 1;
   let h = ''; for (let i = 0; i < need; i++) h += '<i class="pip' + (i < (wins || 0) ? ' on' : '') + '"></i>';
   if (c.innerHTML === h) return;
   c.innerHTML = h;

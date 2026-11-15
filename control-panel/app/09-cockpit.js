@@ -1034,7 +1034,9 @@ function qkRenderTeamTarget() {
   // Write the leader into ck-winner-side so EVERY winner UI reflects the champion — the chip, the
   // gear popover's Team field (cloned from this select), and any re-fire — instead of prompting.
   if (lead) { const ws = el('ck-winner-side'); if (ws && ws.value !== lead) ws.value = lead; }
-  const cur = lead || ((el('ck-winner-side') && el('ck-winner-side').value === 'orange') ? 'orange' : 'blue');
+  // A drawn series (level finish in an even Best of) has no champion to point at.
+  const drawn = (window._qkWinnerAuto !== false) && window._winnerDrawn && window._winnerDrawn(currentState);
+  const cur = drawn ? '' : lead || ((el('ck-winner-side') && el('ck-winner-side').value === 'orange') ? 'orange' : 'blue');
   ['blue', 'orange'].forEach((side) => {
     const btn = bar.querySelector(`[data-ttside="${side}"]`); if (!btn) return;
     const t = teams[side] || {};

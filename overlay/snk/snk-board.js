@@ -243,7 +243,7 @@
     }
     hide('mid', !round && !matchLine && !(lg && logo));
 
-    var need = Math.max(1, Math.ceil((bo || 3) / 2));
+    var need = SceneBase.winsNeeded(bo || 3);   // Bo10 -> 6
     [['A', Number(series.blue) || 0], ['B', Number(series.orange) || 0]].forEach(function (pair) {
       var row = el('pips' + pair[0]);
       if (!row) return;
@@ -252,6 +252,7 @@
         row.innerHTML = new Array(need + 1).join('<span class="pip"></span>');
       }
       [].forEach.call(row.children, function (pip, i) { pip.classList.toggle('won', i < pair[1]); });
+      row.classList.toggle('many', need > SceneBase.PIP_MAX);   // First to 8+: smaller pips (each board's CSS)
       row.classList.toggle('is-hidden', need < 2);
     });
 
