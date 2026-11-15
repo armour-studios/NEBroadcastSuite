@@ -578,8 +578,8 @@ const BR_GAME_MODES = {
   ],
   // a race lobby: every racer finishes every race (no elimination), the field is the lobby size
   'mario-kart': [
-    { id: 'mk8dx-12', name: 'Mario Kart 8 Deluxe (12 racers)', kind: 'lobby', players: 12, respawn: true, short: 'MK8DX', race: true },
-    { id: 'mkw-24',   name: 'Mario Kart World (24 racers)',    kind: 'lobby', players: 24, respawn: true, short: 'MKW', race: true }
+    { id: 'mk8dx-12', name: 'Mario Kart 8 Deluxe (12 racers)', kind: 'lobby', players: 12, respawn: true, short: 'MK8DX', race: true, preset: 'mk8dx' },
+    { id: 'mkw-24',   name: 'Mario Kart World (24 racers)',    kind: 'lobby', players: 24, respawn: true, short: 'MKW', race: true, preset: 'mkw24' }
   ],
   apex: [
     { id: 'br',      name: 'Battle Royale', kind: 'lobby',  players: 60, respawn: true,  short: 'BR' },
@@ -1177,6 +1177,12 @@ let state = {
   // characters[] is the crew's per-player fighter (team mode), parallel to players[]; `character`
   // stays the singles fighter. Both are fighter NAMES — the overlays resolve them to slugs/art via
   // overlay/smash-fighters.js, so free text a producer typed still finds the right stock icon.
+  // Team custom-stock sets (Tekken 3v3 FT10): each team splits `total` stocks over its players.
+  stockBattle: {
+    visible: false, total: 10, minEach: 1, maxEach: 8, winner: '', history: [],
+    blue:   { players: [{ name: '', char: '', alloc: 0, left: 0 }, { name: '', char: '', alloc: 0, left: 0 }, { name: '', char: '', alloc: 0, left: 0 }], active: 0 },
+    orange: { players: [{ name: '', char: '', alloc: 0, left: 0 }, { name: '', char: '', alloc: 0, left: 0 }, { name: '', char: '', alloc: 0, left: 0 }], active: 0 }
+  },
   smash: {
     startStocks: 3,
     mode: 'singles',
@@ -4683,6 +4689,9 @@ function loadState() {
           && (saved.observedPlayer.side === 'blue' || saved.observedPlayer.side === 'orange')) {
         state.observedPlayer = { side: saved.observedPlayer.side, playerId: String(saved.observedPlayer.playerId || '') };
       }
+      if (saved.stockBattle && typeof saved.stockBattle === 'object' && saved.stockBattle.blue && saved.stockBattle.orange) {
+        state.stockBattle = { ...saved.stockBattle, history: [] };   // Undo history is per session
+      }
       if (saved.smash && typeof saved.smash === 'object') {
         const clampS = (v, d) => Math.max(0, Math.min(9, Number.isFinite(+v) ? Math.round(+v) : d));
         const start = Math.max(1, Math.min(9, Math.round(Number(saved.smash.startStocks) || 3)));
@@ -5761,9 +5770,9 @@ const BR_SCORING_PRESETS = {
   warzone: { label: 'Warzone (Kill Race)',    placementPoints: [10, 8, 6, 5, 4, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0], killPoints: 1, killCap: 0 },
   // Mario Kart 8 Deluxe online / Grand Prix points for a 12-racer race.
   mk8dx:   { label: 'Mario Kart 8 Deluxe (12 racers)', placementPoints: [15, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1], killPoints: 0, killCap: 0 },
-  // Nintendo publishes no per-place table for 24-racer Mario Kart World races: a plain 24-to-1 to
-  // start from, which each league sets to its own rules (any edit makes it 'custom').
-  mkw24:   { label: 'Mario Kart World (24 racers): set to your rules', placementPoints: Array.from({ length: 24 }, (_, i) => 24 - i), killPoints: 0, killCap: 0 },
+  // Mario Kart World Grand Prix, 24 racers: the in-game table (several places share points; the
+  // first Mario Kart since Super Circuit to do that). Source: Super Mario Wiki "MK point spread".
+  mkw24:   { label: 'Mario Kart World (24 racers)', placementPoints: [15, 12, 10, 9, 9, 8, 8, 7, 7, 6, 6, 6, 5, 5, 5, 4, 4, 4, 3, 3, 3, 2, 2, 1], killPoints: 0, killCap: 0 },
   custom:  { label: 'Custom',                 placementPoints: [10, 8, 6, 5, 4, 3, 2, 1, 0, 0], killPoints: 1, killCap: 0 }
 };
 function brApplyScoringPreset(id) {
@@ -16896,7 +16905,7 @@ module.exports.hideRlNativeUi = function () {
 
 // ── Panel message handlers that live in backend/ws/ (registered last: every declaration above has run) ──
 registerWsHandlers(require('./backend/ws/battle-royale')({
-  BR_DEFAULT_MODE, BR_SCORING_PRESETS, BR_TEAM_FORMATS, GAMES, HTTP_PORT, apexLive,
+  BR_DEFAULT_MODE, BR_PRESET_GAME, BR_SCORING_PRESETS, BR_TEAM_FORMATS, GAMES, HTTP_PORT, apexLive,
   brApplyScoringPreset, brBinding, brFormatSize, brMergeLobby, brModeMeta, brModesFor,
   brNameFromPlayers, brNewMatrixId, brNewSeries, brResolveSeries, brSyncFromLeague,
   brWriteSheetTemplate, broadcastFullState, computeBrStandings, createStartGgClient,
@@ -16928,6 +16937,7 @@ registerWsHandlers(require('./backend/ws/lol')({
   lolReplay, lolReplayApply, lolReplayWatch, lolBroadcast,
   get _lolPollTimer() { return _lolPollTimer; }, set _lolPollTimer(v) { _lolPollTimer = v; }
 }));
+registerWsHandlers(require('./backend/ws/stock-battle')({ broadcastFullState, saveAppState, state }));
 registerWsHandlers(require('./backend/ws/fgc')({
   BH_REGIONS, broadcastFullState, checkBrawlhallaGameOver, checkSmashGameOver,
   normalizeTokonLayout, refillBrawlhallaStocks, refreshBrawlhallaCard, refreshBrawlhallaCards,

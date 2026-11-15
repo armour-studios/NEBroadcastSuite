@@ -111,6 +111,7 @@ const STATE_SCHEMA = {
   activePlayer: S('live', 'plain', 'custom'),
   observedPlayer: S('live', 'plain', 'custom'),
   smash: S('live', 'plain', 'custom'),
+  stockBattle: S('live', 'plain', 'custom'),   // team custom-stock sets (Tekken 3v3 FT10): backend/ws/stock-battle.js
   brawlhalla: S('live', 'plain', 'custom'),
   tokon: S('live', 'plain', 'custom'),
   match: S('live', 'plain', 'custom'),
