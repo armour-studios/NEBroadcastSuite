@@ -6,7 +6,7 @@ preset sets up the engine that already runs it.
 | Kind | How a winner is decided | Engine (state) | Run it from |
 |---|---|---|---|
 | Series | Best of N games, or first to N wins | `bestOf`, `seriesLabel`, `series` (`backend/ws/match.js`) | Series buttons and the score |
-| Points | A points table per finishing place, summed over N races or matches | `br` (`backend/ws/battle-royale.js`); lobby games only | Race / lobby board |
+| Points | A points table per finishing place, summed over N races or matches | `br` (`backend/ws/battle-royale.js`); any game | Race / lobby board |
 | Stocks | Each team splits a pool of stocks over its players; first to empty the other pool wins | `stockBattle` (`backend/ws/stock-battle.js`) | Stock battle card |
 
 The format is universal: every game can run every kind. `state.matchFormat.byGame[gameId]` holds
