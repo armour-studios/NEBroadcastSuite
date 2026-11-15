@@ -592,7 +592,10 @@ const BR_DEFAULT_MODE = { fortnite: 'br-build', apex: 'br', 'mario-kart': 'mk8dx
 const BR_DEFAULT_PRESET = { fortnite: 'fncsFinals', 'mario-kart': 'mk8dx' };
 // Which game a built-in table belongs to, so switching games never leaves the wrong one in place.
 const BR_PRESET_GAME = { mk8dx: 'mario-kart', mkw24: 'mario-kart' };
-function brModesFor(gameId) { return BR_GAME_MODES[gameId] || BR_GAME_MODES.fortnite; }
+// A game with no lobby modes of its own running a points format (Match ▸ Format) gets one plain
+// points mode: every entrant scores by place, no drop map.
+const BR_GENERIC_MODES = [{ id: 'points', name: 'Points', kind: 'lobby', players: 16, respawn: true, short: 'PTS' }];
+function brModesFor(gameId) { return BR_GAME_MODES[gameId] || (gameId && GAMES[gameId] && !isLobbyGame(gameId) && gameId !== 'fortnite' ? BR_GENERIC_MODES : BR_GAME_MODES.fortnite); }
 function brModeMeta(gameId, modeId) {
   const list = brModesFor(gameId);
   return list.find((m) => m.id === modeId) || list[0];
@@ -1178,7 +1181,7 @@ let state = {
   // overlay/smash-fighters.js, so free text a producer typed still finds the right stock icon.
   // How the match on air is scored: a preset from backend/match-format.js ('' = the game's default).
   // Series / points / stocks; the preset sets up the matching engine (bestOf, br, stockBattle).
-  matchFormat: { preset: '' },
+  matchFormat: { byGame: {} },
   // Team custom-stock sets (Tekken 3v3 FT10): each team splits `total` stocks over its players.
   stockBattle: {
     visible: false, total: 10, minEach: 1, maxEach: 8, perGame: 'one', winner: '', history: [],
@@ -4691,7 +4694,11 @@ function loadState() {
           && (saved.observedPlayer.side === 'blue' || saved.observedPlayer.side === 'orange')) {
         state.observedPlayer = { side: saved.observedPlayer.side, playerId: String(saved.observedPlayer.playerId || '') };
       }
-      if (saved.matchFormat && typeof saved.matchFormat === 'object') state.matchFormat = { preset: String(saved.matchFormat.preset || '').slice(0, 40) };
+      if (saved.matchFormat && typeof saved.matchFormat === 'object') {
+        const bg = {};
+        Object.entries(saved.matchFormat.byGame || {}).forEach(([g, id]) => { if (GAMES[g] && typeof id === 'string') bg[g] = id.slice(0, 40); });
+        state.matchFormat = { byGame: bg };
+      }
       if (saved.stockBattle && typeof saved.stockBattle === 'object' && saved.stockBattle.blue && saved.stockBattle.orange) {
         state.stockBattle = { ...saved.stockBattle, history: [] };   // Undo history is per session
       }
@@ -6349,7 +6356,10 @@ function buildLiveState() {
       current: MATCH_FORMAT.describe(state, GAMES, isLobbyGame)
     },
     brMeta: {
-      lobbyGames: BR_LOBBY_GAMES,
+      // the games the points board is open for: the lobby games, plus whatever game is on air
+      // when its match format is points (Match ▸ Format makes points universal)
+      lobbyGames: (MATCH_FORMAT.currentPreset(state, GAMES, isLobbyGame) || {}).kind === 'points' && !BR_LOBBY_GAMES.includes(state.activeGame)
+        ? BR_LOBBY_GAMES.concat(state.activeGame) : BR_LOBBY_GAMES,
       modes: brModesFor(state.br.game),
       formats: BR_TEAM_FORMATS,
       mode: brModeMeta(state.br.game, state.br.mode),

@@ -658,6 +658,7 @@ function splitTeamName(name) {
     }
 
     function renderPips(container, won, needed) {
+      if (SceneBase.pipsCompact(container, won, needed)) return;
       container.innerHTML = '';
       for (let i = 0; i < (needed || 0); i++) {
         const d = document.createElement('div');

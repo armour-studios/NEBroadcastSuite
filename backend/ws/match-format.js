@@ -8,12 +8,14 @@ let state, GAMES, isLobbyGame, runWs, saveAppState, broadcastFullState;
 const handlers = {
   set_match_format(msg) {
     const d = msg.data || {};
-    if (!state.matchFormat || typeof state.matchFormat !== 'object') state.matchFormat = { preset: '' };
+    if (!state.matchFormat || typeof state.matchFormat !== 'object') state.matchFormat = { byGame: {} };
+    if (!state.matchFormat.byGame || typeof state.matchFormat.byGame !== 'object') state.matchFormat.byGame = {};
+    const gid = state.activeGame;
     const id = String(d.preset || '');
-    if (!id) { state.matchFormat.preset = ''; saveAppState(); broadcastFullState(); return; }
+    if (!id) { delete state.matchFormat.byGame[gid]; saveAppState(); broadcastFullState(); return; }
     const p = MF.findPreset(id);
-    if (!p || !MF.offeredOn(p, GAMES, state.activeGame, isLobbyGame)) return;
-    state.matchFormat.preset = p.id;
+    if (!p || !MF.offeredOn(p, GAMES, gid, isLobbyGame)) return;
+    state.matchFormat.byGame[gid] = p.id;
     MF.applyPreset(p, state, runWs);
     saveAppState();
     broadcastFullState();

@@ -361,10 +361,29 @@
         seriesText(data) -> 'Best of 5' / 'First to 3'; seriesText(data, true) -> 'BO5' / 'FT3'.
         A single game reads 'Best of 1' / 'BO1' either way. */
     seriesText(data, short) {
+      // Match ▸ Format: a points format reads as the race / match count (a stock format already
+      // runs through bestOf: first to 10 stocks = FT10)
+      const mf = data && data.matchFormatMeta && data.matchFormatMeta.current;
+      if (mf && mf.kind === 'points') {
+        const br = data.br || {};
+        const n = (br.format && br.format.matches) || 0;
+        const played = new Set((br.results || []).map((r) => r.match)).size;
+        const cur = Math.max(1, n ? Math.min(n, played + 1) : played + 1);
+        return short ? 'R' + cur + (n ? '/' + n : '') : 'Race ' + cur + (n ? ' of ' + n : '');
+      }
       const bo = Math.max(1, Number(data && data.bestOf) || 1);
       const ft = !!data && data.seriesLabel === 'ft' && bo > 1;
       const n = ft ? Math.ceil(bo / 2) : bo;
       return short ? (ft ? 'FT' : 'BO') + n : (ft ? 'First to ' : 'Best of ') + n;
+    },
+    /** Series pips for any length. Up to 7 wins needed the overlay draws its own dots; a longer
+        series (first to 10, first to 25) would run off the graphic, so the pip row shows the
+        count instead ("4/10"). Call at the top of a pip renderer: if it returns true, stop. */
+    pipsCompact(container, won, needed) {
+      if (!container || !(needed > 7)) return false;
+      container.innerHTML = '<span class="sb-pip-count" style="font:inherit;font-weight:800;font-size:14px;line-height:1;letter-spacing:.06em;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--pip-count-color,rgba(255,255,255,.9));text-shadow:0 1px 2px rgba(0,0,0,.5);">'
+        + Math.max(0, Number(won) || 0) + '/' + needed + '</span>';
+      return true;
     },
     brandAccent(data) {
       return (data && data.brand && data.brand.accent) || cssVar('--accent-2', FALLBACK_ACCENT2);

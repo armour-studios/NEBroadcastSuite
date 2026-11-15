@@ -138,7 +138,7 @@
           if (t.customLogo) { const im = mk('img'); im.src = t.customLogo; im.alt = ''; im.onerror = () => { im.remove(); lg.appendChild(mk('b', '', tagOf(t))); }; lg.appendChild(im); }
           else lg.appendChild(mk('b', '', tagOf(t)));
           // the pills fill from the team's own logo inward (the B side is mirrored)
-          const p = mk('div', 'pills'); for (let k = 0; k < need; k++) p.appendChild(mk('span', 'pill'));
+          const p = mk('div', 'pills'); if (need <= 7) for (let k = 0; k < need; k++) p.appendChild(mk('span', 'pill'));
           d.append(lg, p);
           return d;
         };
@@ -147,6 +147,8 @@
         mid.replaceChildren(side(A, 'a'), bw, side(B, 'b'));
       }
       const won = [Number(ser.blue) || 0, Number(ser.orange) || 0];
+      // first to 8+ reads as a count in the pill row
+      if (need > 7) { mid.querySelectorAll('.pills').forEach((p, i) => SceneBase.pipsCompact(p, won[i], need)); lastWon = won; return; }
       mid.querySelectorAll('.pills').forEach((p, i) => [].forEach.call(p.children, (pill, k) => {
         const on = k < won[i];
         if (on && !pill.classList.contains('on') && lastWon) { pill.classList.remove('won'); void pill.offsetWidth; pill.classList.add('won'); }

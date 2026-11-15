@@ -568,6 +568,7 @@ function mrApplyTeamBans(team, bansByMap, idx, banCount){
 
 function mrBuildHistory(id, wins, target){
   const w=document.getElementById(id); if(!w) return;
+  if (SceneBase.pipsCompact(w, wins, target)) return;
   w.innerHTML='';
   for(var i=0; i<target; i++){
     const d=document.createElement('div');

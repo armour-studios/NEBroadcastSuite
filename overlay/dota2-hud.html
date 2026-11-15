@@ -109,7 +109,7 @@
         id.appendChild(nm); p.appendChild(id);
         const need = Math.ceil(bo / 2), won = Number(ser[side === 'a' ? 'blue' : 'orange']) || 0;
         const pr = mk('div', 'pips');
-        for (let i = 0; i < need; i++) pr.appendChild(mk('span', 'pip' + (i < won ? ' on' : '')));
+        if (!SceneBase.pipsCompact(pr, won, need)) for (let i = 0; i < need; i++) pr.appendChild(mk('span', 'pip' + (i < won ? ' on' : '')));
         p.appendChild(pr);
         // Net-worth lead shows on the team that has it.
         const mine = side === 'a' ? leadA : -leadA;

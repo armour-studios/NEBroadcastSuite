@@ -449,7 +449,7 @@ app.whenReady().then(async () => {
     const mfm = () => (state.matchFormatMeta || {});
     send('set_active_game', { game: 'tekken8' });
     await until(() => state.activeGame === 'tekken8');
-    check('Tekken offers series and stock formats, no races', await until(() => (mfm().presets || []).some((p) => p.id === 'stock-10') && !(mfm().presets || []).some((p) => p.kind === 'points')),
+    check('Tekken offers all three kinds, without Mario Kart\'s own tables', await until(() => ['series', 'points', 'stocks'].every((k) => (mfm().presets || []).some((p) => p.kind === k)) && !(mfm().presets || []).some((p) => /^mk/.test(p.id))),
       JSON.stringify((mfm().presets || []).map((p) => p.id)));
     send('set_match_format', { preset: 'ft3' });
     check('First to 3 sets the series engine: best of 5, first-to wording', await until(() => state.bestOf === 5 && state.seriesLabel === 'ft' && mfm().current && mfm().current.preset === 'ft3'),
@@ -463,17 +463,39 @@ app.whenReady().then(async () => {
     send('set_match_format', { preset: 'koth-3' });
     check('King of the Hill sets the stock engine: 3 a team, one life each', await until(() => state.stockBattle.total === 3 && state.stockBattle.blue.players.map((p) => p.alloc).join(',') === '1,1,1' && mfm().current.kind === 'stocks'),
       JSON.stringify([state.stockBattle.total, state.stockBattle.blue.players, mfm().current]));
+    send('stock_battle_reset');
+    send('stock_battle_game', { loser: 'orange' });
+    check('and the stock count is the series score every scoreboard reads (FT3, 1-0)', await until(() => state.bestOf === 5 && state.seriesLabel === 'ft' && state.series.blue === 1 && state.series.orange === 0),
+      JSON.stringify([state.bestOf, state.seriesLabel, state.series]));
+    send('set_active_game', { game: 'rocket-league' });
+    await until(() => state.activeGame === 'rocket-league');
+    send('set_match_format', { preset: 'lobby-custom' });
+    check('a points format on Rocket League opens the points board for it', await until(() => state.br.game === 'rocket-league' && (state.brMeta.lobbyGames || []).includes('rocket-league') && state.brMeta.mode && state.brMeta.mode.id === 'points'),
+      JSON.stringify([state.br.game, state.brMeta.lobbyGames, state.brMeta.mode]));
+    send('set_match_format', { preset: 'bo5' });
+    check('and back on a series the board closes again', await until(() => !(state.brMeta.lobbyGames || []).includes('rocket-league') && state.bestOf === 5));
+    send('set_active_game', { game: 'tekken8' });
+    await until(() => state.activeGame === 'tekken8');
+    send('set_match_format', { preset: 'koth-3' });
+    await until(() => ((state.matchFormat || {}).byGame || {}).tekken8 === 'koth-3');
     send('set_match_format', { preset: 'mkw-gp' });
     await new Promise((r) => setTimeout(r, 300));
-    check('a format the game does not offer is refused', state.matchFormat.preset === 'koth-3', state.matchFormat.preset);
+    check('a format the game does not offer is refused', state.matchFormat.byGame.tekken8 === 'koth-3', JSON.stringify(state.matchFormat));
     send('set_active_game', { game: 'mario-kart' });
     await until(() => state.activeGame === 'mario-kart');
-    check('on Mario Kart the Tekken pick falls back to a race format', await until(() => mfm().current && mfm().current.kind === 'points'), JSON.stringify(mfm().current));
+    check('each game keeps its own format: Mario Kart is on races, not Tekken\'s stock battle', await until(() => mfm().current && mfm().current.kind === 'points'), JSON.stringify(mfm().current));
     send('set_match_format', { preset: 'mkw-gp' });
     check('MKW Grand Prix sets the race board: MKW mode, 24-place table, 4 races', await until(() => state.br.mode === 'mkw-24' && state.br.scoringPreset === 'mkw24' && state.br.format.matches === 4),
       JSON.stringify([state.br.mode, state.br.scoringPreset, state.br.format]));
     send('set_match_format', { preset: 'mk8dx-gp' });
     await until(() => state.br.mode === 'mk8dx-12');
+    send('set_match_format', { preset: '' });
+    send('set_active_game', { game: 'tekken8' });
+    await until(() => state.activeGame === 'tekken8');
+    check('and Tekken still has its stock battle when you come back', await until(() => (state.matchFormatMeta.current || {}).preset === 'koth-3'), JSON.stringify(state.matchFormatMeta.current));
+    send('set_match_format', { preset: '' });
+    send('set_active_game', { game: 'rocket-league' });
+    await until(() => state.activeGame === 'rocket-league');
     send('set_match_format', { preset: '' });
     send('set_active_game', { game: before.game });
     await until(() => state.activeGame === before.game);

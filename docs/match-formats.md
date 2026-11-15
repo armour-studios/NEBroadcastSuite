@@ -9,20 +9,37 @@ preset sets up the engine that already runs it.
 | Points | A points table per finishing place, summed over N races or matches | `br` (`backend/ws/battle-royale.js`); lobby games only | Race / lobby board |
 | Stocks | Each team splits a pool of stocks over its players; first to empty the other pool wins | `stockBattle` (`backend/ws/stock-battle.js`) | Stock battle card |
 
-`state.matchFormat.preset` holds the pick ('' = the game's default, which only describes what the
-engines already hold and changes nothing). The panel gets this game's presets and a one-line
-description as `matchFormatMeta`.
+The format is universal: every game can run every kind. `state.matchFormat.byGame[gameId]` holds
+each game's pick, so Tekken keeps its stock battle and Mario Kart its Grand Prix when you switch.
+A game with no pick uses its default, which only describes what the engines already hold and
+changes nothing. The panel and the overlays get this game's presets and a one-line description as
+`matchFormatMeta`.
+
+- **Series** can be any length. 1, 3, 5 and 7 are quick picks; a number box sits next to them
+  everywhere the series is set. In First to it is the wins needed (first to 10 = best of 19).
+- **Points** on a game with no lobby modes of its own opens the points board for that game with a
+  plain Points mode.
+- **Stocks** drive the series score (`stockBattle.drivesSeries`): first to 10 stocks is FT10 and
+  the stocks taken are the score, so every scoreboard shows the stock set with no change of its own.
+
+## Overlays
+
+- `SceneBase.seriesText` reads the format. A series reads Best of N / First to N. A points format
+  reads Race N of M (short R3/12). A stock format reads first to N.
+- Series pips: up to 7 wins needed draw dots as before. A longer series shows a count (4/10) in the
+  pip row (`SceneBase.pipsCompact`), so a first to 10 never runs off the graphic.
+- The fighting-game scoreboards read FT10 in First to wording (`overlay/fgc/fgc-adapter.js`).
 
 ## Built-in presets (`backend/match-format.js`)
 
-- **Series**: Best of 1/3/5/7; First to 2/3/4/5; First to 10 (fighting games: money matches, exhibitions).
+- **Series**: Best of 1/3/5/7; First to 2/3/4/5/10; or any number typed in.
 - **Points**: MK8 Deluxe Grand Prix (4 races, 12 racers) and team war (12 races); Mario Kart World
   Grand Prix (4 races, 24 racers); Track list (one race per pasted track); FNCS lobby (6 matches);
-  Lobby points with your own table.
+  Points with your own table (any game).
 - **Stocks**
   - 3v3 custom stock FT10: split 10 stocks, 1 to 8 a player; the loser loses 1 stock.
   - 3v3 and 5v5 King of the Hill: one life each, winner stays.
-  - Crew battle, 4 or 5 players with 3 stocks each: the loser is out, and the winner stays on with the stocks they have left. This preset is for Smash and Brawlhalla.
+  - Crew battle, 4 or 5 players with 3 stocks each: the loser is out, and the winner stays on with the stocks they have left. Every stock preset works on any game.
 
 Stock rules per game (`stockBattle.perGame`):
 - `one`: the loser of a game loses one stock.

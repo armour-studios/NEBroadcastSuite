@@ -46,7 +46,22 @@ function fillNamesFromTeams(s) {
     s[k].players.forEach((p, i) => { if (!p.name && roster[i]) p.name = roster[i]; });
   });
 }
-function done() { saveAppState(); broadcastFullState(); }
+// When the match format is a stock format the stock count IS the series score: every scoreboard
+// then reads it with no change of its own (first to 10 stocks = FT10, stocks taken = the score).
+function syncSeries(s) {
+  if (!s.drivesSeries) return;
+  const taken = (k) => Math.max(0, s[k].players.reduce((t, p) => t + (Number(p.alloc) || 0), 0) - teamLeft(s[k]));
+  state.bestOf = Math.max(1, 2 * s.total - 1);
+  state.seriesLabel = 'ft';
+  if (state.owMatch) state.owMatch.seriesLabel = 'ft';
+  if (!state.series || typeof state.series !== 'object') state.series = { blue: 0, orange: 0 };
+  state.series.blue = taken('orange');
+  state.series.orange = taken('blue');
+  if (state.game) state.game.number = Math.max(1, Math.min(state.bestOf, state.series.blue + state.series.orange + 1));
+  const fmt = (state.match && state.match.format) || '';
+  if (/^bo\d+$/i.test(fmt)) state.match.format = 'bo' + state.bestOf;
+}
+function done() { syncSeries(sb()); saveAppState(); broadcastFullState(); }
 
 const handlers = {
   // Settings and the allocation: { total?, size?, visible?, side?, players?: [{ name?, char?, alloc? }], active? }
@@ -57,6 +72,7 @@ const handlers = {
     if (d.maxEach != null) s.maxEach = Math.max(1, Math.min(50, parseInt(d.maxEach, 10) || 8));
     if (d.minEach != null) s.minEach = Math.max(0, Math.min(s.maxEach, parseInt(d.minEach, 10) || 0));
     if (d.perGame === 'one' || d.perGame === 'carry') s.perGame = d.perGame;
+    if (typeof d.drivesSeries === 'boolean') s.drivesSeries = d.drivesSeries;
     if (typeof d.visible === 'boolean') s.visible = d.visible;
     if (d.size != null) {
       const n = Math.max(2, Math.min(5, parseInt(d.size, 10) || 3));

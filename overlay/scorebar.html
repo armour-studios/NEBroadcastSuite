@@ -76,7 +76,7 @@
       const need = Math.ceil(bo / 2);
       const won = Number((data.series || {})[side === 'a' ? 'blue' : 'orange']) || 0;
       const row = mk('div', 'pips');
-      for (let i = 0; i < need; i++) row.appendChild(mk('span', 'pip' + (i < won ? ' ' + side : '')));
+      if (!SceneBase.pipsCompact(row, won, need)) for (let i = 0; i < need; i++) row.appendChild(mk('span', 'pip' + (i < won ? ' ' + side : '')));
       return row;
     }
     function render(data) {

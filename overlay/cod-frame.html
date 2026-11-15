@@ -238,6 +238,8 @@
       const need = bo > 1 ? Math.ceil(bo / 2) : 0;
       bug.querySelectorAll('.pips').forEach((p, i) => {
         const won = i ? sb : sa;
+        if (SceneBase.pipsCompact(p, won, need)) { p._compact = true; return; }   // first to 8+ reads as a count
+        if (p._compact) { p._compact = false; p.replaceChildren(); }
         if (p.children.length !== need) { p.replaceChildren(); for (let k = 0; k < need; k++) p.appendChild(mk('span', 'pip')); }
         [].forEach.call(p.children, (pip, k) => pip.classList.toggle('on', k < won));
       });

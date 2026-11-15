@@ -69,7 +69,8 @@
     // way from before the format picker existed.
     const cur = ((data.matchFormatMeta || {}).current) || {};
     const begun = ['blue', 'orange'].some((k) => (((data.stockBattle || {})[k] || {}).players || []).some((p) => Number(p.alloc) > 0));
-    const on = (g.features || []).some((f) => f === 'fgc' || f === 'stocks') && (cur.kind === 'stocks' || (!cur.preset && begun));
+    const picked = ((data.matchFormat || {}).byGame || {})[data.activeGame];
+    const on = cur.kind === 'stocks' || (!picked && begun && (g.features || []).some((f) => f === 'fgc' || f === 'stocks'));
     card.style.display = on ? '' : 'none';
     if (!on) return;
     wire();

@@ -13,7 +13,12 @@
 //           (Tekken 3v3 custom stock FT10, King of the Hill, Smash crew battles).
 //           Engine: state.stockBattle (backend/ws/stock-battle.js).
 //
-// state.matchFormat = { preset: '<id>' | '' }   '' = nothing picked: the game's default applies.
+// state.matchFormat = { byGame: { <gameId>: '<preset id>' } }   each game remembers its own format
+// (Tekken on a stock battle, Mario Kart on a Grand Prix); a game with none uses its default.
+function pickedId(state) {
+  const mf = state.matchFormat || {};
+  return String(((mf.byGame || {})[state.activeGame]) || '');
+}
 // Presets carry only what differs; applyPreset() pushes them into the engine through its own WS
 // handlers, so every rule the engines already enforce (clamping the series, the MKW table...)
 // still holds.
@@ -32,7 +37,9 @@ const KINDS = {
   stocks: { id: 'stocks', name: 'Stocks', short: 'Stocks' }
 };
 
-// `for`: which games a preset is offered on. 'all' | 'lobby' | 'fgc' | 'stocks' | [game ids].
+// Every kind works on every game: a Rocket League 1v1 crew battle, a points league on any game, a
+// first-to-10 on anything. `for` only narrows a preset tied to one game's own rules (the Mario
+// Kart tables, FNCS): 'all' | 'lobby' | 'fgc' | 'stocks' | [game ids].
 // stocks presets: total (pool per team), size (players per team), minEach/maxEach (a player's
 // share), perGame 'one' (loser loses one stock) | 'carry' (loser is out, the winner keeps the
 // stocks they have left: crew battles), even: true pre-fills an even split.
@@ -45,20 +52,20 @@ const PRESETS = [
   { id: 'ft3', kind: 'series', for: 'all', name: 'First to 3', bestOf: 5, label: 'ft', note: 'FGC Top 8 and finals' },
   { id: 'ft4', kind: 'series', for: 'all', name: 'First to 4', bestOf: 7, label: 'ft' },
   { id: 'ft5', kind: 'series', for: 'all', name: 'First to 5', bestOf: 9, label: 'ft', note: 'exhibitions' },
-  { id: 'ft10', kind: 'series', for: 'fgc', name: 'First to 10', bestOf: 19, label: 'ft', note: 'money matches, exhibitions' },
+  { id: 'ft10', kind: 'series', for: 'all', name: 'First to 10', bestOf: 19, label: 'ft', note: 'money matches, exhibitions' },
 
   { id: 'mk8dx-gp', kind: 'points', for: ['mario-kart'], name: 'MK8 Deluxe Grand Prix: 4 races, 12 racers', brMode: 'mk8dx-12', scoring: 'mk8dx', races: 4 },
   { id: 'mk8dx-war', kind: 'points', for: ['mario-kart'], name: 'MK8 Deluxe team war: 12 races', brMode: 'mk8dx-12', scoring: 'mk8dx', races: 12, note: '6v6: a team scores its racers\' places added up' },
   { id: 'mkw-gp', kind: 'points', for: ['mario-kart'], name: 'Mario Kart World Grand Prix: 4 races, 24 racers', brMode: 'mkw-24', scoring: 'mkw24', races: 4 },
   { id: 'mk-tracks', kind: 'points', for: ['mario-kart'], name: 'Track list: one race per track', races: 0, note: 'paste the organizer\'s track list on the race board; it sets the race count' },
   { id: 'fn-fncs', kind: 'points', for: ['fortnite'], name: 'FNCS lobby: 6 matches', brMode: 'br-build', scoring: 'fncsFinals', races: 6 },
-  { id: 'lobby-custom', kind: 'points', for: 'lobby', name: 'Lobby points: your own table', races: 0, note: 'set the points table on the board' },
+  { id: 'lobby-custom', kind: 'points', for: 'all', name: 'Points: your own table', races: 0, note: 'set the points table and the number of races or matches on the board' },
 
-  { id: 'stock-10', kind: 'stocks', for: 'fgc', name: '3v3 custom stock, first to 10', total: 10, size: 3, minEach: 1, maxEach: 8, perGame: 'one', note: 'each team splits 10 stocks (1 to 8 a player), winner stays, loser loses 1' },
-  { id: 'koth-3', kind: 'stocks', for: 'fgc', name: '3v3 King of the Hill (one life each)', total: 3, size: 3, minEach: 1, maxEach: 1, perGame: 'one', even: true, note: 'winner stays, the loser is out' },
-  { id: 'koth-5', kind: 'stocks', for: 'fgc', name: '5v5 King of the Hill (one life each)', total: 5, size: 5, minEach: 1, maxEach: 1, perGame: 'one', even: true, note: 'winner stays, the loser is out' },
-  { id: 'crew-3x4', kind: 'stocks', for: 'stocks', name: 'Crew battle: 4 players, 3 stocks each', total: 12, size: 4, minEach: 1, maxEach: 12, perGame: 'carry', even: true, note: 'winner stays with the stocks they have left' },
-  { id: 'crew-3x5', kind: 'stocks', for: 'stocks', name: 'Crew battle: 5 players, 3 stocks each', total: 15, size: 5, minEach: 1, maxEach: 15, perGame: 'carry', even: true, note: 'winner stays with the stocks they have left' }
+  { id: 'stock-10', kind: 'stocks', for: 'all', name: '3v3 custom stock, first to 10', total: 10, size: 3, minEach: 1, maxEach: 8, perGame: 'one', note: 'each team splits 10 stocks (1 to 8 a player), winner stays, loser loses 1' },
+  { id: 'koth-3', kind: 'stocks', for: 'all', name: '3v3 King of the Hill (one life each)', total: 3, size: 3, minEach: 1, maxEach: 1, perGame: 'one', even: true, note: 'winner stays, the loser is out' },
+  { id: 'koth-5', kind: 'stocks', for: 'all', name: '5v5 King of the Hill (one life each)', total: 5, size: 5, minEach: 1, maxEach: 1, perGame: 'one', even: true, note: 'winner stays, the loser is out' },
+  { id: 'crew-3x4', kind: 'stocks', for: 'all', name: 'Crew battle: 4 players, 3 stocks each', total: 12, size: 4, minEach: 1, maxEach: 12, perGame: 'carry', even: true, note: 'winner stays with the stocks they have left' },
+  { id: 'crew-3x5', kind: 'stocks', for: 'all', name: 'Crew battle: 5 players, 3 stocks each', total: 15, size: 5, minEach: 1, maxEach: 15, perGame: 'carry', even: true, note: 'winner stays with the stocks they have left' }
 ];
 
 function gameInfo(GAMES, gameId) { return (GAMES && GAMES[gameId]) || { features: [] }; }
@@ -70,8 +77,7 @@ function offeredOn(preset, GAMES, gameId, isLobbyGame) {
   if (w === 'lobby') return lobby;
   if (w === 'fgc') return f.includes('fgc');
   if (w === 'stocks') return f.includes('stocks');
-  // a series makes no sense on a lobby of 12 or 24 racers
-  return !lobby;
+  return true;
 }
 function presetsFor(GAMES, gameId, isLobbyGame) { return PRESETS.filter((p) => offeredOn(p, GAMES, gameId, isLobbyGame)); }
 function findPreset(id) { return PRESETS.find((p) => p.id === id) || null; }
@@ -110,9 +116,8 @@ function seriesPreset(id) {
 // always reads from the series engine, so a length changed with the quick buttons or the number
 // box shows as what it is (the pick only says "this match is a series").
 function currentPreset(state, GAMES, isLobbyGame) {
-  const mf = state.matchFormat || {};
   const gid = state.activeGame;
-  const picked = findPreset(mf.preset);
+  const picked = findPreset(pickedId(state));
   const seriesNow = () => seriesPreset(defaultPresetId(GAMES, gid, () => false, state.bestOf, state.seriesLabel || (picked && picked.label), state.br));
   if (picked && offeredOn(picked, GAMES, gid, isLobbyGame)) return picked.kind === 'series' ? seriesNow() : picked;
   const id = defaultPresetId(GAMES, gid, isLobbyGame, state.bestOf, state.seriesLabel, state.br);
@@ -122,11 +127,14 @@ function currentPreset(state, GAMES, isLobbyGame) {
 // Push a preset into its engine. runWs(type, data) calls an existing WS handler.
 function applyPreset(p, state, runWs) {
   if (!p) return;
-  if (p.kind !== 'stocks' && state.stockBattle && state.stockBattle.visible) runWs('set_stock_battle', { visible: false });
+  // Only a stock format drives the series score from the stock count (see stock-battle.js).
+  if (p.kind !== 'stocks') runWs('set_stock_battle', state.stockBattle && state.stockBattle.visible ? { visible: false, drivesSeries: false } : { drivesSeries: false });
   if (p.kind === 'series') {
     runWs('set_best_of', { value: p.bestOf });
     runWs('set_series_label', { label: p.label });
   } else if (p.kind === 'points') {
+    // the points board follows the game on air (any game can run a points format)
+    if (state.activeGame) runWs('set_br_mode', { game: state.activeGame });
     if (p.brMode) runWs('set_br_mode', { mode: p.brMode });
     const d = {};
     if (p.scoring) d.scoringPreset = p.scoring;
@@ -134,7 +142,7 @@ function applyPreset(p, state, runWs) {
     if (p.races) d.format = { matches: p.races };
     if (Object.keys(d).length) runWs('set_br', d);
   } else if (p.kind === 'stocks') {
-    runWs('set_stock_battle', { total: p.total, size: p.size, maxEach: p.maxEach, minEach: p.minEach, perGame: p.perGame });
+    runWs('set_stock_battle', { total: p.total, size: p.size, maxEach: p.maxEach, minEach: p.minEach, perGame: p.perGame, drivesSeries: true });
     if (p.even) {
       const each = Math.floor(p.total / p.size);
       ['blue', 'orange'].forEach((side) => runWs('set_stock_battle', { side, players: Array.from({ length: p.size }, () => ({ alloc: each })) }));
@@ -168,4 +176,4 @@ function describe(state, GAMES, isLobbyGame) {
   return out;
 }
 
-module.exports = { KINDS, PRESETS, presetsFor, findPreset, defaultPresetId, currentPreset, applyPreset, describe, offeredOn };
+module.exports = { pickedId, KINDS, PRESETS, presetsFor, findPreset, defaultPresetId, currentPreset, applyPreset, describe, offeredOn };
