@@ -435,7 +435,6 @@ const OVERLAY_LAYOUTS = {
   // standalone lower-third fed by fgc-adapter.js from the same match/teams/casters state.
   'tekken8':   [
     { id: 'fgc-tekken8-blue', name: 'Tekken 8 Scoreboard (Blue)', path: '/fgc/tekken8-blue/template.html' },
-    { id: 'stock-battle',     name: 'Team stock battle bar (3v3 custom stock)', path: '/stock-battle.html' },
     { id: 'fgc-tekken8-red',  name: 'Tekken 8 Scoreboard (Red)',  path: '/fgc/tekken8-red/template.html' },
     { id: 'fgc-default',      name: 'Generic FGC Scoreboard',      path: '/fgc/default/template.html' }
   ],
