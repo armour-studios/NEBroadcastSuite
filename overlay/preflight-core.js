@@ -159,6 +159,110 @@
   }
 
   /**
+   * The teams the credits roll, exactly as stream-credits.html renders them, and where they came from.
+   * → { source: 'event' | 'bracket' | 'library' | 'match' | '', teams: [{ name, logo, color, players: [{ name, role, cc }] }] }
+   *
+   * First match wins: 1) the LOADED event's teams (its own platform), 2) the teams actually drawn on
+   * the bracket graphic, 3) the team listing (saved teams), 4) the two teams on the scorebar.
+   *
+   * The bracket step reads the names IN the bracket (its sets, rosters, tables), never bracket.teams.
+   * That list is only a logo lookup, and the bracket builder fills it with the whole team library at
+   * push time: credited as "the entrants", it froze an old library into the roll, so teams deleted
+   * from the listing / Vault kept rolling and teams added since never did (reported from 0.9.5, #6).
+   */
+  function creditsTeams(st) {
+    st = st || {};
+    const saved = Array.isArray(st.savedTeams) ? st.savedTeams : [];
+    const byName = {};
+    saved.forEach((t) => { if (t && t.name) byName[String(t.name).toLowerCase()] = t; });
+    // Player country comes from the profile registry (start.gg populates it), keyed by gamertag.
+    const profiles = st.playerProfiles || {};
+    const ccOf = (name) => {
+      const p = profiles[String(name || '').trim().toLowerCase()];   // profiles are keyed by trimmed-lowercase gamertag
+      if (!p) return '';
+      if (p.countryCode) return p.countryCode;
+      const c = String(p.country || '').trim().toLowerCase();
+      return /^[a-z]{2}$/.test(c) ? c : '';   // some profiles store a bare 2-letter country
+    };
+    const toBlock = (name, logo, color, players) => ({
+      name: name || '', logo: logo || '', color: color || '#9b6dff',
+      players: (players || []).map((p) => {
+        const nm = (typeof p === 'string' ? p : (p && p.name)) || '';
+        return nm ? { name: nm, role: (typeof p === 'object' && p.role) || '', cc: (typeof p === 'object' && p.countryCode) || ccOf(nm) } : null;
+      }).filter(Boolean)
+    });
+    // A–Z: teams by name, and each team's players by name (start.gg / roster order reads as random on air).
+    const az = (a, b) => String(a || '').localeCompare(String(b || ''), undefined, { sensitivity: 'base' });
+    const done = (source, blocks) => {
+      const teams = blocks.filter((b) => b.name || b.players.length);
+      teams.forEach((b) => b.players.sort((x, y) => az(x.name, y.name)));
+      teams.sort((a, b) => az(a.name, b.name));
+      return { source: teams.length ? source : '', teams };
+    };
+
+    // 1) the loaded event's teams, from whichever platform the event came from. With nothing loaded,
+    //    only a start.gg event that is still linked counts (an old list left by another platform does not).
+    const plat = st.activeEvent && st.activeEvent.platform;
+    const PLATS = { startgg: 1, faceit: 1, challonge: 1, nxgen: 1, challengermode: 1 };
+    const evTeams = (k) => (st[k] && Array.isArray(st[k].eventTeams)) ? st[k].eventTeams : [];
+    const egg = plat && PLATS[plat] ? evTeams(plat)
+      : (!plat && st.startgg && st.startgg.eventSlug) ? evTeams('startgg') : [];
+    if (egg.length) {
+      return done('event', egg.filter((t) => t && (t.name || (t.players || []).length))
+        .map((t) => toBlock(t.name, t.logo || (byName[String(t.name || '').toLowerCase()] || {}).logo, t.color, t.players)));
+    }
+
+    // 2) the teams on the bracket graphic, with their logo from the bracket's lookup, else the listing
+    const names = bracketEntrants(st.bracket);
+    if (names.length) {
+      const bt = {};
+      ((st.bracket && Array.isArray(st.bracket.teams)) ? st.bracket.teams : []).forEach((t) => { if (t && t.name) bt[String(t.name).toLowerCase()] = t; });
+      return done('bracket', names.map((nm) => {
+        const k = nm.toLowerCase(), s = byName[k], b = bt[k] || {};
+        const roster = [], seenP = new Set();
+        const addP = (p) => { const n = ((typeof p === 'string' ? p : (p && p.name)) || '').trim(); const pk = n.toLowerCase(); if (!n || seenP.has(pk)) return; seenP.add(pk); roster.push(p); };
+        ((s && s.players) || []).forEach(addP);
+        (b.players || []).forEach(addP);
+        return toBlock(nm, b.logo || (s && s.logo), (s && s.color) || b.color, roster);
+      }));
+    }
+
+    // 3) the team listing, 4) the two match teams
+    if (saved.length) return done('library', saved.filter((t) => t && t.name).map((t) => toBlock(t.name, t.logo, t.color, t.players)));
+    const blocks = [];
+    ['blue', 'orange'].forEach((side) => {
+      const t = st.teams && st.teams[side];
+      if (t && (t.name || (t.players || []).length)) blocks.push(toBlock(t.name || side, t.logo, t.color, t.players));
+    });
+    return done('match', blocks);
+  }
+
+  /** Every team named on the bracket graphic (sets, round-robin / swiss rosters and tables, pools), first-seen order. */
+  function bracketEntrants(b) {
+    if (!b || typeof b !== 'object') return [];
+    const out = [], seen = new Set();
+    const add = (n) => {
+      const name = String((n && typeof n === 'object') ? (n.name || '') : (n || '')).trim();
+      if (!name || /^(tbd|bye|-+)$/i.test(name)) return;
+      const k = name.toLowerCase();
+      if (seen.has(k)) return;
+      seen.add(k); out.push(name);
+    };
+    const rounds = (arr) => (Array.isArray(arr) ? arr : []).forEach((r) => ((r && r.sets) || []).forEach((s) => { if (s) { add(s.a); add(s.b); } }));
+    const one = (p) => {
+      if (!p || typeof p !== 'object') return;
+      rounds(p.winners); rounds(p.losers); rounds(p.finals); rounds(p.schedule);
+      (Array.isArray(p.roster) ? p.roster : []).forEach(add);
+      (Array.isArray(p.standings) ? p.standings : []).forEach(add);
+      ((p.matrix && Array.isArray(p.matrix.teams)) ? p.matrix.teams : []).forEach(add);
+    };
+    const phases = Array.isArray(b.phases) ? b.phases : [];
+    if (phases.length) phases.forEach((ph) => { one(ph); (Array.isArray(ph && ph.pools) ? ph.pools : []).forEach(one); });
+    else one(b);   // a flat (single-phase, older) bracket
+    return out;
+  }
+
+  /**
    * What the credits will call this person: their crew record's handle wins (that is the rule
    * creditsGroups() applies), then the library card's, then whatever name we have.
    */
@@ -356,7 +460,7 @@
     };
   }
 
-  const api = { norm, toks, deskIdentity, creditsGroups, deskRows, checks, preflight, supportBucket, OPS_GROUPS };
+  const api = { norm, toks, deskIdentity, creditsGroups, creditsTeams, bracketEntrants, deskRows, checks, preflight, supportBucket, OPS_GROUPS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PreflightCore = api;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

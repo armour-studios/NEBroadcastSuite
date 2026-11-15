@@ -6099,6 +6099,12 @@
             <button id="btn-queue-credits" style="display:none;"></button>
             <div class="gfx-scene-body">
               <p class="field-hint" style="margin:0;">Scrolling shoutout of follows, subs, cheers and raids from this stream — pulled automatically from your Twitch activity. The current caster lineup and crew are credited automatically.</p>
+              <!-- Where the roll's teams come from (overlay/preflight-core.js creditsTeams, the rule the scene uses) -->
+              <div class="field-row" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+                <label class="field-label">Teams on the roll</label>
+                <p class="field-hint" id="credits-teams-source" style="margin:0;">No teams yet.</p>
+                <button type="button" class="btn btn-ghost btn-sm" id="credits-teams-clear-bracket" style="display:none; margin-top:6px; color:#f56565;" title="Empty the bracket graphic so the roll uses your team listing">Clear bracket</button>
+              </div>
               <!-- Extra talent credits are driven by the Show Deck's desk lineup + off-air event staff (auto-credited) -->
               <div class="field-row" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
                 <label class="field-label">Pull an event's whole crew from Show Deck shifts</label>
@@ -12778,6 +12784,8 @@ X-Suite-Token: &lt;token from Integrations &rsaquo; Games &amp; GSI &rsaquo; Bed
 <!-- Smash fighter registry — ONE list shared with the overlays (slugs, aliases, art paths). -->
 <script src="../overlay/smash-fighters.js"></script>
 <script src="../overlay/brawlhalla-legends.js"></script>
+<!-- "What will actually go out" (credits roster + teams): the same file the credits scene runs. -->
+<script src="../overlay/preflight-core.js"></script>
 <!-- app.js + app-store-nav.js are loaded at the END of <body> (below) so that every element —
      including the floating panels and the Events push/link modals — exists before their load-time
      wiring runs. Loading app.js here left those trailing modals unwired (couldn't close / operate). -->

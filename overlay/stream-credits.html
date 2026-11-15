@@ -296,75 +296,10 @@ function flagImg(cc) {
   if (!/^[a-z]{2}$/.test(c)) return '';
   return `<img class="tt-flag" src="https://flagcdn.com/40x30/${c}.png" alt="${c.toUpperCase()}" loading="lazy">`;
 }
-// A–Z for the scrolling team roll: teams by name, and each team's players by name. The talent bar
-// was already sorted, but the roll came out in start.gg / roster order, which reads as random on
-// air. Applied at every exit of buildEventTeams via the wrapper below.
-function sortTeamBlocksAZ(blocks) {
-  const az = (a, b) => String(a || '').localeCompare(String(b || ''), undefined, { sensitivity: 'base' });
-  (blocks || []).forEach((b) => { if (b && Array.isArray(b.players)) b.players.sort((x, y) => az(x && x.name, y && y.name)); });
-  return (blocks || []).sort((a, b) => az(a && a.name, b && b.name));
-}
-function buildEventTeams(st) {
-  return sortTeamBlocksAZ(_buildEventTeamsRaw(st));
-}
-function _buildEventTeamsRaw(st) {
-  const saved = st.savedTeams || [];
-  const byName = {};
-  saved.forEach((t) => { if (t && t.name) byName[t.name.toLowerCase()] = t; });
-  // Player country comes from the profile registry (start.gg populates it), keyed by gamertag.
-  const profiles = st.playerProfiles || {};
-  const ccOf = (name) => {
-    const p = profiles[(name || '').trim().toLowerCase()];   // profiles are keyed by trimmed-lowercase gamertag
-    if (!p) return '';
-    if (p.countryCode) return p.countryCode;
-    const c = (p.country || '').trim().toLowerCase();
-    return /^[a-z]{2}$/.test(c) ? c : '';   // some profiles store a bare 2-letter country
-  };
-  const toBlock = (name, logo, color, players) => ({
-    name: name || '', logo: logo || '', color: color || '#9b6dff',
-    players: (players || []).map((p) => {
-      const nm = (typeof p === 'string' ? p : (p && p.name)) || '';
-      return nm ? { name: nm, role: (typeof p === 'object' && p.role) || '', cc: (typeof p === 'object' && p.countryCode) || ccOf(nm) } : null;
-    }).filter(Boolean)
-  });
-
-  // 1) the LOADED event's teams — the authoritative "every team + player that competed" list (with
-  //    countries via playerProfiles), from whichever platform the event came from. It used to be
-  //    start.gg's list whatever was loaded: an old start.gg event's teams (never cleared) kept rolling
-  //    in the credits of a FACEIT show, whose own teams never appeared (reported from 0.9.5, #6).
-  const plat = st.activeEvent && st.activeEvent.platform;
-  const PLATS = { startgg: 1, faceit: 1, challonge: 1, nxgen: 1, challengermode: 1 };
-  const evTeams = (k) => (st[k] && Array.isArray(st[k].eventTeams)) ? st[k].eventTeams : [];
-  const egg = plat && PLATS[plat] ? evTeams(plat)
-    : (!plat && st.startgg && st.startgg.eventSlug) ? evTeams('startgg') : [];
-  if (egg.length) {
-    return egg.filter((t) => t && (t.name || (t.players || []).length))
-      .map((t) => toBlock(t.name, t.logo || (byName[(t.name || '').toLowerCase()] || {}).logo, t.color, t.players))
-      .filter((b) => b.name || b.players.length);
-  }
-
-  // 2) bracket entrants (+ saved rosters by name), 3) all saved teams, 4) the two match teams.
-  const bteams = (st.bracket && Array.isArray(st.bracket.teams)) ? st.bracket.teams : [];
-  let blocks = [];
-  if (bteams.length) {
-    blocks = bteams.filter((bt) => bt && bt.name).map((bt) => {
-      const s = byName[(bt.name || '').toLowerCase()];
-      const roster = [], seenP = new Set();
-      const addP = (p) => { const nm = ((typeof p === 'string' ? p : (p && p.name)) || '').trim(); const k = nm.toLowerCase(); if (!nm || seenP.has(k)) return; seenP.add(k); roster.push(p); };
-      ((s && s.players) || []).forEach(addP);
-      (bt.players || []).forEach(addP);
-      return toBlock(bt.name, bt.logo || (s && s.logo), (s && s.color) || bt.color, roster);
-    });
-  } else if (saved.length) {
-    blocks = saved.filter((t) => t && t.name).map((t) => toBlock(t.name, t.logo, t.color, t.players));
-  } else {
-    ['blue', 'orange'].forEach((side) => {
-      const t = st.teams && st.teams[side];
-      if (t && (t.name || (t.players || []).length)) blocks.push(toBlock(t.name || side, t.logo, t.color, t.players));
-    });
-  }
-  return blocks.filter((b) => b.name || b.players.length);
-}
+// Which teams roll (the loaded event, else the bracket graphic, else the team listing, else the two
+// match teams), A–Z: that rule lives in overlay/preflight-core.js with the talent rule, so the
+// control panel can say where the teams come from without a second copy that drifts.
+function buildEventTeams(st) { return PreflightCore.creditsTeams(st).teams; }
 
 /* ── Brand-kit sponsors → the bottom bar ────────────────────── */
 function brandSponsors(st) {

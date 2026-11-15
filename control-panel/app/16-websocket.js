@@ -67,6 +67,7 @@ async function connect() {
       _r('applyRlSpectatorUi', () => applyRlSpectatorUi(msg.data));
       _r('renderCreditSponsors', () => renderCreditSponsors(msg.data));
       _r('renderCreditsCountryStat', () => renderCreditsCountryStat());
+      _r('renderCreditsTeamsSource', () => renderCreditsTeamsSource());
       _r('applyScenesCockpit', () => applyScenesCockpit(msg.data));
       _r('renderScenePresets', () => renderScenePresets(msg.data));
       _r('renderWhatsArmed',   () => renderWhatsArmed(msg.data));
