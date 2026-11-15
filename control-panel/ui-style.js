@@ -855,7 +855,9 @@
       // Series: worded Best of N or First to N wins (Overwatch, FGC); the length buttons read Bo5 / FT3
       +       '<span class="mx-hero-fmt" title="How the overlays word the series"><button type="button" data-cr="fmt" data-v="bo">Best of</button><button type="button" data-cr="fmt" data-v="ft">First to</button></span>'
       +       '<span class="mx-seg mx-hero-bo" title="Series length">' + [1, 3, 5, 7].map(function (n) { return '<button type="button" data-cr="bo" data-n="' + n + '">Bo' + n + '</button>'; }).join('') + '</span>'
-      +       boNumHTML() + '</div>'
+      +       boNumHTML()
+      // Match ▸ Format when it is not a series (points, stocks): what is being scored, and the way to it
+      +       '<button type="button" class="mx-hero-mf" data-cr="mf" title="How this match is scored: change it on the Match page" style="display:none;"></button></div>'
       +     scoreHTML('orange')
       +   '</div>'
       +   teamHTML('orange')
@@ -992,6 +994,7 @@
       if (k === 'team') { var te = b.closest('.mx-team'); if (te.classList.contains('is-edit')) closeTeamPickers(); else openTeamPicker(te, state() || {}); return; }
       if (k === 'bo' && typeof send === 'function') send('set_best_of', { value: parseInt(b.getAttribute('data-n'), 10) });
       else if (k === 'fmt' && typeof send === 'function') send('set_series_label', { label: b.getAttribute('data-v') });
+      else if (k === 'mf') { go(ITEM.match.go); setTimeout(function () { var c = $('match-format-card'); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 250); }
       else if (k === 'score' && typeof send === 'function') send('adjust_series', { side: b.getAttribute('data-side'), delta: d });
       else if (k === 'game' && typeof send === 'function') send('adjust_game_number', { delta: d });
       else if (k === 'swap') { var sw = $('btn-swap-teams'); if (sw) sw.click(); }
@@ -1076,6 +1079,7 @@
         bos[bi].title = ft && bn > 1 ? 'First to ' + Math.ceil(bn / 2) + ' wins (up to ' + bn + ' games)' : 'Best of ' + bn;
       }
       syncBoNum(cr, s);
+      syncFormatChrome(cr, s, '.mx-hero-fmt, .mx-hero-bo, .mx-bo-any', '.mx-hero-mf');
       var fmts = cr.querySelectorAll('.mx-hero-fmt button');
       for (var fi = 0; fi < fmts.length; fi++) fmts[fi].classList.toggle('is-on', fmts[fi].getAttribute('data-v') === (ft ? 'ft' : 'bo'));
       var air = cr.querySelector('.mx-hero-air');
@@ -1555,6 +1559,23 @@
       b.classList.toggle('is-on', b.getAttribute('data-fmt') === (ft ? 'ft' : 'bo'));
     });
     syncBoNum(matchHead, s);
+    syncFormatChrome(matchHead, s, '.mx-bo', null);
+  }
+
+  // Outside a series (Match ▸ Format on points or stocks) the best-of controls would fight the
+  // format: a stock set sets the length itself (first to 10 stocks = FT10). They hide, and a chip
+  // says what is being scored instead.
+  function syncFormatChrome(root, s, seriesSel, chipSel) {
+    if (!root) return;
+    var cur = ((s.matchFormatMeta || {}).current) || {};
+    var series = !cur.kind || cur.kind === 'series';
+    Array.prototype.forEach.call(root.querySelectorAll(seriesSel), function (n) { n.style.display = series ? '' : 'none'; });
+    var chip = chipSel && root.querySelector(chipSel);
+    if (chip) {
+      chip.style.display = series ? 'none' : '';
+      var t = cur.line || cur.name || '';
+      if (chip.textContent !== t) chip.textContent = t;
+    }
   }
 
   // Series length, any number: 1 / 3 / 5 / 7 are the quick picks, this box takes anything else. In

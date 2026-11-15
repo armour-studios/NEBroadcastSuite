@@ -175,9 +175,16 @@
         </div>
         <div class="dkc-games">
           <span class="dkc-lbl">Game</span>
-          <div class="dkc-seg" role="radiogroup" aria-label="Game of the series">
+          ${bestOf > 9
+            // a long series (first to 10 = 19 games) gets a stepper, not a row of 19 buttons
+            ? `<div class="dkc-seg" aria-label="Game of the series">
+                <button type="button" class="dkc-seg-btn" data-act="game-set" data-n="${Math.max(1, gnum - 1)}" title="Previous game" ${gnum <= 1 ? 'disabled' : ''}>&minus;</button>
+                <span class="dkc-seg-btn is-on" style="cursor:default;white-space:nowrap;display:flex;align-items:center;justify-content:center;flex:2;">${gnum} of ${bestOf}</span>
+                <button type="button" class="dkc-seg-btn" data-act="game-set" data-n="${Math.min(bestOf, gnum + 1)}" title="Next game" ${gnum >= bestOf ? 'disabled' : ''}>+</button>
+              </div>`
+            : `<div class="dkc-seg" role="radiogroup" aria-label="Game of the series">
             ${Array.from({ length: bestOf }, (_, i) => i + 1).map((n) => `<button type="button" class="dkc-seg-btn${n === gnum ? ' is-on' : ''}" data-act="game-set" data-n="${n}" aria-pressed="${n === gnum}" title="Game ${n} of ${bestOf}">${n}</button>`).join('')}
-          </div>
+          </div>`}
         </div>
         ${s.activeGame === 'rocket-league' ? `<div class="dkc-row dkc-rl">
           <button type="button" class="dkc-btn${s.view === 'scoreboard' ? ' is-hot' : ''}" data-act="rl-clear" title="Take the post-game scoreboard off the HUD now. The series score and team names stay.">${s.view === 'scoreboard' ? 'Clear post-game board' : 'Clear scoreboard'}</button>
