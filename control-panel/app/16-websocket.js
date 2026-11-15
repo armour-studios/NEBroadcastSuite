@@ -502,6 +502,9 @@ async function connect() {
     } else if (msg.type === 'apex-scoring-result') {
       const d = msg.data || {};
       showToast(d.message || '', d.ok ? '#22c55e' : '#f56565', d.ok ? 5000 : 8000);
+    } else if (msg.type === 'postgame-hide-result') {
+      const d = msg.data || {};
+      showToast(d.message || (d.ok ? 'Post-game scoreboard hidden.' : 'No post-game scoreboard is showing.'), d.ok ? '#22c55e' : '#fbbf24', 4000);
     } else if (msg.type === 'apex-postgame-result') {
       const d = msg.data || {};
       const st = el('apex-pg-status'); if (st) st.textContent = d.message || '';

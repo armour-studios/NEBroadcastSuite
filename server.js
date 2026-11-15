@@ -12915,6 +12915,7 @@ function returnToInGameForKickoff() {
   }
   flowBus.emit('rl_round_started', {});
   state.awaitingKickoff = false;
+  _postGameHidden = false;
   state.scoreboard = null;          // new game kicking off → drop the frozen post-game scoreboard
   const wasBoard = (state.view === 'scoreboard');
   // If the next kickoff arrives before the post-game→casters timer fired, that timer's own
@@ -13422,6 +13423,8 @@ function handleGoalReplayStart() {
   // Already started via the bReplay path (or a duplicate event): don't re-emit the flow trigger or
   // re-take the replay-length anchor.
   if (state.view === 'goal' && state.inReplay) return;
+  // The producer hid this match's post-game board: a late winning-goal replay must not take the screen back.
+  if (_postGameHidden) return;
   flowBus.emit('rl_replay_start', {});
   _rlReplayT0 = Date.now();
   console.log('[RL replay] GoalReplayStart (t=0)');
@@ -13548,7 +13551,33 @@ function clearBoardForNewSeries() {
     logAuto('rl-scene', 'Post-game scoreboard cleared: a new series was loaded.');
   }, Math.max(0, SERIES_BOARD_HOLD_MS - shownFor));
 }
-let _boardLingerTimer = null;           // 2s delay after OBS cut so the overlay holds through the transition
+// Manual "Hide post-game" (panel, dock, Ctrl+K, Stream Deck key). Producer, 2026-11: at 30s before the
+// next map they hide the board and roll the map intro video while the lobby loads. An override for
+// THIS match only: the automatic show/hide stays on and the next match's board shows as normal.
+// Rocket League is the only game whose overlays put a post-game board up by themselves (Apex's
+// postmatch is standings data, no board), so with no RL board up or pending this does nothing.
+let _postGameHidden = false;   // the producer hid this match's board: nothing from the same match brings it back
+function hidePostGame() {
+  const pending = _pendingPostGameFinalize || !!_pendingFinalizeDirectTimer;
+  if (state.view !== 'scoreboard' && !pending) return { ok: false, message: 'No post-game scoreboard is showing.' };
+  _postGameHidden = true;
+  // A board still waiting on the winning-goal replay never goes up.
+  _pendingPostGameFinalize = false;
+  if (_pendingFinalizeFallbackTimer) { clearTimeout(_pendingFinalizeFallbackTimer); _pendingFinalizeFallbackTimer = null; }
+  if (_pendingFinalizeDirectTimer) { clearTimeout(_pendingFinalizeDirectTimer); _pendingFinalizeDirectTimer = null; }
+  _pendingFinalizeRoster = null; _pendingFinalizeScores = null;
+  if (_boardSeriesTimer) { clearTimeout(_boardSeriesTimer); _boardSeriesTimer = null; }
+  if (_boardNewMatchTimer) { clearTimeout(_boardNewMatchTimer); _boardNewMatchTimer = null; }
+  if (_postGameTimer) {
+    broadcast(bridgeClients, { type: 'rl-scene-result', data: { ok: false, phase: 'postgame', message: 'Post-game cut to casters cancelled: the post-game board was hidden.' } });
+  }
+  // A winning-goal replay still ending behind the board would otherwise cut OBS back to In-Game.
+  state.inReplay = false;
+  clearPostGameBoard();
+  logAuto('rl-scene', 'Post-game scoreboard hidden by the producer.');
+  return { ok: true, message: 'Post-game scoreboard hidden. The next match\'s board still shows by itself.' };
+}
+let _boardLingerTimer = null;          // 2s delay after OBS cut so the overlay holds through the transition
 let _pendingPostGameFinalize = false;   // MatchEnded fired but the winning-goal replay is still playing
 let _pendingFinalizeFallbackTimer = null;
 let _pendingFinalizeDirectTimer = null; // tracks the 800ms "no replay" setTimeout so it can be cancelled at kickoff
@@ -13600,6 +13629,11 @@ function finalizePostGameBoard() {
   // The next match was already created while this board was pending (back-to-back games): skip it.
   if (_newMatchSinceEnd) {
     logAuto('rl-scene', 'Post-game board skipped: the next match was already created.');
+    return;
+  }
+  // The producer hid this match's board (Hide post-game) before it went up: it stays hidden.
+  if (_postGameHidden) {
+    logAuto('rl-scene', 'Post-game board skipped: the producer hid it.');
     return;
   }
   state.view = 'scoreboard';
@@ -13746,6 +13780,7 @@ function handleMatchEnded(data) {
   // 'scene cut on overtime' at game end). handleMatchCreated() resets it for the next game.
   state.awaitingKickoff = true;   // we're in post-game — return to the in-game overlay on the next kickoff (clock_started)
   _newMatchSinceEnd = false;
+  _postGameHidden = false;        // a Hide post-game covered the last match only: this one's board shows
   // Stats: finalize this game before series scores are updated
   if (statsCurrentGameId) {
     const winner = state.game.blueScore > state.game.orangeScore ? 'a'
@@ -14075,6 +14110,7 @@ function handleMatchCreated(data) {
   // else: the board is up — it leaves now that the next match exists (after its minimum time on
   //       screen). The kickoff still does the scene cut and its own game_reset.
   _newMatchSinceEnd = true;
+  _postGameHidden = false;   // a new match exists: the hidden board's match is over
   if (holdBoard) clearBoardForNewMatch();
 
   // Auto-prediction: create "Who will win?" using the active team names
@@ -16880,8 +16916,8 @@ registerWsHandlers(require('./backend/ws/other-games')({
 }));
 registerWsHandlers(require('./backend/ws/rocket-league')({
   autoSwitch, bridgeClients, broadcast, broadcastDirectorUpdate, broadcastFullState,
-  clearPostGameBoard, logAuto, mergeDirectorRuntime, recordDirectorDecision, rlSpectatorUi,
-  sanitizeScorebarDrop, sanitizeWorldsSidebar, saveAppState, scoreboardRoster, sendRlCommand, state,
+  clearPostGameBoard, hidePostGame, logAuto, mergeDirectorRuntime, recordDirectorDecision, rlSpectatorUi,
+  sanitizeScorebarDrop, sanitizeWorldsSidebar, saveAppState, scoreboardRoster, sendRlCommand, sendWs, state,
   triggerClipCapture, triggerRlHideNativeUi,
   get _boardShownAt() { return _boardShownAt; }, set _boardShownAt(v) { _boardShownAt = v; },
   get directorEngine() { return directorEngine; }, set directorEngine(v) { directorEngine = v; },

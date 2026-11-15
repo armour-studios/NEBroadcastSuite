@@ -2603,6 +2603,7 @@ function scorecardHTML(sfx) {
     <div class="sc-bottom-row sc-live-ctl" style="display:none;">
       <button class="btn btn-secondary btn-sm js-rl-pause" data-sc="pause" type="button">Pause match</button>
       <button class="btn btn-ghost btn-sm js-rl-clear-board" data-sc="clear-board" type="button">Clear scoreboard</button>
+      <button class="btn btn-primary btn-sm js-pg-hide" data-sc="hide-postgame" type="button" style="display:none;" title="Take the post-game scoreboard off screen now (e.g. to roll the next map's intro video). The next match's board still shows by itself.">Hide post-game</button>
     </div>
     <div class="sc-bottom-row">
       <span class="series-label">Game</span>
@@ -2616,6 +2617,13 @@ function scorecardHTML(sfx) {
   </div>
   <p class="sc-note">Adding a series win auto-advances the current game.</p>`;
 }
+// A post-game scoreboard is on screen: Rocket League's board after a match (the server holds
+// view 'scoreboard' until the next match, a new series or Hide post-game takes it down).
+function postGameUp(s) { return !!(s && s.view === 'scoreboard'); }
+// Hide post-game (scorecard, Run the show, dock, Ctrl+K): one press, no confirm. Its buttons only
+// exist while a board is up, so the mid-game mis-click the Clear scoreboard confirm guards against
+// can't happen; the server's postgame-hide-result is the toast.
+function hidePostGame() { send('hide_postgame', {}); }
 function wireScorecard(containerId, sfx) {
   const c = el(containerId); if (!c) return;
   c.innerHTML = scorecardHTML(sfx);
@@ -2635,6 +2643,7 @@ function wireScorecard(containerId, sfx) {
       appConfirm('Take the post-game scoreboard off the HUD now? The series score and team names are kept.', 'Clear scoreboard')
         .then((ok) => { if (ok) send('clear_scoreboard', {}); });
     }
+    else if (kind === 'hide-postgame') hidePostGame();
     else if (kind === 'label-upcoming') {
       const inp = c.querySelector(`#input-game-label-${sfx}`);
       if (inp) inp.value = 'UPCOMING MATCH';

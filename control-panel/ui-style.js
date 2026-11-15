@@ -884,7 +884,8 @@
       +       '<div class="mx-pgm-scenes"></div>'
       +       '<div class="mx-rl-act" hidden><span class="mx-rl-k">Rocket League</span>'
       +         '<button type="button" class="mx-btn mx-btn-quiet" data-cr="rl-pause" title="Pause or resume the live match (Stats API)">Pause match</button>'
-      +         '<button type="button" class="mx-btn mx-btn-quiet" data-cr="rl-clear" title="Take the post-game scoreboard off the HUD now">Clear scoreboard</button></div>'
+      +         '<button type="button" class="mx-btn mx-btn-quiet" data-cr="rl-clear" title="Take the post-game scoreboard off the HUD now">Clear scoreboard</button>'
+      +         '<button type="button" class="mx-btn mx-btn-primary" data-cr="pg-hide" hidden title="Take the post-game scoreboard off screen now (e.g. to roll the next map&#39;s intro video). The next match&#39;s board still shows by itself.">Hide post-game</button></div>'
       +       '<div class="mx-live-sub"><span>Graphics showing</span><button type="button" class="mx-link" data-cr="clear" title="Hide every graphic">Hide all</button></div>'
       +       '<div class="mx-air-list"></div>'
       +       '<button type="button" class="mx-btn mx-btn-wide" data-cr="dock">' + svg('graphics') + 'Show a graphic</button>'
@@ -1007,6 +1008,7 @@
       else if (k === 'app') { var card = b.getAttribute('data-card'); if (!openDrawer(card)) openApp(card); }
       else if (k === 'event') openDrawer('event') || go(ITEM.event.go);
       else if (k === 'clear') { var cl = $('gfx-top-clear'); if (cl) cl.click(); }
+      else if (k === 'pg-hide' && typeof hidePostGame === 'function') hidePostGame();
       else if (k === 'rl-pause' && typeof send === 'function') send('set_rl_paused', { paused: !(state() || {}).rlPaused });
       else if (k === 'rl-clear' && typeof send === 'function') {
         var ask = typeof appConfirm === 'function' ? appConfirm('Take the post-game scoreboard off the HUD now? The series score and team names are kept.', 'Clear scoreboard') : Promise.resolve(true);
@@ -1416,7 +1418,13 @@
     var rl = cr.querySelector('.mx-rl-act');
     if (rl) {
       var rlOn = s.activeGame === 'rocket-league' && !!s.rlConnected;
-      rl.hidden = !rlOn;
+      // While a post-game board is up, Hide post-game takes Clear scoreboard's place (and the row
+      // shows even if the game feed dropped, so the board can still be taken down from here).
+      var pgUp = typeof postGameUp === 'function' && postGameUp(s);
+      rl.hidden = !rlOn && !pgUp;
+      rl.querySelector('[data-cr="pg-hide"]').hidden = !pgUp;
+      rl.querySelector('[data-cr="rl-clear"]').hidden = pgUp;
+      rl.querySelector('[data-cr="rl-pause"]').hidden = !rlOn;
       if (rlOn) { var pb = rl.querySelector('[data-cr="rl-pause"]'); pb.textContent = s.rlPaused ? 'Resume match' : 'Pause match'; pb.classList.toggle('is-on', !!s.rlPaused); }
     }
     var host = cr.querySelector('.mx-air-list');

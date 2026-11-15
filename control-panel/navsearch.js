@@ -548,6 +548,12 @@
             Promise.resolve(ask).then((ok) => { if (ok && typeof send === 'function') send('clear_scoreboard', {}); });
           } });
       }
+      // Only while a post-game board is on screen, like its buttons (one press, the server replies with a toast).
+      if (typeof postGameUp === 'function' && postGameUp(s)) {
+        out.push({ n: 'Hide post-game', sub: 'Take the post-game scoreboard off screen now. The next match\'s board still shows', w: 'Match', group: 'Actions',
+          k: 'hide post game postgame scoreboard board map intro video next map off screen',
+          go: () => { if (typeof hidePostGame === 'function') hidePostGame(); } });
+      }
       return out;
     },
 

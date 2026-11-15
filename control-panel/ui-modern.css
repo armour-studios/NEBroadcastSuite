@@ -2401,6 +2401,7 @@ html[data-ui="modern"] .mx-pgm-take:disabled { opacity: .4; cursor: default; }
 html[data-ui="modern"][data-cr-mode="run"][data-mx-view="live"] #dash-tour-cta { display: none !important; }
 html[data-ui="modern"] .mx-rl-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 html[data-ui="modern"] .mx-rl-act[hidden] { display: none; }
+html[data-ui="modern"] .mx-rl-act .mx-btn[hidden] { display: none; }   /* .mx-btn's inline-flex would otherwise beat the hidden attribute */
 html[data-ui="modern"] .mx-rl-k { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-right: auto; }
 html[data-ui="modern"] .mx-rl-act .mx-btn.is-on { color: #fbbf24; border-color: rgba(245,158,11,.45); }
 html[data-ui="modern"] .mx-team-name[data-len="l"] { font-size: 18px; }

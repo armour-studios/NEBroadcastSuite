@@ -180,7 +180,9 @@
           </div>
         </div>
         ${s.activeGame === 'rocket-league' ? `<div class="dkc-row dkc-rl">
-          <button type="button" class="dkc-btn${s.view === 'scoreboard' ? ' is-hot' : ''}" data-act="rl-clear" title="Take the post-game scoreboard off the HUD now. The series score and team names stay.">${s.view === 'scoreboard' ? 'Clear post-game board' : 'Clear scoreboard'}</button>
+          ${s.view === 'scoreboard'
+            ? '<button type="button" class="dkc-btn is-hot" data-act="pg-hide" title="Take the post-game scoreboard off screen now (e.g. to roll the next map&#39;s intro video). The next match&#39;s board still shows by itself.">Hide post-game</button>'
+            : '<button type="button" class="dkc-btn" data-act="rl-clear" title="Take the post-game scoreboard off the HUD now. The series score and team names stay.">Clear scoreboard</button>'}
           <button type="button" class="dkc-btn" data-act="rl-pause" ${s.rlConnected ? '' : 'disabled'} title="${s.rlConnected ? 'Pause or resume the match in Rocket League' : 'Rocket League is not connected'}">${s.rlPaused ? 'Resume match' : 'Pause match'}</button>
         </div>` : ''}
       </section>
@@ -303,6 +305,8 @@
     else if (act === 'swap') tx('swap_teams', {});
     // Rocket League: clear a post-game board that has not left by itself; pause / resume the match.
     else if (act === 'rl-clear') tx('clear_scoreboard', {});
+    // While a post-game board is up: Hide post-game (this match only; the server replies with the toast).
+    else if (act === 'pg-hide') tx('hide_postgame', {});
     else if (act === 'rl-pause') tx('set_rl_paused', { paused: !s.rlPaused });
     // Break timer: drive app.js's producer timer so the top bar and the popover stay in step.
     else if (act === 'bt-set') { if (typeof setTimerSecs === 'function') setTimerSecs(Number(b.dataset.n)); else tx('set_break', { seconds: Number(b.dataset.n) }); tick(); }

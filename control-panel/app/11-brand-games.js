@@ -2896,6 +2896,10 @@ function applyRlSceneAuto(data) {
       const row = btn.closest('.sc-live-ctl');
       if (row) row.style.display = isRl ? '' : 'none';
     });
+    // While a post-game board is up, Hide post-game takes Clear scoreboard's place beside Pause.
+    const pgUp = postGameUp(data);
+    document.querySelectorAll('.js-pg-hide').forEach((btn) => { btn.style.display = pgUp ? '' : 'none'; });
+    document.querySelectorAll('.js-rl-clear-board').forEach((btn) => { btn.style.display = pgUp ? 'none' : ''; });
   }
   const ss = (data && data.rlStatsScreen) || {};
   ['chk-rl-stats-show', 'chk-rl-stats-show-mt'].forEach((id) => {

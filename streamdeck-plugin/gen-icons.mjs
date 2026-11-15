@@ -24,6 +24,7 @@ const GLYPHS = {
   "save-replay":    `<g fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round"><path d="M12 3v10"/><path d="M8 9l4 4 4-4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></g>`,
   "replay-buffer":  `<g><circle cx="12" cy="12" r="9" fill="none" stroke="{c}" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="{c}"/></g>`,
   "ad-break":       `<text x="12" y="17" font-family="Segoe UI, Arial" font-size="13" font-weight="800" text-anchor="middle" fill="{c}">AD</text>`,
+  "hide-postgame":  `<g fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18M12 9v9"/><path d="M4 21 20 2"/></g>`,
   "overlay-toggle": `<g fill="none" stroke="{c}" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5" opacity=".55"/></g>`,
   "twitch-clip":    `<g fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round"><circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.5L20 17M8.6 15.5L20 7"/></g>`,
   "twitch-marker":  `<g fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4a1 1 0 0 1 1-1h11l-3.5 5L18 13H7"/></g>`,
