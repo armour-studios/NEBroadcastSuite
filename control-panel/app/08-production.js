@@ -1669,7 +1669,7 @@ const SCENE_GAME_TAGS = {
   '/fgc/sf6/template.html': ['sf6'], '/fgc/ggstrive/template.html': ['ggstrive'], '/fgc/2xko/template.html': ['2xko'],
   '/snk/kof15.html': ['kof15'], '/snk/fatal-fury.html': ['fatal-fury'], '/snk/samsho.html': ['samsho'], '/snk/garou.html': ['garou'],
   '/fn-dropmap.html': ['fortnite'], '/fn-compare.html': ['fortnite'], '/fn-victory.html': ['fortnite'],
-  '/stock-battle.html': ['fgc'], '/mk-strip.html': ['mario-kart'],
+  '/mk-strip.html': ['mario-kart'],
 };
 const SCENE_FEATURE_TAGS = {
   '/fgc/default/template.html': ['fgc'], '/fgc/default-img/template.html': ['fgc'],
@@ -1677,6 +1677,14 @@ const SCENE_FEATURE_TAGS = {
   // The BR boards read the lobby board (state.br), which only lobby games fill (BR_LOBBY_GAMES in
   // server.js). Apex scores through its own feed and has its own overlays, so they are not offered there.
   '/br-leaderboard.html': ['lobby'], '/br-rail.html': ['lobby'], '/br-match.html': ['lobby'],
+  '/stock-battle.html': ['fgc', 'stocks'],
+};
+// Match ▸ Format is universal: an overlay that shows one way of scoring is offered on ANY game whose
+// format is that kind (a Rocket League points league gets the points boards, a crew battle on any
+// game gets the stock bar), on top of the games it is tagged for above.
+const SCENE_FORMAT_TAGS = {
+  '/br-leaderboard.html': ['points'], '/br-rail.html': ['points'], '/br-match.html': ['points'],
+  '/stock-battle.html': ['stocks'],
 };
 // Head-to-head only: one team against another. A free-for-all game (format 'ffa': 20 squads in a
 // lobby) has nothing to put in them.
@@ -1686,6 +1694,8 @@ function sceneFitsGame(path, st) {
   const p = sceneBasePath(path);
   const games = SCENE_GAME_TAGS[p], feats = SCENE_FEATURE_TAGS[p];
   const gid = st && st.activeGame;
+  const fkind = (((st && st.matchFormatMeta) || {}).current || {}).kind;
+  if (fkind && (SCENE_FORMAT_TAGS[p] || []).includes(fkind)) return true;
   if (gid && SCENE_H2H_ONLY.has(p)) return (((st.games || {})[gid]) || {}).format !== 'ffa';
   if (!games && !feats) return true;
   if (!gid) return true;
