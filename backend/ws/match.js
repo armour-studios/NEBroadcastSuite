@@ -11,6 +11,7 @@ let
 let ctx;
 const teamRosters = require('../team-rosters');   // per-game rosters inside one saved team
 const series = require('../series');               // series length: Best of 1-99 / First to 1-50
+const MATCH_FORMAT = require('../match-format');
 
 // Set the series length and keep what depends on it in range: the game number, each side's wins
 // (never past the wins needed) and the match FORMAT string.
@@ -175,6 +176,16 @@ const handlers = {
   },
 
   adjust_series(msg, ws) {
+    // A stock format (Match ▸ Format) owns the score: the stocks taken ARE the series. A +1 from any
+    // score button (Dashboard, Live dock, Stream Deck, Control API) is the other team losing a game,
+    // a -1 takes the last game back; a plain +1 here would vanish on the next stock result.
+    const fmt = MATCH_FORMAT.findPreset(MATCH_FORMAT.pickedId(state));
+    if (fmt && fmt.kind === 'stocks' && state.stockBattle && state.stockBattle.drivesSeries && typeof ctx.runWs === 'function'
+        && (msg.data.side === 'blue' || msg.data.side === 'orange') && Number(msg.data.delta)) {
+      if (Number(msg.data.delta) > 0) ctx.runWs('stock_battle_game', { loser: msg.data.side === 'blue' ? 'orange' : 'blue' });
+      else ctx.runWs('stock_battle_undo');
+      return;
+    }
     // Overwatch and Marvel Rivals count the series from their per-map winners, and every map-winner
     // click recounts it from them: a +1 here (Match card, Stream Deck) used to vanish on the next click.
     // There the button records / removes a map result instead, so both stay in step.
