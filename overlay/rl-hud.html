@@ -1818,7 +1818,8 @@ function sync(cid, list, side, spec){
 
 /* ── facecams: persistent iframes; spectated one mirrored into the card ────── */
 // Names are compared ignoring case and extra spaces: a cam saved as "zen" must still find "Zen ".
-function _fcKey(s){ return String(s||'').toLowerCase().replace(/\s+/g,' ').trim(); }
+// name key for cam matching: case, spacing, dots/dashes/underscores, accents and a "(note)" ignored
+function _fcKey(s){ return (window.SceneBase && SceneBase.camKey) ? SceneBase.camKey(s) : String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[\s_.\-]+/g, ''); }
 // RL sends "Unknown|0|0" when it hides a player's account (bots, some private matches); that "0"
 // is shared by every such player, so it must never be used to pick a cam.
 function _fcId(primaryid){ const raw=primaryid ? String(primaryid).split('|')[1] : ''; return (raw && !/^0*$/.test(raw) && !/^unknown$/i.test(raw)) ? raw : ''; }

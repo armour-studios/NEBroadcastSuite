@@ -1513,7 +1513,7 @@ function findCsFacecam(p){
   if (!p || !facecams.length) return null;
   // Bots report steamid "0": shared by every bot, so never a key. Names ignore case and spacing.
   const id = p.steamid && !/^0*$/.test(String(p.steamid)) ? String(p.steamid) : '';
-  const key = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const key = (s) => SceneBase.camKey(s);
   return (id && facecams.find(fc => fc.platformId && String(fc.platformId) === id))
       || facecams.find(fc => fc.name === p.name)
       || (key(p.name) && facecams.find(fc => key(fc.name) === key(p.name))) || null;

@@ -205,6 +205,16 @@ async function connect() {
       if (st) { st.textContent = msg.data.message || ''; st.style.color = msg.data.ok ? '#9ae6b4' : '#f56565'; }
       if (msg.data.source) rpOnCaptureResult(msg.data);
     } else if (msg.type === 'state_update') {
+      // Live game packets (players, who is spectated, the saved cams) only ever ride this light
+      // update, never a full_state, so keep the panel's copy current: the Player cams page reads
+      // currentState.players and showed "No players yet" through a whole match until something
+      // else happened to send a full state. Between matches (an empty list) the last lobby stays.
+      if (currentState && msg.data) {
+        if (Array.isArray(msg.data.players) && msg.data.players.length) currentState.players = msg.data.players;
+        if ('spectatedPlayer' in msg.data) currentState.spectatedPlayer = msg.data.spectatedPlayer;
+        if (Array.isArray(msg.data.facecams)) currentState.facecams = msg.data.facecams;
+        if (Array.isArray(msg.data.players) && msg.data.players.length && currentState.activeGame === 'rocket-league') currentState.rlConnected = true;
+      }
       // Sync facecam grid live as players join — skip when between matches (empty array)
       if (msg.data.players && msg.data.players.length > 0) {
         syncFacecamRows(msg.data.players, msg.data.facecams || []);
@@ -218,6 +228,7 @@ async function connect() {
         }
       }
     } else if (msg.type === 'rl_status') {
+      if (currentState && msg.data) currentState.rlConnected = !!msg.data.connected;
       const rlIcon = el('rl-status')?.querySelector('.status-icon');
       if (rlIcon) {
         rlIcon.classList.toggle('connected', msg.data.connected);

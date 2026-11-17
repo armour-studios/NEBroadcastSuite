@@ -357,6 +357,12 @@
     brandColor(data) {
       return (data && data.brand && data.brand.color) || cssVar('--accent', FALLBACK_ACCENT);
     },
+    /** A player's name as a camera match key: case, spaces, dots, dashes, underscores, accents and a
+        trailing "(note)" don't count, so a cam saved as "alpha 3" or "Soku(?)" finds the in-game
+        "Alpha3" / "Soku". The panel (_pcamKey) uses the same rule. */
+    camKey(s) {
+      return String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[\s_.\-]+/g, '');
+    },
     /** The series format in words, from bestOf + seriesLabel ('ft' = first to N wins, else best of):
         seriesText(data) -> 'Best of 5' / 'First to 3'; seriesText(data, true) -> 'BO5' / 'FT3'.
         A single game reads 'Best of 1' / 'BO1' either way. */

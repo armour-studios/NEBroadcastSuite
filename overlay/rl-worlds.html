@@ -345,9 +345,16 @@ img.logo-dark{background:#f4f6fa;padding:4px 10px;box-sizing:content-box;}
 /* with the ticker on, the bar runs the FULL width — the ticker lane reaches the right edge */
 .has-ticker .pl{right:0;}
 .pl.off,.replay .pl{transform:translateY(30px);opacity:0;}
-.cam{width:280px;height:158px;border:3px solid var(--spec);border-bottom:none;display:none;}
+.cam{position:relative;overflow:hidden;width:280px;height:158px;border:3px solid var(--spec);border-bottom:none;display:none;background:#000;}
 .noplayer .cam{display:none !important;}
 .cam-on .cam{display:block;}
+/* the spectated player's saved player cam (Talent > Cameras > Player cams) fills the box by itself;
+   every player's cam is preloaded and switching only swaps which one is visible (no reload) */
+.has-fc .cam{display:block;}
+.cam-off .cam{display:none !important;}
+.kickhold.has-fc .cam{display:none;}   /* waits for the kickoff with the name and stats (KICKOFF HOLD below) */
+.cam iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .25s;}
+.cam iframe.active{opacity:1;}
 .plrow{display:flex;align-items:stretch;height:52px;}   /* 52px = ticker.html's own bar height */
 .noplayer .plname,.noplayer .plstats{display:none;}   /* ticker-only bar */
 /* KICKOFF HOLD (ported from rl-hud): from the replay's end the live furniture stays OFF until the
@@ -611,7 +618,39 @@ function fit(id, max, min){
   const e = el(id); if (!e) return; e.style.fontSize = max + 'px';
   let s = max, g = 0; while (e.scrollWidth > e.clientWidth + 1 && s > min && g++ < 60) { s -= 1; e.style.fontSize = s + 'px'; }
 }
-if (/[?&]cam=1\b/.test(location.search)) document.body.classList.add('cam-on');
+if (/[?&]cam=1\b/.test(location.search)) document.body.classList.add('cam-on');   // always show the box (an OBS source under it when the player has no saved cam)
+if (/[?&]cam=0\b/.test(location.search)) document.body.classList.add('cam-off');  // never show a cam
+
+// ── Player cams: the spectated player's saved cam, same matching as the React HUD and the panel:
+// account id (RL's "Unknown|0|0" bots never count), then the exact name, then the name ignoring case,
+// spacing, dots/dashes/underscores, accents and a "(note)".
+function _camKey(s){ return String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[\s_.\-]+/g, ''); }
+function _camId(pid){ const raw = pid ? String(pid).split('|')[1] : ''; return (raw && !/^0*$/.test(raw) && !/^unknown$/i.test(raw)) ? raw : ''; }
+function _camFor(p, cams){
+  if (!p || !cams.length) return null;
+  const id = _camId(p.primaryid);
+  if (id) { const byId = cams.find(c => c.platformId && String(c.platformId) === id); if (byId) return byId; }
+  return cams.find(c => c.name === p.name) || cams.find(c => _camKey(c.name) && _camKey(c.name) === _camKey(p.name)) || null;
+}
+function syncWorldsCams(data){
+  const box = document.querySelector('#pl .cam'); if (!box) return;
+  const cams = data.facecamsEnabled === false ? [] : (data.facecams || []);
+  const players = data.players || [];
+  const want = new Set();
+  players.forEach(p => {
+    const c = _camFor(p, cams); if (!c || !c.link) return;
+    const id = 'wcam-' + _camKey(p.name); want.add(id);
+    let f = document.getElementById(id);
+    if (!f) { f = document.createElement('iframe'); f.id = id; f.allow = 'autoplay; encrypted-media'; f.src = c.link; box.appendChild(f); }
+    else if (f.getAttribute('src') !== c.link) f.src = c.link;   // an edited link
+  });
+  [...box.querySelectorAll('iframe')].forEach(f => { if (!want.has(f.id)) f.remove(); });
+  const sp = players.find(p => p.name === data.spectatedPlayer);
+  const spc = sp && _camFor(sp, cams);
+  const activeId = spc && spc.link ? 'wcam-' + _camKey(sp.name) : '';
+  [...box.querySelectorAll('iframe')].forEach(f => f.classList.toggle('active', f.id === activeId));
+  document.body.classList.toggle('has-fc', !!activeId);
+}
 
 function fmtTime(t){ if (t == null || isNaN(t)) return '0:00'; t = Math.max(0, Math.round(t)); return Math.floor(t/60) + ':' + String(t%60).padStart(2,'0'); }
 function fmtSpeed(kph){ return currentState.speedUnit === 'kmh' ? { val: Math.round(kph||0), lbl: 'KM/H' } : { val: Math.round((kph||0) * 0.621371), lbl: 'MPH' }; }
@@ -860,6 +899,7 @@ function render(data){
     const _bl = (data.brand && data.brand.logo) || '';
     const wm = el('dial-wm'); if (wm) wm.style.backgroundImage = _bl ? 'url("' + _bl + '")' : '';
   }
+  try { syncWorldsCams(data); } catch (e) {}
   renderPartners(data.brand);
   renderSponsors(data, isOT);
   renderSidebar(data);
@@ -1184,6 +1224,7 @@ function dispatch(msg){
       break;
     case 'state_update':
       currentState = { ...currentState, game: d.game, players: d.players, spectatedPlayer: d.spectatedPlayer };
+      if (Array.isArray(d.facecams)) currentState.facecams = d.facecams;   // a cam linked mid-match shows at once
       render(currentState);
       if (mode === 'kickoff' && _kickoffClock != null && d.game && d.game.time != null && d.game.time !== _kickoffClock) setMode('live');
       break;

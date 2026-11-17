@@ -1167,7 +1167,9 @@ function renderCfStations() {
 // whoever is being spectated, matching the same way _pcamFind does here.
 // A real account id, or '' for the placeholders RL / CS2 send for bots and hidden accounts.
 function _pcamId(raw) { const s = (raw == null ? '' : String(raw)).trim(); return (!s || /^0*$/.test(s) || /^unknown$/i.test(s)) ? '' : s; }
-function _pcamKey(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+// Same rule as the overlays (SceneBase.camKey): case, spacing, dots/dashes/underscores, accents and
+// a "(note)" don't count, so "alpha 3" / "Soku(?)" find the in-game "Alpha3" / "Soku".
+function _pcamKey(s) { return String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[\s_.\-]+/g, ''); }
 function _pcamFind(facecams, row) {
   const id = _pcamId(row.pid);
   return (id && facecams.find((f) => f.platformId && String(f.platformId) === id))
@@ -36080,6 +36082,16 @@ async function connect() {
       if (st) { st.textContent = msg.data.message || ''; st.style.color = msg.data.ok ? '#9ae6b4' : '#f56565'; }
       if (msg.data.source) rpOnCaptureResult(msg.data);
     } else if (msg.type === 'state_update') {
+      // Live game packets (players, who is spectated, the saved cams) only ever ride this light
+      // update, never a full_state, so keep the panel's copy current: the Player cams page reads
+      // currentState.players and showed "No players yet" through a whole match until something
+      // else happened to send a full state. Between matches (an empty list) the last lobby stays.
+      if (currentState && msg.data) {
+        if (Array.isArray(msg.data.players) && msg.data.players.length) currentState.players = msg.data.players;
+        if ('spectatedPlayer' in msg.data) currentState.spectatedPlayer = msg.data.spectatedPlayer;
+        if (Array.isArray(msg.data.facecams)) currentState.facecams = msg.data.facecams;
+        if (Array.isArray(msg.data.players) && msg.data.players.length && currentState.activeGame === 'rocket-league') currentState.rlConnected = true;
+      }
       // Sync facecam grid live as players join — skip when between matches (empty array)
       if (msg.data.players && msg.data.players.length > 0) {
         syncFacecamRows(msg.data.players, msg.data.facecams || []);
@@ -36093,6 +36105,7 @@ async function connect() {
         }
       }
     } else if (msg.type === 'rl_status') {
+      if (currentState && msg.data) currentState.rlConnected = !!msg.data.connected;
       const rlIcon = el('rl-status')?.querySelector('.status-icon');
       if (rlIcon) {
         rlIcon.classList.toggle('connected', msg.data.connected);

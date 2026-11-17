@@ -94,7 +94,7 @@
 
     // Player cam matching, the same order as the HUDs (rl-hud.html findFacecam): a real account id,
     // then the exact name, then the name ignoring case and spacing. Bot / hidden ids ('0', 'Unknown') never match.
-    const key = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const key = (s) => SceneBase.camKey(s);   // case, spacing, punctuation and a "(note)" ignored
     const idOf = (v) => { const s = String(v || ''); const raw = s.indexOf('|') >= 0 ? s.split('|')[1] : s; return (raw && !/^0*$/.test(raw) && !/^unknown$/i.test(raw)) ? raw : ''; };
     function camFor(p, cams) {
       if (!p || !cams.length) return null;

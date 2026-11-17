@@ -1164,7 +1164,9 @@ function renderCfStations() {
 // whoever is being spectated, matching the same way _pcamFind does here.
 // A real account id, or '' for the placeholders RL / CS2 send for bots and hidden accounts.
 function _pcamId(raw) { const s = (raw == null ? '' : String(raw)).trim(); return (!s || /^0*$/.test(s) || /^unknown$/i.test(s)) ? '' : s; }
-function _pcamKey(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+// Same rule as the overlays (SceneBase.camKey): case, spacing, dots/dashes/underscores, accents and
+// a "(note)" don't count, so "alpha 3" / "Soku(?)" find the in-game "Alpha3" / "Soku".
+function _pcamKey(s) { return String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[\s_.\-]+/g, ''); }
 function _pcamFind(facecams, row) {
   const id = _pcamId(row.pid);
   return (id && facecams.find((f) => f.platformId && String(f.platformId) === id))
