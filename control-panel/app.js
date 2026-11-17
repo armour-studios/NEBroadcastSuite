@@ -1348,6 +1348,7 @@ async function renderPlayerCamMounts(forceVdo) {
   const groups = {};
   sources.forEach((s) => { (groups[s.group] = groups[s.group] || []).push(s); });
   const linked = rows.filter((r) => { const fc = _pcamFind(facecams, r); return fc && fc.link; }).length;
+  const issues = _pcamIssues(rows, facecams);
   const rowHtml = (r) => {
     const fc = _pcamFind(facecams, r);
     const cur = (fc && fc.link) || '';
@@ -1359,11 +1360,14 @@ async function renderPlayerCamMounts(forceVdo) {
     });
     if (cur && !inSources) opts.push(`<option value="${tlEsc(cur)}" selected>Pasted link</option>`);
     opts.push('<option value="__custom__">Paste a camera link…</option>');
-    return `<div class="pcam-row${cur ? ' has-cam' : ''}">
+    const probs = issues.byName[r.name] || [];
+    const bad = probs.some((p) => p.kind !== 'cover');
+    const probHtml = probs.length ? `<div class="pcam-issues">${probs.map((p) => `<span class="pcam-issue pcam-issue-${p.kind}">${tlEsc(p.text)}${p.kind === 'cover' && fc ? ` <button type="button" class="btn btn-ghost btn-xs pcam-fixcover" data-fcname="${tlEsc(fc.name)}" data-fcpid="${tlEsc(fc.platformId || '')}" data-fclink="${tlEsc(fc.link)}">Fix</button>` : ''}</span>`).join('')}</div>` : '';
+    return `<div class="pcam-row${cur ? ' has-cam' : ''}${bad ? ' pcam-bad' : ''}">
       <span class="pcam-dot" title="${cur ? 'Has a camera' : 'No camera yet'}"></span>
       <span class="pcam-name" title="${tlEsc(r.name)}">${tlEsc(r.name)}</span>
       <select class="input-select pcam-sel" data-pcam="${tlEsc(r.name)}" data-pid="${tlEsc(r.pid)}">${opts.join('')}</select>
-    </div>`;
+    </div>${probHtml}`;
   };
   const teamName = (i) => { const t = st.teams && st.teams[i ? 'orange' : 'blue']; return (t && t.name) || (i ? 'Orange' : 'Blue'); };
   const html = rows.length ? [0, 1].map((ti) => {
@@ -1389,14 +1393,44 @@ async function renderPlayerCamMounts(forceVdo) {
   }
   const off = st.facecamsEnabled === false;
   if (off) statusText = 'Player cams are switched off, so the HUD shows no cameras. Turn on Show on HUD. ' + statusText;
+  const nBad = Object.values(issues.byName).filter((l) => l.some((p) => p.kind !== 'cover')).length;
+  if (nBad) statusText += ` ${nBad} player${nBad === 1 ? ' has a camera' : 's have cameras'} that would show the wrong picture: see the red notes.`;
   mounts.forEach((m) => {
     // Don't rebuild a grid the user is actively picking in — a state-driven re-render would
     // otherwise reset the open dropdown mid-selection (why the DCC "wouldn't let me assign").
     if (m.rows.contains(document.activeElement)) return;
     m.rows.innerHTML = _pcamSeatsHtml(rows) + ((st.lanSeats && st.lanSeats.enabled) ? '' : callout) + html;
     m.rows.classList.add('pcam-list');
-    if (m.status) { m.status.textContent = statusText; m.status.classList.toggle('pcam-warn', off || (!!rows.length && !anyLive)); }
+    if (m.status) { m.status.textContent = statusText; m.status.classList.toggle('pcam-warn', off || nBad > 0 || (!!rows.length && !anyLive)); }
   });
+}
+// Camera link problems the HUD would put on air without a word:
+//   shared  two players on one link: whoever is spectated, the same face shows
+//   join    a VDO.Ninja JOIN link (&push, no &view): the overlay would open the streaming PC's own camera
+//   cover   a VDO.Ninja view link without &cover: the feed is letterboxed inside the cam box
+// Returns { byName: { name: [{ kind, text }] }, shared: [[names...]] } for the players on the page.
+function _pcamVdo(link) { return /(^|\/\/)([a-z0-9-]+\.)?vdo\.ninja\//i.test(String(link || '')); }
+function _pcamIssues(rows, facecams) {
+  const byName = {}, byLink = {};
+  const add = (n, kind, text) => { (byName[n] = byName[n] || []).push({ kind, text }); };
+  rows.forEach((r) => {
+    const fc = _pcamFind(facecams, r); const link = fc && fc.link; if (!link) return;
+    (byLink[link] = byLink[link] || []).push(r.name);
+    if (_pcamVdo(link)) {
+      const q = String(link).split('#')[0];
+      if (/[?&]push=/i.test(q) && !/[?&]view=/i.test(q)) add(r.name, 'join', 'This is a join link (the player\'s own camera page), not a view link. On air the overlay would try to open this PC\'s camera.');
+      else if (!/[?&](cover|fit)\b/i.test(q)) add(r.name, 'cover', 'Missing &cover: the camera may show black bars inside the HUD box.');
+    }
+  });
+  const shared = Object.values(byLink).filter((names) => names.length > 1);
+  shared.forEach((names) => names.forEach((n) => add(n, 'shared', 'Same camera as ' + names.filter((x) => x !== n).join(', ') + ': both show the same face.')));
+  return { byName, shared };
+}
+// A VDO.Ninja view link with &cover added (before any #password part).
+function _pcamWithCover(link) {
+  const s = String(link || ''); const i = s.indexOf('#');
+  const head = i >= 0 ? s.slice(0, i) : s, tail = i >= 0 ? s.slice(i) : '';
+  return head + (head.includes('?') ? '&' : '?') + 'cover' + tail;
 }
 // Live in-game players with no roster entry (by in-game name or gamertag) on their side's team.
 function _pcamMissingFromRoster(rows) {
@@ -1433,7 +1467,16 @@ function _pcamAutoMatch(forceVdo) {
 ;(function wirePlayerCams() {
   _PCAM_MOUNTS.forEach((m) => {
     const rowsEl = el(m.rows); if (!rowsEl) return;
-    rowsEl.addEventListener('click', (e) => { if (_pcamSeatClick(e)) return; if (e.target.closest('.pcam-addroster')) _pcamAddToRosters(); });
+    rowsEl.addEventListener('click', (e) => {
+      if (_pcamSeatClick(e)) return;
+      if (e.target.closest('.pcam-addroster')) { _pcamAddToRosters(); return; }
+      const fix = e.target.closest('.pcam-fixcover');
+      if (fix) {
+        send('save_facecam', { name: fix.dataset.fcname, platformId: fix.dataset.fcpid || '', link: _pcamWithCover(fix.dataset.fclink) });
+        showToast('Camera set to fill the box (&cover added).', '#22c55e');
+        setTimeout(() => renderPlayerCamMounts(), 400);
+      }
+    });
     rowsEl.addEventListener('change', async (e) => {
       if (_pcamSeatChange(e)) return;
       const sel = e.target.closest('[data-pcam]'); if (!sel) return;
