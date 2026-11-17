@@ -1360,11 +1360,15 @@ async function renderPlayerCamMounts(forceVdo) {
     const probs = issues.byName[r.name] || [];
     const bad = probs.some((p) => p.kind !== 'cover');
     const probHtml = probs.length ? `<div class="pcam-issues">${probs.map((p) => `<span class="pcam-issue pcam-issue-${p.kind}">${tlEsc(p.text)}${p.kind === 'cover' && fc ? ` <button type="button" class="btn btn-ghost btn-xs pcam-fixcover" data-fcname="${tlEsc(fc.name)}" data-fcpid="${tlEsc(fc.platformId || '')}" data-fclink="${tlEsc(fc.link)}">Fix</button>` : ''}</span>`).join('')}</div>` : '';
+    const prevOn = !!cur && _pcamPreview === r.name;
+    const prevBtn = cur ? `<button type="button" class="btn btn-ghost btn-sm pcam-prevbtn${prevOn ? ' is-on' : ''}" data-prev="${tlEsc(r.name)}" title="Watch this camera here (muted) to check it is the right person">${prevOn ? 'Close' : 'Preview'}</button>` : '';
+    const prevBox = prevOn ? `<div class="pcam-preview"><iframe data-src="${tlEsc(_pcamMuted(cur))}" allow="autoplay" referrerpolicy="no-referrer"></iframe><span>${tlEsc(r.name)}: what the HUD shows when they are spectated</span></div>` : '';
     return `<div class="pcam-row${cur ? ' has-cam' : ''}${bad ? ' pcam-bad' : ''}">
       <span class="pcam-dot" title="${cur ? 'Has a camera' : 'No camera yet'}"></span>
       <span class="pcam-name" title="${tlEsc(r.name)}">${tlEsc(r.name)}</span>
       <select class="input-select pcam-sel" data-pcam="${tlEsc(r.name)}" data-pid="${tlEsc(r.pid)}">${opts.join('')}</select>
-    </div>${probHtml}`;
+      ${prevBtn}
+    </div>${probHtml}${prevBox}`;
   };
   const teamName = (i) => { const t = st.teams && st.teams[i ? 'orange' : 'blue']; return (t && t.name) || (i ? 'Orange' : 'Blue'); };
   const html = rows.length ? [0, 1].map((ti) => {
@@ -1396,7 +1400,17 @@ async function renderPlayerCamMounts(forceVdo) {
     // Don't rebuild a grid the user is actively picking in — a state-driven re-render would
     // otherwise reset the open dropdown mid-selection (why the DCC "wouldn't let me assign").
     if (m.rows.contains(document.activeElement)) return;
+    // keep a running preview playing across re-renders (same link = same iframe, no reload)
+    const oldPrev = m.rows.querySelector('.pcam-preview iframe');
     m.rows.innerHTML = _pcamSeatsHtml(rows) + ((st.lanSeats && st.lanSeats.enabled) ? '' : callout) + html;
+    const newPrev = m.rows.querySelector('.pcam-preview iframe');
+    // the same list lives in three places (Match, Talent Monitor, Cameras): only the one on screen
+    // plays the preview, the hidden copies would each pull the stream too
+    if (newPrev && !m.rows.offsetParent) { newPrev.closest('.pcam-preview').remove(); }
+    else if (newPrev) {
+      if (oldPrev && oldPrev.getAttribute('src') === newPrev.dataset.src) newPrev.replaceWith(oldPrev);
+      else newPrev.src = newPrev.dataset.src;
+    }
     m.rows.classList.add('pcam-list');
     if (m.status) { m.status.textContent = statusText; m.status.classList.toggle('pcam-warn', off || nBad > 0 || (!!rows.length && !anyLive)); }
   });
@@ -1422,6 +1436,15 @@ function _pcamIssues(rows, facecams) {
   const shared = Object.values(byLink).filter((names) => names.length > 1);
   shared.forEach((names) => names.forEach((n) => add(n, 'shared', 'Same camera as ' + names.filter((x) => x !== n).join(', ') + ': both show the same face.')));
   return { byName, shared };
+}
+// Preview: one player's camera live in the panel, muted, so the producer can check the right face
+// is on it before the match. _pcamPreview = the player's name (one preview at a time).
+let _pcamPreview = '';
+function _pcamMuted(link) {
+  if (!_pcamVdo(link)) return link;
+  const s = String(link); const i = s.indexOf('#');
+  const head = i >= 0 ? s.slice(0, i) : s, tail = i >= 0 ? s.slice(i) : '';
+  return /[?&]noaudio\b/i.test(head) ? s : head + (head.includes('?') ? '&' : '?') + 'noaudio' + tail;
 }
 // A VDO.Ninja view link with &cover added (before any #password part).
 function _pcamWithCover(link) {
@@ -1467,6 +1490,8 @@ function _pcamAutoMatch(forceVdo) {
     rowsEl.addEventListener('click', (e) => {
       if (_pcamSeatClick(e)) return;
       if (e.target.closest('.pcam-addroster')) { _pcamAddToRosters(); return; }
+      const pv = e.target.closest('.pcam-prevbtn');
+      if (pv) { _pcamPreview = _pcamPreview === pv.dataset.prev ? '' : pv.dataset.prev; renderPlayerCamMounts(); return; }
       const fix = e.target.closest('.pcam-fixcover');
       if (fix) {
         send('save_facecam', { name: fix.dataset.fcname, platformId: fix.dataset.fcpid || '', link: _pcamWithCover(fix.dataset.fclink) });

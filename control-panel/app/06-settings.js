@@ -803,6 +803,10 @@ const _cbReplayCams = el('check-replay-cams');
 if (_cbReplayCams) _cbReplayCams.addEventListener('change', function() {
   send('set_replay_cams', { enabled: this.checked });
 });
+// the same switch on Talent > Cameras > Player cams, where the cams are set up
+el('cf-replay-cams')?.addEventListener('change', function() {
+  send('set_replay_cams', { enabled: this.checked });
+});
 
 // ── Banner Settings ───────────────────────────────────────────────────────
 el('check-banner-visible')?.addEventListener('change', function() {

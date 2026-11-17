@@ -335,6 +335,8 @@ function applyState(data) {
   if (cbFacecamsCf) cbFacecamsCf.checked = data.facecamsEnabled !== false;
   const cbReplayCams = el('check-replay-cams');
   if (cbReplayCams) cbReplayCams.checked = data.replayCams !== false;
+  const cbReplayCamsCf = el('cf-replay-cams');
+  if (cbReplayCamsCf) cbReplayCamsCf.checked = data.replayCams !== false;
 
   const facecamsWarning = el('facecams-disabled-warning');
   if (facecamsWarning) {
