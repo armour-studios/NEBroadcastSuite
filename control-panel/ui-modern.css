@@ -1391,9 +1391,6 @@ html[data-ui="modern"] .mx-hero-bo button { height: 26px; min-width: 38px; paddi
 html[data-ui="modern"] .mx-hero-bo button:hover { color: var(--text); background: var(--mx-hover); }
 html[data-ui="modern"] .mx-hero-mf { height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: rgba(255,255,255,.05); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 html[data-ui="modern"] .mx-hero-mf:hover { background: var(--mx-hover); }
-html[data-ui="modern"] .mx-bo-any { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--muted); }
-html[data-ui="modern"] .mx-bo-num { width: 52px; height: 28px; padding: 0 6px; text-align: center; border-radius: 7px; border: 1px solid var(--border); background: rgba(255,255,255,.05); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; }
-html[data-ui="modern"] .mx-bo-num.is-on { border-color: var(--accent, #3b82f6); box-shadow: 0 0 0 1px var(--accent, #3b82f6) inset; }
 html[data-ui="modern"] .mx-hero-bo button.is-on { background: var(--surface3); color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.35); }
 /* The team name is a button: click to change the team. */
 html[data-ui="modern"] button.mx-team-name {
@@ -2406,6 +2403,7 @@ html[data-ui="modern"] .mx-pgm-take:disabled { opacity: .4; cursor: default; }
 html[data-ui="modern"][data-cr-mode="run"][data-mx-view="live"] #dash-tour-cta { display: none !important; }
 html[data-ui="modern"] .mx-rl-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 html[data-ui="modern"] .mx-rl-act[hidden] { display: none; }
+html[data-ui="modern"] .mx-rl-act .mx-btn[hidden] { display: none; }   /* .mx-btn's inline-flex would otherwise beat the hidden attribute */
 html[data-ui="modern"] .mx-rl-k { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-right: auto; }
 html[data-ui="modern"] .mx-rl-act .mx-btn.is-on { color: #fbbf24; border-color: rgba(245,158,11,.45); }
 html[data-ui="modern"] .mx-team-name[data-len="l"] { font-size: 18px; }

@@ -1414,7 +1414,18 @@ function renderMatchPlayers(side, players) {
 
 // ── Series / match editor (format · division · per-map results) ────────────
 let _seriesMaps = [];   // local working copy of the per-map results
-const FORMAT_MAPS = { bo1: 1, bo3: 3, bo5: 5, bo7: 7 };
+// 'bo1'..'bo25' → map count (Bo10 is a real format); 0 for anything else.
+function formatMaps(fmt) { const m = /^bo(\d+)$/i.exec(String(fmt || '')); const n = m ? Number(m[1]) : 0; return n >= 1 && n <= SERIES_BO_MAX ? n : 0; }
+// The Format select: None, the Bo1/3/5/7 presets, the current length when it isn't one, Custom….
+function syncSeriesFormatSelect(fmtEl, fmt) {
+  const n = formatMaps(fmt);
+  const want = ['', 'bo1', 'bo3', 'bo5', 'bo7'].concat(n && !SERIES_BO_PRESETS.includes(n) ? ['bo' + n] : []);
+  const have = Array.from(fmtEl.options).map((o) => o.value).filter((v) => v !== 'custom');
+  if (have.join() !== want.join()) {
+    fmtEl.innerHTML = want.map((v) => '<option value="' + v + '">' + (v ? 'Best of ' + formatMaps(v) : 'None') + '</option>').join('') + '<option value="custom">Custom…</option>';
+  }
+  fmtEl.value = fmt || '';
+}
 
 function collectSeriesMaps() {
   const wrap = el('series-maps'); if (!wrap) return _seriesMaps;
@@ -1440,8 +1451,8 @@ function renderSeriesPanel(match, teams) {
   const editing = document.activeElement;
   const focusedInPanel = editing && (editing === fmtEl || editing === numEl || editing === divEl || wrap.contains(editing));
 
-  if (fmtEl && editing !== fmtEl) fmtEl.value = match.format || '';
-  const mapCount = (match.maps && match.maps.length) || FORMAT_MAPS[match.format] || 5;
+  if (fmtEl && editing !== fmtEl) syncSeriesFormatSelect(fmtEl, (match.format || '').toLowerCase());
+  const mapCount = (match.maps && match.maps.length) || formatMaps(match.format) || 5;
   if (numEl && editing !== numEl) numEl.value = mapCount;
   if (divEl && editing !== divEl) divEl.value = match.division || '';
   const visEl = el('check-series-visible');
@@ -1456,7 +1467,7 @@ function renderSeriesPanel(match, teams) {
   const sig = JSON.stringify({ m: _seriesMaps, a: aLabel, b: bLabel, aColor, bColor });
   if (!focusedInPanel && wrap.dataset.sig !== sig) {
     wrap.dataset.sig = sig;
-    const count = Math.max(1, Math.min(9, Number(numEl?.value) || mapCount));
+    const count = Math.max(1, Math.min(SERIES_BO_MAX, Number(numEl?.value) || mapCount));
     let rows = '';
     for (let i = 0; i < count; i++) {
       const m = _seriesMaps[i] || { name: '', scoreA: 0, scoreB: 0, played: false };
@@ -1488,18 +1499,30 @@ function renderSeriesPanel(match, teams) {
     summary.textContent = played.length ? `${aLabel} ${aw} — ${bw} ${bLabel} · ${played.length}/${count2(match)} maps` : '';
   }
 }
-function count2(match) { return (match.maps && match.maps.length) || FORMAT_MAPS[match.format] || 5; }
+function count2(match) { return (match.maps && match.maps.length) || formatMaps(match.format) || 5; }
 
 // Format / maps-count / division controls.
-el('sel-series-format')?.addEventListener('change', function () {
-  const bo = FORMAT_MAPS[this.value];
+el('sel-series-format')?.addEventListener('change', async function () {
+  let fmt = this.value;
+  if (fmt === 'custom') {
+    // Any Best of up to 99: ask, then carry on as if that format had been picked.
+    const prev = (currentState && currentState.match && currentState.match.format) || '';
+    this.value = prev;
+    const v = await customPrompt('Format', 'Best of how many games? 1 to ' + SERIES_BO_MAX + '.', String(formatMaps(prev) || (currentState && currentState.bestOf) || ''), 'Set');
+    if (v == null) return;
+    const n = Math.trunc(Number(v));
+    if (!(n >= 1 && n <= SERIES_BO_MAX)) { showToast('Best of must be a whole number from 1 to ' + SERIES_BO_MAX, '#c53030', 3000); return; }
+    fmt = 'bo' + n;
+    syncSeriesFormatSelect(this, fmt);
+  }
+  const bo = formatMaps(fmt);
   // Resize the working map list to the format's map count, preserving existing results.
   const maps = collectSeriesMaps();
   if (bo) { while (maps.length < bo) maps.push({ name: '', scoreA: 0, scoreB: 0, played: false }); maps.length = bo; }
-  send('set_match', { format: this.value, maps });
+  send('set_match', { format: fmt, maps });
 });
 el('num-series-maps')?.addEventListener('change', function () {
-  const n = Math.max(1, Math.min(9, Number(this.value) || 5));
+  const n = Math.max(1, Math.min(SERIES_BO_MAX, Number(this.value) || 5));
   this.value = n;
   const maps = collectSeriesMaps();
   while (maps.length < n) maps.push({ name: '', scoreA: 0, scoreB: 0, played: false });

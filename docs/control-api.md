@@ -40,7 +40,7 @@ For a live stream of every change, read the WebSocket feed instead (Apps > API >
 | `series-reset` | `{}` | 0-0, game 1. |
 | `swap-sides` | `{}` | Swaps the teams. |
 | `game` | `{ delta: 1 }` | Moves the game number. |
-| `best-of` | `{ value: 5 }` | Any length, 1 to 99 games (first to 10 = 19). |
+| `best-of` | `{ value: 5 }` | Any length, 1 to 99 games (first to 10 = 19). An even length can end level: a draw. |
 | `format` | `{ preset: "ft3" }` | How this game's match is scored; ids in `state.format.presets`. `""` goes back to the game default. |
 | `stock-game` | `{ loser: "blue"\|"orange", winnerLeft? }` | Stock format: a game ended. `winnerLeft` is the stocks the winner has left in a crew battle. |
 | `team` | `{ side, name, logo?, abbr?, color? }` | Puts a team on a side. A library team brings its roster and logo. `logo` must be an http(s) or data:image URL. |

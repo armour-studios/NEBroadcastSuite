@@ -325,10 +325,14 @@ function applyColors(teams){
 function setText(id,v){ const e=el(id); if(e) e.textContent=(v==null?'':v); }
 function setImg(id,src,fb){ const e=el(id); if(!e) return; const want=src||fb||'/assets/rl.png'; if(e.getAttribute('src')!==want) e.src=want; }
 function renderPips(id,wins,bestOf,side){
-  const c=el(id); if(!c) return; const need=Math.max(1,Math.ceil((bestOf||5)/2));
+  // wins that take the series: floor(bo/2)+1 (Bo10 -> 6)
+  const c=el(id); if(!c) return; const need=Math.floor(Math.min(99,Math.max(1,Math.trunc(Number(bestOf))||5))/2)+1;
   const sig=need+':'+(wins||0)+':'+side; if(c._sig===sig) return; c._sig=sig; c.innerHTML='';
+  // past seven (First to 8+) the pips narrow to the width seven take (147px)
+  const w=need>7?Math.max(4,Math.floor((7*21-3*(need-1))/need)):0;
+  c.style.gap=w?'3px':'';
   for(let i=0;i<need;i++){ const d=document.createElement('div');
-    d.className='pip'+(i<(wins||0)?(side==='blue'?' win-blue':' win-orange'):''); c.appendChild(d); }
+    d.className='pip'+(i<(wins||0)?(side==='blue'?' win-blue':' win-orange'):''); if(w) d.style.width=w+'px'; c.appendChild(d); }
 }
 function fmtTime(t){ if(t==null||isNaN(t)) return '0:00'; t=Math.max(0,Math.round(t));
   return Math.floor(t/60)+':'+String(t%60).padStart(2,'0'); }

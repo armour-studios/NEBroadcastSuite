@@ -1668,7 +1668,22 @@ function lgMatchWhen(m) {
   const day = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   return m.time ? day + ' · ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : day;
 }
-function lgBestOfWins(fmt) { const n = parseInt(String(fmt || '').replace(/\D/g, ''), 10) || 3; return Math.ceil(n / 2); }
+function lgBestOfWins(fmt) { const n = parseInt(String(fmt || '').replace(/\D/g, ''), 10) || 3; return Math.floor(n / 2) + 1; }   // BO10 → 6
+// Schedule format: BO1/3/5/7 or Custom… (any BO up to 99, kept as an extra option once entered).
+document.addEventListener('change', async (e) => {
+  const sel = e.target;
+  if (!sel || sel.id !== 'lg-sch-fmt' || sel.value !== 'custom') return;
+  const prev = sel.dataset.prev || 'BO3';
+  sel.value = prev;
+  const v = await customPrompt('Format', 'Best of how many games? 1 to 99.', prev.replace(/\D/g, ''), 'Set');
+  if (v == null) return;
+  const n = Math.trunc(Number(v));
+  if (!(n >= 1 && n <= 99)) { if (typeof showToast === 'function') showToast('Best of must be a whole number from 1 to 99', '#c53030', 3000); return; }
+  const val = 'BO' + n;
+  if (![...sel.options].some((o) => o.value === val)) sel.insertBefore(new Option(val, val), sel.querySelector('option[value="custom"]'));
+  sel.value = val; sel.dataset.prev = val;
+});
+document.addEventListener('focusin', (e) => { if (e.target && e.target.id === 'lg-sch-fmt' && e.target.value !== 'custom') e.target.dataset.prev = e.target.value; });
 
 function lgRenderScheduleTab() {
   const lg = lgActive(); const wrap = el('lg2-schedule'); if (!wrap || !lg) return;

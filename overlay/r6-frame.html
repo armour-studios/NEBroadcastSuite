@@ -63,7 +63,7 @@
     .mside .lg b { font-size: 18px; font-weight: 800; color: #fff; letter-spacing: .02em; }
     .pills { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; }
     .mside.b .pills { flex-direction: row-reverse; }
-    .pill { width: 30px; height: 8px; border-radius: 2px; background: rgba(255,255,255,.16); transition: background .35s; }
+    .pill { width: var(--pw, 30px); flex-shrink: 0; height: 8px; border-radius: 2px; background: rgba(255,255,255,.16); transition: background .35s; }
     .mside.a .pill.on { background: var(--ta); }
     .mside.b .pill.on { background: var(--tb); }
     .mside .pill.won { animation: pillWin .6s ease; }
@@ -128,7 +128,7 @@
     // the middle is built when a team, the brand or the format changes; the pills fill in place
     let midSig = '', lastWon = null;
     function renderMid(data, A, B) {
-      const ser = data.series || {}, bo = Math.max(1, Number(data.bestOf) || 1), need = bo > 1 ? Math.ceil(bo / 2) : 0;
+      const ser = data.series || {}, bo = SceneBase.bestOf(data, 1), need = bo > 1 ? SceneBase.winsNeeded(bo) : 0;
       const brand = SceneBase.brandLogo(data) || '';
       const sig = JSON.stringify([A.customLogo, A.name, A.abbr, B.customLogo, B.name, B.abbr, brand, need]);
       if (sig !== midSig) {
@@ -138,7 +138,9 @@
           if (t.customLogo) { const im = mk('img'); im.src = t.customLogo; im.alt = ''; im.onerror = () => { im.remove(); lg.appendChild(mk('b', '', tagOf(t))); }; lg.appendChild(im); }
           else lg.appendChild(mk('b', '', tagOf(t)));
           // the pills fill from the team's own logo inward (the B side is mirrored)
-          const p = mk('div', 'pills'); if (need <= 7) for (let k = 0; k < need; k++) p.appendChild(mk('span', 'pill'));
+          // the half has ~150px for them: past four they narrow (First to 13 = 13 slim bars); past 13 the count shows
+          const p = mk('div', 'pills'); if (need <= 13) for (let k = 0; k < need; k++) p.appendChild(mk('span', 'pill'));
+          if (need > 4 && need <= 13) { const gap = need > 7 ? 3 : 6; p.style.gap = gap + 'px'; p.style.setProperty('--pw', Math.max(4, Math.floor((148 - gap * (need - 1)) / need)) + 'px'); }
           d.append(lg, p);
           return d;
         };
@@ -148,7 +150,7 @@
       }
       const won = [Number(ser.blue) || 0, Number(ser.orange) || 0];
       // first to 8+ reads as a count in the pill row
-      if (need > 7) { mid.querySelectorAll('.pills').forEach((p, i) => SceneBase.pipsCompact(p, won[i], need)); lastWon = won; return; }
+      if (need > 13) { mid.querySelectorAll('.pills').forEach((p, i) => SceneBase.pipsCompact(p, won[i], need, 13)); lastWon = won; return; }
       mid.querySelectorAll('.pills').forEach((p, i) => [].forEach.call(p.children, (pill, k) => {
         const on = k < won[i];
         if (on && !pill.classList.contains('on') && lastWon) { pill.classList.remove('won'); void pill.offsetWidth; pill.classList.add('won'); }
@@ -164,7 +166,7 @@
 
     let mapsSig = '';
     function renderMaps(data, A, B) {
-      const played = playedMaps(data), bo = Math.max(1, Number(data.bestOf) || 1);
+      const played = playedMaps(data), bo = SceneBase.bestOf(data, 1);
       const gameNo = Math.max(1, (data.game && data.game.number) || 1);
       const sig = JSON.stringify([SHOW_MAPS, played.map((m) => [m.name, m.image, m.winner, m.score, m.action]), A.name, A.abbr, B.name, B.abbr, bo, data.seriesLabel, gameNo]);
       if (sig === mapsSig) return; mapsSig = sig;

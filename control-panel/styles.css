@@ -3941,6 +3941,7 @@ img[src$="games/rivals.png"] { filter: none !important; }
 .team-dd {
   display: none; position: fixed; z-index: 200;   /* fixed so .team-card's overflow:hidden can't clip it; JS anchors it to the input */
   max-height: 280px; overflow-y: auto;
+  overscroll-behavior: contain;   /* a wheel at the list's end must not scroll (and so close) the page under it */
   background: #14161d; border: 1px solid var(--cp-accent, var(--cp-accent)); border-radius: 8px;
   box-shadow: 0 14px 38px rgba(0,0,0,.55);
 }
@@ -10668,7 +10669,10 @@ body.gfx-board-open { overflow: hidden; }
   background: var(--sc); border-radius: 4px; padding: 3px 6px; }
 .sm-side-name { flex: 1 1 auto; min-width: 0; font-weight: 800; font-size: 14px; letter-spacing: .02em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sm-games { display: flex; gap: 4px; }
+.sm-games { display: flex; flex-wrap: wrap; gap: 4px; max-width: 100%; }
+/* long series (First to 8+): narrower pips so up to 13 still sit on the card */
+.sm-games:has(> :nth-child(8)) { gap: 3px; }
+.sm-games:has(> :nth-child(8)) .sm-game { width: 10px; }
 .sm-game { width: 16px; height: 8px; padding: 0; border: 1px solid rgba(255,255,255,.25); border-radius: 2px;
   background: transparent; cursor: pointer; transform: skewX(-18deg); }
 .sm-game.on { background: var(--sc); border-color: var(--sc); box-shadow: 0 0 6px var(--sc); }

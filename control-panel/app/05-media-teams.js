@@ -2557,9 +2557,9 @@ el('btn-quick-save-orange')?.addEventListener('click', () => {
 
 // ── Scorecard (reusable: rendered below Match-Teams on Dashboard + on Teams tab)
 function scorecardHTML(sfx) {
-  // 1 / 3 / 5 / 7 are the quick picks; the number box takes any other length (best of N games)
-  const bo = [1, 3, 5, 7].map((v) => `<label class="bo-opt"><input type="radio" name="bestof-${sfx}" value="${v}">${v}</label>`).join('')
-    + `<input type="number" class="input-text bo-any-num" id="bestof-any-${sfx}" min="1" max="99" step="1" placeholder="Other" title="Any series length: type the number of games" style="width:64px;margin-left:6px;text-align:center;">`;
+  const bo = SERIES_BO_PRESETS.map((v) => `<label class="bo-opt"><input type="radio" name="bestof-${sfx}" value="${v}">${v}</label>`).join('')
+    // Any other length (Bo10, Bo25, First to 9): shows the current value when it isn't a preset.
+    + `<label class="bo-opt bo-opt-custom" title="Any other length: Best of 1-99 or First to 1-50"><input type="radio" name="bestof-${sfx}" value="custom"><span class="bo-custom-val">…</span></label>`;
   return `
   <div class="sc-live-tags" title="What's currently showing on the overlay">
     <span class="sc-live-tag-val" id="sc-live-status-${sfx}">—</span>
@@ -2605,6 +2605,7 @@ function scorecardHTML(sfx) {
     <div class="sc-bottom-row sc-live-ctl" style="display:none;">
       <button class="btn btn-secondary btn-sm js-rl-pause" data-sc="pause" type="button">Pause match</button>
       <button class="btn btn-ghost btn-sm js-rl-clear-board" data-sc="clear-board" type="button">Clear scoreboard</button>
+      <button class="btn btn-primary btn-sm js-pg-hide" data-sc="hide-postgame" type="button" style="display:none;" title="Take the post-game scoreboard off screen now (e.g. to roll the next map's intro video). The next match's board still shows by itself.">Hide post-game</button>
     </div>
     <div class="sc-bottom-row">
       <span class="series-label">Game</span>
@@ -2618,6 +2619,13 @@ function scorecardHTML(sfx) {
   </div>
   <p class="sc-note">Adding a series win auto-advances the current game.</p>`;
 }
+// A post-game scoreboard is on screen: Rocket League's board after a match (the server holds
+// view 'scoreboard' until the next match, a new series or Hide post-game takes it down).
+function postGameUp(s) { return !!(s && s.view === 'scoreboard'); }
+// Hide post-game (scorecard, Run the show, dock, Ctrl+K): one press, no confirm. Its buttons only
+// exist while a board is up, so the mid-game mis-click the Clear scoreboard confirm guards against
+// can't happen; the server's postgame-hide-result is the toast.
+function hidePostGame() { send('hide_postgame', {}); }
 function wireScorecard(containerId, sfx) {
   const c = el(containerId); if (!c) return;
   c.innerHTML = scorecardHTML(sfx);
@@ -2637,6 +2645,7 @@ function wireScorecard(containerId, sfx) {
       appConfirm('Take the post-game scoreboard off the HUD now? The series score and team names are kept.', 'Clear scoreboard')
         .then((ok) => { if (ok) send('clear_scoreboard', {}); });
     }
+    else if (kind === 'hide-postgame') hidePostGame();
     else if (kind === 'label-upcoming') {
       const inp = c.querySelector(`#input-game-label-${sfx}`);
       if (inp) inp.value = 'UPCOMING MATCH';
@@ -2657,8 +2666,14 @@ function wireScorecard(containerId, sfx) {
     }
   });
   c.addEventListener('change', (e) => {
-    if (e.target.name === `bestof-${sfx}` && e.target.checked) send('set_best_of', { value: parseInt(e.target.value, 10) });
-    if (e.target.id === `bestof-any-${sfx}`) { const n = parseInt(e.target.value, 10); if (n >= 1) send('set_best_of', { value: Math.min(99, n) }); }
+    if (e.target.name === `bestof-${sfx}` && e.target.checked && e.target.value !== 'custom') send('set_best_of', { value: parseInt(e.target.value, 10) });
+  });
+  // Custom… asks for the length (click, so it works again while already selected). Cancel puts the
+  // radios back on the live length.
+  c.addEventListener('click', (e) => {
+    const r = e.target.closest(`input[name="bestof-${sfx}"][value="custom"]`); if (!r) return;
+    const cs = (typeof currentState !== 'undefined' && currentState) || {};
+    promptSeriesLength(cs.seriesLabel === 'ft', cs.bestOf || 5).then((n) => { if (!n && currentState) syncSeriesDeskUI(currentState); });
   });
   c.addEventListener('input', (e) => {
     if (e.target.id === `input-game-label-${sfx}`) send('set_game_label', { text: e.target.value });
@@ -2790,9 +2805,10 @@ function syncSeriesDeskUI(data) {
     set(`val-game-number-${sfx}`, data.game?.number ?? 1);
     const lb = el(`series-label-blue-${sfx}`); if (lb) { lb.textContent = (labels.a || 'A').toUpperCase(); lb.style.color = blueColor; }
     const lo = el(`series-label-orange-${sfx}`); if (lo) { lo.textContent = (labels.b || 'B').toUpperCase(); lo.style.color = orangeColor; }
-    document.querySelectorAll(`input[name="bestof-${sfx}"]`).forEach((r) => { if (document.activeElement !== r) r.checked = parseInt(r.value, 10) === bo; });
-    const boAny = el(`bestof-any-${sfx}`);
-    if (boAny && document.activeElement !== boAny) boAny.value = [1, 3, 5, 7].includes(bo) ? '' : String(bo || '');
+    const boCustom = !SERIES_BO_PRESETS.includes(Number(bo));
+    document.querySelectorAll(`input[name="bestof-${sfx}"]`).forEach((r) => { if (document.activeElement !== r) r.checked = r.value === 'custom' ? boCustom : parseInt(r.value, 10) === bo; });
+    const bcv = el(`scorecard-${sfx}`) && el(`scorecard-${sfx}`).querySelector('.bo-custom-val');
+    if (bcv) bcv.textContent = boCustom ? String(bo) : '…';
     const glEl = el(`input-game-label-${sfx}`);
     if (glEl && document.activeElement !== glEl) glEl.value = data.gameLabel || '';
     const rlEl = el(`input-round-label-${sfx}`);

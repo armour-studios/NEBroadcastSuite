@@ -103,6 +103,9 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:transparent;
 
 /* series win dots — inside .mr-team-col, right-aligned for left panel */
 .mr-map-history{display:flex;flex-direction:row;align-items:center;gap:4px;flex-shrink:0}
+/* past 7 wins needed (Bo15+ / First to 8+) the dots shrink so 13 still fit beside the name */
+.mr-map-history.dense{gap:2px}
+.mr-map-history.dense .mr-map-dot{width:8px;height:8px}
 .mr-team-col .mr-map-history{justify-content:flex-end}
 .mr-panel.right .mr-team-col .mr-map-history{justify-content:flex-start}
 
@@ -568,8 +571,9 @@ function mrApplyTeamBans(team, bansByMap, idx, banCount){
 
 function mrBuildHistory(id, wins, target){
   const w=document.getElementById(id); if(!w) return;
-  if (SceneBase.pipsCompact(w, wins, target)) return;
+  if (SceneBase.pipsCompact(w, wins, target, 13)) return;
   w.innerHTML='';
+  w.classList.toggle('dense',target>SceneBase.PIP_MAX);
   for(var i=0; i<target; i++){
     const d=document.createElement('div');
     d.className='mr-map-dot'+(i<wins?' win':'');
@@ -602,7 +606,7 @@ function mrBuildHistoryBar(containerId, hist, tA, tB, fallbackMode, showLabels){
     }
 
     if(m.winner){
-      const winTeam=m.winner==='a'?tA:tB;
+      const winTeam=m.winner==='a'?tA:m.winner==='b'?tB:null;
       if(winTeam&&winTeam.logo){
         const img=document.createElement('img'); img.className='mr-hist-logo';
         img.src=winTeam.logo; img.alt='';
@@ -632,7 +636,7 @@ function mrBuildHistoryBar(containerId, hist, tA, tB, fallbackMode, showLabels){
         card.appendChild(lbl);
       }
     } else {
-      const num=document.createElement('span'); num.className='mr-hist-future-num'; num.textContent=i+1; card.appendChild(num);
+      const num=document.createElement('span'); num.className='mr-hist-future-num'; num.textContent=m.n||(i+1); card.appendChild(num);
     }
     w.appendChild(card);
   });
@@ -842,8 +846,8 @@ function render(state){
   // The maps PLAYED, in order: a guided veto's board also lists the banned maps, which read as
   // played maps in the history (map 2 = a ban). Same rule as mapscreen.html.
   const vetoMaps=(Array.isArray(veto.maps)?veto.maps:[]).filter(function(m){return m&&m.action!=='ban';});
-  const bestOf=state.bestOf||5;
-  const total=Math.ceil(bestOf/2)*2-1;
+  const bestOf=SceneBase.bestOf(state,5);
+  const total=bestOf;
   const gameNum=((state.game&&state.game.number)||1);
   const curIdx=Math.max(0,gameNum-1);
 
@@ -859,12 +863,16 @@ function render(state){
   const mapWinners=Array.isArray(mr.mapWinners)?mr.mapWinners:[];
   const mapModes=Array.isArray(mr.mapModes)?mr.mapModes:[];
   const hist=[];
-  for(var i=0;i<total;i++){
+  // The centre pill fits about 7 map cards: a longer series (Bo10+) shows a 7-map window that
+  // follows the current game.
+  const HIST_MAX=7;
+  const histFrom=total>HIST_MAX?Math.max(0,Math.min(total-HIST_MAX,curIdx-3)):0;
+  for(var i=histFrom;i<Math.min(total,histFrom+HIST_MAX);i++){
     const m=vetoMaps[i]||{};
     const winner=mapWinners[i]||m.winner||null;
-    hist.push({name:m.name||'',mode:mapModes[i]||m.mode||null,winner:winner,by:m.by||null,action:m.action||'',current:!winner&&i===curIdx});
+    hist.push({name:m.name||'',mode:mapModes[i]||m.mode||null,winner:winner,by:m.by||null,action:m.action||'',current:!winner&&i===curIdx,n:i+1});
   }
-  const winsNeeded=Math.ceil(bestOf/2);
+  const winsNeeded=SceneBase.winsNeeded(bestOf);
   mrBuildHistory('mr-history-a',series.blue||0,winsNeeded);
   mrBuildHistory('mr-history-b',series.orange||0,winsNeeded);
   mrBuildHistoryBar('mr-hist-cards',hist,tA,tB,mr.gameMode||'convergence',mr.showMapLabels!==false);

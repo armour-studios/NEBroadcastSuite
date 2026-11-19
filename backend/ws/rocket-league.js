@@ -5,8 +5,8 @@
 // read and written through ctx (_boardShownAt, directorEngine, onRlSpectatorUiHotkeyChange, telemetry).
 let
   autoSwitch, bridgeClients, broadcast, broadcastDirectorUpdate, broadcastFullState,
-  clearPostGameBoard, logAuto, mergeDirectorRuntime, recordDirectorDecision, rlSpectatorUi,
-  sanitizeScorebarDrop, sanitizeWorldsSidebar, saveAppState, scoreboardRoster, sendRlCommand, state,
+  clearPostGameBoard, hidePostGame, logAuto, mergeDirectorRuntime, recordDirectorDecision, rlSpectatorUi,
+  sanitizeScorebarDrop, sanitizeWorldsSidebar, saveAppState, scoreboardRoster, sendRlCommand, sendWs, state,
   triggerClipCapture, triggerRlHideNativeUi;
 let ctx;
 const rlStatsApiSetup = require('../rl-statsapi-setup');
@@ -143,6 +143,12 @@ const handlers = {
   // Manual "clear the post-game board now" (it otherwise holds until the next kickoff).
   clear_scoreboard(msg, ws) {
     clearPostGameBoard();
+  },
+
+  // Manual "Hide post-game" (button / dock / Ctrl+K / Stream Deck): this match's board only, the
+  // automatic show/hide stays on. A no-op when no board is up. The reply is the panel's toast.
+  hide_postgame(msg, ws) {
+    sendWs(ws, { type: 'postgame-hide-result', data: hidePostGame() });
   },
 
   set_rl_easter_eggs(msg, ws) {
@@ -333,8 +339,8 @@ module.exports = function createRocketLeagueHandlers(c) {
   ctx = c;
   ({
     autoSwitch, bridgeClients, broadcast, broadcastDirectorUpdate, broadcastFullState,
-    clearPostGameBoard, logAuto, mergeDirectorRuntime, recordDirectorDecision, rlSpectatorUi,
-    sanitizeScorebarDrop, sanitizeWorldsSidebar, saveAppState, scoreboardRoster, sendRlCommand, state,
+    clearPostGameBoard, hidePostGame, logAuto, mergeDirectorRuntime, recordDirectorDecision, rlSpectatorUi,
+    sanitizeScorebarDrop, sanitizeWorldsSidebar, saveAppState, scoreboardRoster, sendRlCommand, sendWs, state,
     triggerClipCapture, triggerRlHideNativeUi
   } = c);
   // Read-only look at the ini once at startup, so the status can say Not set up before a match.

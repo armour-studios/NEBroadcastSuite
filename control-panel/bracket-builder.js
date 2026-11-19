@@ -1,7 +1,7 @@
 /* ─── bracket-builder.js — Manual bracket builder domain (bb*: phases, pools, ────
    rounds, round-robin/swiss tables + standings, bracket.html payloads, autosave
    + hydrate). Extracted verbatim from app.js (2026-07). Loads after app.js;
-   inbound calls (bbGenerate/bbSendPhases/bbHydrate/_bbHydrated) are all runtime,
+   inbound calls (bbGenerate/bbSendPhases/bbHydrate/bbReset/_bbHydrated) are all runtime,
    several already typeof-guarded at the call sites. */
 
 // ── Bracket builder (manual; feeds bracket.html) ──────────────────────────
@@ -730,6 +730,16 @@ el('bb-clear')?.addEventListener('click', async () => {
   // Clearing a phase edits it; it no longer takes the bracket off air and cuts OBS to the game scene
   bbRender(); bbSendPhases();
 });
+
+// The bracket was cleared (Graphics ▸ Bracket ▸ Clear bracket): drop every phase the builder holds
+// and any pending autosave, so nothing can push the cleared bracket back. Called from applyBracketState.
+function bbReset() {
+  clearTimeout(_bbSaveTimer); _bbSaveTimer = null;
+  bbPhases = []; bbActiveId = null; _bbPhaseSeq = 0;
+  bbModel.winners = []; bbModel.losers = []; bbModel.finals = []; bbModel.rounds = []; bbModel.roster = []; bbModel.pools = [];
+  bbActivePoolId = '';
+  bbRender();   // phase tabs, pools, roster and the empty board
+}
 
 // One overlay phase → a builder phase (editable fields).
 function bbPhaseFromOverlay(op) {

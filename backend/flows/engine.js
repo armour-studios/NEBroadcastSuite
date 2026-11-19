@@ -506,7 +506,7 @@ function _evalCondition(cond) {
         : inWindow.every(s => s.db <= threshold);
     }
     case 'if_match_point': {
-      const half = Math.ceil((state.bestOf || 5) / 2);
+      const half = Math.floor((state.bestOf || 5) / 2) + 1;   // wins needed (Bo10 -> 6)
       const b = state.series?.blue || 0, o = state.series?.orange || 0;
       const blueMP   = b === half - 1;
       const orangeMP = o === half - 1;
@@ -784,18 +784,22 @@ async function _executeFlowAction(action, ctx) {
     case 'overlay_winner': {
       // Resolve the winning side. An explicit side param wins; otherwise ('auto' or unset) use the
       // trigger's winner — series_ended passes { winner } and only fires once the SERIES is clinched
-      // (ceil(bestOf/2) game wins; Bo1 = the single game) — falling back to whoever leads the series.
+      // (floor(bestOf/2)+1 game wins; Bo1 = the single game) — falling back to whoever leads the series.
       // This is what makes a "series_ended → show winner" flow display the real champion, not a preset.
+      // An even Best of that finished level (5-5 in a Bo10) passes { winner: null, draw: true }, and a
+      // level series in 'auto' is a draw too: the graphic reads DRAW (side 'draw'), never a team.
+      const level = state.series.blue === state.series.orange;
       const side = (p.side && p.side !== 'auto') ? p.side
                  : (ctx && (ctx.winner === 'blue' || ctx.winner === 'orange')) ? ctx.winner
+                 : (ctx && ctx.draw) || (level && (state.series.blue || 0) > 0) ? 'draw'
                  : (state.series.blue > state.series.orange ? 'blue'
                     : state.series.orange > state.series.blue ? 'orange' : 'blue');
       const team = (state.teams && state.teams[side]) || {};
       state.winner = {
         ...state.winner, visible: true, side,
-        name:  p.name || team.name || state.winner.name || '',
-        logo:  p.name ? state.winner.logo : (team.logo || state.winner.logo || null),
-        color: team.color || state.winner.color || '',
+        name:  side === 'draw' ? '' : (p.name || team.name || state.winner.name || ''),
+        logo:  side === 'draw' ? null : (p.name ? state.winner.logo : (team.logo || state.winner.logo || null)),
+        color: side === 'draw' ? '' : (team.color || state.winner.color || ''),
       };
       delete state.winner.frozen;   // a fresh result, not the one frozen at the last series change
       setExclusiveGfxVisible('winner', true);

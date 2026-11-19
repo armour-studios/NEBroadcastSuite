@@ -144,6 +144,13 @@ async function flowPart() {
   check('Flow winner uses the trigger\'s winner and goes on air', st.winner.side === 'orange' && calls.includes('layer winner true'), [st.winner, calls]);
   await eng._executeFlowAction({ type: 'overlay_winner_hide', params: {} }, trigger);
   check('Flow winner hide takes the layer off', calls.includes('layer winner false'), calls);
+  // A Bo10 finished 5-5: series_ended passes { winner: null, draw: true } and the graphic reads DRAW.
+  Object.assign(st, { bestOf: 10, series: { blue: 5, orange: 5 } });
+  await eng._executeFlowAction({ type: 'overlay_winner', params: {} }, { winner: null, draw: true });
+  check('Flow winner on a drawn Bo10 shows a draw, not a team', st.winner.side === 'draw' && st.winner.name === '', st.winner);
+  await eng._executeFlowAction({ type: 'overlay_winner', params: { side: 'auto' } }, {});
+  check('Flow winner on auto with a level series is a draw too', st.winner.side === 'draw', st.winner);
+  Object.assign(st, { bestOf: 5, series: { blue: 2, orange: 1 } });
   await eng._executeFlowAction({ type: 'match_reset_series', params: {} }, trigger);
   check('Flow reset series runs the full series close-out', calls.includes('finalize'), calls);
 }

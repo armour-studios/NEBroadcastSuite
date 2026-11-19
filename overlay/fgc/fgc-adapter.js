@@ -145,8 +145,9 @@
     var m = /^bo(\d+)$/i.exec(fmt);
     if (m && ft) return 'FT' + Math.ceil(Number(m[1]) / 2);
     if (fmt) return fmt;                         // producer-set label wins ("FT2", "BO7", …)
-    var bo = Number(state.bestOf);
-    return bo > 0 ? (ft ? 'FT' + Math.ceil(bo / 2) : 'BO' + bo) : '';
+    var bo = Math.min(99, Math.trunc(Number(state.bestOf)) || 0);
+    if (bo > 1 && state.seriesLabel === 'ft') return 'FT' + (Math.floor(bo / 2) + 1);   // First to N wins
+    return bo > 0 ? ('BO' + bo) : '';
   }
 
   function mapState(state) {

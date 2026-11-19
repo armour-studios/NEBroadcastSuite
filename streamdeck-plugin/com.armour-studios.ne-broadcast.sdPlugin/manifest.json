@@ -440,6 +440,21 @@
           "Image": "imgs/actions/ad-break/key"
         }
       ]
+    },
+    {
+      "Name": "Hide Post-game",
+      "UUID": "com.armour-studios.ne-broadcast.hide-postgame",
+      "Icon": "imgs/actions/hide-postgame/icon",
+      "Tooltip": "Take the post-game scoreboard off screen now (e.g. to roll the next map's intro video). Lights up while a post-game board is showing; the next match's board still shows by itself.",
+      "UserTitleEnabled": false,
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/hide-postgame/key"
+        }
+      ]
     }
   ]
 }

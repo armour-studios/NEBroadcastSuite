@@ -28,6 +28,15 @@
   const HTTP_BASE = /^https?:$/.test(location.protocol) ? location.origin : 'http://127.0.0.1:3000';
   const FALLBACK_ACCENT = '#055fdb';
   const FALLBACK_ACCENT2 = '#e97139';
+  // Every Overwatch portrait in assets/overwatch/heroes (test/ow-heroes.test.js keeps the two equal).
+  const OW_HERO_IDS = ['ana', 'anran', 'ashe', 'baptiste', 'bastion', 'brigitte', 'cassidy', 'dmon', 'doctrine',
+    'domina', 'doomfist', 'dva', 'echo', 'emre', 'freja', 'genji', 'hanzo', 'hazard', 'illari', 'jetpack-cat',
+    'junker-queen', 'junkrat', 'juno', 'kiriko', 'lifeweaver', 'lucio', 'mauga', 'mei', 'mercy', 'mizuki', 'moira',
+    'orisa', 'pharah', 'ramattra', 'reaper', 'reinhardt', 'roadhog', 'shion', 'sierra', 'sigma', 'sojourn',
+    'soldier-76', 'sombra', 'symmetra', 'torbjorn', 'tracer', 'vendetta', 'venture', 'widowmaker', 'winston',
+    'wrecking-ball', 'wuyang', 'zarya', 'zenyatta'];
+  const OW_HERO_BY_KEY = {};
+  OW_HERO_IDS.forEach((id) => { OW_HERO_BY_KEY[id.replace(/-/g, '')] = id; });
 
   function qp(name) {
     return new URLSearchParams(global.location.search).get(name);
@@ -377,16 +386,43 @@
         const cur = Math.max(1, n ? Math.min(n, played + 1) : played + 1);
         return short ? 'R' + cur + (n ? '/' + n : '') : 'Race ' + cur + (n ? ' of ' + n : '');
       }
-      const bo = Math.max(1, Number(data && data.bestOf) || 1);
+      const bo = SceneBase.bestOf(data, 1);
       const ft = !!data && data.seriesLabel === 'ft' && bo > 1;
-      const n = ft ? Math.ceil(bo / 2) : bo;
+      const n = ft ? SceneBase.winsNeeded(bo) : bo;
       return short ? (ft ? 'FT' : 'BO') + n : (ft ? 'First to ' : 'Best of ') + n;
     },
-    /** Series pips for any length. Up to 7 wins needed the overlay draws its own dots; a longer
-        series (first to 10, first to 25) would run off the graphic, so the pip row shows the
-        count instead ("4/10"). Call at the top of a pip renderer: if it returns true, stop. */
-    pipsCompact(container, won, needed) {
-      if (!container || !(needed > 7)) return false;
+    /** The series length, a whole number 1-99 (Best of 10 is real; First to N is Bo 2N-1). */
+    bestOf(data, fallback) {
+      const n = Math.trunc(Number(data && typeof data === 'object' ? data.bestOf : data));
+      return n >= 1 ? Math.min(99, n) : (fallback || 5);
+    },
+    /** Wins that take the series: floor(bo / 2) + 1, so Bo10 needs 6 (Math.ceil(bo / 2) said 5). */
+    winsNeeded(bo) {
+      return Math.floor(SceneBase.bestOf(bo, 5) / 2) + 1;
+    },
+    /** Where the series stands: { done, winner: 'blue' | 'orange' | null, draw } — an even Best of
+        that finishes level (5-5 in a Bo10) is a draw. */
+    seriesResult(a, b, bo, draws) {
+      bo = SceneBase.bestOf(bo, 5);
+      const need = SceneBase.winsNeeded(bo), wa = Math.max(0, Number(a) || 0), wb = Math.max(0, Number(b) || 0);
+      if (wa >= need && wa > wb) return { done: true, winner: 'blue', draw: false };
+      if (wb >= need && wb > wa) return { done: true, winner: 'orange', draw: false };
+      if (wa + wb + Math.max(0, Number(draws) || 0) >= bo) {
+        return wa === wb ? { done: true, winner: null, draw: true } : { done: true, winner: wa > wb ? 'blue' : 'orange', draw: false };
+      }
+      return { done: false, winner: null, draw: false };
+    },
+    /** Past this many pips a per-game / per-win pip row reads as a compact '3 – 2 (BO10)' instead. */
+    PIP_MAX: 7,
+    /** Compact series text for long series: '3 – 2 (BO10)'. */
+    seriesCompact(a, b, data) {
+      return (Number(a) || 0) + ' – ' + (Number(b) || 0) + ' (' + SceneBase.seriesText(data, true) + ')';
+    },
+    /** Series pips for any length. Up to `max` wins needed (7, or 13 where the overlay has slim
+        pips) the overlay draws its own dots; a longer series (a crew battle, first to 25) would run
+        off the graphic, so the pip row shows the count instead ("4/10"). Call at the top of a pip renderer: if it returns true, stop. */
+    pipsCompact(container, won, needed, max) {
+      if (!container || !(needed > (max || 7))) return false;
       container.innerHTML = '<span class="sb-pip-count" style="font:inherit;font-weight:800;font-size:14px;line-height:1;letter-spacing:.06em;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--pip-count-color,rgba(255,255,255,.9));text-shadow:0 1px 2px rgba(0,0,0,.5);">'
         + Math.max(0, Number(won) || 0) + '/' + needed + '</span>';
       return true;
@@ -564,6 +600,17 @@
       const key = String(name || '').trim().toLowerCase();
       if (!key || !cfg || !Array.isArray(cfg.characters)) return null;
       return cfg.characters.find((c) => c && String(c.name || '').toLowerCase() === key) || null;
+    },
+    /* Overwatch hero name → portrait id (assets/overwatch/heroes/<id>.png), '' for no name. Names
+       arrive as the display name ("D.Va", "Lúcio", "Soldier: 76") or as Overwolf's run-together
+       caps ("SOLDIER76", "JUNKERQUEEN"), so both are matched on letters and digits alone. A name
+       not in OW_HERO_IDS still gets the display-name slug, so a new hero only needs its portrait. */
+    owHeroSlug(name) {
+      const s = String(name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+      if (!s) return '';
+      const known = OW_HERO_BY_KEY[s.replace(/[^a-z0-9]/g, '')];
+      if (known) return known;
+      return s.replace(/[.']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     },
 
     soloIdentity(data, side, team) {

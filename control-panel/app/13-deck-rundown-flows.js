@@ -2654,6 +2654,24 @@ function renderCreditsCountryStat() {
   if (unmapped.size) console.log('[Credits] start.gg country names with no flag code (send these to me):', [...unmapped].sort().join(' | '));
 }
 
+// Graphics ▸ Credits: which teams the roll will show and where they come from, from the same rule the
+// scene runs (PreflightCore.creditsTeams). Old teams kept rolling with nothing in the panel saying the
+// list came from a bracket left over from another event (#6), so the bracket case offers its reset here.
+function renderCreditsTeamsSource() {
+  const box = el('credits-teams-source'); if (!box || !window.PreflightCore) return;
+  const { source, teams } = window.PreflightCore.creditsTeams(currentState || {});
+  const n = teams.length, nTeams = `${n} team${n === 1 ? '' : 's'}`;
+  const plat = { startgg: 'start.gg', challonge: 'Challonge', nxgen: 'NXGEN', faceit: 'FACEIT', challengermode: 'Challengermode' }[(currentState.activeEvent || {}).platform] || '';
+  box.textContent = source === 'event' ? `${nTeams} from the loaded event${plat ? ' (' + plat + ')' : ''}. Clear the event to drop them.`
+    : source === 'bracket' ? `${nTeams} from the bracket graphic. Clear the bracket to roll your team listing instead.`
+    : source === 'library' ? `${nTeams} from your team listing. Removing a team there takes it off the roll.`
+    : source === 'match' ? 'The two teams on the scorebar (your team listing is empty).'
+    : 'No teams. Load an event or add teams to your listing.';
+  const btn = el('credits-teams-clear-bracket'); if (btn) btn.style.display = source === 'bracket' ? '' : 'none';
+}
+// Same confirm and message as Graphics ▸ Bracket ▸ Clear bracket
+el('credits-teams-clear-bracket')?.addEventListener('click', () => el('gfx-bkt-clear')?.click());
+
 // ── Credit Sponsors (dedicated big call-outs in the stream-credits roll) ─────
 let _csPendingLogo = '';
 function csSponsors() { return (currentState && currentState.credits && Array.isArray(currentState.credits.sponsors)) ? currentState.credits.sponsors : []; }

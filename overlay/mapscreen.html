@@ -136,6 +136,9 @@
     .vh-brand { height: 30px; max-width: 90px; object-fit: contain; filter: drop-shadow(0 2px 8px rgba(0,0,0,.6)); }
 
     .veto-row { display: flex; gap: 26px; justify-content: center; align-items: stretch; padding: 0 60px; max-width: 1920px; }
+    /* A long series (more than 9 cards: Bo10+ or a big pool) wraps into two half-height rows. */
+    .veto-row.two-rows { flex-wrap: wrap; gap: 14px; align-content: center; }
+    .veto-row.two-rows .map-card { height: 290px; }
 
     .map-card {
       position: relative; width: 300px; height: 600px; flex: 0 0 auto; border-radius: 6px; overflow: hidden;
@@ -374,10 +377,7 @@
     }
 
     // Overwatch hero art — same slug/URL rule overlay/overwatch.html uses for the in-game HUD.
-    function heroSlug(n) {
-      return (n || '').toLowerCase().replace(/ö/g, 'o').replace(/ú/g, 'u').replace(/[.']/g, '')
-        .replace(/:\s*/g, '-').replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
-    }
+    function heroSlug(n) { return SceneBase.owHeroSlug(n); }
     function heroImgUrl(n) { const s = heroSlug(n); return s ? `/assets/overwatch/heroes/${s}.png` : ''; }
     function banNamesFrom(entrySide) {
       if (Array.isArray(entrySide)) return entrySide.map((x) => x && x.hero).filter(Boolean);
@@ -501,9 +501,13 @@
         spEl.classList.toggle('is-empty', !sponsors.length);
       }
 
-      // Scale card width to fit the row.
+      // Scale card width to fit the row. Past 9 cards they wrap into two half-height rows, and the
+      // card's text scales with its width, so a Bo10 / Bo25 board stays inside 1920x1080.
       const n = Math.max(1, maps.length);
-      const w = Math.min(300, Math.floor((1920 - 120 - (n - 1) * 26) / n));
+      const twoRows = n > 9, perRow = twoRows ? Math.ceil(n / 2) : n, gapX = twoRows ? 14 : 26;
+      const w = Math.min(300, Math.floor((1920 - 120 - (perRow - 1) * gapX) / perRow));
+      const textScale = Math.max(0.45, Math.min(1, w / 230));
+      rowEl.classList.toggle('two-rows', twoRows);
 
       // Played-map index per veto-row entry — only 'pick'/'decider' entries were actually played,
       // and only those line up with owMatch.bansByMap's play-order indexing (see file header).
@@ -539,6 +543,7 @@
         const card = document.createElement('div');
         card.className = 'map-card' + (m.action ? ' ' + m.action : '') + (completed ? ' completed' : '');
         card.style.width = w + 'px';
+        if (textScale < 1) card.style.fontSize = textScale + 'em';
         card.style.animationDelay = (0.4 + i * 0.12) + 's';
 
         const img = document.createElement('div'); img.className = 'img';

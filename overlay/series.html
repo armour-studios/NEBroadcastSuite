@@ -42,6 +42,10 @@
   .pip .ms{font-weight:700;color:#d8d2e8;}
   .pip.played{background:rgba(255,255,255,.04);}
   .pip.played .ms{color:#fff;}
+  /* a long series (more than nine maps): rows of nine, so a Bo10-Bo25 wraps inside the card */
+  .strip.many{flex-wrap:wrap;}
+  .strip.many .pip{flex:0 0 11.111%;box-sizing:border-box;padding:6px 4px;border-top:1px solid rgba(255,255,255,.06);}
+  .strip.many .pip:nth-child(9n+1){border-left:none;}
   .accent{height:4px;display:flex;}
   .accent span{flex:1;}
 </style>
@@ -73,7 +77,8 @@ function _esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){retur
     const WS = 'ws://' + (location.hostname || 'localhost') + ':3001';
     const HTTP_BASE = 'http://' + (location.hostname || 'localhost') + ':3000';
     const $ = (id) => document.getElementById(id);
-    const FORMAT_MAPS = { bo1: 1, bo3: 3, bo5: 5, bo7: 7 };
+    // 'bo10' -> 10 (any length up to 99), 'ft4' -> 7
+    const formatMaps = (f) => { const x = /^(bo|ft)(\d+)$/i.exec(String(f || '')); if (!x) return 0; const n = Number(x[2]); return x[1].toLowerCase() === 'ft' ? Math.min(13, n) * 2 - 1 : Math.min(99, n); };
 
     function setLogo(img, url) {
       if (url) { img.src = url; img.classList.remove('ph'); }
@@ -107,7 +112,7 @@ function _esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){retur
       // the app's global state.bestOf (same field the Series panel/scoreboard use), so once
       // linked that's the authoritative series length, not just however many slots are filled
       // in so far (a Bo5 that's 3-0 should still read "of 5", not "of 3").
-      const total = linkedToVeto ? (data.bestOf || maps.length || 0) : (maps.length || FORMAT_MAPS[m.format] || 0);
+      const total = linkedToVeto ? (data.bestOf || maps.length || 0) : (maps.length || formatMaps(m.format) || 0);
 
       if (data.brand && data.brand.color) document.documentElement.style.setProperty('--accent', data.brand.color);
       $('division').textContent = m.division || '';
@@ -128,6 +133,7 @@ function _esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){retur
       strip.innerHTML = maps.map((mp, i) => `<div class="pip${mp.played ? ' played' : ''}">
         <span class="mn" title="${mp.name ? _esc(String(mp.name)) : ''}">${mp.name ? _esc(String(mp.name)) : 'M' + (i + 1)}</span>
         <span class="ms">${mp.played ? (mp.scoreA + ' - ' + mp.scoreB) : '—'}</span></div>`).join('');
+      strip.classList.toggle('many', maps.length > 9);
       strip.style.display = maps.length ? 'flex' : 'none';
 
       $('wrap').classList.toggle('show', (m.seriesVisible !== false) && (total > 0 || data.gfxActive === 'series'));

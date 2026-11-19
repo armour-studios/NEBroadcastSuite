@@ -209,7 +209,7 @@ app.whenReady().then(async () => {
   await until(() => state.activeGame === gameBeforeA);
 
   console.log('\nclearing the bracket');
-  send('set_manual_bracket', { title: 'E2E Hand Built', type: 'SINGLE_ELIMINATION', winners: [{ name: 'R1', round: 1, sets: [{ a: { name: 'A', score: 1 }, b: { name: 'B', score: 0 } }] }] });
+  send('set_manual_bracket', { title: 'E2E Hand Built', type: 'SINGLE_ELIMINATION', teams: [{ name: 'A', logo: 'a.png' }, { name: 'Old Library Team', logo: 'old.png' }], winners: [{ name: 'R1', round: 1, sets: [{ a: { name: 'A', score: 1 }, b: { name: 'B', score: 0 } }] }] });
   await until(() => state.bracket && state.bracket.title === 'E2E Hand Built');
   send('clear_active_event', {});
   await wait(600);
@@ -227,6 +227,7 @@ app.whenReady().then(async () => {
   send('set_bracket_settings', { watermarkOpacity: 13 });
   send('clear_bracket', {});
   check('Clear bracket empties it', await until(() => state.bracket.title === '' && !(state.bracket.winners || []).length && !(state.bracket.phases || []).length && state.bracket.mode === ''), JSON.stringify(state.bracket.title));
+  check('and its team logo list (the old teams the credits kept rolling)', !(state.bracket.teams || []).length, JSON.stringify(state.bracket.teams));
   check('and keeps how it is displayed', state.bracket.watermarkOpacity === 13, String(state.bracket.watermarkOpacity));
   check('and does not follow the loaded event back in', state.bracket.followActive === false);
 

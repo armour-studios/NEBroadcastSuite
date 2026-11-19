@@ -715,21 +715,10 @@ function buildFaceitBracketData(matches, teams, results) {
 
 // One fetch of everything a competition needs, for both kinds. Championships carry a subscription
 // list (the entrants); hubs don't, so their team list is derived from the matches themselves.
+// The client reads the competition first (a 404 there is the only "wrong id"), tries the other kind
+// when the type was a guess, and treats a missing match list as "no matches yet".
 async function fetchFaceitCompetition(id, type) {
-  if (type === 'hub') {
-    const [comp, matches] = await Promise.all([
-      faceit.getFaceitHub(ctx.faceitApiKey, id),
-      faceit.getFaceitHubMatches(ctx.faceitApiKey, id, 'all')
-    ]);
-    return { comp, matches, subs: [], results: [] };
-  }
-  const [comp, matches, subs, results] = await Promise.all([
-    faceit.getFaceitChampionship(ctx.faceitApiKey, id),
-    faceit.getFaceitChampionshipMatches(ctx.faceitApiKey, id, 'all'),
-    faceit.getFaceitChampionshipSubscriptions(ctx.faceitApiKey, id),
-    faceit.getFaceitChampionshipResults(ctx.faceitApiKey, id)
-  ]);
-  return { comp, matches, subs, results };
+  return faceit.fetchFaceitCompetition(ctx.faceitApiKey, id, type);
 }
 
 // Entrants. Championship subscriptions are the authoritative list (they include teams that
@@ -815,8 +804,8 @@ async function enrichFaceitTeams(teams) {
 }
 
 async function loadFaceitCompetition(id, type) {
-  const kind = type === 'hub' ? 'hub' : 'championship';
-  const { comp, matches, subs, results } = await fetchFaceitCompetition(id, kind);
+  // `kind` is what FACEIT answered as, which beats the guess when the guess was wrong.
+  const { comp, matches, subs, results, type: kind } = await fetchFaceitCompetition(id, type === 'hub' ? 'hub' : 'championship');
 
   const name = comp.name || comp.championship_id || comp.hub_id || 'FACEIT competition';
   const game = comp.game_id || comp.game || '';
@@ -896,7 +885,7 @@ async function loadFaceitCompetition(id, type) {
   state.bracket.lastFetchAt = Date.now();
   syncActiveBracketPhase();   // mirror the phase into state.bracket.* — the overlay reads the mirror
 
-  return { name, teamsCount: eventTeams.length, matchesCount: (matches || []).length };
+  return { name, type: kind, teamsCount: eventTeams.length, matchesCount: (matches || []).length };
 }
 
 async function refreshFaceitLive() {
@@ -904,9 +893,11 @@ async function refreshFaceitLive() {
   if (!id || !ctx.faceitApiKey) return;
   try {
     const kind = state.faceit.competitionType === 'hub' ? 'hub' : 'championship';
-    const { matches, subs, results } = await fetchFaceitCompetition(id, kind);
+    const { matches, subs, results, type: found } = await fetchFaceitCompetition(id, kind);
     // Switched competitions while this was out: drop the old one's reply.
     if ((state.faceit.competitionId || '').trim() !== id) return;
+    // A saved id with the wrong kind (the dropdown said Championship for a hub) is corrected once.
+    if (found && found !== kind) state.faceit.competitionType = found;
     // The live poll deliberately does NOT re-run enrichFaceitTeams (that is a per-team lookup and
     // this fires every 30s). So carry the already-enriched crest/roster forward: a plain rebuild
     // would silently strip the logos and rosters that the initial load backfilled, and a team

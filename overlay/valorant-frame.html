@@ -86,6 +86,8 @@
     .plate.a .pip.on { background: var(--ta); box-shadow: 0 0 8px var(--ta); }
     .plate.b .pip.on { background: var(--tb); box-shadow: 0 0 8px var(--tb); }
     .plate.b .pips { flex-direction: row-reverse; }
+    /* First to 8+: smaller diamonds, so thirteen still sit beside the name */
+    .pips.many { gap: 4px; } .pips.many .pip { width: 5px; height: 5px; }
     /* A map just won: its pip pops. */
     .pip.pop { animation: pipPop .9s cubic-bezier(.2,.9,.3,1.4); }
     @keyframes pipPop { 0% { transform: rotate(45deg) scale(.4); } 40% { transform: rotate(45deg) scale(2.1); } 100% { transform: rotate(45deg) scale(1); } }
@@ -168,9 +170,9 @@
     function pipsFor(box, won, need) {
       let p = box.querySelector('.pips');
       if (need < 2) { if (p) p.remove(); return; }
-      if (need > 7) { if (!p) { p = mk('div', 'pips'); box.appendChild(p); } p._compact = true; SceneBase.pipsCompact(p, won, need); return; }   // first to 8+ reads as a count
+      if (need > 13) { if (!p) { p = mk('div', 'pips'); box.appendChild(p); } p._compact = true; SceneBase.pipsCompact(p, won, need, 13); return; }   // past 13 wins needed reads as a count
       if (p && p._compact) { p.remove(); p = null; }
-      if (!p || p.children.length !== need) { if (p) p.remove(); p = mk('div', 'pips'); box.appendChild(p); for (let i = 0; i < need; i++) p.appendChild(mk('span', 'pip')); }
+      if (!p || p.children.length !== need) { if (p) p.remove(); p = mk('div', 'pips'); box.appendChild(p); for (let i = 0; i < need; i++) p.appendChild(mk('span', 'pip')); p.classList.toggle('many', need > 7); }
       [].forEach.call(p.children, (pip, i) => {
         const on = i < won;
         if (on && !pip.classList.contains('on') && box._ready) { pip.classList.remove('pop'); void pip.offsetWidth; pip.classList.add('pop'); }
@@ -209,7 +211,7 @@
       const all = Array.isArray(v.maps) ? v.maps.filter((m) => m && m.name) : [];
       // Played maps are the picks and the decider (bans never get played).
       const played = all.filter((m) => m.action === 'pick' || m.action === 'decider');
-      const ser = data.series || {}, bo = Math.max(1, Number(data.bestOf) || 1);
+      const ser = data.series || {}, bo = SceneBase.bestOf(data, 1);
       const T = data.teams || {};
       const tag = (side) => { const t = T[side === 'a' ? 'blue' : 'orange'] || {}; const n = String(t.name || ''); return String(t.abbr || (n.split(/\s+/).length > 1 ? n.split(/\s+/).map((w) => w[0]).join('') : n)).toUpperCase().slice(0, 6); };
       const sig = JSON.stringify([played.map((m) => [m.name, m.image, m.winner, m.score, m.action, m.by, m.atk]), ser.blue, ser.orange, bo, data.seriesLabel, tag('a'), tag('b')]);
@@ -224,10 +226,14 @@
       sc.append(mk('span', 'a', String(Number(ser.blue) || 0)), mk('i', '', '-'), mk('span', 'b', String(Number(ser.orange) || 0)));
       hd.appendChild(sc);
       box.appendChild(hd);
+      // Under the minimap there is room for ten rows: a longer series shows ten, from the map before
+      // the one in play onward (a pool repeated for a Bo10+ is fine: rows are by index, not name).
+      const MAXR = 10, from = played.length <= MAXR ? 0 : Math.max(0, Math.min((nowIdx < 0 ? played.length : nowIdx) - 1, played.length - MAXR));
       played.forEach((m, i) => {
+        if (i < from || i >= from + MAXR) return;
         const done = m.winner === 'a' || m.winner === 'b' || m.winner === 'draw';
         const row = mk('div', 'ser-row' + (done ? ' done' : i === nowIdx ? ' now' : ' next'));
-        row.style.animationDelay = (0.35 + i * 0.08) + 's';
+        row.style.animationDelay = (0.35 + (i - from) * 0.08) + 's';
         if (m.winner === 'a') row.style.setProperty('--wc', 'var(--ta)');
         if (m.winner === 'b') row.style.setProperty('--wc', 'var(--tb)');
         const art = mk('div', 'ser-art');
@@ -294,7 +300,7 @@
     function render(data) {
       const A = SceneBase.teamSide(data, 'blue'), B = SceneBase.teamSide(data, 'orange');
       const ser = data.series || {};
-      const bo = Math.max(1, Number(data.bestOf) || 1);
+      const bo = SceneBase.bestOf(data, 1);
       const gameNo = Math.max(1, (data.game && data.game.number) || ((Number(ser.blue) || 0) + (Number(ser.orange) || 0) + 1));
       root.style.setProperty('--ta', A.color || '#23c08a');
       root.style.setProperty('--tb', B.color || '#ff4655');
@@ -313,7 +319,7 @@
       const recA = tr.lineOn ? (tr.blueLine || '') : (tr.enabled ? (tr.blue || '') : '');
       const recB = tr.lineOn ? (tr.orangeLine || '') : (tr.enabled ? (tr.orange || '') : '');
       [[plates.a, recA], [plates.b, recB]].forEach(([p, r]) => { const n = p && p.querySelector('.rec'); if (n && n.textContent !== r) { n.textContent = r; n.parentNode.classList.toggle('has-rec', !!r); } });
-      const need = bo > 1 ? Math.ceil(bo / 2) : 0;
+      const need = bo > 1 ? SceneBase.winsNeeded(bo) : 0;
       pipsFor(plates.a, Number(ser.blue) || 0, need);
       pipsFor(plates.b, Number(ser.orange) || 0, need);
 

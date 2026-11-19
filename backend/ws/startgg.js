@@ -14,6 +14,20 @@ let
   syncBracketToActiveEvent, syncStartGgSet, testStartGgConnection, touchAutoFollowHold;
 let ctx;
 
+// start.gg events being loaded right now, by slug. The Event page pastes a link and loads it at once,
+// and a producer who then presses Enter or Load sent the same link again within a second or two
+// (GitHub #1's log: the same URL loaded twice in 2 seconds). Both ran the whole import side by side:
+// twice the entrant and bracket requests on start.gg's rate budget, and the second finished first
+// with a half-built bracket because the first sweep held the bracket lock. A repeat of a load that is
+// still running now gets the same "loading" answer and waits for the first one's result.
+const _sggLoading = new Set();
+function sggLoadKey(input) {
+  const p = parseStartggInput(input || '');
+  if (p.eventSlug) return p.eventSlug.toLowerCase();
+  return p.tournamentSlug ? ('tournament/' + p.tournamentSlug).toLowerCase() : '';
+}
+const SGG_LOADING_MSG = 'Loading from start.gg — teams first, then the bracket stage by stage…';
+
 const handlers = {
   use_startgg_round(msg, ws) {
     const { platform, sets } = activePlatformSets();
@@ -366,13 +380,18 @@ const handlers = {
     (async () => {
       const d = msg.data || {};
       const input = (d.url || d.eventSlug || d.tournamentSlug || '').trim();
+      const key = sggLoadKey(input);
+      if (key && _sggLoading.has(key)) {
+        sendWs(ws, { type: 'event-result', data: { ok: true, pending: true, message: 'Already loading this event from start.gg…' } });
+        return;
+      }
+      if (key) _sggLoading.add(key);
       try {
         // Immediate ack (same reason as fetch_bracket below): an RLCS/EU-scale event loads
         // entrants + every bracket phase before this resolves, which is minutes, not seconds.
         // Without the ack the panel's watchdog fired at 9s and told the producer to quit and
         // relaunch the app — mid-import, while it was actually working.
-        sendWs(ws, { type: 'event-result', data: { ok: true, pending: true,
-          message: 'Loading from start.gg — teams first, then the bracket stage by stage…' } });
+        sendWs(ws, { type: 'event-result', data: { ok: true, pending: true, message: SGG_LOADING_MSG } });
         const r = await resolveStartggUrl(input);
         if (r.needsEventPick) {
           sendWs(ws, {
@@ -394,6 +413,8 @@ const handlers = {
         state.startgg.lastError = e.message;
         broadcastFullState();
         sendWs(ws, { type: 'event-result', data: { ok: false, message: e.message } });
+      } finally {
+        if (key) _sggLoading.delete(key);
       }
     })();
   },
@@ -403,11 +424,16 @@ const handlers = {
       const d = msg.data || {};
       const eventSlug = (d.eventSlug || '').trim();
       const tournamentSlug = (d.tournamentSlug || '').trim() || eventSlug.replace(/\/event\/.*$/, '');
+      const key = sggLoadKey(eventSlug || tournamentSlug);
+      if (key && _sggLoading.has(key)) {
+        sendWs(ws, { type: 'event-result', data: { ok: true, pending: true, message: 'Already loading this event from start.gg…' } });
+        return;
+      }
+      if (key) _sggLoading.add(key);
       try {
         // Same immediate ack as load_startgg_url — picking an event off the picker runs the
         // identical full import, so the panel's watchdog needs disarming here too.
-        sendWs(ws, { type: 'event-result', data: { ok: true, pending: true,
-          message: 'Loading from start.gg — teams first, then the bracket stage by stage…' } });
+        sendWs(ws, { type: 'event-result', data: { ok: true, pending: true, message: SGG_LOADING_MSG } });
         // If we weren't handed a proper /event/ slug (e.g. a tournament URL, an /events or
         // /details page, or a bare tournament slug), resolve it like a pasted link — fetch the
         // tournament's events and auto-activate a single one, or return a picker for several.
@@ -435,6 +461,8 @@ const handlers = {
         state.startgg.lastError = e.message;
         broadcastFullState();
         sendWs(ws, { type: 'event-result', data: { ok: false, message: e.message } });
+      } finally {
+        if (key) _sggLoading.delete(key);
       }
     })();
   },

@@ -10,11 +10,31 @@ let
   swapTeamSides, vetoDraws, owDraftLoadMap;
 let ctx;
 const teamRosters = require('../team-rosters');   // per-game rosters inside one saved team
+const series = require('../series');               // series length: Best of 1-99 / First to 1-50
 const MATCH_FORMAT = require('../match-format');
+
+// Set the series length and keep what depends on it in range: the game number, each side's wins
+// (never past the wins needed) and the match FORMAT string.
+function applyBestOf(bo) {
+  state.bestOf = bo;
+  const need = series.winsNeeded(bo);
+  state.game.number = Math.max(1, Math.min(state.game.number, state.bestOf));
+  state.series.blue = Math.min(state.series.blue, need);
+  state.series.orange = Math.min(state.series.orange, need);
+  // Keep the series FORMAT string in step with the global best-of. set_match already syncs the
+  // other direction (format → bestOf); without this the reverse drifts, so anything reading
+  // match.format — the Lineup card's "Format" row — kept showing a stale BO3 after the producer
+  // changed best-of from the Scorecard or Map Pool. Only rewrite an EXISTING bo-style format:
+  // if they deliberately set Format to "None" (''), leave that row switched off.
+  const curFmt = (state.match && state.match.format) || '';
+  if (/^bo\d+$/i.test(curFmt)) state.match.format = series.formatFor(state.bestOf);
+  saveAppState();
+  broadcastFullState();
+}
 
 const handlers = {
   set_default_bo(msg, ws) {
-    if (typeof msg.data.bestOf === 'number') state.defaultBestOf = msg.data.bestOf;
+    if (typeof msg.data.bestOf === 'number') state.defaultBestOf = series.clampBestOf(msg.data.bestOf, state.defaultBestOf || 5);
     saveAppState();
   },
 
@@ -174,7 +194,7 @@ const handlers = {
       const ab = msg.data.side === 'blue' ? 'a' : 'b';
       const list = Array.isArray(mw.mapWinners) ? mw.mapWinners.slice() : [];
       if (Number(msg.data.delta) > 0) {
-        const need = Math.ceil((state.bestOf || 5) / 2);
+        const need = series.winsNeeded(state.bestOf);
         if (list.filter((w) => w === ab).length < need) {
           let i = list.findIndex((w) => !w); if (i < 0) i = list.length;
           list[i] = ab;
@@ -191,7 +211,7 @@ const handlers = {
       return;
     }
     if (msg.data.side === 'blue' || msg.data.side === 'orange') {
-      state.series[msg.data.side] = Math.max(0, Math.min(Math.ceil(state.bestOf / 2), state.series[msg.data.side] + (msg.data.delta || 0)));
+      state.series[msg.data.side] = Math.max(0, Math.min(series.winsNeeded(state.bestOf), state.series[msg.data.side] + (msg.data.delta || 0)));
       // Auto-advance the current game to (games played + 1) so producers don't
       // have to bump BOTH the series win and the game number.
       const played = (state.series.blue || 0) + (state.series.orange || 0) + vetoDraws();
@@ -206,13 +226,13 @@ const handlers = {
     const p = msg.data || {};
     if (typeof p.format === 'string') {
       state.match.format = p.format;
-      const m = /^bo(\d+)$/i.exec(p.format);
-      if (m && +m[1] >= 1) state.bestOf = Math.min(99, +m[1]);   // keep the legacy best-of in sync with the format
+      const bo = series.bestOfFromFormat(p.format);   // 'bo10', 'bo25', 'ft4' (Bo7)
+      if (bo) state.bestOf = bo;   // keep the legacy best-of in sync with the format
     }
     if (typeof p.seriesVisible === 'boolean') state.match.seriesVisible = p.seriesVisible;
     if (typeof p.division === 'string') state.match.division = p.division;
     if (Array.isArray(p.maps)) {
-      state.match.maps = p.maps.slice(0, 9).map((m) => ({
+      state.match.maps = p.maps.slice(0, series.MAX_BEST_OF).map((m) => ({
         name: typeof m.name === 'string' ? m.name : '',
         scoreA: Math.max(0, Number(m.scoreA) || 0),
         scoreB: Math.max(0, Number(m.scoreB) || 0),
@@ -233,23 +253,21 @@ const handlers = {
     broadcastFullState();
   },
 
+  // Any whole Best of from 1 to 99, even ones (a Bo10 can end 5-5: a draw).
   set_best_of(msg, ws) {
-    // Any length: 3 / 5 / 7 are the quick picks, the number box takes anything (first to 10 = best of 19).
-    const n = parseInt(msg.data && msg.data.value, 10);
-    if (!n || n < 1) return;   // junk is ignored, not turned into a Bo5
-    state.bestOf = Math.min(99, n);
-    state.game.number = Math.min(state.game.number, state.bestOf);
-    state.series.blue = Math.min(state.series.blue, Math.ceil(state.bestOf / 2));
-    state.series.orange = Math.min(state.series.orange, Math.ceil(state.bestOf / 2));
-    // Keep the series FORMAT string in step with the global best-of. set_match already syncs the
-    // other direction (format → bestOf); without this the reverse drifts, so anything reading
-    // match.format — the Lineup card's "Format" row — kept showing a stale BO3 after the producer
-    // changed best-of from the Scorecard or Map Pool. Only rewrite an EXISTING bo-style format:
-    // if they deliberately set Format to "None" (''), leave that row switched off.
-    const curFmt = (state.match && state.match.format) || '';
-    if (/^bo\d+$/i.test(curFmt)) state.match.format = 'bo' + state.bestOf;
-    saveAppState();
-    broadcastFullState();
+    // junk (a blank box, "abc") is ignored, not turned into a Bo5 behind the producer's back
+    const n = series.clampBestOf(msg.data && msg.data.value, 0);
+    if (!n) return;
+    applyBestOf(n);
+  },
+
+  // First to N (1-50) is played as Best of 2N-1 and worded 'First to' on every overlay.
+  set_first_to(msg) {
+    const n = series.clampFirstTo(msg.data && msg.data.value, 0);
+    if (!n) return;
+    state.seriesLabel = 'ft';
+    if (state.owMatch) state.owMatch.seriesLabel = 'ft';
+    applyBestOf(series.bestOfForFirstTo(n));
   },
 
   adjust_game_number(msg, ws) {
@@ -257,6 +275,7 @@ const handlers = {
     saveAppState();
     broadcastFullState();
   },
+
 
   reset_series(msg, ws) {
     ctx._smashGameClosed = false;

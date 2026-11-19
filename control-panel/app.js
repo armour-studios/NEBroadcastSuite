@@ -2723,7 +2723,9 @@ function _borrowGraphicsToDash() {
   const husk = el('prod-graphics-tab'); if (husk) husk.style.display = 'none';
 })();
 
-// ── Production page: one flat sub-nav (Cameras | Rundown | Flows | Hotkeys | NEURAL AI) ──
+// ── Production page: one flat sub-nav (Cameras | Interview | Rundown | Flows | Hotkeys | NEURAL AI) ──
+// Interview is the Cameras pane opened on Talent Rooms, where each player's mic button pulls them
+// into the Interview / Desk room and onto the interview scenes. It is named so producers can find it.
 // Director ("NEURAL AI") and the whole Cameras page are pulled in as panes. Deck and Graphics left
 // this page — both live on the Dashboard (the deck grid with its live preview, and the On Air /
 // Graphics sections) — so Production is camera feeds, run of show, automation and hotkeys.
@@ -2734,12 +2736,13 @@ function _borrowGraphicsToDash() {
   const camTab = document.getElementById('tab-facecams-content');
   const panes = {
     cameras:  camTab,
+    interview: camTab,
     rundown:  document.getElementById('prod-rundown-content'),
     flows:    document.getElementById('prod-flows-content'),
     hotkeys:  document.getElementById('prod-hotkeys-tab'),
     director: dirTab,
   };
-  const TABS = [['cameras', 'Cameras'], ['rundown', 'Rundown'], ['flows', 'Flows'], ['hotkeys', 'Hotkeys'], ['director', 'NEURAL AI']];
+  const TABS = [['cameras', 'Cameras'], ['interview', 'Interview'], ['rundown', 'Rundown'], ['flows', 'Flows'], ['hotkeys', 'Hotkeys'], ['director', 'NEURAL AI']];
   const sub = document.createElement('div');
   sub.id = 'pd-subnav'; sub.className = 'ev-subnav';
   sub.innerHTML = TABS.map(([k, l], i) => `<button type="button" class="ev-subnav-btn${i === 0 ? ' active' : ''}" data-pd="${k}">${l}</button>`).join('');
@@ -2759,7 +2762,8 @@ function _borrowGraphicsToDash() {
     // leaving a blank page — land on Cameras instead.
     if (!TABS.some(([k]) => k === which)) which = 'cameras';
     sub.querySelectorAll('.ev-subnav-btn').forEach((b) => b.classList.toggle('active', b.dataset.pd === which));
-    TABS.forEach(([k]) => { if (panes[k]) panes[k].style.display = (k === which) ? '' : 'none'; });
+    // Cameras and Interview share one pane: show whichever element the chosen tab points at.
+    TABS.forEach(([k]) => { if (panes[k]) panes[k].style.display = (panes[k] === panes[which]) ? '' : 'none'; });
     try {
       if (which === 'flows' && typeof renderFlows === 'function') renderFlows();
       if (which === 'hotkeys' && typeof renderDeckHkLegend === 'function' && window._deck) renderDeckHkLegend();
@@ -2768,6 +2772,7 @@ function _borrowGraphicsToDash() {
         const active = document.querySelector('#cf-subnav .cf-tab.active');
         cfShowSubtab((active && active.dataset.cf) || 'talent');
       }
+      if (which === 'interview' && typeof cfShowInterview === 'function') cfShowInterview();
     } catch (_) {}
     try { localStorage.setItem('prod_active_tab', which); } catch (_) {}
   };
@@ -2776,7 +2781,7 @@ function _borrowGraphicsToDash() {
   // Migrate retired values: the old combined scroll, plus Deck/Graphics now that both live on the
   // Dashboard — anyone parked on one of those lands on Cameras instead of a blank page.
   if (saved === 'production' || saved === 'deck' || saved === 'graphics') saved = 'cameras';
-  const initialPdTab = (saved && ['cameras', 'rundown', 'flows', 'hotkeys', 'director'].includes(saved)) ? saved : 'cameras';
+  const initialPdTab = (saved && ['cameras', 'interview', 'rundown', 'flows', 'hotkeys', 'director'].includes(saved)) ? saved : 'cameras';
   // Deferred: _pdShow('cameras') calls cfShowSubtab, which lives in camera-feeds.js (loaded after
   // this file) and reaches for VDO_API, a const declared further down it. A macrotask lets both
   // scripts finish first; calling it synchronously hits the TDZ crash camera-feeds.js documents.
@@ -3882,6 +3887,31 @@ function gfxShow(key) {
         || null;
   }
   const MP_CUSTOM = 'custom:';   // <option> value for a name with no pool match (kept, not dropped)
+  // True when a wheel turn over an open list would scroll past its end: a list with nothing to
+  // scroll, at its top going up, or at its bottom going down. The browser then hands the turn to
+  // the page, the page scroll closes the list, and the wheel looks like it closes the dropdown.
+  function mpWheelEscapes(scrollTop, clientHeight, scrollHeight, deltaY) {
+    if (!deltaY) return false;
+    return deltaY < 0 ? scrollTop <= 0 : scrollTop + clientHeight >= scrollHeight - 1;
+  }
+  // Keeps the wheel inside an open position:fixed list, so it scrolls the list and never the page.
+  function mpHoldWheel(dd) {
+    dd.addEventListener('wheel', (e) => {
+      if (mpWheelEscapes(dd.scrollTop, dd.clientHeight, dd.scrollHeight, e.deltaY)) e.preventDefault();
+    }, { passive: false });
+  }
+  // The map list for a row. With a mode picked: that mode's maps only (all maps if none match, e.g.
+  // a custom mode). With none: every map, grouped by mode in the game's own mode order (Overwatch:
+  // Control, Hybrid, Escort, Push, Flashpoint, Clash), then A-Z inside each mode.
+  function mpMapsForMode(pool, mode, modeOrder) {
+    const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const order = (modeOrder || []).map(fold);
+    const rank = (t) => { const i = order.indexOf(fold(t)); return i < 0 ? order.length : i; };
+    const sorted = pool.slice().sort((a, b) => rank(a.type) - rank(b.type) || fold(a.type).localeCompare(fold(b.type)) || fold(a.name).localeCompare(fold(b.name)));
+    const m = fold(mode);
+    const only = m ? sorted.filter((p) => fold(p.type) === m) : [];
+    return only.length ? only : sorted;
+  }
   // Type-to-search front for a row's map <select>. The native select stays in the row (hidden) as
   // the value store, so mpBuildMapsPayload and the change listeners are untouched — picking from
   // the list just sets sel.value and fires 'change'. List is alphabetical; the query matches the
@@ -3913,6 +3943,8 @@ function gfxShow(key) {
     };
     btn.addEventListener('click', () => (dd.classList.contains('show') ? close() : open()));
     btn.addEventListener('blur', () => setTimeout(close, 120));
+    btn.addEventListener('keydown', (e) => { if (e.key === 'Escape' && dd.classList.contains('show')) { e.preventDefault(); close(); } });
+    mpHoldWheel(dd);
     dd.addEventListener('mousedown', (e) => {
       const it = e.target.closest('.team-dd-item'); if (!it) return;
       e.preventDefault();
@@ -3930,12 +3962,9 @@ function gfxShow(key) {
   // if none match, e.g. a custom mode); with none, the maps are grouped under their mode.
   function mpMapCombo(sel, pool, getMode) {
     const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-    const sorted = pool.slice().sort((a, b) => fold(a.type).localeCompare(fold(b.type)) || fold(a.name).localeCompare(fold(b.name)));
-    const forMode = () => {
-      const m = fold(getMode ? getMode() : '');
-      const only = m ? sorted.filter((p) => fold(p.type) === m) : [];
-      return only.length ? only : sorted;
-    };
+    const modeOrder = mpModeOptions();
+    const sorted = mpMapsForMode(pool, '', modeOrder);
+    const forMode = () => mpMapsForMode(pool, getMode ? getMode() : '', modeOrder);
     // Same base as vmAsset(), inlined — that const is declared further down the file (TDZ on early render).
     const img = (p) => (p && p.startsWith('/') && location.protocol === 'file:' ? 'http://127.0.0.1:3000' + p : p || '');
     const box = document.createElement('div'); box.className = 'team-typeahead mp-map-combo';
@@ -3987,6 +4016,7 @@ function gfxShow(key) {
       e.preventDefault(); choose(hits[Number(it.dataset.i)]);
     });
     inp.addEventListener('blur', () => setTimeout(close, 0));
+    mpHoldWheel(dd);
     // The list is position:fixed — drop it if the panel scrolls out from under it.
     // Close when the PAGE scrolls under this position:fixed list, not when the list itself is wheeled
     // (a capture-phase window listener sees both; the wheel used to close it on the first notch).
@@ -4003,7 +4033,7 @@ function gfxShow(key) {
     if (g === 'csgo') return { label: 'Starts T side', atk: 'T side' };
     return { label: 'Starts on attack', atk: 'Attack' };
   }
-  function mpMinSlots(bo) { return Math.max(1, Math.ceil((Number(bo) || 5) / 2)); }   // maps needed to CLINCH
+  function mpMinSlots(bo) { return seriesWins(bo); }                                  // maps needed to CLINCH (Bo10 → 6)
   function mpMaxSlots(bo) { return Math.max(1, Number(bo) || 5); }                    // can't exceed the format
   // count omitted → max(existing picks, the format's minimum). Pass it explicitly for Add/Remove/BO-change.
   // Inline icons, NOT svgIcon(): this IIFE renders at startup, before app.js reaches its ICON_SVG
@@ -4390,10 +4420,11 @@ function gfxShow(key) {
     mpRenderSlots(cur, cur.length + 1);
     mpSendDebounced();
   });
-  el('mp-bestof')?.addEventListener('change', () => {
+  // 1/3/5/7 or Custom… (any Best of up to 99).
+  wireBestOfSelect(el('mp-bestof'), (bo) => {
     // Keep whatever's already picked (capped to the new format's max); re-derive the slot count
     // from that, not a hard reset — switching Bo5→Bo7 shouldn't erase the 3 maps already entered.
-    const bo = parseInt(el('mp-bestof')?.value, 10) || 5;
+    bo = bo || 5;
     const capped = mpBuildMapsPayload(true).slice(0, mpMaxSlots(bo));
     mpRenderSlots(capped, Math.max(mpMinSlots(bo), capped.length));
     mpSendDebounced();
@@ -4418,7 +4449,7 @@ function gfxShow(key) {
     }
     const fmtN = parseInt(String(match.format || '').replace(/\D/g, ''), 10);
     const boSel = el('mp-bestof');
-    if (boSel && fmtN && [...boSel.options].some((o) => +o.value === fmtN)) boSel.value = String(fmtN);
+    if (boSel && fmtN >= 1 && fmtN <= SERIES_BO_MAX) syncBestOfSelect(boSel, fmtN, (n) => 'Bo' + n);
     const cur = mpBuildMapsPayload(true);
     const prefill = maps.map((m, i) => {
       const keep = cur[i] || {};
@@ -4523,7 +4554,7 @@ function gfxShow(key) {
     if (titleEl && document.activeElement !== titleEl) titleEl.value = (v.title && v.title !== 'MAP POOL') ? v.title : '';
     const maps = Array.isArray(v.maps) ? v.maps : [];
     const boSel = el('mp-bestof');
-    if (boSel && document.activeElement !== boSel) boSel.value = String((data && data.bestOf) || 5);
+    syncBestOfSelect(boSel, (data && data.bestOf) || 5, (n) => 'Bo' + n);
     if (document.activeElement?.closest('#mp-slots') == null && !el('mp-slots')?._mpDragging) {
       // Blank slots aren't in the saved payload, so a plain broadcast would otherwise wipe the
       // empty slot the producer just added with "+ Add map". Never shrink below the current count.
@@ -4600,7 +4631,7 @@ function gfxShow(key) {
     if (typeof send !== 'function') return;
     const sel = el('select-winner-side')?.value || 'blue';
     const subtitle = (el('input-winner-subtitle')?.value || '').trim();
-    const isSide = sel === 'blue' || sel === 'orange';
+    const isSide = sel === 'blue' || sel === 'orange' || sel === 'draw';
     send('set_winner', isSide ? { side: sel, name: '', subtitle } : { side: '', name: _winnerNameFromSel(sel), subtitle });
   }, 350);
   ['select-winner-side', 'input-winner-name', 'input-winner-subtitle'].forEach((id) => {
@@ -4624,12 +4655,16 @@ function gfxShow(key) {
 
   // ── Series panel: format pills, stage field, map grid ───────────────────
   document.querySelectorAll('#gfx-ser-format .gfx-pill').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const bo = parseInt(btn.dataset.bo, 10);
+    btn.addEventListener('click', async () => {
+      // Custom…: any Best of up to 99 (the pill then reads the length, e.g. Bo10).
+      const bo = btn.dataset.bo === 'custom'
+        ? await promptSeriesLength(false, currentState && currentState.bestOf)
+        : parseInt(btn.dataset.bo, 10);
+      if (!bo) return;
       const maps = ((currentState && currentState.match) || {}).maps || [];
       while (maps.length < bo) maps.push({ name: '', scoreA: 0, scoreB: 0, played: false });
       maps.length = bo;
-      send('set_best_of', { value: bo });
+      if (btn.dataset.bo !== 'custom') send('set_best_of', { value: bo });
       send('set_match', { maps });
     });
   });
@@ -5822,7 +5857,12 @@ function gfxShow(key) {
   // Expose refresh hooks called from applyState
   window._gfxRefreshSeriesControls = function (state) {
     const bestOf = state.bestOf || 5;
-    document.querySelectorAll('#gfx-ser-format .gfx-pill').forEach((b) => b.classList.toggle('is-on', parseInt(b.dataset.bo, 10) === bestOf));
+    const boCustom = !SERIES_BO_PRESETS.includes(Number(bestOf));
+    document.querySelectorAll('#gfx-ser-format .gfx-pill').forEach((b) => {
+      const custom = b.dataset.bo === 'custom';
+      b.classList.toggle('is-on', custom ? boCustom : parseInt(b.dataset.bo, 10) === bestOf);
+      if (custom) b.textContent = boCustom ? 'Bo' + bestOf : 'Custom…';
+    });
     const divEl = el('gfx-ser-division');
     if (divEl && document.activeElement !== divEl) divEl.value = (state.match && state.match.division) || '';
     gfxRenderSeriesMaps((state.match && state.match.maps) || [], state.teams);
@@ -5863,12 +5903,19 @@ function gfxShow(key) {
     if (b === o) return '';                 // tie / no games played → don't guess a winner
     return b > o ? 'blue' : 'orange';
   };
+  // An even Best of that finished level (5-5 in a Bo10): a draw, not a winner.
+  window._winnerDrawn = function (state) {
+    const s = (state && state.series) || {};
+    const out = seriesOutcome(s.blue, s.orange, state && state.bestOf);
+    return !!(out && out.draw);
+  };
   window._winnerSeriesScore = function (state, sideVal) {
     const s = (state && state.series) || {};
     const b = Number(s.blue) || 0, o = Number(s.orange) || 0;
     if (b + o <= 0) return '';
     let hi, lo;
-    if (sideVal === 'blue') { hi = b; lo = o; }
+    if (sideVal === 'draw') { hi = b; lo = o; }   // level: 5–5
+    else if (sideVal === 'blue') { hi = b; lo = o; }
     else if (sideVal === 'orange') { hi = o; lo = b; }
     else { hi = Math.max(b, o); lo = Math.min(b, o); }   // custom/saved winner → winner's (higher) score first
     return hi + '–' + lo;              // en-dash
@@ -5885,6 +5932,9 @@ function gfxShow(key) {
     const mkOpt = (val, lbl) => { const o = document.createElement('option'); o.value = val; o.textContent = lbl; return o; };
     sel.appendChild(mkOpt('blue',   blueNm   || 'Blue team'));
     sel.appendChild(mkOpt('orange', orgNm    || 'Orange team'));
+    // A level finish in an even Best of: the graphic reads as a draw, no champion.
+    const drawn = window._winnerDrawn(state);
+    if (drawn || prev === 'draw') sel.appendChild(mkOpt('draw', 'Draw (series level)'));
     if (teams.length) {
       const sep = document.createElement('option'); sep.disabled = true; sep.textContent = '──────────'; sel.appendChild(sep);
       teams.forEach((t, i) => sel.appendChild(mkOpt('__saved_' + i, t.name || '(unnamed)')));
@@ -5899,7 +5949,7 @@ function gfxShow(key) {
                       + ((state && state.series && Number(state.series.orange)) || 0);
     if (seriesTotal === 0) { auto.sideManual = false; auto.subTouched = false; auto.lastScore = ''; }  // fresh match → re-arm
     if (!auto.sideManual) {
-      const lead = window._winnerLeadingSide(state);
+      const lead = drawn ? 'draw' : window._winnerLeadingSide(state);
       if (lead && Array.from(sel.options).some((o) => o.value === lead)) sel.value = lead;
     }
     const subEl = el('input-winner-subtitle');
@@ -9936,7 +9986,18 @@ function renderMatchPlayers(side, players) {
 
 // ── Series / match editor (format · division · per-map results) ────────────
 let _seriesMaps = [];   // local working copy of the per-map results
-const FORMAT_MAPS = { bo1: 1, bo3: 3, bo5: 5, bo7: 7 };
+// 'bo1'..'bo25' → map count (Bo10 is a real format); 0 for anything else.
+function formatMaps(fmt) { const m = /^bo(\d+)$/i.exec(String(fmt || '')); const n = m ? Number(m[1]) : 0; return n >= 1 && n <= SERIES_BO_MAX ? n : 0; }
+// The Format select: None, the Bo1/3/5/7 presets, the current length when it isn't one, Custom….
+function syncSeriesFormatSelect(fmtEl, fmt) {
+  const n = formatMaps(fmt);
+  const want = ['', 'bo1', 'bo3', 'bo5', 'bo7'].concat(n && !SERIES_BO_PRESETS.includes(n) ? ['bo' + n] : []);
+  const have = Array.from(fmtEl.options).map((o) => o.value).filter((v) => v !== 'custom');
+  if (have.join() !== want.join()) {
+    fmtEl.innerHTML = want.map((v) => '<option value="' + v + '">' + (v ? 'Best of ' + formatMaps(v) : 'None') + '</option>').join('') + '<option value="custom">Custom…</option>';
+  }
+  fmtEl.value = fmt || '';
+}
 
 function collectSeriesMaps() {
   const wrap = el('series-maps'); if (!wrap) return _seriesMaps;
@@ -9962,8 +10023,8 @@ function renderSeriesPanel(match, teams) {
   const editing = document.activeElement;
   const focusedInPanel = editing && (editing === fmtEl || editing === numEl || editing === divEl || wrap.contains(editing));
 
-  if (fmtEl && editing !== fmtEl) fmtEl.value = match.format || '';
-  const mapCount = (match.maps && match.maps.length) || FORMAT_MAPS[match.format] || 5;
+  if (fmtEl && editing !== fmtEl) syncSeriesFormatSelect(fmtEl, (match.format || '').toLowerCase());
+  const mapCount = (match.maps && match.maps.length) || formatMaps(match.format) || 5;
   if (numEl && editing !== numEl) numEl.value = mapCount;
   if (divEl && editing !== divEl) divEl.value = match.division || '';
   const visEl = el('check-series-visible');
@@ -9978,7 +10039,7 @@ function renderSeriesPanel(match, teams) {
   const sig = JSON.stringify({ m: _seriesMaps, a: aLabel, b: bLabel, aColor, bColor });
   if (!focusedInPanel && wrap.dataset.sig !== sig) {
     wrap.dataset.sig = sig;
-    const count = Math.max(1, Math.min(9, Number(numEl?.value) || mapCount));
+    const count = Math.max(1, Math.min(SERIES_BO_MAX, Number(numEl?.value) || mapCount));
     let rows = '';
     for (let i = 0; i < count; i++) {
       const m = _seriesMaps[i] || { name: '', scoreA: 0, scoreB: 0, played: false };
@@ -10010,18 +10071,30 @@ function renderSeriesPanel(match, teams) {
     summary.textContent = played.length ? `${aLabel} ${aw} — ${bw} ${bLabel} · ${played.length}/${count2(match)} maps` : '';
   }
 }
-function count2(match) { return (match.maps && match.maps.length) || FORMAT_MAPS[match.format] || 5; }
+function count2(match) { return (match.maps && match.maps.length) || formatMaps(match.format) || 5; }
 
 // Format / maps-count / division controls.
-el('sel-series-format')?.addEventListener('change', function () {
-  const bo = FORMAT_MAPS[this.value];
+el('sel-series-format')?.addEventListener('change', async function () {
+  let fmt = this.value;
+  if (fmt === 'custom') {
+    // Any Best of up to 99: ask, then carry on as if that format had been picked.
+    const prev = (currentState && currentState.match && currentState.match.format) || '';
+    this.value = prev;
+    const v = await customPrompt('Format', 'Best of how many games? 1 to ' + SERIES_BO_MAX + '.', String(formatMaps(prev) || (currentState && currentState.bestOf) || ''), 'Set');
+    if (v == null) return;
+    const n = Math.trunc(Number(v));
+    if (!(n >= 1 && n <= SERIES_BO_MAX)) { showToast('Best of must be a whole number from 1 to ' + SERIES_BO_MAX, '#c53030', 3000); return; }
+    fmt = 'bo' + n;
+    syncSeriesFormatSelect(this, fmt);
+  }
+  const bo = formatMaps(fmt);
   // Resize the working map list to the format's map count, preserving existing results.
   const maps = collectSeriesMaps();
   if (bo) { while (maps.length < bo) maps.push({ name: '', scoreA: 0, scoreB: 0, played: false }); maps.length = bo; }
-  send('set_match', { format: this.value, maps });
+  send('set_match', { format: fmt, maps });
 });
 el('num-series-maps')?.addEventListener('change', function () {
-  const n = Math.max(1, Math.min(9, Number(this.value) || 5));
+  const n = Math.max(1, Math.min(SERIES_BO_MAX, Number(this.value) || 5));
   this.value = n;
   const maps = collectSeriesMaps();
   while (maps.length < n) maps.push({ name: '', scoreA: 0, scoreB: 0, played: false });
@@ -12591,9 +12664,9 @@ el('btn-quick-save-orange')?.addEventListener('click', () => {
 
 // ── Scorecard (reusable: rendered below Match-Teams on Dashboard + on Teams tab)
 function scorecardHTML(sfx) {
-  // 1 / 3 / 5 / 7 are the quick picks; the number box takes any other length (best of N games)
-  const bo = [1, 3, 5, 7].map((v) => `<label class="bo-opt"><input type="radio" name="bestof-${sfx}" value="${v}">${v}</label>`).join('')
-    + `<input type="number" class="input-text bo-any-num" id="bestof-any-${sfx}" min="1" max="99" step="1" placeholder="Other" title="Any series length: type the number of games" style="width:64px;margin-left:6px;text-align:center;">`;
+  const bo = SERIES_BO_PRESETS.map((v) => `<label class="bo-opt"><input type="radio" name="bestof-${sfx}" value="${v}">${v}</label>`).join('')
+    // Any other length (Bo10, Bo25, First to 9): shows the current value when it isn't a preset.
+    + `<label class="bo-opt bo-opt-custom" title="Any other length: Best of 1-99 or First to 1-50"><input type="radio" name="bestof-${sfx}" value="custom"><span class="bo-custom-val">…</span></label>`;
   return `
   <div class="sc-live-tags" title="What's currently showing on the overlay">
     <span class="sc-live-tag-val" id="sc-live-status-${sfx}">—</span>
@@ -12639,6 +12712,7 @@ function scorecardHTML(sfx) {
     <div class="sc-bottom-row sc-live-ctl" style="display:none;">
       <button class="btn btn-secondary btn-sm js-rl-pause" data-sc="pause" type="button">Pause match</button>
       <button class="btn btn-ghost btn-sm js-rl-clear-board" data-sc="clear-board" type="button">Clear scoreboard</button>
+      <button class="btn btn-primary btn-sm js-pg-hide" data-sc="hide-postgame" type="button" style="display:none;" title="Take the post-game scoreboard off screen now (e.g. to roll the next map's intro video). The next match's board still shows by itself.">Hide post-game</button>
     </div>
     <div class="sc-bottom-row">
       <span class="series-label">Game</span>
@@ -12652,6 +12726,13 @@ function scorecardHTML(sfx) {
   </div>
   <p class="sc-note">Adding a series win auto-advances the current game.</p>`;
 }
+// A post-game scoreboard is on screen: Rocket League's board after a match (the server holds
+// view 'scoreboard' until the next match, a new series or Hide post-game takes it down).
+function postGameUp(s) { return !!(s && s.view === 'scoreboard'); }
+// Hide post-game (scorecard, Run the show, dock, Ctrl+K): one press, no confirm. Its buttons only
+// exist while a board is up, so the mid-game mis-click the Clear scoreboard confirm guards against
+// can't happen; the server's postgame-hide-result is the toast.
+function hidePostGame() { send('hide_postgame', {}); }
 function wireScorecard(containerId, sfx) {
   const c = el(containerId); if (!c) return;
   c.innerHTML = scorecardHTML(sfx);
@@ -12671,6 +12752,7 @@ function wireScorecard(containerId, sfx) {
       appConfirm('Take the post-game scoreboard off the HUD now? The series score and team names are kept.', 'Clear scoreboard')
         .then((ok) => { if (ok) send('clear_scoreboard', {}); });
     }
+    else if (kind === 'hide-postgame') hidePostGame();
     else if (kind === 'label-upcoming') {
       const inp = c.querySelector(`#input-game-label-${sfx}`);
       if (inp) inp.value = 'UPCOMING MATCH';
@@ -12691,8 +12773,14 @@ function wireScorecard(containerId, sfx) {
     }
   });
   c.addEventListener('change', (e) => {
-    if (e.target.name === `bestof-${sfx}` && e.target.checked) send('set_best_of', { value: parseInt(e.target.value, 10) });
-    if (e.target.id === `bestof-any-${sfx}`) { const n = parseInt(e.target.value, 10); if (n >= 1) send('set_best_of', { value: Math.min(99, n) }); }
+    if (e.target.name === `bestof-${sfx}` && e.target.checked && e.target.value !== 'custom') send('set_best_of', { value: parseInt(e.target.value, 10) });
+  });
+  // Custom… asks for the length (click, so it works again while already selected). Cancel puts the
+  // radios back on the live length.
+  c.addEventListener('click', (e) => {
+    const r = e.target.closest(`input[name="bestof-${sfx}"][value="custom"]`); if (!r) return;
+    const cs = (typeof currentState !== 'undefined' && currentState) || {};
+    promptSeriesLength(cs.seriesLabel === 'ft', cs.bestOf || 5).then((n) => { if (!n && currentState) syncSeriesDeskUI(currentState); });
   });
   c.addEventListener('input', (e) => {
     if (e.target.id === `input-game-label-${sfx}`) send('set_game_label', { text: e.target.value });
@@ -12824,9 +12912,10 @@ function syncSeriesDeskUI(data) {
     set(`val-game-number-${sfx}`, data.game?.number ?? 1);
     const lb = el(`series-label-blue-${sfx}`); if (lb) { lb.textContent = (labels.a || 'A').toUpperCase(); lb.style.color = blueColor; }
     const lo = el(`series-label-orange-${sfx}`); if (lo) { lo.textContent = (labels.b || 'B').toUpperCase(); lo.style.color = orangeColor; }
-    document.querySelectorAll(`input[name="bestof-${sfx}"]`).forEach((r) => { if (document.activeElement !== r) r.checked = parseInt(r.value, 10) === bo; });
-    const boAny = el(`bestof-any-${sfx}`);
-    if (boAny && document.activeElement !== boAny) boAny.value = [1, 3, 5, 7].includes(bo) ? '' : String(bo || '');
+    const boCustom = !SERIES_BO_PRESETS.includes(Number(bo));
+    document.querySelectorAll(`input[name="bestof-${sfx}"]`).forEach((r) => { if (document.activeElement !== r) r.checked = r.value === 'custom' ? boCustom : parseInt(r.value, 10) === bo; });
+    const bcv = el(`scorecard-${sfx}`) && el(`scorecard-${sfx}`).querySelector('.bo-custom-val');
+    if (bcv) bcv.textContent = boCustom ? String(bo) : '…';
     const glEl = el(`input-game-label-${sfx}`);
     if (glEl && document.activeElement !== glEl) glEl.value = data.gameLabel || '';
     const rlEl = el(`input-round-label-${sfx}`);
@@ -13706,9 +13795,8 @@ el('settings-accent-hex')?.addEventListener('change', function () {
 });
 
 // ── Broadcast Defaults ────────────────────────────────────────────────────
-el('settings-default-bo')?.addEventListener('change', function () {
-  send('set_default_bo', { bestOf: Number(this.value) });
-});
+// 1/3/5/7 or Custom… (any Best of up to 99).
+wireBestOfSelect(el('settings-default-bo'), (n) => send('set_default_bo', { bestOf: n }));
 el('settings-clock-24h')?.addEventListener('change', function () {
   send('set_clock_format', { clock24h: this.checked });
 });
@@ -13848,7 +13936,7 @@ function syncSettingsFromState() {
   const th = el('select-theme');
   if (th && currentState.theme && document.activeElement !== th) th.value = currentState.theme;
   const bo = el('settings-default-bo');
-  if (bo && currentState.defaultBestOf && document.activeElement !== bo) bo.value = String(currentState.defaultBestOf);
+  if (bo && currentState.defaultBestOf) syncBestOfSelect(bo, currentState.defaultBestOf, (n) => 'BO' + n);
   const cl = el('settings-clock-24h');
   if (cl && currentState.clock24h !== undefined) cl.checked = !!currentState.clock24h;
   const ss = el('settings-show-series');
@@ -15037,13 +15125,22 @@ function faceitQueueRowHtml(m, btnClass) {
     <button class="btn btn-ghost btn-xs ${btnClass}" style="flex-shrink:0;" title="Set as current match">Set Live</button>`;
 }
 
+// An empty queue before the start is normal, not a fault: FACEIT creates a championship's matches
+// when it seeds the bracket, often only minutes before the first round (GitHub #7).
+function faceitEmptyQueueText() {
+  const ev = (currentState.faceit && currentState.faceit.selectedEvent) || {};
+  if (ev.type === 'hub') return 'No open matches in this hub right now.';
+  if (/finish|cancel/i.test(ev.status || '')) return 'No open matches: this championship is over.';
+  return 'No matches scheduled yet. They fill in once FACEIT seeds the bracket; the app keeps checking.';
+}
+
 function renderFaceitQueueInSettings(queue) {
   const list  = el('faceit-queue-list');
   const empty = el('faceit-queue-empty');
   if (!list) return;
   // The server already drops finished/cancelled matches — the queue IS the open list.
   const open = queue || [];
-  if (empty) empty.style.display = open.length ? 'none' : '';
+  if (empty) { empty.style.display = open.length ? 'none' : ''; empty.textContent = faceitEmptyQueueText(); }
   list.innerHTML = '';
   open.forEach((m) => {
     const row = document.createElement('div');
@@ -15129,7 +15226,7 @@ function renderDashFaceitQueue(queue, fetchedAt) {
   if (!container) return;
   const open = queue || [];
   if (!open.length) {
-    container.innerHTML = '<div style="font-size:12px; color:var(--muted); padding:4px 0;">No open matches.</div>';
+    container.innerHTML = `<div style="font-size:12px; color:var(--muted); padding:4px 0;">${escapeHtml(faceitEmptyQueueText())}</div>`;
   } else {
     container.innerHTML = '';
     open.slice(0, 6).forEach((m) => {
@@ -16579,7 +16676,7 @@ el('btn-load-event-dash')?.addEventListener('click', () => {
     const typed = (el('ev-faceit-search')?.value || '').trim();
     const pick = _evFaceitPick || (typed ? { id: typed, type: '' } : null)
       || (currentState.faceit?.competitionId ? { id: currentState.faceit.competitionId, type: currentState.faceit.competitionType } : null);
-    if (!pick) { showToast('Paste a FACEIT championship/hub link, or pick one from the search.', '#f59e0b'); return; }
+    if (!pick) { showToast('Paste a FACEIT championship or hub link (any public one), or pick one from the search.', '#f59e0b'); return; }
     if (status) status.textContent = 'Loading…';
     send('load_faceit_event', { id: pick.id, ...(pick.type ? { competitionType: pick.type } : {}) });
   }
@@ -17040,8 +17137,9 @@ function renderNxgenDropdown(events, filterQuery) {
         _evFaceitMyComps = mine.needsOrganizer ? [] : (mine.competitions || []);
       }
       if (_evFaceitMyComps.length) { renderFaceitDropdown(_evFaceitMyComps, (query || '').toLowerCase(), true); return; }
-      if (!query) {
-        resultsDiv.innerHTML = '<div class="ev-dropdown-msg">Type to search FACEIT championships, or paste a championship / hub link.<br><span style="opacity:.7;">Set your organiser name in ' + appsPath('FACEIT') + ' to list your own competitions here.</span></div>';
+      // FACEIT refuses a search under 3 letters ("invalid search query"), so don't send one.
+      if (!query || query.length < 3) {
+        resultsDiv.innerHTML = '<div class="ev-dropdown-msg">Type 3+ letters of a championship name, or paste its link (faceit.com/en/championship/...). Any public championship or hub loads, not only ones you organise.<br><span style="opacity:.7;">Set your organiser name in ' + appsPath('FACEIT') + ' to list your own competitions here.</span></div>';
         return;
       }
       const found = await post('/api/faceit/search', { name: query, limit: 30 });
@@ -17051,25 +17149,31 @@ function renderNxgenDropdown(events, filterQuery) {
     }
   }
 
+  // A pasted link or a bare championship ID is a direct load, never a search: FACEIT answers a
+  // link or an ID sent as a name with "invalid search query" (GitHub #7). Focus used to search
+  // with whatever was in the box, so clicking back into a pasted link raised exactly that.
+  const isFaceitLinkOrId = (q) => /faceit\.com/i.test(q) || /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(q);
+  function showLinkDetected() {
+    _evFaceitPick = null;
+    resultsDiv.innerHTML = '<div class="ev-dropdown-msg">FACEIT link detected — click <strong>Load Event</strong>. Any public championship or hub loads, not only ones you organise.</div>';
+    resultsDiv.style.display = 'block';
+  }
+
   searchInput.addEventListener('focus', () => {
     if (!currentState.faceit?.hasKey) {
       resultsDiv.innerHTML = '<div class="ev-dropdown-msg" style="color:#f59e0b;">Add a FACEIT API key under Apps > FACEIT first.</div>';
       resultsDiv.style.display = 'block';
       return;
     }
-    loadFaceitComps(searchInput.value.trim());
+    const q = searchInput.value.trim();
+    if (isFaceitLinkOrId(q)) { showLinkDetected(); return; }
+    loadFaceitComps(q);
   });
 
   searchInput.addEventListener('input', () => {
     const q = searchInput.value.trim();
     if (clearBtn) clearBtn.style.display = q ? 'block' : 'none';
-    // A pasted link is a direct load, not a search — say so instead of firing a useless query.
-    if (/faceit\.com/i.test(q)) {
-      _evFaceitPick = null;
-      resultsDiv.innerHTML = '<div class="ev-dropdown-msg">FACEIT link detected — click <strong>Load Event</strong>.</div>';
-      resultsDiv.style.display = 'block';
-      return;
-    }
+    if (isFaceitLinkOrId(q)) { clearTimeout(_evFaceitSearchTimer); showLinkDetected(); return; }
     clearTimeout(_evFaceitSearchTimer);
     _evFaceitSearchTimer = setTimeout(() => loadFaceitComps(q), 300);
   });
@@ -17484,7 +17588,7 @@ el('select-winner-side')?.addEventListener('change', function() {
 });
 function winnerPayload(visible) {
   const sel = el('select-winner-side')?.value || 'blue';
-  const isSide = sel === 'blue' || sel === 'orange';
+  const isSide = sel === 'blue' || sel === 'orange' || sel === 'draw';   // 'draw' = an even series finished level
   // Fall back to the auto-suggested series score if the producer left the subtitle empty.
   const subtitle = (el('input-winner-subtitle')?.value || '').trim()
     || (window._winnerSeriesScore ? window._winnerSeriesScore(currentState, isSide ? sel : '') : '');
@@ -17543,6 +17647,8 @@ let _vetoGameInit = false;
 // Which stage tier each game's veto strikes from, once the producer has picked one. Kept here
 // rather than on the <select> because that element is rebuilt on every game change.
 const _vetoTierPick = {};
+// Veto length: Bo1/3/5/7 or Custom… (up to Bo25; past the pool's size the veto repeats or leaves slots open).
+wireBestOfSelect(el('veto-bestof'), (n) => syncBestOfSelect(el('veto-bestof'), n, (k) => 'Best of ' + k));
 el('btn-veto-start')?.addEventListener('click', () => {
   send('veto_start', {
     game: el('veto-game')?.value || '',
@@ -18182,6 +18288,21 @@ if (owMapLabelsToggle) {
 
 var OW_MODE_KEYS = ['escort','hybrid','control','push','flashpoint','clash'];
 
+// Map Results rows past G7 (Bo10, Bo25): cloned from G1, so the delegated click listeners below
+// and the sync loops treat them exactly like the seven written in index.html.
+function ensureMapResultRows(prefix, n) {
+  var wrap = el(prefix + '-map-results-rows'), first = el(prefix + '-gr-0');
+  if (!wrap || !first) return;
+  for (var i = wrap.querySelectorAll('.' + prefix + '-gr').length; i < n; i++) {
+    var row = first.cloneNode(true);
+    row.id = prefix + '-gr-' + i;
+    row.querySelectorAll('[data-map-idx]').forEach(function (b) { b.dataset.mapIdx = String(i); });
+    row.querySelectorAll('[id]').forEach(function (b) { b.id = b.id.replace(prefix + '-gr-0-', prefix + '-gr-' + i + '-'); });
+    var num = row.querySelector('.' + prefix + '-gr-num'); if (num) num.textContent = 'G' + (i + 1);
+    wrap.appendChild(row);
+  }
+}
+
 // Map Results — single delegated listener on the container; data-* attributes carry intent
 (function() {
   var owResults = el('ow-map-results-rows');
@@ -18234,11 +18355,14 @@ function renderOwBanManager(data) {
   if (chkLabels) { var wantLabels = ow.showMapLabels !== false; if (chkLabels.checked !== wantLabels) chkLabels.checked = wantLabels; }
 
   // Map Results — sync winner buttons + mode icon active states
-  var bestOf = data.bestOf || 5;
-  var totalMaps = Math.ceil(bestOf / 2) * 2 - 1;
+  // One row per game the series can run to (an even Best of plays every game: Bo10 = 10 rows).
+  var bestOf = Math.max(1, Math.min(SERIES_BO_MAX, Number(data.bestOf) || 5));
+  var totalMaps = bestOf;
   var mapWinners = Array.isArray(ow.mapWinners) ? ow.mapWinners : [];
   var mapModes   = Array.isArray(ow.mapModes)   ? ow.mapModes   : [];
-  for (var mi = 0; mi < 7; mi++) {
+  ensureMapResultRows('ow', totalMaps);
+  var owRowCount = document.querySelectorAll('#ow-map-results-rows .ow-gr').length;
+  for (var mi = 0; mi < owRowCount; mi++) {
     var grRow = el('ow-gr-' + mi);
     if (!grRow) continue;
     grRow.style.display = mi < totalMaps ? '' : 'none';
@@ -18495,11 +18619,14 @@ function renderMrBanManager(data) {
   if (chkLabels) { var wantLabels = mr.showMapLabels !== false; if (chkLabels.checked !== wantLabels) chkLabels.checked = wantLabels; }
 
   // Map Results
-  var bestOf     = data.bestOf || 5;
-  var totalMaps  = Math.ceil(bestOf / 2) * 2 - 1;
+  // One row per game the series can run to (an even Best of plays every game: Bo10 = 10 rows).
+  var bestOf     = Math.max(1, Math.min(SERIES_BO_MAX, Number(data.bestOf) || 5));
+  var totalMaps  = bestOf;
   var mapWinners = Array.isArray(mr.mapWinners) ? mr.mapWinners : [];
   var mapModes   = Array.isArray(mr.mapModes)   ? mr.mapModes   : [];
-  for (var mi = 0; mi < 7; mi++) {
+  ensureMapResultRows('mr', totalMaps);
+  var mrRowCount = document.querySelectorAll('#mr-map-results-rows .mr-gr').length;
+  for (var mi = 0; mi < mrRowCount; mi++) {
     var grRow = el('mr-gr-' + mi);
     if (!grRow) continue;
     grRow.style.display = mi < totalMaps ? '' : 'none';
@@ -19604,7 +19731,7 @@ document.querySelectorAll('.js-cut-all').forEach((btn) => {
 const GOLIVE_TRIGGERS = [
   { toggle: 'ck-break-toggle',    state: 'breakScreen', sceneKey: 'break',    msg: 'set_break',    show: () => startBreakFromRail() },
   { toggle: 'ck-matchup-toggle',  state: 'matchup',     sceneKey: 'matchup',  pushOnly: true },
-  { toggle: 'ck-winner-toggle',   state: 'winner',      sceneKey: 'winner',   msg: 'set_winner',   show: () => ({ visible: true, side: ((window._qkWinnerAuto !== false) && window._winnerLeadingSide && window._winnerLeadingSide(currentState)) || el('ck-winner-side')?.value || 'blue' }) },
+  { toggle: 'ck-winner-toggle',   state: 'winner',      sceneKey: 'winner',   msg: 'set_winner',   show: () => ({ visible: true, side: ((window._qkWinnerAuto !== false) && ((window._winnerDrawn && window._winnerDrawn(currentState)) ? 'draw' : (window._winnerLeadingSide && window._winnerLeadingSide(currentState)))) || el('ck-winner-side')?.value || 'blue' }) },
   { toggle: 'ck-intro-toggle',    state: 'intro',       sceneKey: 'intro',    msg: 'set_intro',    show: () => ({ visible: true, side: el('ck-intro-side')?.value || 'blue' }) },
   { toggle: 'ck-veto-toggle',     state: 'veto',        sceneKey: 'veto',     msg: 'set_veto',     show: () => ({ visible: true }) },
   { toggle: 'ck-spotlight-toggle',state: 'watchlist',   sceneKey: 'spotlight',msg: 'set_watchlist',show: () => ({ visible: true }) },
@@ -20901,7 +21028,9 @@ function qkRenderTeamTarget() {
   // Write the leader into ck-winner-side so EVERY winner UI reflects the champion — the chip, the
   // gear popover's Team field (cloned from this select), and any re-fire — instead of prompting.
   if (lead) { const ws = el('ck-winner-side'); if (ws && ws.value !== lead) ws.value = lead; }
-  const cur = lead || ((el('ck-winner-side') && el('ck-winner-side').value === 'orange') ? 'orange' : 'blue');
+  // A drawn series (level finish in an even Best of) has no champion to point at.
+  const drawn = (window._qkWinnerAuto !== false) && window._winnerDrawn && window._winnerDrawn(currentState);
+  const cur = drawn ? '' : lead || ((el('ck-winner-side') && el('ck-winner-side').value === 'orange') ? 'orange' : 'blue');
   ['blue', 'orange'].forEach((side) => {
     const btn = bar.querySelector(`[data-ttside="${side}"]`); if (!btn) return;
     const t = teams[side] || {};
@@ -23267,10 +23396,18 @@ function renderBracketCC(bracket) {
 })();
 
 let _bracketAutoLoadDone = false;
+let _bracketWasHandBuilt = false;   // the last state's bracket was one the builder holds
 function applyBracketState(data) {
   const bracket = data.bracket || {};
   renderBracketCC(bracket);   // mini control center on the Graphics front panel
   gfxRenderEventBar(data);    // connected-event bar in the Graphics hub header
+  // A hand-built bracket was just emptied (Clear bracket, from this panel or another): empty the
+  // builder too. It kept the old phases in memory, so the next autosave or Save pushed the cleared
+  // bracket straight back (#4). The builder holds what bbHydrate loads (anything not imported), so
+  // clearing an imported bracket leaves work in the builder alone.
+  const filled = !!((bracket.phases || []).length || (bracket.winners || []).length || (bracket.standings || []).length);
+  if (_bracketWasHandBuilt && !filled && !bracket.mode && typeof bbReset === 'function') bbReset();
+  _bracketWasHandBuilt = filled && bracket.mode !== 'imported';
   bbHydrate(bracket);   // restore a manual bracket into the builder once
 
   const slugEl = el('input-bracket-slug');
@@ -23279,9 +23416,11 @@ function applyBracketState(data) {
   }
 
   // Auto-load bracket from the linked start.gg event on first state if there's no bracket yet.
+  // Not once the producer has cleared it (Clear bracket stops it following the event): this ran on
+  // every launch and imported the old event straight back, so a bracket never stayed cleared (#4).
   const linkedSlug = data.startgg?.eventSlug || '';
   const hasData = !!(bracket.lastFetchAt || (bracket.winners || []).length || (bracket.losers || []).length);
-  if (!_bracketAutoLoadDone && linkedSlug && !hasData && !bracket.lastError) {
+  if (!_bracketAutoLoadDone && linkedSlug && !hasData && !bracket.lastError && bracket.followActive !== false) {
     _bracketAutoLoadDone = true;
     const statusEl = el('bracket-status');
     if (statusEl) { statusEl.textContent = 'Loading bracket from linked event…'; statusEl.style.color = 'var(--muted)'; }
@@ -26432,25 +26571,6 @@ function smashBindPicker(input, cb) {
   input.addEventListener('focus', () => { SmashPicker.wire(); SmashPicker.open(input, cb); });
 }
 
-// Any series length next to a best-of dropdown (1 / 3 / 5 / 7 stay the quick picks): a small number
-// box after the select. The select already shows an off-list length as its own option.
-function addBoAnyBox(selectId) {
-  const sel = el(selectId);
-  if (!sel || sel.dataset.boAny) return;
-  sel.dataset.boAny = '1';
-  const inp = document.createElement('input');
-  inp.type = 'number'; inp.min = '1'; inp.max = '99'; inp.step = '1';
-  inp.className = 'input-text bo-any-num';
-  inp.placeholder = 'Other';
-  inp.title = 'Any series length: type the number of games (best of)';
-  inp.style.cssText = 'width:64px;margin-left:6px;text-align:center;';
-  inp.addEventListener('change', () => {
-    const n = parseInt(inp.value, 10);
-    if (n >= 1) send('set_best_of', { value: Math.min(99, n) });
-    inp.value = '';
-  });
-  sel.insertAdjacentElement('afterend', inp);
-}
 function wireSmashControls() {
   if (_smashWired) return; _smashWired = true;
   const dl = el('smash-fighters');
@@ -26458,8 +26578,7 @@ function wireSmashControls() {
   const on = (id, ev, fn) => { const n = el(id); if (n) n.addEventListener(ev, () => fn(n)); };
   on('smash-start-stocks', 'change', (n) => send('set_smash_start_stocks', { value: parseInt(n.value, 10) }));
   on('smash-rail-pos', 'change', (n) => send('set_smash_rail_pos', { value: n.value }));
-  on('smash-best-of', 'change', (n) => send('set_best_of', { value: parseInt(n.value, 10) }));
-  addBoAnyBox('smash-best-of');
+  wireBestOfSelect(el('smash-best-of'));   // 1/3/5/7 or Custom… (Bo up to 99)
   on('smash-crew-size', 'change', (n) => send('set_smash_crew_size', { value: parseInt(n.value, 10) }));
   on('smash-auto-advance', 'change', (n) => send('set_smash_auto_advance', { value: n.checked }));
   on('btn-smash-reset', 'click', () => send('reset_smash_stocks', {}));
@@ -26525,8 +26644,7 @@ var _tokonWired = false;
 function wireTokonControls() {
   if (_tokonWired) return; _tokonWired = true;
   const bo = el('tokon-best-of');
-  if (bo) bo.addEventListener('change', () => send('set_best_of', { value: parseInt(bo.value, 10) }));
-  addBoAnyBox('tokon-best-of');
+  wireBestOfSelect(bo);   // 1/3/5/7 or Custom… (Bo up to 99)
   document.querySelectorAll('[data-tokon-game]').forEach((btn) => {
     btn.addEventListener('click', () => send('adjust_game_number', { delta: parseInt(btn.dataset.tokonGame, 10) }));
   });
@@ -26550,12 +26668,7 @@ function applyTokonControls(data) {
   const strip = el('msp-tokon');
   if (strip) strip.style.display = on ? '' : 'none';
   if (!data) return;   // filled even when Tokon isn't on air, so Game Settings can prep it
-  const bo = el('tokon-best-of');
-  if (bo && document.activeElement !== bo) {
-    const v = String(data.bestOf || 3);
-    if (![].some.call(bo.options, (o) => o.value === v)) bo.add(new Option(v, v));
-    bo.value = v;
-  }
+  syncBestOfSelect(el('tokon-best-of'), data.bestOf || 3);
   const gn = el('tokon-game-num');
   if (gn) gn.textContent = String((data.game && data.game.number) || 1);
   const rp = el('tokon-rail-pos');
@@ -26598,12 +26711,7 @@ function applySmashControls(data) {
   // Match-wide settings.
   setVal('smash-start-stocks', String(sm.startStocks || 3));
   setVal('smash-rail-pos', (sm.railPos === 'topleft' || sm.railPos === 'bottom') ? sm.railPos : 'auto');
-  const bo = el('smash-best-of');
-  if (bo && document.activeElement !== bo) {
-    const v = String(data.bestOf || 3);
-    if (![].some.call(bo.options, (o) => o.value === v)) bo.add(new Option(v, v));
-    bo.value = v;
-  }
+  syncBestOfSelect(el('smash-best-of'), data.bestOf || 3);
   setVal('smash-crew-size', String(sm.crewSize || 4));
   const csw = el('smash-crew-size-wrap'); if (csw) csw.style.display = mode === 'team' ? '' : 'none';
   const aa = el('smash-auto-advance'); if (aa && document.activeElement !== aa) aa.checked = sm.autoAdvance !== false;
@@ -26616,7 +26724,7 @@ function applySmashControls(data) {
   }
 
   const start = Math.max(1, Math.min(9, Number(sm.startStocks) || 3));
-  const need = Math.max(1, Math.ceil((Number(data.bestOf) || 3) / 2));
+  const need = seriesWins(Number(data.bestOf) || 3);
   const series = data.series || {};
   ['blue', 'orange'].forEach((side) => {
     const card = el('smash-side-' + side);
@@ -26703,8 +26811,7 @@ function wireBrawlhallaControls() {
   if (dl && !dl.childElementCount) dl.innerHTML = bhLegendNames().map((n) => `<option value="${tlEsc(n)}"></option>`).join('');
   const on = (id, ev, fn) => { const n = el(id); if (n) n.addEventListener(ev, () => fn(n)); };
   on('bh-start-stocks', 'change', (n) => send('set_brawlhalla_start_stocks', { value: parseInt(n.value, 10) }));
-  on('bh-best-of', 'change', (n) => send('set_best_of', { value: parseInt(n.value, 10) }));
-  addBoAnyBox('bh-best-of');
+  wireBestOfSelect(el('bh-best-of'));   // 1/3/5/7 or Custom… (Bo up to 99)
   on('bh-auto-advance', 'change', (n) => send('set_brawlhalla_options', { autoAdvance: n.checked }));
   on('bh-show-rank', 'change', (n) => send('set_brawlhalla_options', { showRank: n.checked }));
   on('bh-rank-mode', 'change', (n) => send('set_brawlhalla_options', { rankMode: n.value }));
@@ -26820,12 +26927,7 @@ function applyBrawlhallaControls(data) {
   setVal('bh-start-stocks', String(start));
   setVal('bh-rank-mode', bh.rankMode === 'ranked_3v3' ? 'ranked_3v3' : 'ranked_1v1');
   setVal('bh-region', bh.region || 'ALL');
-  const bo = el('bh-best-of');
-  if (bo && document.activeElement !== bo) {
-    const v = String(data.bestOf || 3);
-    if (![].some.call(bo.options, (o) => o.value === v)) bo.add(new Option(v, v));
-    bo.value = v;
-  }
+  syncBestOfSelect(el('bh-best-of'), data.bestOf || 3);
   const aa = el('bh-auto-advance'); if (aa && document.activeElement !== aa) aa.checked = bh.autoAdvance !== false;
   const sr = el('bh-show-rank'); if (sr && document.activeElement !== sr) sr.checked = bh.showRank !== false;
   const ti = el('bh-title');
@@ -26838,7 +26940,7 @@ function applyBrawlhallaControls(data) {
   // on screen rather than being wiped by the state push that the link itself caused.
   if (status && bh.lastError) status.textContent = 'Brawlhalla API: ' + bh.lastError;
 
-  const need = Math.max(1, Math.ceil((Number(data.bestOf) || 3) / 2));
+  const need = seriesWins(Number(data.bestOf) || 3);
   const series = data.series || {};
   ['blue', 'orange'].forEach((side) => {
     const card = el('bh-side-' + side);
@@ -27055,7 +27157,7 @@ function applyRlSceneAuto(data) {
     document.querySelectorAll('.sc-ow-label').forEach((row) => {
       row.style.display = isOw ? '' : 'none';
       row.querySelectorAll('button[data-v]').forEach((b) => {
-        b.textContent = b.dataset.v === 'bo' ? 'BO' + bestOf : 'FT' + Math.ceil(bestOf / 2);
+        b.textContent = b.dataset.v === 'bo' ? 'BO' + bestOf : 'FT' + seriesWins(bestOf);
         b.classList.toggle('is-on', b.dataset.v === lbl);
       });
     });
@@ -27081,6 +27183,10 @@ function applyRlSceneAuto(data) {
       const row = btn.closest('.sc-live-ctl');
       if (row) row.style.display = isRl ? '' : 'none';
     });
+    // While a post-game board is up, Hide post-game takes Clear scoreboard's place beside Pause.
+    const pgUp = postGameUp(data);
+    document.querySelectorAll('.js-pg-hide').forEach((btn) => { btn.style.display = pgUp ? '' : 'none'; });
+    document.querySelectorAll('.js-rl-clear-board').forEach((btn) => { btn.style.display = pgUp ? 'none' : ''; });
   }
   const ss = (data && data.rlStatsScreen) || {};
   ['chk-rl-stats-show', 'chk-rl-stats-show-mt'].forEach((id) => {
@@ -32486,6 +32592,24 @@ function renderCreditsCountryStat() {
   if (unmapped.size) console.log('[Credits] start.gg country names with no flag code (send these to me):', [...unmapped].sort().join(' | '));
 }
 
+// Graphics ▸ Credits: which teams the roll will show and where they come from, from the same rule the
+// scene runs (PreflightCore.creditsTeams). Old teams kept rolling with nothing in the panel saying the
+// list came from a bracket left over from another event (#6), so the bracket case offers its reset here.
+function renderCreditsTeamsSource() {
+  const box = el('credits-teams-source'); if (!box || !window.PreflightCore) return;
+  const { source, teams } = window.PreflightCore.creditsTeams(currentState || {});
+  const n = teams.length, nTeams = `${n} team${n === 1 ? '' : 's'}`;
+  const plat = { startgg: 'start.gg', challonge: 'Challonge', nxgen: 'NXGEN', faceit: 'FACEIT', challengermode: 'Challengermode' }[(currentState.activeEvent || {}).platform] || '';
+  box.textContent = source === 'event' ? `${nTeams} from the loaded event${plat ? ' (' + plat + ')' : ''}. Clear the event to drop them.`
+    : source === 'bracket' ? `${nTeams} from the bracket graphic. Clear the bracket to roll your team listing instead.`
+    : source === 'library' ? `${nTeams} from your team listing. Removing a team there takes it off the roll.`
+    : source === 'match' ? 'The two teams on the scorebar (your team listing is empty).'
+    : 'No teams. Load an event or add teams to your listing.';
+  const btn = el('credits-teams-clear-bracket'); if (btn) btn.style.display = source === 'bracket' ? '' : 'none';
+}
+// Same confirm and message as Graphics ▸ Bracket ▸ Clear bracket
+el('credits-teams-clear-bracket')?.addEventListener('click', () => el('gfx-bkt-clear')?.click());
+
 // ── Credit Sponsors (dedicated big call-outs in the stream-credits roll) ─────
 let _csPendingLogo = '';
 function csSponsors() { return (currentState && currentState.credits && Array.isArray(currentState.credits.sponsors)) ? currentState.credits.sponsors : []; }
@@ -33053,9 +33177,8 @@ async function _qsggFlagMatch(item) {
 el('qsgg-clear-activity')?.addEventListener('click', () => { _qsggActivity = []; _renderQsggActivity(); });
 
 function _qsggFormatRound(match, index, total) {
-  const win = Math.ceil((match.best_of || 5) / 2);
   const sa = match.score_a || 0, sb = match.score_b || 0;
-  if (sa >= win || sb >= win) {
+  if (seriesOutcome(sa, sb, match.best_of || 5)) {   // decided, a level Bo10 finish included
     if (total <= 2) return index === 0 ? 'Grand Finals' : 'Losers Finals';
     if (index === 0) return 'Grand Finals';
     if (index === 1) return 'Losers Finals';
@@ -36018,6 +36141,7 @@ async function connect() {
       _r('applyRlSpectatorUi', () => applyRlSpectatorUi(msg.data));
       _r('renderCreditSponsors', () => renderCreditSponsors(msg.data));
       _r('renderCreditsCountryStat', () => renderCreditsCountryStat());
+      _r('renderCreditsTeamsSource', () => renderCreditsTeamsSource());
       _r('applyScenesCockpit', () => applyScenesCockpit(msg.data));
       _r('renderScenePresets', () => renderScenePresets(msg.data));
       _r('renderWhatsArmed',   () => renderWhatsArmed(msg.data));
@@ -36463,6 +36587,9 @@ async function connect() {
     } else if (msg.type === 'apex-scoring-result') {
       const d = msg.data || {};
       showToast(d.message || '', d.ok ? '#22c55e' : '#f56565', d.ok ? 5000 : 8000);
+    } else if (msg.type === 'postgame-hide-result') {
+      const d = msg.data || {};
+      showToast(d.message || (d.ok ? 'Post-game scoreboard hidden.' : 'No post-game scoreboard is showing.'), d.ok ? '#22c55e' : '#fbbf24', 4000);
     } else if (msg.type === 'apex-postgame-result') {
       const d = msg.data || {};
       const st = el('apex-pg-status'); if (st) st.textContent = d.message || '';
@@ -38082,12 +38209,13 @@ let _seriesDoneKey = '', _seriesDoneAt = 0, _adBreakDismissed = '';
 const _adLenLabel = (n) => (n < 120 ? n + 's' : (n / 60) + 'm');
 function seriesDecided(d) {
   const s = (d && d.series) || {};
-  const need = Math.max(1, Math.ceil((Number(d && d.bestOf) || 3) / 2));
   const b = Number(s.blue) || 0, o = Number(s.orange) || 0;
-  if (Math.max(b, o) < need) return null;
+  // Won (floor(bo/2)+1 wins), or an even Best of played out level (5-5 in a Bo10) = drawn.
+  const out = seriesOutcome(b, o, Number(d && d.bestOf) || 3);
+  if (!out) return null;
   const teams = d.teams || {};
-  const w = teams[b > o ? 'blue' : 'orange'] || {};
-  return { key: [b, o, (teams.blue && teams.blue.name) || '', (teams.orange && teams.orange.name) || ''].join('|'), winner: w.name || '' };
+  const w = (out.winner && teams[out.winner]) || {};
+  return { key: [b, o, (teams.blue && teams.blue.name) || '', (teams.orange && teams.orange.name) || ''].join('|'), winner: out.draw ? '' : (w.name || ''), draw: out.draw };
 }
 function adBreakBar() {
   let bar = el('adbreak-bar');
@@ -38132,7 +38260,7 @@ setInterval(() => {
   if (!bar) return;
   if (show) {
     const t = el('adbreak-txt');
-    if (t) t.textContent = (done.winner ? done.winner + ' take the series. ' : 'Series over. ') + 'Ad break on ' + (adTargetName() || 'your channel') + '?';
+    if (t) t.textContent = (done.draw ? 'Series drawn. ' : done.winner ? done.winner + ' take the series. ' : 'Series over. ') + 'Ad break on ' + (adTargetName() || 'your channel') + '?';
     const sz = el('adbreak-snooze'); if (sz) sz.hidden = adTarget() === 'org' && !_orgAds.canSnooze;
   }
   bar.hidden = !show;

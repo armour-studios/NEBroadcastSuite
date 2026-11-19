@@ -301,7 +301,14 @@
   function classify(raw) {
     var t = String(raw || '').trim();
     if (!t) return null;
-    if (/^[0-9a-f-]{36}$/i.test(t) && CM_ID.test(t)) return { src: 'challengermode', id: t.toLowerCase(), url: t };
+    // A bare id is a FACEIT championship or a Challengermode tournament (both are UUIDs). The
+    // provider picked in the dropdown decides; with none picked, the one that is connected does,
+    // and Challengermode stays the default. A FACEIT id with FACEIT picked used to go to Challengermode.
+    if (/^[0-9a-f-]{36}$/i.test(t) && CM_ID.test(t)) {
+      var s0 = cur();
+      var fc = view.src === 'faceit' || (view.src !== 'challengermode' && PROV.faceit.has(s0) && !PROV.challengermode.has(s0));
+      return fc ? { src: 'faceit', url: t.toLowerCase() } : { src: 'challengermode', id: t.toLowerCase(), url: t };
+    }
     var found = findUrl(t);
     if (!found) return null;
     // Typed words that merely contain a dot ("team.liquid") are a search, not a link: a link needs a path.
@@ -362,6 +369,7 @@
     if (!c) return;
     if (c.source === 'nameless') return loadSite(c.key || c.id);
     if (needsConnect(c.source)) { connectProv(c.source); note = { text: 'Connect ' + PROV[c.source].label + ' first, then press Load again.', bad: true }; lastSig = ''; render(cur()); return; }
+    if (pending === c.id && Date.now() - pendingAt < 45000) return;   // already loading (see loadLink)
     startLoad(c.id, PROV[c.source].label);
     if (c.source === 'startgg') tx('load_startgg_url', { url: 'https://www.start.gg/' + String(c.key || '').replace(/^\/+/, '') });
     else if (c.source === 'challonge') tx('load_challonge_tournament', { slug: c.key });
@@ -374,6 +382,9 @@
     if (link.bad) { note = { text: link.bad, bad: true }; lastSig = ''; render(cur()); return; }
     if (needsConnect(link.src)) { connectProv(link.src); note = { text: 'Connect ' + PROV[link.src].label + ' first; the link stays in the box.', bad: true }; lastSig = ''; render(cur()); return; }
     var id = 'link:' + (link.url || link.id);
+    // Pasting loads at once; Enter or Load right after used to send the same link again (two full
+    // imports side by side, GitHub #1). The one already running answers for both.
+    if (pending === id && Date.now() - pendingAt < 45000) return;
     startLoad(id, PLAT_LABEL[link.src] || link.src);
     if (link.src === 'startgg') tx('load_startgg_url', { url: link.url });
     else if (link.src === 'challonge') tx('load_challonge_tournament', { slug: link.url });

@@ -1431,10 +1431,18 @@ function renderBracketCC(bracket) {
 })();
 
 let _bracketAutoLoadDone = false;
+let _bracketWasHandBuilt = false;   // the last state's bracket was one the builder holds
 function applyBracketState(data) {
   const bracket = data.bracket || {};
   renderBracketCC(bracket);   // mini control center on the Graphics front panel
   gfxRenderEventBar(data);    // connected-event bar in the Graphics hub header
+  // A hand-built bracket was just emptied (Clear bracket, from this panel or another): empty the
+  // builder too. It kept the old phases in memory, so the next autosave or Save pushed the cleared
+  // bracket straight back (#4). The builder holds what bbHydrate loads (anything not imported), so
+  // clearing an imported bracket leaves work in the builder alone.
+  const filled = !!((bracket.phases || []).length || (bracket.winners || []).length || (bracket.standings || []).length);
+  if (_bracketWasHandBuilt && !filled && !bracket.mode && typeof bbReset === 'function') bbReset();
+  _bracketWasHandBuilt = filled && bracket.mode !== 'imported';
   bbHydrate(bracket);   // restore a manual bracket into the builder once
 
   const slugEl = el('input-bracket-slug');
@@ -1443,9 +1451,11 @@ function applyBracketState(data) {
   }
 
   // Auto-load bracket from the linked start.gg event on first state if there's no bracket yet.
+  // Not once the producer has cleared it (Clear bracket stops it following the event): this ran on
+  // every launch and imported the old event straight back, so a bracket never stayed cleared (#4).
   const linkedSlug = data.startgg?.eventSlug || '';
   const hasData = !!(bracket.lastFetchAt || (bracket.winners || []).length || (bracket.losers || []).length);
-  if (!_bracketAutoLoadDone && linkedSlug && !hasData && !bracket.lastError) {
+  if (!_bracketAutoLoadDone && linkedSlug && !hasData && !bracket.lastError && bracket.followActive !== false) {
     _bracketAutoLoadDone = true;
     const statusEl = el('bracket-status');
     if (statusEl) { statusEl.textContent = 'Loading bracket from linked event…'; statusEl.style.color = 'var(--muted)'; }

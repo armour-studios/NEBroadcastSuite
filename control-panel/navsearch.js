@@ -232,6 +232,7 @@
     { n: 'Event Roster', w: 'Talent', k: 'event teams roster entrants', to: { talent: 'teams', talentSub: 'event' } },
     { n: 'Crew / Talent Profiles', w: 'Talent', k: 'crew casters host observer profiles staff country social gamertag', to: { talent: 'crew' } },
     { n: 'Camera Feeds', w: 'Production', k: 'cameras vdo ninja feeds rooms invite links talent rooms observers stations', to: { prod: 'cameras' } },
+    { n: 'Interview', w: 'Production', k: 'interview interviewee guest player desk room spotlight post-match on stream who is shown pull return', to: { prod: 'interview' } },
     // Video editor
     { n: 'Replay Studio', w: 'Replays', k: 'replays replay studio player capture clips trim video editor highlights playlists montage buffer instant replay export render encode mp4', to: { tab: 'replays' } },
     // Assets
@@ -291,7 +292,7 @@
     'Camera Feeds': 'Cameras', 'Brand Kits & Producer Profiles': 'Brand kits and profiles',
   };
   const W_MODERN = { Production: 'Rundown', Marketplace: 'Apps', 'Quick rail': 'Live dock', Assets: 'Media' };
-  const W_ROW_MODERN = { 'Camera Feeds': 'Talent', 'Brand Kits & Producer Profiles': 'Brand', 'Show Deck (tonight\u2019s desk)': 'Talent' };
+  const W_ROW_MODERN = { 'Camera Feeds': 'Talent', 'Interview': 'Talent', 'Brand Kits & Producer Profiles': 'Brand', 'Show Deck (tonight\u2019s desk)': 'Talent' };
   FEATURES.forEach((f) => {
     const mn = N_MODERN[f.n] || (/^Quick Rail \u2014 /.test(f.n) ? f.n.replace(/^Quick Rail/, 'Live dock') : '');
     if (mn) { f.mn = mn; f.k = (f.k || '') + ' ' + mn.toLowerCase(); }
@@ -546,6 +547,12 @@
             const ask = typeof appConfirm === 'function' ? appConfirm('Take the post-game scoreboard off the HUD now? The series score and team names are kept.', 'Clear scoreboard') : Promise.resolve(true);
             Promise.resolve(ask).then((ok) => { if (ok && typeof send === 'function') send('clear_scoreboard', {}); });
           } });
+      }
+      // Only while a post-game board is on screen, like its buttons (one press, the server replies with a toast).
+      if (typeof postGameUp === 'function' && postGameUp(s)) {
+        out.push({ n: 'Hide post-game', sub: 'Take the post-game scoreboard off screen now. The next match\'s board still shows', w: 'Match', group: 'Actions',
+          k: 'hide post game postgame scoreboard board map intro video next map off screen',
+          go: () => { if (typeof hidePostGame === 'function') hidePostGame(); } });
       }
       return out;
     },

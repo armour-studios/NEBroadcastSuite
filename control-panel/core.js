@@ -230,6 +230,77 @@ async function confirmResetSeries() {
   send('reset_series', {});
 }
 
+// ── Series length: Best of 1-99 (even lengths too), First to 1-50 ─────────────
+// The quick presets stay 1/3/5/7; anything else goes through "Custom…". First to N is stored as
+// Best of 2N-1 with seriesLabel 'ft' (the server's set_first_to does both).
+const SERIES_BO_PRESETS = [1, 3, 5, 7];
+const SERIES_BO_MAX = 99, SERIES_FT_MAX = 50;
+/** Wins that take the series: floor(bo / 2) + 1 (Bo10 -> 6). */
+function seriesWins(bo) { return Math.floor(Math.max(1, Math.min(SERIES_BO_MAX, Number(bo) || 5)) / 2) + 1; }
+/** 'Best of 10' / 'First to 6' (short: 'Bo10' / 'FT6'). */
+function seriesLenText(bo, label, short) {
+  bo = Math.max(1, Number(bo) || 5);
+  const ft = label === 'ft' && bo > 1;
+  return short ? (ft ? 'FT' + seriesWins(bo) : 'Bo' + bo) : (ft ? 'First to ' + seriesWins(bo) : 'Best of ' + bo);
+}
+/** Where the series stands: null while it's live, else { winner: 'blue'|'orange'|'', draw }.
+    An even Best of that finishes level (5-5 in a Bo10) is a draw. */
+function seriesOutcome(blue, orange, bo) {
+  bo = Math.max(1, Number(bo) || 5);
+  const b = Number(blue) || 0, o = Number(orange) || 0, need = seriesWins(bo);
+  if (b >= need && b > o) return { winner: 'blue', draw: false };
+  if (o >= need && o > b) return { winner: 'orange', draw: false };
+  if (b + o >= bo) return b === o ? { winner: '', draw: true } : { winner: b > o ? 'blue' : 'orange', draw: false };
+  return null;
+}
+/** Ask for a series length that isn't a preset; sends it and resolves to the Best of (or null). */
+async function promptSeriesLength(ft, current) {
+  const max = ft ? SERIES_FT_MAX : SERIES_BO_MAX;
+  const cur = Number(current) || 0;
+  const def = cur ? String(ft ? seriesWins(cur) : cur) : '';
+  const v = await customPrompt(ft ? 'First to' : 'Best of', ft ? 'Wins needed, 1 to ' + max + '.' : 'Games in the series, 1 to ' + max + ' (even lengths can end level).', def, 'Set');
+  if (v == null) return null;
+  const n = Math.trunc(Number(v));
+  if (!(n >= 1 && n <= max)) { if (typeof showToast === 'function') showToast((ft ? 'First to' : 'Best of') + ' must be a whole number from 1 to ' + max, '#c53030', 3000); return null; }
+  if (ft) { send('set_first_to', { value: n }); return n * 2 - 1; }
+  send('set_best_of', { value: n });
+  return n;
+}
+/** Fill a Best of <select>: the presets, the current length when it isn't one, and "Custom…". */
+function syncBestOfSelect(sel, bo, labelFn) {
+  if (!sel) return;
+  bo = Math.max(1, Number(bo) || 0);
+  const label = labelFn || ((n) => String(n));
+  const want = SERIES_BO_PRESETS.includes(bo) || !bo ? SERIES_BO_PRESETS : SERIES_BO_PRESETS.concat(bo).sort((a, b) => a - b);
+  const have = Array.from(sel.options).filter((o) => o.value !== 'custom').map((o) => Number(o.value));
+  if (have.join() !== want.join() || !sel.querySelector('option[value="custom"]')) {
+    sel.innerHTML = want.map((n) => '<option value="' + n + '">' + label(n) + '</option>').join('') + '<option value="custom">Custom…</option>';
+  }
+  if (bo && document.activeElement !== sel) sel.value = String(bo);
+  sel.dataset.bo = bo ? String(bo) : '';
+}
+/** Wire a Best of <select>: a preset sends straight away; "Custom…" asks, then sends. */
+function wireBestOfSelect(sel, onPick) {
+  if (!sel || sel._boWired) return;
+  sel._boWired = true;
+  sel.addEventListener('change', async () => {
+    if (sel.value !== 'custom') { if (onPick) onPick(parseInt(sel.value, 10)); else send('set_best_of', { value: parseInt(sel.value, 10) }); return; }
+    const prev = Number(sel.dataset.bo) || Number(currentState && currentState.bestOf) || 5;
+    sel.value = String(prev);
+    const ft = !onPick && !!(currentState && currentState.seriesLabel === 'ft');
+    if (onPick) {
+      const v = await customPrompt('Best of', 'Games in the series, 1 to ' + SERIES_BO_MAX + '.', String(prev), 'Set');
+      const n = Math.trunc(Number(v));
+      if (v == null) return;
+      if (!(n >= 1 && n <= SERIES_BO_MAX)) { if (typeof showToast === 'function') showToast('Best of must be a whole number from 1 to ' + SERIES_BO_MAX, '#c53030', 3000); return; }
+      syncBestOfSelect(sel, n); sel.value = String(n); onPick(n);
+      return;
+    }
+    const n = await promptSeriesLength(ft, prev);
+    if (n) { syncBestOfSelect(sel, n); sel.value = String(n); }
+  });
+}
+
 function closeModal(result) {
   el('modal-container').classList.remove('active');
   if (modalResolve) modalResolve(result);

@@ -114,7 +114,7 @@ function hasCol(objs, key) { return objs.some((o) => (COLS[key] || []).some((k) 
 function parseBestOf(v) {
   const m = String(v == null ? '' : v).match(/(\d+)/);
   const n = m ? Number(m[1]) : 0;
-  return n > 0 && n < 20 ? n : null;
+  return n > 0 && n <= 99 ? n : null;   // Best of 1-99
 }
 function parseStatus(v) {
   const s = String(v || '').trim().toLowerCase();

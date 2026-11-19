@@ -161,7 +161,7 @@
 
     el.innerHTML = `
       <section class="dkc-card dkc-match">
-        <div class="dkc-head dkc-head-center"><span>Match</span><span class="dkc-sub">${s.seriesLabel === 'ft' && bestOf > 1 ? 'First to ' + Math.ceil(bestOf / 2) : 'Best of ' + esc(bestOf)}</span><span class="dkc-head-pad" aria-hidden="true">Match</span></div>
+        <div class="dkc-head dkc-head-center"><span>Match</span><span class="dkc-sub">${s.seriesLabel === 'ft' && bestOf > 1 ? 'First to ' + (Math.floor(bestOf / 2) + 1) : 'Best of ' + esc(bestOf)}</span><span class="dkc-head-pad" aria-hidden="true">Match</span></div>
         <div class="dkc-board">
           ${[['blue', tb, 'Blue'], ['orange', to, 'Orange']].map(([side, t, fb]) => `
             <div class="dkc-team" style="--team:${esc(t.color || (side === 'blue' ? '#3b82f6' : '#f97316'))}">
@@ -175,19 +175,19 @@
         </div>
         <div class="dkc-games">
           <span class="dkc-lbl">Game</span>
-          ${bestOf > 9
-            // a long series (first to 10 = 19 games) gets a stepper, not a row of 19 buttons
-            ? `<div class="dkc-seg" aria-label="Game of the series">
-                <button type="button" class="dkc-seg-btn" data-act="game-set" data-n="${Math.max(1, gnum - 1)}" title="Previous game" ${gnum <= 1 ? 'disabled' : ''}>&minus;</button>
-                <span class="dkc-seg-btn is-on" style="cursor:default;white-space:nowrap;display:flex;align-items:center;justify-content:center;flex:2;">${gnum} of ${bestOf}</span>
-                <button type="button" class="dkc-seg-btn" data-act="game-set" data-n="${Math.min(bestOf, gnum + 1)}" title="Next game" ${gnum >= bestOf ? 'disabled' : ''}>+</button>
-              </div>`
-            : `<div class="dkc-seg" role="radiogroup" aria-label="Game of the series">
-            ${Array.from({ length: bestOf }, (_, i) => i + 1).map((n) => `<button type="button" class="dkc-seg-btn${n === gnum ? ' is-on' : ''}" data-act="game-set" data-n="${n}" aria-pressed="${n === gnum}" title="Game ${n} of ${bestOf}">${n}</button>`).join('')}
-          </div>`}
+          <div class="dkc-seg" role="radiogroup" aria-label="Game of the series">
+            ${bestOf <= 9
+              ? Array.from({ length: bestOf }, (_, i) => i + 1).map((n) => `<button type="button" class="dkc-seg-btn${n === gnum ? ' is-on' : ''}" data-act="game-set" data-n="${n}" aria-pressed="${n === gnum}" title="Game ${n} of ${bestOf}">${n}</button>`).join('')
+              // A long series (Bo10+) gets a stepper: 25 buttons don't fit the dock.
+              : `<button type="button" class="dkc-seg-btn" data-act="game-set" data-n="${Math.max(1, gnum - 1)}" ${gnum > 1 ? '' : 'disabled'} title="Previous game">−</button>
+                 <span class="dkc-seg-btn is-on" style="flex:2;display:flex;align-items:center;justify-content:center;cursor:default;">${esc(gnum)} / ${esc(bestOf)}</span>
+                 <button type="button" class="dkc-seg-btn" data-act="game-set" data-n="${Math.min(bestOf, gnum + 1)}" ${gnum < bestOf ? '' : 'disabled'} title="Next game">+</button>`}
+          </div>
         </div>
         ${s.activeGame === 'rocket-league' ? `<div class="dkc-row dkc-rl">
-          <button type="button" class="dkc-btn${s.view === 'scoreboard' ? ' is-hot' : ''}" data-act="rl-clear" title="Take the post-game scoreboard off the HUD now. The series score and team names stay.">${s.view === 'scoreboard' ? 'Clear post-game board' : 'Clear scoreboard'}</button>
+          ${s.view === 'scoreboard'
+            ? '<button type="button" class="dkc-btn is-hot" data-act="pg-hide" title="Take the post-game scoreboard off screen now (e.g. to roll the next map&#39;s intro video). The next match&#39;s board still shows by itself.">Hide post-game</button>'
+            : '<button type="button" class="dkc-btn" data-act="rl-clear" title="Take the post-game scoreboard off the HUD now. The series score and team names stay.">Clear scoreboard</button>'}
           <button type="button" class="dkc-btn" data-act="rl-pause" ${s.rlConnected ? '' : 'disabled'} title="${s.rlConnected ? 'Pause or resume the match in Rocket League' : 'Rocket League is not connected'}">${s.rlPaused ? 'Resume match' : 'Pause match'}</button>
         </div>` : ''}
       </section>
@@ -310,6 +310,8 @@
     else if (act === 'swap') tx('swap_teams', {});
     // Rocket League: clear a post-game board that has not left by itself; pause / resume the match.
     else if (act === 'rl-clear') tx('clear_scoreboard', {});
+    // While a post-game board is up: Hide post-game (this match only; the server replies with the toast).
+    else if (act === 'pg-hide') tx('hide_postgame', {});
     else if (act === 'rl-pause') tx('set_rl_paused', { paused: !s.rlPaused });
     // Break timer: drive app.js's producer timer so the top bar and the popover stay in step.
     else if (act === 'bt-set') { if (typeof setTimerSecs === 'function') setTimerSecs(Number(b.dataset.n)); else tx('set_break', { seconds: Number(b.dataset.n) }); tick(); }
