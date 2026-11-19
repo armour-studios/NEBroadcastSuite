@@ -123,9 +123,14 @@ const restoreConsole = () => { [console.log, console.warn] = quiet; console.erro
     // Routes from the backend/http/ modules.
     const ROUTES = ['/api/time', '/api/custom-overlays', '/api/brawlhalla/legends', '/api/multiview', '/api/media/list',
       '/api/playerdb', '/api/teamdb', '/api/v1/schema', '/api/roles', '/api/adproof/summary', '/api/stats/matches', '/api/vdo/links'];
+    // Routes that only relay an outside service: when that service is down (Brawlhalla answered 502
+    // for days in Nov 2026) the route still proves it is mounted by answering with its own JSON error.
+    // A missing route would be a 404 HTML page, which still fails.
+    const UPSTREAM = new Set(['/api/brawlhalla/legends']);
     for (const r of ROUTES) {
       const res = await get(r);
-      check(`GET ${r} answers 200`, res.status === 200, res.status + ' ' + res.text.slice(0, 120));
+      const relayedOutage = UPSTREAM.has(r) && res.status >= 500 && /^\s*\{\s*"ok"\s*:\s*false/.test(res.text);
+      check(`GET ${r} answers 200`, res.status === 200 || relayedOutage, res.status + ' ' + res.text.slice(0, 120));
     }
 
     const crashes = serverErrors.filter((e) => /TypeError|ReferenceError|is not a function|is not defined|Cannot read prop/.test(e));
