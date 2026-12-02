@@ -4412,9 +4412,14 @@ function gfxShow(key) {
     });
     return keepBlanks ? rows : rows.filter((m) => m.name);   // sent payload skips unselected slots
   }
-  const mpSendDebounced = debounce(() => {
+  let mpPendingTimer = null;
+  const mpSendNow = () => {
+    mpPendingTimer = null;
     send('set_veto', { title: (el('mp-title')?.value || '').trim(), maps: mpBuildMapsPayload() });
-  }, 350);
+  };
+  const mpSendDebounced = () => { clearTimeout(mpPendingTimer); mpPendingTimer = setTimeout(mpSendNow, 350); };
+  // core.js send() calls this before a swap_teams (see there).
+  window._mpFlushPending = () => { if (mpPendingTimer) { clearTimeout(mpPendingTimer); mpSendNow(); } };
   el('mp-add-slot')?.addEventListener('click', () => {
     const cur = mpBuildMapsPayload(true);
     mpRenderSlots(cur, cur.length + 1);

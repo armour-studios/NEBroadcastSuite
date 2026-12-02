@@ -61,6 +61,9 @@ let _lastPlayerKey    = '';    // guard to avoid unnecessary select rebuilds
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 function send(type, data) {
+  // A Map Pool edit still waiting on its debounce is sent BEFORE a swap, so it lands on the old
+  // sides and gets swapped with them. Sent after, it wrote the pre-swap scores and sides back.
+  if (type === 'swap_teams' && typeof window._mpFlushPending === 'function') window._mpFlushPending();
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({ type, data: data || {} }));
   }
