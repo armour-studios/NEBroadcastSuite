@@ -488,6 +488,14 @@ module.exports = function registerAuthRoutes(c) {
     return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Broadcast Studio</title><style>*{box-sizing:border-box;margin:0;padding:0}html,body{height:100%;background:#111318;color:#e8eaf0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;display:flex;align-items:center;justify-content:center}.card{background:#1a1d24;border:1px solid #2a2e3a;border-radius:16px;padding:36px 32px;text-align:center;width:380px}.logo{width:36px;height:36px;object-fit:contain;margin-bottom:18px;opacity:.85}.ring{width:60px;height:60px;border-radius:50%;background:rgba(245,101,101,.1);border:2px solid rgba(245,101,101,.3);display:flex;align-items:center;justify-content:center;margin:0 auto 18px}.title{font-size:17px;font-weight:600;margin-bottom:8px}.msg{font-size:13px;color:#9aa0ae;line-height:1.55;margin-bottom:16px}.steps{text-align:left;font-size:12.5px;color:#9aa0ae;line-height:1.6;margin:0 0 16px 18px}details{text-align:left;font-size:12px;color:#6b7280;margin-bottom:18px}summary{cursor:pointer}code{display:block;margin-top:6px;padding:8px;border-radius:6px;background:#111318;color:#cbd0da;white-space:pre-wrap;word-break:break-word}.btn{background:#2a2e3a;border:none;color:#e8eaf0;padding:8px 20px;border-radius:8px;font-size:13px;cursor:pointer}.btn:hover{background:#333740}</style></head><body><div class="card"><img src="/assets/images/small.png" class="logo" alt=""><div class="ring"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#f56565" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></div><div class="title">${esc(title)}</div><div class="msg">${esc(msg)}</div><ol class="steps"><li>Close this window and go back to Broadcast Studio.</li><li>Press Sign in with Discord again.</li><li>Still failing? Copy the technical details below and include them when you ask for help.</li></ol>${detail ? `<details><summary>Technical details</summary><code>${esc(detail)}</code></details>` : ''}<button class="btn" onclick="window.close()">Close window</button></div></body></html>`;
   }
 
+  // The page for an account the website refused. Discord worked, so no "try again" steps: the
+  // message says what to do, and its link is made clickable.
+  function accountRefusedPage(title, msg) {
+    const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const body = esc(msg).replace(/https?:\/\/[^\s,)]+[^\s,).]/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+    return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Broadcast Studio</title><style>*{box-sizing:border-box;margin:0;padding:0}html,body{height:100%;background:#111318;color:#e8eaf0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;display:flex;align-items:center;justify-content:center}.card{background:#1a1d24;border:1px solid #2a2e3a;border-radius:16px;padding:36px 32px;text-align:center;width:400px}.logo{width:36px;height:36px;object-fit:contain;margin-bottom:18px;opacity:.85}.ring{width:60px;height:60px;border-radius:50%;background:rgba(236,180,80,.1);border:2px solid rgba(236,180,80,.35);display:flex;align-items:center;justify-content:center;margin:0 auto 18px}.title{font-size:17px;font-weight:600;margin-bottom:8px}.msg{font-size:13px;color:#9aa0ae;line-height:1.55;margin-bottom:18px}.msg a{color:#8ab4ff}.code{font-size:11px;color:#6b7280;margin-bottom:18px}.btn{background:#2a2e3a;border:none;color:#e8eaf0;padding:8px 20px;border-radius:8px;font-size:13px;cursor:pointer}.btn:hover{background:#333740}</style></head><body><div class="card"><img src="/assets/images/small.png" class="logo" alt=""><div class="ring"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#ecb450" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="7" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div><div class="title">${esc(title)}</div><div class="msg">${body}</div><div class="code">Your Discord sign-in worked; this is about the Broadcast Studio account.</div><button class="btn" onclick="window.close()">Close window</button></div></body></html>`;
+  }
+
   // GET /api/oauth/discord/callback - Discord redirects here after auth
   app.get('/api/oauth/discord/callback', async (req, res) => {
     const { code, state: stateParam, error, error_description } = req.query;
@@ -607,6 +615,24 @@ module.exports = function registerAuthRoutes(c) {
         if (stateParam) oauthSessions.delete(stateParam);
         console.log('[Discord] Signed in but license unsigned — awaiting in-app acceptance.');
         return res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Broadcast Studio</title><style>*{box-sizing:border-box;margin:0;padding:0}html,body{height:100%;background:#111318;color:#e8eaf0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;display:flex;align-items:center;justify-content:center}.card{background:#1a1d24;border:1px solid #2a2e3a;border-radius:16px;padding:40px 36px;text-align:center;width:340px}.t{font-size:16px;font-weight:700;margin-bottom:8px}.s{font-size:13px;color:#9aa0ae;line-height:1.5}</style></head><body><div class="card"><div class="t">One more step</div><div class="s">You're approved — return to the Broadcast Studio app to review and sign the license agreement.</div></div></body></html>`);
+      }
+      // Discord DID sign them in; the website turned the account down (no plan, application
+      // pending/rejected, seat limit). Say that, in full — not "Discord did not accept", and not
+      // cut off mid-sentence, since the message carries the link to fix it.
+      const refusal = err && cd && cd.error && typeof cd.error.code === 'string' ? cd.error.code : '';
+      if (err && (err.status === 401 || err.status === 403) && refusal && refusal !== 'unsigned') {
+        const message = String(err.message || '').slice(0, 600);
+        state.discord.connected = false;
+        state.discord.lastError = message;
+        try { broadcast(bridgeClients, { type: 'full_state', data: buildLiveState() }); } catch (e) {}
+        if (stateParam) oauthSessions.delete(stateParam);
+        console.warn('[Discord] Signed in with Discord, but the account was refused:', refusal);
+        // The site sends code 'forbidden' for every refusal; the message says which one.
+        const title = /plan is not active|fewer seats/i.test(message) ? 'No active Broadcast Studio plan'
+          : /under review/i.test(message) ? 'Application still under review'
+          : /does not have Broadcast Studio access/i.test(message) ? 'No Broadcast Studio access yet'
+          : 'Broadcast Studio access refused';
+        return res.status(403).send(accountRefusedPage(title, message));
       }
       // Surface the ACTUAL Discord error (redirect_uri_mismatch / invalid_client / invalid_grant …)
       // both to the terminal AND into state so the panel/login-poll can show why it failed.
